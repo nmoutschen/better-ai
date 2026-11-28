@@ -24,6 +24,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
+from better_ai.show import registry, spec  # noqa: E402
 from better_ai.show import scene as sc  # noqa: E402
 
 KINDS = ("bars", "dotplot", "slope", "line", "multiples")
@@ -563,10 +564,6 @@ class Multiples(unittest.TestCase):
             self.assertIn(part, joined)
 
 
-SHARED = {"items": 30, "label": 40, "point": 120, "note": 12}  # the limits every kind has (registry.LIMITS)
-WORDS = ("note",)
-
-
 def schema_problems(schema, value, path="data"):
     """A small JSON Schema check, enough for the kinds' schemas: type, required, properties, additionalProperties,
     items, minItems, maxItems, minLength, maxLength, minimum."""
@@ -608,31 +605,11 @@ def schema_problems(schema, value, path="data"):
     return out
 
 
-def limit_problems(value, limits, path="data", key=None):
-    """The shared limits rule: a list is capped by the limit of its field name, or `items`; a text by the limit of its
-    field name, in words for a note."""
-    out = []
-    if isinstance(value, dict):
-        for name, child in value.items():
-            out += limit_problems(child, limits, f"{path}.{name}", name)
-    elif isinstance(value, list):
-        cap = limits[key] if key in limits and key != "items" else limits["items"]
-        if len(value) > cap:
-            out.append(f"{path}: {len(value)} items, at most {cap}")
-        for i, child in enumerate(value):
-            out += limit_problems(child, limits, f"{path}[{i}]", None)
-    elif isinstance(value, str) and key in limits and key != "items":
-        n = len(value.split()) if key in WORDS else len(value)
-        if n > limits[key]:
-            out.append(f"{path}: {n} over {limits[key]}")
-    return out
-
-
 class Samples(unittest.TestCase):
     def test_every_sample_passes_the_schema_check_limits_and_draws_without_a_problem(self):
         for kind in KINDS:
             mod = module(kind)
-            limits = {**SHARED, **mod.LIMITS}
+            limits = registry.limits_of(mod)
             key = "items" if kind in ("bars", "dotplot", "slope") else "series"
             counts, labels, longest = set(), set(), 0
             for i in range(SAMPLES):
@@ -643,7 +620,7 @@ class Samples(unittest.TestCase):
                 where = f"{kind} seed={seed} index={index}"
                 with self.subTest(case=where):
                     self.assertEqual(schema_problems(mod.SCHEMA, data), [], where)
-                    self.assertEqual(limit_problems(data, limits), [], where)
+                    self.assertEqual(spec.limit_problems("data", data, limits), [], where)
                     problems = mod.check(data, "data")
                     self.assertEqual(problems, [], where)
                     for label in self.labels_of(data):

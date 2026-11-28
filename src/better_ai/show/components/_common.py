@@ -8,20 +8,14 @@ A kind lays its drawing out in local units from (0, 0) at the frame's width and 
 from __future__ import annotations
 
 import math
-from typing import NamedTuple
 
 from .. import scene as sc
+from ..problem import Problem
 
 PAD = 16  # the space kept inside the frame: twice the 6-unit margin
 SANS_SIZE = {"label": 15, "note": 13, "tick": 13, "value": 14, "total": 16, "head": 15}
 LINE_H = 1.6  # a text line's pitch in text sizes: boxes stay over 4 units apart (7.8 at size 13)
 NUMBER_LIMIT = 1e12
-
-
-class Problem(NamedTuple):
-    path: str
-    reason: str
-    allowed: str | None = None
 
 
 def is_num(v):
