@@ -23,6 +23,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(ROOT / "tests"))
+
+import sweep  # noqa: E402
 
 from better_ai.show import registry, spec  # noqa: E402
 from better_ai.show import scene as sc  # noqa: E402
@@ -605,24 +608,25 @@ def schema_problems(schema, value, path="data"):
     return out
 
 
+def draw(mod, seed, index):
+    """The `index`th sample of a seed: the same data whether or not the earlier ones were tested."""
+    rng = random.Random(seed)
+    return [mod.sample(rng) for _ in range(index + 1)][-1]
+
+
 class Samples(unittest.TestCase):
     def test_every_sample_passes_the_schema_check_limits_and_draws_without_a_problem(self):
+        cases = [(s, i) for s in range(30) for i in range(SAMPLES // 30)]  # 30 seeds, 10 samples each
         for kind in KINDS:
             mod = module(kind)
             limits = registry.limits_of(mod)
-            key = "items" if kind in ("bars", "dotplot", "slope") else "series"
-            counts, labels, longest = set(), set(), 0
-            for i in range(SAMPLES):
-                seed, index = divmod(i, SAMPLES // 30)  # 30 seeds, 10 samples each
-                if index == 0:
-                    rng = random.Random(seed)
-                data = mod.sample(rng)
+            for seed, index in sweep.cases(cases, key=lambda c: c[0]):
+                data = draw(mod, seed, index)
                 where = f"{kind} seed={seed} index={index}"
                 with self.subTest(case=where):
                     self.assertEqual(schema_problems(mod.SCHEMA, data), [], where)
                     self.assertEqual(spec.limit_problems("data", data, limits), [], where)
-                    problems = mod.check(data, "data")
-                    self.assertEqual(problems, [], where)
+                    self.assertEqual(mod.check(data, "data"), [], where)
                     for label in self.labels_of(data):
                         self.assertLessEqual(len(label), mod.LIMITS["label"], where)
                     given = frame_of(mod)
@@ -632,13 +636,23 @@ class Samples(unittest.TestCase):
                     ET.fromstring(sc.to_svg(s, "x"))
                     self.assertFalse([t for t in words(s) if t.endswith("…") or t.endswith("...")], where)
                     self.assertTrue(mod.text(data, 80, False))
+
+    def test_the_samples_reach_every_limit_and_vary(self):
+        key_of = {"bars": "items", "dotplot": "items", "slope": "items", "line": "series", "multiples": "series"}
+        for kind in KINDS:
+            mod = module(kind)
+            key = key_of[kind]
+            counts, labels = set(), set()
+            for seed in range(30):
+                rng = random.Random(seed)
+                for _ in range(SAMPLES // 30):
+                    data = mod.sample(rng)
                     counts.add(len(data[key]))
                     labels.update(len(label) for label in self.labels_of(data))
-                    longest = max(longest, max(len(label) for label in self.labels_of(data)))
             self.assertIn(mod.LIMITS[key], counts, f"{kind}: sample reaches the most {key}")
             self.assertGreaterEqual(len(counts), 4, f"{kind}: sample varies the count")
             self.assertGreaterEqual(max(labels) - min(labels), 15, f"{kind}: sample varies the label length")
-            self.assertEqual(longest, mod.LIMITS["label"], f"{kind}: sample reaches the longest label")
+            self.assertEqual(max(labels), mod.LIMITS["label"], f"{kind}: sample reaches the longest label")
 
     def test_a_check_path_is_relative_to_the_data(self):
         cases = {
