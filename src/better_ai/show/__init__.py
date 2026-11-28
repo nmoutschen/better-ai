@@ -7,7 +7,7 @@ from . import checks, commands  # noqa: F401  (registers the hooks the schemas n
 SKILL = Skill(
     name="show-better",
     package="show",
-    kinds=(UnitKind(kind="slides", folder=".show", head="spec.json", head_type="slides"),),
+    kinds=(UnitKind(kind="canvas", folder=".show", head="spec.json", head_type="canvas"),),
 )
 
 page.register(SKILL, commands.PAGE_SPEC)
