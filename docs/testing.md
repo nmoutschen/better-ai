@@ -114,19 +114,19 @@ counts, crashes, orderings inside one mapped call, or steps the mapping leaves t
 
 ### What the models found
 
-The as-built configs model the code as it is. Three of them break a property, and their orderings break the real
-commands the same way:
+The as-built configs model the code as it is. When one breaks a property, its orderings break the real commands the
+same way, and the test passes because it expects the violation. A fix to the code then makes the replayed orderings
+stop breaking the property, and the fix updates the model so the as-built config holds.
 
 - `record`: two `add` runs at once can give two records the same id; an `add` and a `set` at once can lose the added
   record; two `set` runs at once can lose one edit. Each command checks that the file did not change since it read it
   (`records._still`), then writes. Another writer can land between the check and the write. `fix-lock.cfg` models a
   lock held from the read to the write, and holds.
-- `start`: two `create` runs on one new folder can end in an internal error (exit 5): `make_folder` checks that a
-  folder is missing and then makes it, and the folder can appear in between. `fix-exit.cfg` models a `create` that
-  accepts a folder made in the meantime and is busy (exit 4) when it loses, and holds.
-
-These tests pass because they expect the violation. A fix to the code makes the replayed orderings stop breaking the
-property, the test fails, and the fix then updates the model so the as-built config holds.
+- `start` (fixed): two `create` runs on one new folder could end in an internal error (exit 5): `make_folder` checked
+  that a folder was missing and then made it, and the folder could appear in between; two runs that both copied the
+  design's spec into a started change failed the same way. `make_folder` now takes a folder made in the meantime as
+  made, and a spec copy that loses is busy (exit 4). The as-built configs hold, and the `without-tolerance-*`
+  configs, with the old behaviour, still break.
 
 ### Run it
 
