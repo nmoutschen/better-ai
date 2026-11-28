@@ -618,6 +618,41 @@ class Lanes(unittest.TestCase):
         self.assertTrue(any("hand" in line.lower() for line in lines))
 
 
+class Plausible(unittest.TestCase):
+    def test_ordinary_labels_at_every_limit_draw_cleanly(self):
+        """D14: the limits fit ordinary text: node and step labels of at least 30 characters, link labels of 24."""
+        for kind in KINDS:
+            self.assertGreaterEqual(load(kind).LIMITS["label"], 30, kind)
+        nodes = [
+            "Sort findings by severity",
+            "Fix severe and moderate",
+            "Reviewer",
+            "Check the values",
+            "Reader's task",
+        ]
+        data = {
+            "concepts": [node(f"n{i}", n) for i, n in enumerate(nodes)],
+            "links": [{"from": f"n{i}", "to": f"n{(i + 1) % 5}", "label": "checks the values of"} for i in range(5)],
+        }
+        self.assertEqual(refused("concept", data), [])
+        self.assertEqual(sc.problems(draw("concept", data)), [])
+        steps = [node(f"s{i}", n) for i, n in enumerate(nodes)]
+        flow = {"steps": steps, "loop": {"from": "s4", "to": "s0", "label": "checks the values of"}}
+        self.assertEqual(refused("flow", flow), [])
+        lanes = {
+            "actors": [node("a", "Reviewer"), node("b", "Agent")],
+            "steps": [{"id": f"s{i}", "label": n, "actor": "ab"[i % 2]} for i, n in enumerate(nodes)],
+        }
+        self.assertEqual(refused("lanes", lanes), [])
+
+    def test_samples_at_the_limits_mix_wide_runs_and_ordinary_words(self):
+        mod = load("concept")
+        seen = [c["label"] for d in (mod.sample(random.Random(s)) for s in range(40)) for c in d["concepts"]]
+        full = [x for x in seen if len(x) >= mod.LIMITS["label"] - 3]
+        self.assertTrue(any(set(x) <= set("WM ") or "WM" in x for x in full))
+        self.assertTrue(any(" " in x and not set(x) <= set("WM 0123456789") for x in full))
+
+
 class Refusals(unittest.TestCase):
     def test_data_that_cannot_be_laid_out_cleanly_is_refused_with_what_to_change(self):
         """`check` runs the drawing: a refusal names the first problem and what to change."""

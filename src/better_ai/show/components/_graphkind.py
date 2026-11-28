@@ -146,8 +146,18 @@ def words(rng: random.Random, low: int, high: int, cap: int, wide: bool | None =
     return (out[:cap].rstrip() or "a")[:cap]
 
 
+def plain(rng: random.Random, cap: int) -> str:
+    """Ordinary words filling exactly `cap` characters."""
+    out = ""
+    while len(out) < cap:
+        out += rng.choice(BANK) + " "
+    return out[:cap].rstrip().ljust(cap, "e")
+
+
 def longest(rng: random.Random, cap: int) -> str:
-    """A text of exactly `cap` characters, in wide letters."""
+    """A text of exactly `cap` characters: runs of wide letters, or (one in three) ordinary words."""
+    if rng.random() < 0.33:
+        return plain(rng, cap)
     if rng.random() < 0.5:
         return ("WM" * cap)[:cap]
     out = ""
