@@ -424,6 +424,34 @@ class Components(unittest.TestCase):
             ["components[0].data.items[1].label: duplicate label '2023' (items[0]); labels must differ"],
         )
 
+    def test_a_component_whose_drawing_collides_is_refused_D11(self):
+        def crowded(data, frame, point):
+            from better_ai.show import scene as sc
+
+            out = sc.Scene(sc.Box(0, 0, 400, 300))
+            out.add(sc.Text(20, 40, "Pinch zoom", 16))
+            out.add(sc.Text(24, 42, "Minimap", 16))
+            return out
+
+        kind = SimpleNamespace(
+            KIND="demo",
+            check=lambda data, where: [],
+            SCHEMA={"type": "object"},
+            LIMITS={},
+            SIZE=(400, 300),
+            scene=crowded,
+        )
+        with mock.patch.dict(registry.KINDS, {"demo": kind}):
+            lines = [f"{f}: {m}" for f, m in spec.problems(stamped(), [])]
+        self.assertEqual(len(lines), 2)
+        self.assertTrue(
+            lines[0].startswith("components[0].data: cannot be drawn without a collision: text 'Pinch zoom'")
+        )
+        self.assertIn("fewer items, or shorter labels and notes", lines[0])
+
+    def test_a_clean_drawing_adds_nothing_D11(self):
+        self.assertEqual(refused(stamped()), [])
+
     def test_a_kind_check_that_gives_two_values_and_one_that_gives_none_both_work(self):
         short = SimpleNamespace(
             KIND="demo", check=lambda data, where: [("items[0]", "bad")], SCHEMA={"type": "object"}, LIMITS={}

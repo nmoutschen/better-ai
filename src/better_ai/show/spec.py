@@ -422,6 +422,18 @@ def _kind_problems(module, data: Any, where: str) -> list[tuple[str, str, str | 
     return found
 
 
+def _collisions(module, data: Any, where: str, highlight: list) -> list[tuple[str, str, str | None]]:
+    """A component whose data passes every check but whose drawing has a geometry problem is refused (D11): the
+    first problem names what collides, so the agent can change the data."""
+    from . import scene as sc
+
+    size = getattr(module, "SIZE", (600, 600))
+    found = sc.problems(module.scene(data, sc.Box(0, 0, *size), list(highlight)))
+    if not found:
+        return []
+    return [(where, f"cannot be drawn without a collision: {found[0]}", "fewer items, or shorter labels and notes")]
+
+
 def problems(record: dict, events: list | None = None) -> list[tuple[str, str]]:
     """`(field, message)` for each problem of a spec whose shape is right; `events` are the lines of the log."""
     found: list[tuple[str, str]] = []
@@ -470,6 +482,7 @@ def problems(record: dict, events: list | None = None) -> list[tuple[str, str]]:
             lines += _not_finite(where, data)
             lines += [(p, r, a) for p, r, a in limit_problems(where, data, registry.limits_of(module))]
             lines += _kind_problems(module, data, where)
+            lines += [] if lines else _collisions(module, data, where, c.get("highlight") or [])
             for path, reason, allowed in lines:
                 add(path, reason, allowed)
         rest = {k: v for k, v in c.items() if k != "data"}

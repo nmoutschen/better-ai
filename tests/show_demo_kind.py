@@ -57,7 +57,13 @@ def check(data: dict, where: str) -> list[tuple[str, str, str | None]]:
 
 
 def scene(data: dict, frame, point: list[str]):
-    raise NotImplementedError("the throwaway kind draws nothing")
+    """One line of text per item, stacked: a clean drawing."""
+    from better_ai.show import scene as sc
+
+    out = sc.Scene(sc.Box(0, 0, max(frame.w, 300), max(frame.h, 40 + 30 * len(data["items"]))))
+    for i, item in enumerate(data["items"]):
+        out.add(sc.Text(20, 40 + 30 * i, f"{item['label']}: {item['value']:g}", 16))
+    return out
 
 
 def text(data: dict, width: int, markdown: bool) -> list[str]:
