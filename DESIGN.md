@@ -2,7 +2,7 @@
 
 better-ai's pages share one look: the live pages the skills serve (boards) and the better-ai website. It is the n14n "Journal" language, applied to two kinds of page:
 
-- **Board**: a live page a skill serves while an agent works, such as research-better's board, code-better's dashboard, design-better's canvas, show-better's slides and architect-better's design page. One window, no page scroll, the conversation with the agent in a fixed right column.
+- **Board**: a live page a skill serves while an agent works, such as research-better's board, code-better's dashboard, design-better's canvas, show-better's canvas and architect-better's design page. One window, no page scroll, the conversation with the agent in a fixed right column.
 - **Article page**: a page to read, such as a page of the website or a document a skill writes. Scrolls, with a column of prose.
 
 [DESIGN.html](DESIGN.html) shows the colours, type and components rendered from the shared stylesheet.
@@ -161,11 +161,10 @@ Padding is `--space-edge` at the sides of the header, the view and the side colu
 
 | Pattern | Layout of the view | Board |
 |---|---|---|
-| Tool row and canvas | `.tools`: the legend on the left, the view's buttons on the right; then one drawing that takes the rest of the height and pans and zooms inside its frame | research |
+| Tool row and canvas | `.tools`: the legend on the left, the view's buttons on the right; then one drawing that takes the rest of the height and pans and zooms inside its frame | research, show |
 | Cards and fixed list | the agents at work as cards: a section label and legend, then cards in a grid that scroll; under them a list fixed at the bottom of the view, five rows high, scrolling on its own | code |
 | Tabs and sections | `.tabs` fixed at the top of the view, then one section at a time; the view scrolls under the tabs | architect |
 | Versions side by side | a label row per version (its name, Full size, and thumbs up and down from three versions), then the versions in equal columns on the neutral surround, each scrolling inside its frame | canvas |
-| Strip and stage | `nav.route`: Previous, the strip of slides, the count, Next; then one slide centred on the surround | show |
 
 - A new board uses one of these patterns. A new pattern is a change to this document.
 - Put what the user acts on most at the top of the view, and what they read for detail below it or in a pop-up.
@@ -217,7 +216,7 @@ All of these are in page.css. A board that needs one uses it; it does not restyl
 
 ### Legend
 
-- Use for: saying what each mark on the board means (`<ul class="legend">`; only a `ul`, because show-better's slides have their own `p.legend`, one `li` per mark with its word).
+- Use for: saying what each mark on the board means (`<ul class="legend">`, one `li` per mark with its word).
 - Correct: a mark and "blocked". Wrong: a mark without a word.
 
 ### Tabs and segmented controls
