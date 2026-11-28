@@ -243,13 +243,16 @@ def schema_text(kinds: dict | None = None) -> str:
 
 def live_boxes(events: list | None) -> dict[str, dict]:
     """The boxes the user drew and did not delete, by id: the latest `box` line of each id, unless a later `delete`
-    names it."""
+    names it, at the place and size of the latest `box_change` after it (D24: the user moved or resized it)."""
     boxes: dict[str, dict] = {}
     for event in events or []:
         if not isinstance(event, dict):
             continue
         if event.get("type") == "box" and isinstance(event.get("id"), str):
             boxes[event["id"]] = event
+        elif event.get("type") == "box_change" and event.get("to") in boxes:
+            changed = {k: event[k] for k in ("x", "y", "w", "h") if k in event}
+            boxes[event["to"]] = {**boxes[event["to"]], **changed}
         elif event.get("type") == "delete" and isinstance(event.get("to"), str):
             boxes.pop(event["to"], None)
     return boxes

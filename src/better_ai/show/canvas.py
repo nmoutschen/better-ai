@@ -208,6 +208,19 @@ def narrow(module, box: dict) -> float | None:
     return needed if _number(box.get("w")) and box["w"] < needed else None
 
 
+def box_min() -> dict:
+    """The smallest box every registered kind fits at its preferred size (D24): the widest kind's width plus the cell's
+    edges, and the tallest drawing plus the cell's kind label, a one-line point and a one-line source at that width.
+    The page draws a new box at least this size."""
+    kinds = list(registry.KINDS.values())
+    if not kinds:
+        return {"w": 0, "h": 0}
+    w = max(m.SIZE[0] for m in kinds) + 2 * CELL_EDGE
+    one_line = {"point": "x", "source": "x"}
+    h = max(m.SIZE[1] + _chrome(w - 2 * CELL_EDGE, one_line, m, None) for m in kinds)
+    return {"w": math.ceil(w), "h": math.ceil(h)}
+
+
 def _cells(record: dict, events: list | None) -> tuple[list[Cell], dict[str, dict]]:
     """Each component as a cell, sized from its scene's frame, at the place the user gave it if any; and the live boxes
     no component fills."""
@@ -637,6 +650,7 @@ def page_data(spec: dict, events: list[dict]) -> dict:
         "components": components,
         "links": drawn,
         "boxes": placed.boxes,
+        "box_min": box_min(),
         "errors": None,
     }
 

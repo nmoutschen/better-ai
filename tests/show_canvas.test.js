@@ -944,7 +944,8 @@ test('D24 a refused box_change puts the box back', async () => {
   p.fire(b, 'pointerup', { clientX: from.clientX + 100, clientY: from.clientY + 40 });
   await settle();
   assert.equal(p.sent()[0].method, 'box_change');
-  assert.deepEqual([b.style.left, b.style.top], ['1360px', '100px']);
+  const again = boxNode(p, 'b1');  // the page redraws its boxes from what the server holds
+  assert.deepEqual([again.style.left, again.style.top, again.style.width], ['1360px', '100px', '600px']);
 });
 
 test('D24 outside Arrange a drag on a box pans, and a box takes no focus', async () => {
