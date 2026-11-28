@@ -78,7 +78,7 @@ def _around(cx, cy, r, tw, size):
     out = []
     gap = 6
     mid = cy + 0.3 * size
-    for k in (0, 1, 2):
+    for k in (0, 1, 2, 3, 4):
         up, down = cy - r - gap - 0.2 * size - k * 0.9 * size, cy + r + gap + 0.8 * size + k * 0.9 * size
         if k == 0:
             out += [(cx + r + gap, mid, "start"), (cx - r - gap, mid, "end")]
@@ -93,18 +93,22 @@ def _around(cx, cy, r, tw, size):
     return out
 
 
-def place_label(scene, cx, cy, r, text, size=15, weight=400, fill="ink", own=None, attrs=None, role=None):
+def place_label(scene, cx, cy, r, text, size=15, weight=400, fill="ink", own=None, attrs=None, role=None, bounds=None):
     """Add `text` beside the round mark at (cx, cy): the first place with no text within 4 units, no line through it,
     no other mark under it and inside the frame margin; a long label is cut when no place fits."""
     f = scene.frame
     marks = [b for s, b in scene.boxes() if isinstance(s, (sc.Circle, sc.Mark)) and s is not own]
-    room = f.w - 2 * sc.FRAME_MARGIN
+    room = (bounds.w if bounds else f.w) - 2 * sc.FRAME_MARGIN
     label = text
     while True:
         tw = sc.text_width(label, size, weight)
         for x, y, anchor in _around(cx, cy, r, tw, size):
             shape = sc.Text(x, y, label, size, weight, fill=fill, anchor=anchor, role=role, attrs=dict(attrs or {}))
             b = sc.shape_box(shape)
+            if bounds and (
+                b.x < bounds.x or b.y < bounds.y or b.x + b.w > bounds.x + bounds.w or b.y + b.h > bounds.y + bounds.h
+            ):
+                continue
             if any(
                 b.x < m.x + m.w + 2 and m.x < b.x + b.w + 2 and b.y < m.y + m.h + 2 and m.y < b.y + b.h + 2
                 for m in marks

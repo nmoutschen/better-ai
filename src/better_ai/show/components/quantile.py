@@ -83,6 +83,8 @@ def _avail(frame):
 
 def check(data, where):
     out = []
+    if len(data["values"]) < 2:
+        out.append(Problem(f"{where}.values", "one value is no spread of outcomes", "at least 2 values"))
     for j, v in enumerate(data["values"]):
         if not is_num(v):
             out.append(Problem(f"{where}.values[{j}]", f"{v!r} is not a finite number", "a number"))
@@ -160,9 +162,9 @@ def scene(data, frame, point):
         s.add(sc.Text(lx + 8, f.y + 26, name, 17, 700))
     else:
         s.add(sc.Text(lx - 8, f.y + 26, name, 17, 700, anchor="end"))
-    s.add(sc.Line(left, axis, right, axis, "ink", 1))
+    s.add(sc.Line(left, axis, right, axis, "ink", 1, role="axis"))
     for t in ticks:
-        s.add(sc.Line(X(t), axis, X(t), axis + 6, "ink", 1))
+        s.add(sc.Line(X(t), axis, X(t), axis + 6, "ink", 1, role="axis"))
         s.add(sc.Text(X(t), axis + 22, fmt(t), 14, 500, fill="muted", anchor="middle"))
     s.add(sc.Text(right, axis + 42, unit, 14, 500, fill="muted", anchor="end", role="axis-unit"))
     s.add(
@@ -204,8 +206,14 @@ def sample(rng: random.Random):
         values = [round(mid + rng.gauss(0, spread), rng.choice([0, 1, 2])) for _ in range(n)]
         thr = {"value": round(rng.uniform(min(values), max(values)), 1)}
         if rng.random() < 0.7:
-            thr["label"] = rng.choice(["limit", "18 min", "the budget line", "past the deadline"])[: LIMITS["label"]]
-        data = {"unit": rng.choice(["minutes", "$", "tokens in thousands", "hours of rework"]), "values": values, "threshold": thr}
+            thr["label"] = rng.choice(
+                ["limit", "18 min", "cap", "the budget line", "late", "past the deadline", "over budget by 5%"]
+            )[: LIMITS["label"]]
+        data = {
+            "unit": rng.choice(["minutes", "$", "tokens in thousands", "hours of rework"]),
+            "values": values,
+            "threshold": thr,
+        }
         if not check(data, "data"):
             return data
     return {"unit": "minutes", "values": [float(i) for i in range(10)], "threshold": {"value": 6.5}}

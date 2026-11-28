@@ -111,7 +111,10 @@ def scene(data, frame, point):
                 edge[0],
                 edge[1],
                 role=edge[2],
-                attrs={"data-box": g["label"], "data-value": f"{g['label']}: middle half {fmt(round(q1, 4))} to {fmt(round(q3, 4))} {unit}"},
+                attrs={
+                    "data-box": g["label"],
+                    "data-value": f"{g['label']}: middle half {fmt(round(q1, 4))} to {fmt(round(q3, 4))} {unit}",
+                },
             )
         )
         last = [-1e9] * lanes
@@ -133,9 +136,9 @@ def scene(data, frame, point):
                 attrs={"data-median": g["label"], "data-value": f"{g['label']}: median {fmt(round(med, 4))} {unit}"},
             )
         )
-    s.add(sc.Line(left, axis, right, axis, "ink", 1))
+    s.add(sc.Line(left, axis, right, axis, "ink", 1, role="axis"))
     for t in ticks:
-        s.add(sc.Line(X(t), axis, X(t), axis + 6, "ink", 1))
+        s.add(sc.Line(X(t), axis, X(t), axis + 6, "ink", 1, role="axis"))
         s.add(sc.Text(X(t), axis + 22, fmt(t), size, 500, fill="muted", anchor="middle"))
     s.add(sc.Text(right, axis + 42, unit, size, 500, fill="muted", anchor="end", role="axis-unit"))
     s.add(sc.Text(f.x + 12, axis + 64, "dot: one value; box: middle half; line: median", 13, 400, fill="muted"))
@@ -149,7 +152,12 @@ def text(data, width, markdown):
         q1, med, q3 = _stats(g["values"])
         rows.append((g["label"], len(g["values"]), fmt(round(med, 4)), fmt(round(q1, 4)), fmt(round(q3, 4))))
     if markdown:
-        lines = [f"Values in {unit}, per group.", "", "| Group | n | Median | Middle half |", "| --- | ---: | ---: | --- |"]
+        lines = [
+            f"Values in {unit}, per group.",
+            "",
+            "| Group | n | Median | Middle half |",
+            "| --- | ---: | ---: | --- |",
+        ]
         return lines + [f"| {a} | {n} | {m} | {lo} to {hi} |" for a, n, m, lo, hi in rows]
     lines = [f"Values in {unit}, per group."]
     for a, n, m, lo, hi in rows:
@@ -168,6 +176,11 @@ def sample(rng: random.Random):
         spread = rng.choice([0, 0.1, 0.4, 1.5]) * mid
         values = [round(mid + rng.gauss(0, spread), rng.choice([0, 1, 2])) for _ in range(n)]
         tail = str(i + 1)
-        label = rng.choice(["v", "version ", "baseline of run "])[: LIMITS["label"] - len(tail)] + tail
+        label = (
+            rng.choice(["v", "ver ", "version ", "old ", "baseline ", "baseline of run ", "the long tail "])[
+                : LIMITS["label"] - len(tail)
+            ]
+            + tail
+        )
         groups.append({"label": label, "values": values})
     return {"unit": unit, "groups": groups}

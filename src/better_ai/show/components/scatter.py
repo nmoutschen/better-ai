@@ -122,20 +122,20 @@ def scene(data, frame, point):
     def Y(v):
         return bot - PAD - (v - y0) / ((y1 - y0) or 1) * (bot - top - 2 * PAD)
 
-    s.add(sc.Line(left, bot, right, bot, "ink", 1))
-    s.add(sc.Line(left, top, left, bot, "ink", 1))
+    s.add(sc.Line(left, bot, right, bot, "ink", 1, role="axis"))
+    s.add(sc.Line(left, top, left, bot, "ink", 1, role="axis"))
     for t in xt:
-        s.add(sc.Line(X(t), bot, X(t), bot + 6, "ink", 1))
+        s.add(sc.Line(X(t), bot, X(t), bot + 6, "ink", 1, role="axis"))
         s.add(sc.Text(X(t), bot + 22, fmt(t), size, 500, fill="muted", anchor="middle"))
     for t in yt:
-        s.add(sc.Line(left - 6, Y(t), left, Y(t), "ink", 1))
+        s.add(sc.Line(left - 6, Y(t), left, Y(t), "ink", 1, role="axis"))
         s.add(sc.Text(left - 10, Y(t) + 5, fmt(t), size, 500, fill="muted", anchor="end"))
     xt_label = f"{data['x']['label']} ({data['x']['unit']})"
     yt_label = f"{data['y']['label']} ({data['y']['unit']})"
     s.add(sc.Text(f.x + f.w - 48, f.y + f.h - 12, xt_label, 15, 500, fill="muted", anchor="end", role="axis-unit"))
     s.add(sc.Line(f.x + f.w - 42, f.y + f.h - 17, f.x + f.w - 12, f.y + f.h - 17, "muted", 1.5, arrow=True))
-    s.add(sc.Line(f.x + 12, f.y + 34, f.x + 12, f.y + 10, "muted", 1.5, arrow=True))
-    s.add(sc.Text(f.x + 24, f.y + 22, yt_label, 15, 500, fill="muted", role="axis-unit"))
+    s.add(sc.Line(f.x + 14, f.y + 40, f.x + 14, f.y + 16, "muted", 1.5, arrow=True))
+    s.add(sc.Text(f.x + 26, f.y + 28, yt_label, 15, 500, fill="muted", role="axis-unit"))
 
     names = set(point)
     pts = data["points"]
@@ -186,7 +186,13 @@ def sample(rng: random.Random):
         y = yo + (x - xo) * k * yw / xw * rng.choice([0.5, 1]) + rng.gauss(0, yw * 0.15)
         points.append({"label": label(i + 1), "x": round(x, 3), "y": round(y, 3)})
     return {
-        "x": {"label": rng.choice(["cost per run", "x", "minutes spent on the whole review"]), "unit": rng.choice(["$", "min", "items"])},
-        "y": {"label": rng.choice(["score", "findings", "agreement across judges"]), "unit": rng.choice(["of 100", "count", "%"])},
+        "x": {
+            "label": rng.choice(["cost per run", "x", "minutes spent on the review"]),
+            "unit": rng.choice(["$", "min", "items"]),
+        },
+        "y": {
+            "label": rng.choice(["score", "findings", "agreement across judges"]),
+            "unit": rng.choice(["of 100", "count", "%"]),
+        },
         "points": points,
     }

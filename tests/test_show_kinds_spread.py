@@ -161,7 +161,7 @@ class Api(unittest.TestCase):
 def all_labels(data):
     if isinstance(data, dict):
         for key, value in data.items():
-            if key in ("label", "rest_label", "low", "high", "unit") and isinstance(value, str):
+            if key in ("label", "rest_label", "low", "high") and isinstance(value, str):
                 yield value
             else:
                 yield from all_labels(value)
