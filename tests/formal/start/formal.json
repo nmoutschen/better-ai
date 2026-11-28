@@ -109,15 +109,15 @@
     {
       "file": "as-built-two-top-ups.cfg",
       "kind": "as-built",
-      "expect": "violates",
-      "property": "NoBugExit",
+      "expect": "holds",
+      "property": null,
       "replay": true
     },
     {
       "file": "as-built-two-creates.cfg",
       "kind": "as-built",
-      "expect": "violates",
-      "property": "NoBugExit",
+      "expect": "holds",
+      "property": null,
       "replay": true
     },
     {
@@ -127,18 +127,31 @@
       "property": null
     },
     {
+      "file": "as-built-larger.cfg",
+      "kind": "as-built",
+      "expect": "holds",
+      "property": null
+    },
+    {
       "file": "without-excl.cfg",
       "kind": "without",
       "expect": "violates",
       "property": "OneCreate",
-      "without": "O_EXCL on the head: create_exclusive replaced by a plain replace."
+      "safeguard": "O_EXCL on the head: create_exclusive replaced by a plain replace."
     },
     {
-      "file": "fix-exit.cfg",
-      "kind": "fix",
-      "expect": "holds",
-      "property": null,
-      "fix": "make_folder tolerates a folder that appeared after its is_dir check, and a spec copy that finds spec.jsonl is busy (exit 4)."
+      "file": "without-tolerance-two-creates.cfg",
+      "kind": "without",
+      "expect": "violates",
+      "property": "NoBugExit",
+      "safeguard": "make_folder taking a folder another create made since its check as made: the mkdir's FileExistsError is an internal error."
+    },
+    {
+      "file": "without-tolerance-two-top-ups.cfg",
+      "kind": "without",
+      "expect": "violates",
+      "property": "NoBugExit",
+      "safeguard": "A spec copy that loses the race being busy: its FileExistsError is an internal error."
     }
   ],
   "notes": "The model covers steps 1a-1b (create). Steps 2a-5 (serve, the page reading the unit, the user opening it) have no requirement that constrains an ordering. CFolderMake (the os.mkdir inside paths.make_folder) is an access inside one function call, after the access its call's gate starts: the harness gates whole calls, so it maps to null and a replay cannot pause between CFolderCheck and CFolderMake. CCreated is local work (printing \"created\")."
