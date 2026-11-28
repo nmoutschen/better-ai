@@ -20,7 +20,7 @@ Being invoked means: find the relations in the content that a visual shows bette
 3. Plain diagrams supported transfer to new cases better than rich, detailed ones. Readers who already know a topic need less guidance, and guidance can get in their way.
 4. Readers take a visual's caption as its message, and its most prominent feature as its point.
 5. Which form works depends on the reader's task. The same numbers may need a table to look up a value, bars to judge a ratio and a line to see a trend; the same network may need a node-link drawing to trace a route and a matrix to scan its links.
-6. Interaction helps a reader only where it reveals what a static view hides.
+6. Interaction helps only when it reveals a view that a static panel cannot show.
 7. Generated visuals fail mostly through missing content, then wrong values. Language models read text diagrams far more reliably than they draw them, so the code lays out and draws every component.
 
 ## Instructions
@@ -60,14 +60,27 @@ WHEN no kind fits a relation, WRITE it as a sentence, and SAY in step 7 which re
 |---|---|
 | choosing between options | `matrix` (Comparison matrix) |
 | options on two judged scales | `quadrant` (Quadrant) |
+| which condition leads where | `decision` (Decision tree) |
 | one or two numbers | `figure` (Figure in a sentence) |
 | exact values | `table` (Table) |
+| values compared across items | `dotplot` (Dot plot) |
+| a total and its make-up | `bars` (Segmented bars) |
+| change between two states | `slope` (Slope chart) |
+| a trend | `line` (Line with notes) |
 | two measures across items | `scatter` (Scatterplot) |
 | a count out of a total | `units` (Icon array) |
 | the spread of values | `distribution` (Strip and box) |
 | an uncertain outcome | `quantile` (Quantile dots) |
+| several series | `multiples` (Small multiples) |
+| how ideas relate | `concept` (Concept map) |
+| a route | `route` (Node-link diagram) |
 | many connections | `adjacency` (Adjacency matrix) |
+| a whole and its parts | `tree` (Tree) |
 | items in several categories | `sets` (Linear sets) |
+| a long document | `structure` (Structure map) |
+| a repeated process | `flow` (Flow with a loop) |
+| who does each step | `lanes` (Swimlanes) |
+| events in time | `timeline` (Timeline) |
 
 ### 4. Write and check the spec
 

@@ -115,7 +115,7 @@ A spec that uses one is refused with what replaces it.
 
 ## Kinds
 
-The fields of each kind's `data`, and one example of the data, made by the code from random words. The limits are checked by `create`, `set` and `check`.
+The fields of each kind's `data`, what its `highlight` names, and one example of the data with placeholders for its text. The limits are checked by `create`, `set` and `check`.
 
 ### `matrix`: Comparison matrix, for choosing between options
 
@@ -132,8 +132,10 @@ The fields of each kind's `data`, and one example of the data, made by the code 
       - `mark` (required): one of `yes`, `partly`, `no` or `unknown`
       - `note`: text, at most 8 words
 
+`highlight` names an option, by its name, or a row, by its label.
+
 ```json
-{"kind": "matrix", "data": {"options": ["agent review configura 1"], "groups": [{"title": "run record time", "rows": [{"label": "internat 1", "cells": [{"mark": "unknown"}]}, {"label": "agent in 2", "cells": [{"mark": "unknown"}]}, {"label": "internationalisation age 3", "cells": [{"mark": "partly"}]}]}]}}
+{"kind": "matrix", "data": {"options": ["<option 1>", "<option 2>", "<option 3>", "<option 4>", "<option 5>", "<option 6>"], "groups": [{"title": "<title>", "rows": [{"label": "<label 1>", "cells": [{"mark": "yes", "note": "<note 1>"}, {"mark": "unknown"}, {"mark": "no"}, {"mark": "no"}, {"mark": "partly"}, {"mark": "yes", "note": "<note 2>"}], "tags": ["<tag>"]}]}], "uses": [{"id": "<id>", "label": "<label 2>"}, {"id": "<tag>", "label": "<label 3>"}]}}
 ```
 
 ### `quadrant`: Quadrant, for options on two judged scales
@@ -157,8 +159,23 @@ The fields of each kind's `data`, and one example of the data, made by the code 
   - `bottom_left`: text, at most 18 characters
   - `bottom_right`: text, at most 18 characters
 
+`highlight` names an item, by its id or label.
+
 ```json
-{"kind": "quadrant", "data": {"x": {"label": "effort", "low": "cheap", "high": "costly"}, "y": {"label": "value", "low": "small", "high": "large"}, "items": [{"label": "Text export 1", "x": 0.49, "y": 0.52}]}}
+{"kind": "quadrant", "data": {"x": {"label": "<label 1>", "low": "<low 1>", "high": "<high 1>"}, "y": {"label": "<label 2>", "low": "<low 2>", "high": "<high 2>"}, "items": [{"label": "<label 3>", "x": 0.55, "y": 0.11}, {"label": "<label 4>", "x": 0.44, "y": 0.48}, {"label": "<label 5>", "x": 0.57, "y": 0.77}], "corners": {"top_left": "<top_left>", "bottom_right": "<bottom_right>"}}}
+```
+
+### `decision`: Decision tree, for which condition leads where
+
+- `questions` (required): a list of 1 to 30, each an object
+  - `label` (required): text, at most 40 characters
+  - `yes` (required): text, at most 40 characters
+- `otherwise` (required): text, at most 40 characters
+
+`highlight` names a question or an outcome, by its label, or the `otherwise` outcome by its text.
+
+```json
+{"kind": "decision", "data": {"questions": [{"label": "<label 1>", "yes": "<yes 1>"}, {"label": "<label 2>", "yes": "<yes 2>"}, {"label": "<label 3>", "yes": "<yes 3>"}, {"label": "<label 4>", "yes": "<yes 4>"}, {"label": "<label 5>", "yes": "<yes 5>"}, {"label": "<label 6>", "yes": "<yes 6>"}], "otherwise": "<otherwise>"}}
 ```
 
 ### `figure`: Figure in a sentence, for one or two numbers
@@ -170,8 +187,10 @@ The fields of each kind's `data`, and one example of the data, made by the code 
   - `label` (required): text, at most 80 characters
 - `difference`: text, at most 20 characters
 
+`highlight` names a part of the figure: `value`, `compare` or `difference`.
+
 ```json
-{"kind": "figure", "data": {"value": "670 minutes", "label": "run case", "compare": {"value": "69,903 runs", "label": "configuration judge cost dependency internationalisation judge reproducibility"}, "difference": "up 20%"}}
+{"kind": "figure", "data": {"value": "80%", "label": "<label 1>", "compare": {"value": "92.8%", "label": "<label 2>"}, "difference": "<difference>"}}
 ```
 
 ### `table`: Table, for exact values
@@ -181,8 +200,83 @@ The fields of each kind's `data`, and one example of the data, made by the code 
   - `numeric`: `true` or `false`
 - `rows` (required): a list of 1 to 30, each a list of 1 to 8, each text, at most 40 characters
 
+`highlight` names a row, by its first cell, or one cell, as `<first cell> / <column label>`.
+
 ```json
-{"kind": "table", "data": {"columns": [{"label": "model ti 1"}, {"label": "unreadab 2", "numeric": true}], "rows": [["reproduc 1", "$8.17"], ["reproducibility flow 2", "862%"], ["dependency page model internationalisa 3", "8047%"]]}}
+{"kind": "table", "data": {"columns": [{"label": "<label 1>"}, {"label": "<label 2>", "numeric": true}, {"label": "<label 3>"}], "rows": [["<cell 1>", "90896%", "<cell 2>"], ["<cell 3>", "$88.75", "<cell 4>"], ["<cell 5>", "16610", "<cell 6>"], ["<cell 7>", "990", "<cell 8>"], ["<cell 9>", "31.1", "<cell 10>"], ["<cell 11>", "0.0", "<cell 12>"], ["<cell 13>", "4.8", "<cell 14>"], ["<cell 15>", "$0.31", "<cell 16>"]]}}
+```
+
+### `dotplot`: Dot plot, for values compared across items
+
+- `unit` (required): text, at most 40 characters
+- `keep_order`: `true` or `false`
+- `items` (required): a list of 1 to 30, each an object
+  - `id`: text, at most 40 characters
+  - `label` (required): text, at most 40 characters
+  - `value` (required): a number, 0 or more
+
+`highlight` names an item, by its id or label.
+
+```json
+{"kind": "dotplot", "data": {"unit": "<unit>", "items": [{"label": "<label 1>", "value": 95.21, "id": "<id 1>"}, {"label": "<label 2>", "value": 70.7}, {"label": "<label 3>", "value": 77.8}, {"label": "<label 4>", "value": 56.3, "id": "<id 2>"}, {"label": "<label 5>", "value": 68.97}, {"label": "<label 6>", "value": 44.28}, {"label": "<label 7>", "value": 84.7}], "keep_order": true}}
+```
+
+### `bars`: Segmented bars, for a total and its make-up
+
+- `unit` (required): text, at most 40 characters
+- `categories`: a list of 2 to 4, each text, at most 20 characters
+- `items` (required): a list of 1 to 30, each an object
+  - `id`: text, at most 40 characters
+  - `label` (required): text, at most 40 characters
+  - `value`: a number, 0 or more
+  - `segments`: a list of at most 4, each a number, 0 or more
+  - `note`: text, at most 12 words
+- `change`: an object
+  - `from` (required): text, at most 40 characters
+  - `to` (required): text, at most 40 characters
+
+`highlight` names a bar, by its id or label; a change is drawn in terracotta when both its bars are named.
+
+```json
+{"kind": "bars", "data": {"unit": "<unit>", "items": [{"label": "<label 1>", "value": 1.71, "note": "<note 1>"}, {"label": "<label 2>", "id": "<id 1>", "value": 1.27}, {"label": "<label 3>", "value": 10.0, "note": "<note 2>"}, {"label": "<label 4>", "id": "<id 2>", "value": null}, {"label": "<label 5>", "value": 3.28}, {"label": "<label 6>", "value": 6.0, "note": "<note 3>"}, {"label": "<label 7>", "value": 1.76}], "change": {"from": "<label 7>", "to": "<label 1>"}}}
+```
+
+### `slope`: Slope chart, for change between two states
+
+- `metric` (required): text, at most 40 characters
+- `unit` (required): text, at most 20 characters
+- `from` (required): text, at most 24 characters
+- `to` (required): text, at most 24 characters
+- `items` (required): a list of 1 to 30, each an object
+  - `id`: text, at most 40 characters
+  - `label` (required): text, at most 40 characters
+  - `before` (required): a number
+  - `after` (required): a number
+
+`highlight` names an item, by its id or label.
+
+```json
+{"kind": "slope", "data": {"metric": "<metric>", "unit": "<unit>", "from": "<from>", "to": "<to>", "items": [{"label": "<label 1>", "before": 1.0, "after": 0.8}, {"label": "<label 2>", "before": 0.8, "after": 0.8}, {"label": "<label 3>", "before": 0.6, "after": -0.17}, {"label": "<label 4>", "before": 0.2, "after": -0.1, "id": "<id 1>"}, {"label": "<label 5>", "before": 0.6, "after": 0.5, "id": "<id 2>"}, {"label": "<label 6>", "before": 0.0, "after": -1.0}]}}
+```
+
+### `line`: Line with notes, for a trend
+
+- `unit` (required): text, at most 40 characters
+- `x_name` (required): text, at most 40 characters
+- `x` (required): a list of 2 to 40, each text, at most 24 characters
+- `series` (required): a list of 1 to 4, each an object
+  - `id`: text, at most 40 characters
+  - `label` (required): text, at most 40 characters
+  - `values` (required): a list of 2 to 40, each a number
+- `notes`: a list of at most 6, each an object
+  - `line` (required): text, at most 40 characters
+  - `at` (required): text
+  - `text` (required): text, at most 160 characters
+
+`highlight` names a series, by its id or label.
+
+```json
+{"kind": "line", "data": {"unit": "<unit>", "x_name": "<x_name>", "x": ["1", "2"], "series": [{"label": "<label 1>", "values": [0.0, 1.0], "id": "<id>"}, {"label": "<label 2>", "values": [0.3, 0.4]}, {"label": "<label 3>", "values": [0.1, 0.0]}, {"label": "<label 4>", "values": [0.6, 1.0]}], "notes": [{"line": "<label 3>", "at": "1", "text": "<text 1>"}, {"line": "<label 2>", "at": "1", "text": "<text 2>"}]}}
 ```
 
 ### `scatter`: Scatterplot, for two measures across items
@@ -203,8 +297,10 @@ The fields of each kind's `data`, and one example of the data, made by the code 
   - `x` (required): a number
   - `y` (required): a number
 
+`highlight` names a point, by its id or label.
+
 ```json
-{"kind": "scatter", "data": {"x": {"label": "Implementation effort", "unit": "USD per run"}, "y": {"label": "score", "unit": "count"}, "points": [{"label": "a longer name of it 1", "x": 0.854, "y": 119.183}]}}
+{"kind": "scatter", "data": {"x": {"label": "<label 1>", "unit": "<unit 1>"}, "y": {"label": "<label 2>", "unit": "<unit 2>"}, "points": [{"label": "<label 3>", "x": 0.003, "y": -0.002}, {"label": "<label 4>", "x": 0.001, "y": -0.0}, {"label": "<label 5>", "x": 0.002, "y": 0.001}, {"label": "<label 6>", "x": 0.008, "y": -0.001}, {"label": "<label 7>", "x": 0.002, "y": 0.001}]}}
 ```
 
 ### `units`: Icon array, for a count out of a total
@@ -216,8 +312,10 @@ The fields of each kind's `data`, and one example of the data, made by the code 
 - `rest_label` (required): text, at most 30 characters
 - `mark`: one of `yes` or `no`
 
+`highlight` names the counted part, by `label`, or the rest, by `rest_label`.
+
 ```json
-{"kind": "units", "data": {"unit": "runs", "total": 1, "count": 1, "label": "late", "rest_label": "fail", "mark": "no"}}
+{"kind": "units", "data": {"unit": "<unit>", "total": 2, "count": 1, "label": "<label>", "rest_label": "<rest_label>", "mark": "no"}}
 ```
 
 ### `distribution`: Strip and box, for the spread of values
@@ -227,8 +325,10 @@ The fields of each kind's `data`, and one example of the data, made by the code 
   - `label` (required): text, at most 30 characters
   - `values` (required): a list of 1 to 60, each a number
 
+`highlight` names a group, by its label.
+
 ```json
-{"kind": "distribution", "data": {"unit": "$ per run", "groups": [{"label": "v1", "values": [1.15, 1.0]}, {"label": "version 2", "values": [2.4, 2.44, 2.0, 2.0, 2.44]}, {"label": "ver 3", "values": [10.42]}]}}
+{"kind": "distribution", "data": {"unit": "<unit>", "groups": [{"label": "<label 1>", "values": [88721.32]}, {"label": "<label 2>", "values": [5746.0, 8627.9, 5779.6, 5617.6, 12592.7]}, {"label": "<label 3>", "values": [34487.0]}, {"label": "<label 4>", "values": [15107.2, 20475.52]}]}}
 ```
 
 ### `quantile`: Quantile dots, for an uncertain outcome
@@ -239,8 +339,65 @@ The fields of each kind's `data`, and one example of the data, made by the code 
   - `value` (required): a number
   - `label`: text, at most 30 characters
 
+`highlight` names the threshold, as `threshold`, by its label or by its value.
+
 ```json
-{"kind": "quantile", "data": {"unit": "minutes", "values": [95956.9, 58898.1, 44921.33, 56468.0, 67443.81, 96051.8, 90034.29, 70840.99, 82441.11, 65084.0], "threshold": {"value": 90879.4, "label": "Service level target"}}}
+{"kind": "quantile", "data": {"unit": "<unit>", "values": [1.0, 0.9], "threshold": {"value": 1.0, "label": "<label>"}}}
+```
+
+### `multiples`: Small multiples, for several series
+
+- `metric` (required): text, at most 40 characters
+- `unit` (required): text, at most 20 characters
+- `x` (required): a list of 2 to 40, each text, at most 24 characters
+- `series` (required): a list of 1 to 12, each an object
+  - `id`: text, at most 40 characters
+  - `label` (required): text, at most 40 characters
+  - `values` (required): a list of 2 to 40, each a number
+
+`highlight` names a series, by its id or label.
+
+```json
+{"kind": "multiples", "data": {"metric": "<metric>", "unit": "<unit>", "x": ["<x 1>", "<x 2>", "<x 3>", "<x 4>", "<x 5>", "<x 6>", "<x 7>", "<x 8>", "<x 9>", "<x 10>", "<x 11>", "<x 12>", "<x 13>", "<x 14>", "<x 15>", "<x 16>", "<x 17>", "<x 18>"], "series": [{"label": "<label>", "values": [4.0, 5.0, 6.0, 4.0, 3.0, 3.0, 2.0, 2.0, 2.0, 4.0, 2.0, 1.0, 1.0, 3.0, 4.0, 6.0, 7.0, 7.0], "id": "<id>"}]}}
+```
+
+### `concept`: Concept map, for how ideas relate
+
+- `concepts` (required): a list of 2 to 16, each an object
+  - `id` (required): text, at most 40 characters
+  - `label` (required): text, at most 40 characters
+  - `note`: text, at most 6 words
+- `links` (required): a list of 1 to 24, each an object
+  - `from` (required): text, at most 40 characters
+  - `to` (required): text, at most 40 characters
+  - `label` (required): text, at most 40 characters
+- `direction`: one of `down` or `right`
+
+`highlight` names a node, by its id or label.
+
+```json
+{"kind": "concept", "data": {"concepts": [{"id": "<id 1>", "label": "<label 1>"}, {"id": "<id 2>", "label": "<label 2>"}, {"id": "<id 3>", "label": "<label 3>"}, {"id": "<id 4>", "label": "<label 4>", "note": "<note 1>"}, {"id": "<id 5>", "label": "<label 5>", "note": "<note 2>"}], "links": [{"from": "<id 1>", "to": "<id 2>", "label": "<label 6>"}], "direction": "right"}}
+```
+
+### `route`: Node-link diagram, for a route
+
+- `nodes` (required): a list of 2 to 16, each an object
+  - `id` (required): text, at most 40 characters
+  - `label` (required): text, at most 40 characters
+  - `note`: text, at most 6 words
+- `links` (required): a list of 1 to 24, each an object
+  - `from` (required): text, at most 40 characters
+  - `to` (required): text, at most 40 characters
+  - `label`: text, at most 40 characters
+- `path` (required): an object
+  - `label`: text, at most 40 characters
+  - `nodes` (required): a list of 2 to 16, each text, at most 40 characters
+- `direction`: one of `down` or `right`
+
+`highlight` names a node, by its id or label; the path is always drawn in terracotta.
+
+```json
+{"kind": "route", "data": {"nodes": [{"id": "<id 1>", "label": "<label 1>"}, {"id": "<id 2>", "label": "<label 2>"}, {"id": "<id 3>", "label": "<label 3>", "note": "<note>"}, {"id": "<id 4>", "label": "<label 4>"}], "links": [{"from": "<id 2>", "to": "<id 1>"}], "path": {"nodes": ["<id 2>", "<id 1>"]}, "direction": "right"}}
 ```
 
 ### `adjacency`: Adjacency matrix, for many connections
@@ -251,8 +408,25 @@ The fields of each kind's `data`, and one example of the data, made by the code 
   - `from` (required): text, at most 40 characters
   - `to` (required): text, at most 40 characters
 
+`highlight` names an entity, by its name: its row and its column.
+
 ```json
-{"kind": "adjacency", "data": {"verb": "uses", "entities": ["record c 1", "check re 2"], "links": [{"from": "record c 1", "to": "record c 1"}, {"from": "record c 1", "to": "check re 2"}]}}
+{"kind": "adjacency", "data": {"verb": "<verb>", "entities": ["<entity 1>", "<entity 2>", "<entity 3>", "<entity 4>", "<entity 5>", "<entity 6>", "<entity 7>", "<entity 8>", "<entity 9>", "<entity 10>"], "links": [{"from": "<entity 9>", "to": "<entity 2>"}]}}
+```
+
+### `tree`: Tree, for a whole and its parts
+
+- `root` (required): text, at most 40 characters
+- `unit`: text, at most 20 characters
+- `branches` (required): a list of 1 to 30, each an object
+  - `label` (required): text, at most 40 characters
+  - `leaves` (required): a list of at most 30, each text, at most 40 characters
+  - `more`: a whole number from 0 to 99999
+
+`highlight` names the root, a branch or a leaf, by its label.
+
+```json
+{"kind": "tree", "data": {"root": "<root>", "branches": [{"label": "<label 1>", "leaves": []}, {"label": "<label 2>", "leaves": ["<leaf 1>", "<leaf 2>", "<leaf 3>", "<leaf 4>", "<leaf 5>", "<leaf 6>"], "more": 99999}, {"label": "<label 3>", "leaves": ["<leaf 7>", "<leaf 8>", "<leaf 9>", "<leaf 10>", "<leaf 11>", "<leaf 12>"]}, {"label": "<label 4>", "leaves": ["<leaf 13>", "<leaf 14>", "<leaf 15>", "<leaf 16>", "<leaf 17>", "<leaf 4>"], "more": 99999}], "unit": "<unit>"}}
 ```
 
 ### `sets`: Linear sets, for items in several categories
@@ -262,6 +436,79 @@ The fields of each kind's `data`, and one example of the data, made by the code 
   - `label` (required): text, at most 40 characters
   - `in` (required): a list of at most 6, each text, at most 40 characters
 
+`highlight` names an item, by its label.
+
 ```json
-{"kind": "sets", "data": {"sets": ["budget configu 1", "judge pa 2", "budget dependency 3", "dependency unreadable 4", "configuration check model 5", "time cost reco 6"], "items": [{"label": "configuration check mode 1", "in": ["budget dependency 3", "configuration check model 5"]}]}}
+{"kind": "sets", "data": {"sets": ["<set 1>", "<set 2>"], "items": [{"label": "<label 1>", "in": ["<set 2>"]}, {"label": "<label 2>", "in": []}, {"label": "<label 3>", "in": ["<set 1>", "<set 2>"]}, {"label": "<label 4>", "in": []}, {"label": "<label 5>", "in": ["<set 1>", "<set 2>"]}, {"label": "<label 6>", "in": ["<set 2>"]}, {"label": "<label 7>", "in": ["<set 1>"]}, {"label": "<label 8>", "in": ["<set 1>"]}, {"label": "<label 9>", "in": ["<set 1>"]}]}}
+```
+
+### `structure`: Structure map, for a long document
+
+- `sections` (required): a list of 1 to 30, each an object
+  - `label` (required): text, at most 40 characters
+  - `share` (required): a number from 0 to 100
+- `relations`: a list of at most 30, each an object
+  - `from` (required): text, at most 40 characters
+  - `to` (required): text, at most 40 characters
+  - `label` (required): text, at most 30 characters
+
+`highlight` names a section, by its label.
+
+```json
+{"kind": "structure", "data": {"sections": [{"label": "<label 1>", "share": 39.2}, {"label": "<label 2>", "share": 2.9}, {"label": "<label 3>", "share": 7.0}, {"label": "<label 4>", "share": 2.9}, {"label": "<label 5>", "share": 38.5}, {"label": "<label 6>", "share": 2.4}, {"label": "<label 7>", "share": 4.8}, {"label": "<label 8>", "share": 2.3}], "relations": [{"from": "<label 3>", "to": "<label 1>", "label": "<label 9>"}]}}
+```
+
+### `flow`: Flow with a loop, for a repeated process
+
+- `steps` (required): a list of 1 to 12, each an object
+  - `id` (required): text, at most 40 characters
+  - `label` (required): text, at most 40 characters
+  - `note`: text, at most 6 words
+- `loop`: an object
+  - `from` (required): text, at most 40 characters
+  - `to` (required): text, at most 40 characters
+  - `label` (required): text, at most 40 characters
+- `stop`: an object
+  - `from` (required): text, at most 40 characters
+  - `exit` (required): text, at most 40 characters
+  - `label` (required): text, at most 40 characters
+  - `note`: text, at most 6 words
+
+`highlight` names a step, by its id or label, or the stop, as `stop` or by its label.
+
+```json
+{"kind": "flow", "data": {"steps": [{"id": "<id 1>", "label": "<label 1>"}, {"id": "<id 2>", "label": "<label 2>"}, {"id": "<id 3>", "label": "<label 3>"}, {"id": "<id 4>", "label": "<label 4>"}, {"id": "<id 5>", "label": "<label 5>", "note": "<note>"}], "loop": {"from": "<id 2>", "to": "<id 1>", "label": "<label 6>"}, "stop": {"from": "<id 3>", "exit": "<exit>", "label": "<label 7>"}}}
+```
+
+### `lanes`: Swimlanes, for who does each step
+
+- `actors` (required): a list of 2 to 6, each an object
+  - `id` (required): text, at most 40 characters
+  - `label` (required): text, at most 40 characters
+- `steps` (required): a list of 1 to 16, each an object
+  - `id` (required): text, at most 40 characters
+  - `label` (required): text, at most 40 characters
+  - `note`: text, at most 6 words
+  - `actor` (required): text, at most 40 characters
+- `direction`: one of `down` or `right`
+
+`highlight` names a step, by its id or label, or an actor, by its id or label, which names all of its steps.
+
+```json
+{"kind": "lanes", "data": {"actors": [{"id": "<id 1>", "label": "<label 1>"}, {"id": "<id 2>", "label": "<label 2>"}, {"id": "<id 3>", "label": "<label 3>"}], "steps": [{"id": "<id 4>", "label": "<label 4>", "actor": "<id 2>"}, {"id": "<id 5>", "label": "<label 5>", "actor": "<id 1>", "note": "<note>"}, {"id": "<id 6>", "label": "<label 6>", "actor": "<id 1>"}, {"id": "<id 7>", "label": "<label 7>", "actor": "<id 3>"}], "direction": "down"}}
+```
+
+### `timeline`: Timeline, for events in time
+
+- `events` (required): a list of 1 to 30, each an object
+  - `date` (required): text
+  - `label` (required): text, at most 40 characters
+- `interval`: an object
+  - `from` (required): text
+  - `to` (required): text
+
+`highlight` names an event, by its label, or the interval, as `interval` or by its length.
+
+```json
+{"kind": "timeline", "data": {"events": [{"date": "2027-02-06", "label": "<label 1>"}, {"date": "2026-07-18", "label": "<label 2>"}, {"date": "2026-06-20", "label": "<label 3>"}, {"date": "2027-01-12", "label": "<label 4>"}, {"date": "2027-01-30", "label": "<label 5>"}, {"date": "2026-08-22", "label": "<label 6>"}, {"date": "2026-08-09", "label": "<label 7>"}, {"date": "2026-11-22", "label": "<label 8>"}], "interval": {"from": "2027-02-15", "to": "2027-05-02"}}}
 ```
