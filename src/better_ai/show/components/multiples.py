@@ -18,7 +18,6 @@ TASK = "several series"
 SIZE = (600, 700)
 LIMITS = {"series": 12, "x": 40, "values": 40, "label": 40}
 END_LABELS = 170  # the two end labels of a panel fit side by side in this width
-X_CHARS = 10  # a panel shows the first and the last step: each label fits half the panel
 
 _NAME = {"type": "string", "minLength": 1, "maxLength": LIMITS["label"]}
 SCHEMA = {
@@ -32,7 +31,7 @@ SCHEMA = {
             "type": "array",
             "minItems": 2,
             "maxItems": LIMITS["x"],
-            "items": {"type": ["string", "number"], "maxLength": X_CHARS},
+            "items": {"type": ["string", "number"], "maxLength": 24},
         },
         "series": {
             "type": "array",
@@ -67,15 +66,6 @@ def check(data, where):
         out.append(c.Problem("x", f"{len(xs)} step", "at least 2 steps"))
     if len(set(xs)) != len(xs):
         out.append(c.Problem("x", "a step appears twice", "a different label for each step"))
-    for i, v in enumerate(xs):
-        if len(v) > X_CHARS:
-            out.append(
-                c.Problem(
-                    f"x[{i}]",
-                    f"{len(v)} characters",
-                    f"at most {X_CHARS} characters: a panel shows the first and the last step",
-                )
-            )
     if len(xs) >= 2 and len(data.get("series") or []) > 1:
         ends = c.width(xs[0], TS) + c.width(xs[-1], TS) + 12
         if ends > END_LABELS:

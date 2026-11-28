@@ -654,6 +654,65 @@ class Samples(unittest.TestCase):
             self.assertGreaterEqual(max(labels) - min(labels), 15, f"{kind}: sample varies the label length")
             self.assertEqual(max(labels), mod.LIMITS["label"], f"{kind}: sample reaches the longest label")
 
+    def test_plausible_labels_are_accepted_and_drawn_cleanly(self):
+        note = "round two fixed most layout findings but left two keyboard problems open"
+        data = {
+            "bars": {
+                "unit": "findings per round",
+                "categories": ["Severe findings", "Moderate findings"],
+                "items": [
+                    {"label": "Enterprise customers", "segments": [4, 9], "note": note},
+                    {"label": "Self-serve customers", "segments": [2, 5]},
+                ],
+            },
+            "dotplot": {
+                "unit": "minutes per task",
+                "items": [{"label": "Enterprise customers", "value": 31}, {"label": "research-better", "value": 12}],
+            },
+            "slope": {
+                "metric": "Weekly active users",
+                "unit": "thousands",
+                "from": "January 2025",
+                "to": "February 2025",
+                "items": [
+                    {"label": "research-better", "before": 12, "after": 15},
+                    {"label": "Enterprise customers", "before": 20, "after": 18},
+                ],
+            },
+            "line": {
+                "unit": "findings per round",
+                "x_name": "review round",
+                "x": ["2025-01-05", "2025-01-12", "2025-01-19"],
+                "series": [{"label": "Weekly active users", "values": [3, 5, 4]}],
+                "notes": [{"line": "Weekly active users", "at": "2025-01-12", "text": note}],
+            },
+            "multiples": {
+                "metric": "Weekly active users",
+                "unit": "thousands",
+                "x": ["2025-01", "2025-02", "2025-03"],
+                "series": [
+                    {"label": "Weekly active users", "values": [3, 5, 4]},
+                    {"label": "Enterprise customers", "values": [2, 3, 6]},
+                ],
+            },
+        }
+        for kind, d in data.items():
+            mod = module(kind)
+            with self.subTest(kind=kind):
+                self.assertEqual(schema_problems(mod.SCHEMA, d), [])
+                self.assertEqual(spec.limit_problems("data", d, registry.limits_of(mod)), [])
+                self.assertEqual(mod.check(d, "data"), [])
+                self.assertEqual(sc.problems(mod.scene(d, frame_of(mod), [])), [])
+
+    def test_a_label_too_wide_for_its_place_is_refused_by_width(self):
+        wide = "W" * 20
+        slope = with_(EXAMPLES["slope"], to=wide)
+        problems = module("slope").check(slope, "data")
+        self.assertEqual([p.path for p in problems], ["to"])
+        self.assertIn("shorter", problems[0].reason)
+        line = with_(EXAMPLES["line"], x=[wide] + EXAMPLES["line"]["x"][1:], notes=[])
+        self.assertTrue([p for p in module("line").check(line, "data") if p.path == "x[0]"])
+
     def test_a_check_path_is_relative_to_the_data(self):
         cases = {
             "bars": with_(EXAMPLES["bars"], items=[{"label": "a", "value": -1}]),

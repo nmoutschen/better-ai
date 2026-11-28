@@ -73,6 +73,15 @@ def width(text, size, weight=400):
     return sc.text_width(text, size, weight)
 
 
+def too_wide(text, size, limit, weight=400):
+    """None when `text` is at most `limit` units wide at `size`; else how far over it is, in characters."""
+    w = width(text, size, weight)
+    if w <= limit:
+        return None
+    over = max(1, round((w - limit) / (w / max(1, len(text)))))
+    return f"{len(text)} characters, {w:.0f} units wide here; at most {limit:.0f}: about {over} characters shorter"
+
+
 def wrap(text, size, max_w, weight=400):
     """The words of `text` in lines no wider than `max_w`; a word wider than that is cut at characters."""
     lines, cur = [], ""

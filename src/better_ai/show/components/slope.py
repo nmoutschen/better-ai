@@ -27,8 +27,8 @@ SCHEMA = {
     "properties": {
         "metric": _NAME,
         "unit": {"type": "string", "minLength": 1, "maxLength": 20},
-        "from": {"type": "string", "minLength": 1, "maxLength": 12},
-        "to": {"type": "string", "minLength": 1, "maxLength": 12},
+        "from": {"type": "string", "minLength": 1, "maxLength": 24},
+        "to": {"type": "string", "minLength": 1, "maxLength": 24},
         "items": {
             "type": "array",
             "minItems": 1,
@@ -48,6 +48,7 @@ SCHEMA = {
     },
 }
 SIZE_LABEL = 14
+STATE_W = 120  # a state name heads its column: at most this wide
 GAP = 8
 
 
@@ -58,6 +59,11 @@ def check(data, where):
     for i, it in enumerate(items):
         for key in ("before", "after"):
             c.need_finite(out, f"items[{i}].{key}", it.get(key))
+    for key in ("from", "to"):
+        if isinstance(data.get(key), str):
+            why = c.too_wide(data[key], SIZE_LABEL, STATE_W, 700)
+            if why:
+                out.append(c.Problem(key, why, "a short name for the state, as a column head"))
     if data.get("from") == data.get("to"):
         out.append(c.Problem("to", "names the same state as from", "two different states"))
     return out
@@ -184,7 +190,7 @@ def sample(rng: random.Random):
     return {
         "metric": c.name(rng, LIMITS["label"]),
         "unit": c.name(rng, 20),
-        "from": rng.choice(["Before", "v1", "2024", c.name(rng, 12)]),
-        "to": rng.choice(["After", "v2", "2025", c.name(rng, 12)]),
+        "from": rng.choice(["Before", "v1", "2024", c.name(rng, 8)]),
+        "to": rng.choice(["After", "v2", "2025", c.name(rng, 8)]),
         "items": items,
     }

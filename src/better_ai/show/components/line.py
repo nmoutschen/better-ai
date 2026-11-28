@@ -20,7 +20,8 @@ LIMITS = {"series": 6, "x": 40, "values": 40, "notes": 6, "label": 40}
 
 _NAME = {"type": "string", "minLength": 1, "maxLength": LIMITS["label"]}
 _X = {"type": ["string", "number"]}
-_XS = {"type": ["string", "number"], "maxLength": 12}
+_XS = {"type": ["string", "number"], "maxLength": 24}
+X_W = 110  # a step label is at most this wide, so the labels leave room for the plot
 SCHEMA = {
     "type": "object",
     "additionalProperties": False,
@@ -70,6 +71,10 @@ def check(data, where):
     xs = [str(v) for v in data.get("x") or []]
     if len(xs) < 2:
         out.append(c.Problem("x", f"{len(xs)} step", "at least 2 steps"))
+    for i, v in enumerate(xs):
+        why = c.too_wide(v, TS, X_W)
+        if why:
+            out.append(c.Problem(f"x[{i}]", why, "a shorter label for the step"))
     if len(set(xs)) != len(xs):
         out.append(c.Problem("x", "a step appears twice", "a different label for each step"))
     series = data.get("series") or []
@@ -303,7 +308,7 @@ def sample(rng: random.Random):
         xs = ["".join(rng.choice(c.WIDE) for _ in range(9)) + str(i % 10) + str(i // 10) for i in range(n)]
     else:
         xs = [c.rng_label(rng, 2, 9) + str(i) for i in range(n)]
-    xs = [x[:12] for x in xs]
+    xs = [x if c.width(x, TS) <= X_W else x[:7] + x[-2:] for x in xs]
     series = []
     for j in range(k):
         v, vals = rng.uniform(0, base), []
