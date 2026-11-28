@@ -20,6 +20,8 @@ registers with `register(SKILL, PageSpec(...))` when it is imported:
 - `rendered`, `static_data(unit, run)`: the `render` verb writes the page as one static file, `rendered` (a path
   in the unit; it prints the file's path), with `static_data` (default: `load`) embedded; the hook may refuse, warn on `run.err` or write other
   files first (the architect's SVGs);
+- `downloads`: optional, URL path to a function of the unit that returns `(file name, bytes)`: served behind the token
+  as an attachment with that name (show-better's `/export`); the function raises `Refused` to answer 409 with its words;
 - `revision(unit)`, `stopped(unit)`, `tick(unit, conversation)`: optional. A page reloads itself when `/rev` changes;
   `serve` ends `--linger` seconds after `stopped` becomes true; `tick` runs every TICK seconds (one) while serving.
 
@@ -121,6 +123,7 @@ class PageSpec:
     revision: Callable[[Unit], str] | None = None
     stopped: Callable[[Unit], bool] | None = None
     tick: Callable[[Unit, Conversation], None] | None = None
+    downloads: Mapping[str, Callable[[Unit], tuple[str, bytes]]] = field(default_factory=dict)
 
     def sendable(self) -> tuple[str, ...]:
         """The events the page may send: notes, and those of each capability and of `methods`."""
@@ -1052,9 +1055,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
         # Only answer requests addressed to this machine, so a web page cannot reach it via DNS rebinding.
         return (self.headers.get("Host") or "").rsplit(":", 1)[0] in ("127.0.0.1", "localhost")
 
-    def send(self, code: int, body: bytes, kind: str) -> None:
+    def send(self, code: int, body: bytes, kind: str, headers: Mapping[str, str] | None = None) -> None:
         self.send_response(code)
         self.send_header("Content-Type", kind)
+        for name, value in (headers or {}).items():
+            self.send_header(name, value)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
@@ -1095,8 +1100,15 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if path in self.assets:
             kind = CONTENT_TYPES[os.path.splitext(path)[1]]
             return self.send(200, resources.read_bytes(self.assets[path]), kind)
-        if path in ("/data", "/events", "/wait") and not self.has_token():
+        if (path in ("/data", "/events", "/wait") or path in self.spec.downloads) and not self.has_token():
             return self.send(401, f"{OUT_OF_DATE}\n".encode(), "text/plain; charset=utf-8")
+        if path in self.spec.downloads:
+            try:
+                name, body = self.spec.downloads[path](self.unit)
+            except Refused as error:
+                return self.send(409, f"{error}\n".encode(), "text/plain; charset=utf-8")
+            kind = CONTENT_TYPES.get(os.path.splitext(name)[1], "application/octet-stream")
+            return self.send(200, body, kind, {"Content-Disposition": f'attachment; filename="{name}"'})
         if path == "/data":
             return self.send_json(
                 page_data({**self.spec.load(self.unit), "listening": c.listening(), "now": time.time()})

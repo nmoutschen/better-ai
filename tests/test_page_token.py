@@ -144,7 +144,6 @@ class TokenTest(Served):
         self.assertEqual(get(self.url + "wait?after=0&seconds=1", self.token)[0], 200)
         self.assertEqual(len(self.log()), 1)
 
-    @unittest.skip("T10: /data of a canvas needs canvas.page_data (T9); T10 restores this check on the board page")
     def test_the_data_of_the_page_is_answered_with_the_token(self):
         self.serve()
         self.assertEqual(get(self.url + "data", self.token)[0], 200)
