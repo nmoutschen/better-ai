@@ -113,19 +113,283 @@ def _describe(name: str | None, node: dict, root: dict, limits: dict[str, int], 
     return "any value", None
 
 
-def field_lines(schema: dict, limits: dict[str, int], root: dict | None = None, depth: int = 0, seen=()) -> list[str]:
-    """The fields of an object schema as nested list lines: `- `name` (required): what it holds`."""
+def field_lines(
+    schema: dict,
+    limits: dict[str, int],
+    meanings: dict[str, str] | None = None,
+    root: dict | None = None,
+    depth: int = 0,
+    seen=(),
+    at: str = "",
+) -> list[str]:
+    """The fields of an object schema as nested list lines: `- `name` (required): what it means; what it holds`.
+    `meanings` gives the meaning of each field by its path, such as `groups.rows.label`."""
     root = schema if root is None else root
     required = set(schema.get("required", []))
     lines = []
     for name, node in schema.get("properties", {}).items():
+        path = f"{at}.{name}" if at else name
         phrase, inner = _describe(name, node, root, limits, seen)
         mark = " (required)" if name in required else ""
-        lines.append(f"{'  ' * depth}- `{name}`{mark}: {phrase}")
+        meaning = (meanings or {}).get(path)
+        lines.append(f"{'  ' * depth}- `{name}`{mark}: {meaning + '; ' if meaning else ''}{phrase}")
         if inner is not None:
             ref = node.get("$ref") or (node.get("items") or {}).get("$ref")
-            lines += field_lines(inner, limits, root, depth + 1, (*seen, ref) if ref else seen)
+            lines += field_lines(inner, limits, meanings, root, depth + 1, (*seen, ref) if ref else seen, path)
     return lines
+
+
+# What each field of each kind's data means, by its path. Every field of every registered kind needs one: a test fails
+# when a field has none, so a new field gets its meaning here.
+MEANINGS: dict[str, dict[str, str]] = {
+    "matrix": {
+        "options": "the options compared, one column each",
+        "uses": "the use cases a reader can filter the rows by",
+        "uses.id": "the name the rows' `tags` give it",
+        "uses.label": "the use case as the filter shows it",
+        "groups": "the requirements, in groups",
+        "groups.title": "the group's heading",
+        "groups.rows": "one requirement per row",
+        "groups.rows.label": "the requirement",
+        "groups.rows.tags": "the `id` of each use case the requirement matters for",
+        "groups.rows.cells": "one cell per option, in the order of `options`",
+        "groups.rows.cells.mark": "how far the option meets the requirement; `unknown` when the source does not say",
+        "groups.rows.cells.note": "why, in a few words, shown under the mark",
+    },
+    "quadrant": {
+        "x": "the horizontal scale",
+        "x.label": "what the scale judges",
+        "x.low": "the left end",
+        "x.high": "the right end",
+        "y": "the vertical scale",
+        "y.label": "what the scale judges",
+        "y.low": "the bottom end",
+        "y.high": "the top end",
+        "items": "the options placed",
+        "items.id": "a short name a highlight can use",
+        "items.label": "the option",
+        "items.x": "its place on the horizontal scale, 0 at the left end",
+        "items.y": "its place on the vertical scale, 0 at the bottom end",
+        "corners": "names for the four quarters",
+        "corners.top_left": "the top-left quarter",
+        "corners.top_right": "the top-right quarter",
+        "corners.bottom_left": "the bottom-left quarter",
+        "corners.bottom_right": "the bottom-right quarter",
+    },
+    "decision": {
+        "questions": "the questions, in the order they are asked; a no leads to the next one",
+        "questions.label": "the question",
+        "questions.yes": "the outcome a yes leads to",
+        "otherwise": "the outcome when every answer is no",
+    },
+    "figure": {
+        "value": "the figure, as it is written, such as 47%",
+        "label": "what it counts",
+        "compare": "the figure it is compared with",
+        "compare.value": "that figure",
+        "compare.label": "what that figure counts",
+        "difference": "the difference, as written, such as +8 points",
+    },
+    "table": {
+        "columns": "the columns, in order",
+        "columns.label": "the column heading",
+        "columns.numeric": "`true` when the column holds numbers: it is aligned right",
+        "rows": "one list of cells per row, one cell per column; the first cell names the row",
+    },
+    "dotplot": {
+        "unit": "the unit of the values",
+        "keep_order": "`true` to keep the items in the order given instead of sorting them by value",
+        "items": "one dot per item",
+        "items.id": "a short name a highlight can use",
+        "items.label": "the item",
+        "items.value": "its value",
+    },
+    "bars": {
+        "unit": "the unit of the values",
+        "categories": "the parts each bar is split into, in order, when the bars have `segments`",
+        "items": "one bar per item",
+        "items.id": "a short name a highlight or `change` can use",
+        "items.label": "the item",
+        "items.value": "the bar's total when it is not split; `null` for a value still pending, drawn dashed",
+        "items.segments": "the value of each part, in the order of `categories`, instead of `value`",
+        "items.note": "a note under the bar",
+        "change": "a bracket between two bars that shows the change from one total to the other",
+        "change.from": "the `id` or `label` of the first bar",
+        "change.to": "the `id` or `label` of the second bar",
+    },
+    "slope": {
+        "metric": "what is measured",
+        "unit": "its unit",
+        "from": "the first state, such as a year",
+        "to": "the second state",
+        "items": "one line per item",
+        "items.id": "a short name a highlight can use",
+        "items.label": "the item",
+        "items.before": "its value in the first state",
+        "items.after": "its value in the second state",
+    },
+    "line": {
+        "unit": "the unit of the values",
+        "x_name": "what the steps of the horizontal axis are, such as months",
+        "x": "the steps, in order, evenly spaced",
+        "series": "one line per series",
+        "series.id": "a short name a highlight or a note can use",
+        "series.label": "the series, named at its end",
+        "series.values": "one value per step of `x`",
+        "notes": "notes at chosen points",
+        "notes.line": "the `id` or `label` of the series",
+        "notes.at": "the step, one of the values of `x`",
+        "notes.text": "the note",
+    },
+    "scatter": {
+        "x": "the horizontal measure",
+        "x.label": "what it measures",
+        "x.unit": "its unit",
+        "x.min": "where the axis starts, when not at the lowest value",
+        "x.max": "where the axis ends, when not at the highest value",
+        "y": "the vertical measure",
+        "y.label": "what it measures",
+        "y.unit": "its unit",
+        "y.min": "where the axis starts, when not at the lowest value",
+        "y.max": "where the axis ends, when not at the highest value",
+        "points": "one point per item",
+        "points.id": "a short name a highlight can use",
+        "points.label": "the item",
+        "points.x": "its horizontal value",
+        "points.y": "its vertical value",
+    },
+    "units": {
+        "unit": "what one mark counts, such as runs",
+        "total": "the number of marks: the whole",
+        "count": "how many of them are counted",
+        "label": "what the counted ones are",
+        "rest_label": "what the others are",
+        "mark": "the mark of the counted ones: `yes` (✓) or `no` (✕, the default); the others get the other mark",
+    },
+    "distribution": {
+        "unit": "the unit of the values",
+        "groups": "one strip and box per group, on one scale",
+        "groups.label": "the group",
+        "groups.values": "every value observed in the group",
+    },
+    "quantile": {
+        "unit": "the unit of the outcome",
+        "values": "the outcomes, each one equal share of the chances",
+        "threshold": "the line the reader judges the outcomes against",
+        "threshold.value": "where it lies",
+        "threshold.label": "what it is, such as a target",
+    },
+    "multiples": {
+        "metric": "what is measured, named once above the panels",
+        "unit": "its unit",
+        "x": "the steps, in order, the same in every panel",
+        "series": "one panel per series, on the same scales",
+        "series.id": "a short name a highlight can use",
+        "series.label": "the series",
+        "series.values": "one value per step of `x`",
+    },
+    "concept": {
+        "concepts": "the ideas",
+        "concepts.id": "the name links give it",
+        "concepts.label": "the idea",
+        "concepts.note": "a few words under it",
+        "links": "the relations; each reads as `<from> <label> <to>`",
+        "links.from": "the `id` of a concept",
+        "links.to": "the `id` of a concept",
+        "links.label": "the relation, such as causes",
+        "direction": "the way the map runs, `down` (the default) or `right`",
+    },
+    "route": {
+        "nodes": "the nodes",
+        "nodes.id": "the name links and the path give it",
+        "nodes.label": "the node",
+        "nodes.note": "a few words under it",
+        "links": "the links between nodes",
+        "links.from": "the `id` of a node",
+        "links.to": "the `id` of a node",
+        "links.label": "what the link is",
+        "path": "the route the reader traces, drawn in terracotta",
+        "path.label": "what the route is",
+        "path.nodes": "the `id` of each node on the route, in order, each linked to the next",
+        "direction": "the way the drawing runs, `right` (the default) or `down`",
+    },
+    "adjacency": {
+        "verb": "what a filled cell means, as the row's entity <verb> the column's, such as uses",
+        "entities": "the entities, the same in the rows and the columns",
+        "links": "one filled cell per link",
+        "links.from": "the row's entity, one of `entities`",
+        "links.to": "the column's entity, one of `entities`",
+    },
+    "tree": {
+        "root": "the whole",
+        "unit": "what the counts count",
+        "branches": "its parts",
+        "branches.label": "the part",
+        "branches.leaves": "what it holds, listed under it",
+        "branches.more": "how many more it holds than the leaves listed",
+    },
+    "sets": {
+        "sets": "the categories",
+        "items": "the items",
+        "items.label": "the item",
+        "items.in": "each category it is in, one of `sets`; empty when it is in none",
+    },
+    "structure": {
+        "sections": "the sections of the document, in reading order",
+        "sections.label": "the section heading",
+        "sections.share": "its share of the text, in percent",
+        "relations": "how sections relate, drawn to the side",
+        "relations.from": "the `label` of a section",
+        "relations.to": "the `label` of a section",
+        "relations.label": "the relation, such as gives the evidence for",
+    },
+    "flow": {
+        "steps": "the steps, in order",
+        "steps.id": "the name the loop and the stop give it",
+        "steps.label": "the step",
+        "steps.note": "a few words under it",
+        "loop": "a return to an earlier step",
+        "loop.from": "the `id` of the step it leaves",
+        "loop.to": "the `id` of the earlier step it returns to",
+        "loop.label": "why the process repeats",
+        "stop": "where the process ends",
+        "stop.from": "the `id` of the step it is reached from",
+        "stop.exit": "the condition that ends the process, written on the arrow to the stop",
+        "stop.label": "what the stop is",
+        "stop.note": "a few words under it",
+    },
+    "lanes": {
+        "actors": "who acts, one lane each",
+        "actors.id": "the name the steps give it",
+        "actors.label": "the actor",
+        "steps": "the steps, in order; each leads to the next",
+        "steps.id": "a short name a highlight can use",
+        "steps.label": "the step",
+        "steps.note": "a few words under it",
+        "steps.actor": "the `id` of the actor who does it",
+        "direction": "the way the steps run, `right` (the default, lanes as rows) or `down` (lanes as columns)",
+    },
+    "timeline": {
+        "events": "the events",
+        "events.date": "when it happened, as YYYY-MM-DD",
+        "events.label": "the event",
+        "interval": "a span marked above the axis with its length",
+        "interval.from": "where it starts, as YYYY-MM-DD",
+        "interval.to": "where it ends, as YYYY-MM-DD",
+    },
+}
+
+
+def field_paths(module) -> list[str]:
+    """The path of every field of a kind's data, as `MEANINGS` names them."""
+    lines = field_lines(module.SCHEMA, registry.limits_of(module))
+    paths, stack = [], []
+    for line in lines:
+        depth = (len(line) - len(line.lstrip(" "))) // 2
+        name = line.split("`")[1]
+        stack[depth:] = [name]
+        paths.append(".".join(stack))
+    return paths
 
 
 # ---------------------------------------------------------------- the examples
@@ -145,7 +409,7 @@ HIGHLIGHT = {
     "scatter": "a point, by its id or label",
     "units": "the counted part, by `label`, or the rest, by `rest_label`",
     "distribution": "a group, by its label",
-    "quantile": "the threshold, as `threshold`, by its label or by its value",
+    "quantile": "the threshold, as `threshold`, by its label, or by its value as drawn, such as 1 or 0.25",
     "multiples": "a series, by its id or label",
     "concept": "a node, by its id or label",
     "route": "a node, by its id or label; the path is always drawn in terracotta",
@@ -239,6 +503,18 @@ def _keys(value) -> set[str]:
     return set()
 
 
+def _tame(value) -> bool:
+    """No number of more than four digits, written as a number or as text."""
+    if isinstance(value, bool):
+        return True
+    if isinstance(value, (int, float)):
+        return abs(value) < 10000
+    if isinstance(value, str):
+        return not re.search(r"\d{5}", value)
+    children = value.values() if isinstance(value, dict) else value if isinstance(value, list) else ()
+    return all(_tame(v) for v in children)
+
+
 def _texts(value):
     if isinstance(value, str):
         yield value
@@ -259,8 +535,8 @@ def example(module) -> dict:
 
 def _choose(module) -> dict:
     """One example of the kind's data: its sample with placeholders for its text, from the seeds whose sample passes
-    the spec checks and is short enough to read, the one that shows the most fields, then the most distinct texts,
-    then the shortest, then the first seed."""
+    the spec checks and is short enough to read, the one with no number of more than four digits, then the one that
+    shows the most fields, then the most distinct texts, then the shortest, then the first seed."""
     high = EXAMPLE_SIZE[1]
     keep = allowed_words(module.SCHEMA)
     best = None
@@ -269,7 +545,7 @@ def _choose(module) -> dict:
         size = len(json.dumps(data, ensure_ascii=False))
         if size > high:
             continue
-        rank = (-len(_keys(data)), -len(set(_texts(data))), size, seed)
+        rank = (not _tame(data), -len(_keys(data)), -len(set(_texts(data))), size, seed)
         if (best is None or rank < best[0]) and _drawable(module.KIND, data):
             best = (rank, data)
     if best is None:
@@ -289,7 +565,7 @@ def kinds_section() -> str:
         module = registry.KINDS[name]
         data = example(module)
         out.append(f"\n### `{name}`: {module.NAME}, for {module.TASK}\n\n")
-        out.append("\n".join(field_lines(module.SCHEMA, registry.limits_of(module))) + "\n\n")
+        out.append("\n".join(field_lines(module.SCHEMA, registry.limits_of(module), MEANINGS.get(name))) + "\n\n")
         out.append(f"`highlight` names {HIGHLIGHT[name]}.\n\n")
         out.append("```json\n" + json.dumps({"kind": name, "data": data}, ensure_ascii=False) + "\n```\n")
     return "".join(out)

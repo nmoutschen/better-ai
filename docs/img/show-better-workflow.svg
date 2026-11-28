@@ -8,7 +8,7 @@
 <line x1="0" y1="228" x2="960" y2="228" stroke="#C4B69C" stroke-width="1"/>
 <rect x="262.0" y="14" width="336.0" height="218" fill="none" stroke="#C4B69C" stroke-width="1.5" stroke-dasharray="5 4"/>
 <text x="270.0" y="32" font-size="13" fill="#78736B">on its own</text>
-<rect x="606.0" y="14" width="164.0" height="218" fill="none" stroke="#C4B69C" stroke-width="1.5" stroke-dasharray="5 4"/>
+<rect x="606.0" y="14" width="336.0" height="218" fill="none" stroke="#C4B69C" stroke-width="1.5" stroke-dasharray="5 4"/>
 <text x="614.0" y="32" font-size="13" fill="#78736B">on the live page</text>
 <rect x="99.0" y="59.0" width="146.0" height="62" fill="#F2EDE5" stroke="#33302B" stroke-width="1.5"/>
 <text x="172.0" y="86.0" font-size="15" text-anchor="middle" fill="#33302B">Point at the</text>

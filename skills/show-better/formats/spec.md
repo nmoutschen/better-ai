@@ -4,7 +4,7 @@ The spec is one record, type `canvas`. MAKE the unit with `create`, which takes 
 
 ```
 python3 <skill dir>/scripts/better.pyz create .show/SLUG --by AGENT
-python3 <skill dir>/scripts/better.pyz set .show/SLUG FIELD
+python3 <skill dir>/scripts/better.pyz set .show/SLUG canvas --by AGENT
 python3 <skill dir>/scripts/better.pyz check .show/SLUG
 python3 <skill dir>/scripts/better.pyz render .show/SLUG
 python3 <skill dir>/scripts/better.pyz render .show/SLUG --format text
@@ -17,9 +17,9 @@ python3 <skill dir>/scripts/better.pyz status .show/SLUG accepted ID... --text
 python3 <skill dir>/scripts/better.pyz pending .show/SLUG
 ```
 
-`create` and `set` take the spec or the field on stdin, `reply` and `status --text` the words on stdin. `--read N` is the line of the last event you read: the `_i` of the last line `wait` or `serve` printed, or the number on the last line of `pending`.
+`create` takes the spec on stdin, `set` the fields it replaces, `reply` and `status --text` the words on stdin. `--read N` is the line of the last event you read: the `_i` of the last line `wait` or `serve` printed, or the number on the last line of `pending`.
 
-`set .show/SLUG FIELD` takes the new value of one top-level field, such as `components` or `links`: `set` replaces the whole top-level field, so GIVE every component, not only the one you change. READ `spec.json` again before each `set`, because the user may have changed the canvas since you last read it, and RUN `check` after it.
+`set .show/SLUG canvas` takes a JSON object of the top-level fields to replace, such as `{"components": [...]}`: each field given is replaced whole, so GIVE every component in `components`, not only the one you change, and the fields you leave out stay as they are. READ `spec.json` again before each `set`, because the user may have changed the canvas since you last read it, and RUN `check` after it.
 
 A refusal names the field, the reason and what is allowed: `components[3].data.rows[2].cells[1].mark: unknown mark 'maybe'; use yes, partly, no or unknown`, `links[2].to: no component 'x'; components: a, b, c`. A component whose data passes every check but cannot be drawn without labels or lines colliding is refused with the collision it would make: GIVE fewer items, or shorter labels and notes.
 
@@ -84,7 +84,7 @@ A component is data only: never SVG, coordinates or sizes. The code places, size
 | `group` | yes | The `id` of its group |
 | `kind` | yes | How it is drawn: one of the kinds below |
 | `point` | yes | The conclusion the reader should draw, as a sentence of at most 120 characters. It captions the component |
-| `source` | yes | What its values rest on: `"<text>"`, or `{"text", "section", "quote", "url"}`. `quote` is the passage, shown in place when the reader opens the source; `section` is the heading in `document`; `url` a link to the source |
+| `source` | yes | What its values rest on: `"<text>"`, or `{"text", "section", "quote", "url"}`. `quote` is the passage, shown in place when the reader opens the source; `section` is the heading where the reader finds it, a link when `document` has an `address` and plain text otherwise; `url` a link to the source |
 | `highlight` | no | The items the point is about, by their label or id: the code draws them in terracotta, and nothing else |
 | `fills` | no | The `id` of a box the user drew in Arrange: the component takes the box's place and size |
 | `data` | yes | The kind's data, with the fields its section below lists |
@@ -119,18 +119,18 @@ The fields of each kind's `data`, what its `highlight` names, and one example of
 
 ### `matrix`: Comparison matrix, for choosing between options
 
-- `options` (required): a list of 1 to 12, each text, at most 40 characters
-- `uses`: a list of at most 6, each an object
-  - `id` (required): text, at most 20 characters
-  - `label` (required): text, at most 40 characters
-- `groups` (required): a list of 1 to 60, each an object
-  - `title` (required): text, at most 40 characters
-  - `rows` (required): a list of 1 to 60, each an object
-    - `label` (required): text, at most 40 characters
-    - `tags`: a list of at most 6, each text, at most 20 characters
-    - `cells` (required): a list of 1 to 12, each an object
-      - `mark` (required): one of `yes`, `partly`, `no` or `unknown`
-      - `note`: text, at most 8 words
+- `options` (required): the options compared, one column each; a list of 1 to 12, each text, at most 40 characters
+- `uses`: the use cases a reader can filter the rows by; a list of at most 6, each an object
+  - `id` (required): the name the rows' `tags` give it; text, at most 20 characters
+  - `label` (required): the use case as the filter shows it; text, at most 40 characters
+- `groups` (required): the requirements, in groups; a list of 1 to 60, each an object
+  - `title` (required): the group's heading; text, at most 40 characters
+  - `rows` (required): one requirement per row; a list of 1 to 60, each an object
+    - `label` (required): the requirement; text, at most 40 characters
+    - `tags`: the `id` of each use case the requirement matters for; a list of at most 6, each text, at most 20 characters
+    - `cells` (required): one cell per option, in the order of `options`; a list of 1 to 12, each an object
+      - `mark` (required): how far the option meets the requirement; `unknown` when the source does not say; one of `yes`, `partly`, `no` or `unknown`
+      - `note`: why, in a few words, shown under the mark; text, at most 8 words
 
 `highlight` names an option, by its name, or a row, by its label.
 
@@ -140,24 +140,24 @@ The fields of each kind's `data`, what its `highlight` names, and one example of
 
 ### `quadrant`: Quadrant, for options on two judged scales
 
-- `x` (required): an object
-  - `label` (required): text, at most 24 characters
-  - `low` (required): text, at most 12 characters
-  - `high` (required): text, at most 12 characters
-- `y` (required): an object
-  - `label` (required): text, at most 24 characters
-  - `low` (required): text, at most 12 characters
-  - `high` (required): text, at most 12 characters
-- `items` (required): a list of 1 to 12, each an object
-  - `id`: text, at most 30 characters
-  - `label` (required): text, at most 30 characters
-  - `x` (required): a number from 0 to 1
-  - `y` (required): a number from 0 to 1
-- `corners`: an object
-  - `top_left`: text, at most 18 characters
-  - `top_right`: text, at most 18 characters
-  - `bottom_left`: text, at most 18 characters
-  - `bottom_right`: text, at most 18 characters
+- `x` (required): the horizontal scale; an object
+  - `label` (required): what the scale judges; text, at most 24 characters
+  - `low` (required): the left end; text, at most 12 characters
+  - `high` (required): the right end; text, at most 12 characters
+- `y` (required): the vertical scale; an object
+  - `label` (required): what the scale judges; text, at most 24 characters
+  - `low` (required): the bottom end; text, at most 12 characters
+  - `high` (required): the top end; text, at most 12 characters
+- `items` (required): the options placed; a list of 1 to 12, each an object
+  - `id`: a short name a highlight can use; text, at most 30 characters
+  - `label` (required): the option; text, at most 30 characters
+  - `x` (required): its place on the horizontal scale, 0 at the left end; a number from 0 to 1
+  - `y` (required): its place on the vertical scale, 0 at the bottom end; a number from 0 to 1
+- `corners`: names for the four quarters; an object
+  - `top_left`: the top-left quarter; text, at most 18 characters
+  - `top_right`: the top-right quarter; text, at most 18 characters
+  - `bottom_left`: the bottom-left quarter; text, at most 18 characters
+  - `bottom_right`: the bottom-right quarter; text, at most 18 characters
 
 `highlight` names an item, by its id or label.
 
@@ -167,10 +167,10 @@ The fields of each kind's `data`, what its `highlight` names, and one example of
 
 ### `decision`: Decision tree, for which condition leads where
 
-- `questions` (required): a list of 1 to 30, each an object
-  - `label` (required): text, at most 40 characters
-  - `yes` (required): text, at most 40 characters
-- `otherwise` (required): text, at most 40 characters
+- `questions` (required): the questions, in the order they are asked; a no leads to the next one; a list of 1 to 30, each an object
+  - `label` (required): the question; text, at most 40 characters
+  - `yes` (required): the outcome a yes leads to; text, at most 40 characters
+- `otherwise` (required): the outcome when every answer is no; text, at most 40 characters
 
 `highlight` names a question or an outcome, by its label, or the `otherwise` outcome by its text.
 
@@ -180,12 +180,12 @@ The fields of each kind's `data`, what its `highlight` names, and one example of
 
 ### `figure`: Figure in a sentence, for one or two numbers
 
-- `value` (required): text, at most 20 characters
-- `label` (required): text, at most 80 characters
-- `compare`: an object
-  - `value` (required): text, at most 20 characters
-  - `label` (required): text, at most 80 characters
-- `difference`: text, at most 20 characters
+- `value` (required): the figure, as it is written, such as 47%; text, at most 20 characters
+- `label` (required): what it counts; text, at most 80 characters
+- `compare`: the figure it is compared with; an object
+  - `value` (required): that figure; text, at most 20 characters
+  - `label` (required): what that figure counts; text, at most 80 characters
+- `difference`: the difference, as written, such as +8 points; text, at most 20 characters
 
 `highlight` names a part of the figure: `value`, `compare` or `difference`.
 
@@ -195,25 +195,25 @@ The fields of each kind's `data`, what its `highlight` names, and one example of
 
 ### `table`: Table, for exact values
 
-- `columns` (required): a list of 1 to 8, each an object
-  - `label` (required): text, at most 40 characters
-  - `numeric`: `true` or `false`
-- `rows` (required): a list of 1 to 30, each a list of 1 to 8, each text, at most 40 characters
+- `columns` (required): the columns, in order; a list of 1 to 8, each an object
+  - `label` (required): the column heading; text, at most 40 characters
+  - `numeric`: `true` when the column holds numbers: it is aligned right; `true` or `false`
+- `rows` (required): one list of cells per row, one cell per column; the first cell names the row; a list of 1 to 30, each a list of 1 to 8, each text, at most 40 characters
 
 `highlight` names a row, by its first cell, or one cell, as `<first cell> / <column label>`.
 
 ```json
-{"kind": "table", "data": {"columns": [{"label": "<label 1>"}, {"label": "<label 2>", "numeric": true}, {"label": "<label 3>"}], "rows": [["<cell 1>", "90896%", "<cell 2>"], ["<cell 3>", "$88.75", "<cell 4>"], ["<cell 5>", "16610", "<cell 6>"], ["<cell 7>", "990", "<cell 8>"], ["<cell 9>", "31.1", "<cell 10>"], ["<cell 11>", "0.0", "<cell 12>"], ["<cell 13>", "4.8", "<cell 14>"], ["<cell 15>", "$0.31", "<cell 16>"]]}}
+{"kind": "table", "data": {"columns": [{"label": "<label 1>"}, {"label": "<label 2>"}, {"label": "<label 3>", "numeric": true}, {"label": "<label 4>"}], "rows": [["<cell 1>", "<cell 2>", "1%", "<cell 3>"], ["<cell 4>", "<cell 5>", "603", "<cell 6>"], ["<cell 7>", "<cell 8>", "$681.53", "<cell 9>"]]}}
 ```
 
 ### `dotplot`: Dot plot, for values compared across items
 
-- `unit` (required): text, at most 40 characters
-- `keep_order`: `true` or `false`
-- `items` (required): a list of 1 to 30, each an object
-  - `id`: text, at most 40 characters
-  - `label` (required): text, at most 40 characters
-  - `value` (required): a number, 0 or more
+- `unit` (required): the unit of the values; text, at most 40 characters
+- `keep_order`: `true` to keep the items in the order given instead of sorting them by value; `true` or `false`
+- `items` (required): one dot per item; a list of 1 to 30, each an object
+  - `id`: a short name a highlight can use; text, at most 40 characters
+  - `label` (required): the item; text, at most 40 characters
+  - `value` (required): its value; a number, 0 or more
 
 `highlight` names an item, by its id or label.
 
@@ -223,17 +223,17 @@ The fields of each kind's `data`, what its `highlight` names, and one example of
 
 ### `bars`: Segmented bars, for a total and its make-up
 
-- `unit` (required): text, at most 40 characters
-- `categories`: a list of 2 to 4, each text, at most 20 characters
-- `items` (required): a list of 1 to 30, each an object
-  - `id`: text, at most 40 characters
-  - `label` (required): text, at most 40 characters
-  - `value`: a number, 0 or more
-  - `segments`: a list of at most 4, each a number, 0 or more
-  - `note`: text, at most 12 words
-- `change`: an object
-  - `from` (required): text, at most 40 characters
-  - `to` (required): text, at most 40 characters
+- `unit` (required): the unit of the values; text, at most 40 characters
+- `categories`: the parts each bar is split into, in order, when the bars have `segments`; a list of 2 to 4, each text, at most 20 characters
+- `items` (required): one bar per item; a list of 1 to 30, each an object
+  - `id`: a short name a highlight or `change` can use; text, at most 40 characters
+  - `label` (required): the item; text, at most 40 characters
+  - `value`: the bar's total when it is not split; `null` for a value still pending, drawn dashed; a number, 0 or more
+  - `segments`: the value of each part, in the order of `categories`, instead of `value`; a list of at most 4, each a number, 0 or more
+  - `note`: a note under the bar; text, at most 12 words
+- `change`: a bracket between two bars that shows the change from one total to the other; an object
+  - `from` (required): the `id` or `label` of the first bar; text, at most 40 characters
+  - `to` (required): the `id` or `label` of the second bar; text, at most 40 characters
 
 `highlight` names a bar, by its id or label; a change is drawn in terracotta when both its bars are named.
 
@@ -243,15 +243,15 @@ The fields of each kind's `data`, what its `highlight` names, and one example of
 
 ### `slope`: Slope chart, for change between two states
 
-- `metric` (required): text, at most 40 characters
-- `unit` (required): text, at most 20 characters
-- `from` (required): text, at most 24 characters
-- `to` (required): text, at most 24 characters
-- `items` (required): a list of 1 to 30, each an object
-  - `id`: text, at most 40 characters
-  - `label` (required): text, at most 40 characters
-  - `before` (required): a number
-  - `after` (required): a number
+- `metric` (required): what is measured; text, at most 40 characters
+- `unit` (required): its unit; text, at most 20 characters
+- `from` (required): the first state, such as a year; text, at most 24 characters
+- `to` (required): the second state; text, at most 24 characters
+- `items` (required): one line per item; a list of 1 to 30, each an object
+  - `id`: a short name a highlight can use; text, at most 40 characters
+  - `label` (required): the item; text, at most 40 characters
+  - `before` (required): its value in the first state; a number
+  - `after` (required): its value in the second state; a number
 
 `highlight` names an item, by its id or label.
 
@@ -261,17 +261,17 @@ The fields of each kind's `data`, what its `highlight` names, and one example of
 
 ### `line`: Line with notes, for a trend
 
-- `unit` (required): text, at most 40 characters
-- `x_name` (required): text, at most 40 characters
-- `x` (required): a list of 2 to 40, each text, at most 24 characters
-- `series` (required): a list of 1 to 4, each an object
-  - `id`: text, at most 40 characters
-  - `label` (required): text, at most 40 characters
-  - `values` (required): a list of 2 to 40, each a number
-- `notes`: a list of at most 6, each an object
-  - `line` (required): text, at most 40 characters
-  - `at` (required): text
-  - `text` (required): text, at most 160 characters
+- `unit` (required): the unit of the values; text, at most 40 characters
+- `x_name` (required): what the steps of the horizontal axis are, such as months; text, at most 40 characters
+- `x` (required): the steps, in order, evenly spaced; a list of 2 to 40, each text, at most 24 characters
+- `series` (required): one line per series; a list of 1 to 4, each an object
+  - `id`: a short name a highlight or a note can use; text, at most 40 characters
+  - `label` (required): the series, named at its end; text, at most 40 characters
+  - `values` (required): one value per step of `x`; a list of 2 to 40, each a number
+- `notes`: notes at chosen points; a list of at most 6, each an object
+  - `line` (required): the `id` or `label` of the series; text, at most 40 characters
+  - `at` (required): the step, one of the values of `x`; text
+  - `text` (required): the note; text, at most 160 characters
 
 `highlight` names a series, by its id or label.
 
@@ -281,21 +281,21 @@ The fields of each kind's `data`, what its `highlight` names, and one example of
 
 ### `scatter`: Scatterplot, for two measures across items
 
-- `x` (required): an object
-  - `label` (required): text, at most 30 characters
-  - `unit` (required): text, at most 20 characters
-  - `min`: a number
-  - `max`: a number
-- `y` (required): an object
-  - `label` (required): text, at most 30 characters
-  - `unit` (required): text, at most 20 characters
-  - `min`: a number
-  - `max`: a number
-- `points` (required): a list of 1 to 30, each an object
-  - `id`: text, at most 30 characters
-  - `label` (required): text, at most 30 characters
-  - `x` (required): a number
-  - `y` (required): a number
+- `x` (required): the horizontal measure; an object
+  - `label` (required): what it measures; text, at most 30 characters
+  - `unit` (required): its unit; text, at most 20 characters
+  - `min`: where the axis starts, when not at the lowest value; a number
+  - `max`: where the axis ends, when not at the highest value; a number
+- `y` (required): the vertical measure; an object
+  - `label` (required): what it measures; text, at most 30 characters
+  - `unit` (required): its unit; text, at most 20 characters
+  - `min`: where the axis starts, when not at the lowest value; a number
+  - `max`: where the axis ends, when not at the highest value; a number
+- `points` (required): one point per item; a list of 1 to 30, each an object
+  - `id`: a short name a highlight can use; text, at most 30 characters
+  - `label` (required): the item; text, at most 30 characters
+  - `x` (required): its horizontal value; a number
+  - `y` (required): its vertical value; a number
 
 `highlight` names a point, by its id or label.
 
@@ -305,12 +305,12 @@ The fields of each kind's `data`, what its `highlight` names, and one example of
 
 ### `units`: Icon array, for a count out of a total
 
-- `unit` (required): text, at most 20 characters
-- `total` (required): a whole number from 1 to 100
-- `count` (required): a whole number from 0 to 100
-- `label` (required): text, at most 30 characters
-- `rest_label` (required): text, at most 30 characters
-- `mark`: one of `yes` or `no`
+- `unit` (required): what one mark counts, such as runs; text, at most 20 characters
+- `total` (required): the number of marks: the whole; a whole number from 1 to 100
+- `count` (required): how many of them are counted; a whole number from 0 to 100
+- `label` (required): what the counted ones are; text, at most 30 characters
+- `rest_label` (required): what the others are; text, at most 30 characters
+- `mark`: the mark of the counted ones: `yes` (✓) or `no` (✕, the default); the others get the other mark; one of `yes` or `no`
 
 `highlight` names the counted part, by `label`, or the rest, by `rest_label`.
 
@@ -320,26 +320,26 @@ The fields of each kind's `data`, what its `highlight` names, and one example of
 
 ### `distribution`: Strip and box, for the spread of values
 
-- `unit` (required): text, at most 20 characters
-- `groups` (required): a list of 1 to 6, each an object
-  - `label` (required): text, at most 30 characters
-  - `values` (required): a list of 1 to 60, each a number
+- `unit` (required): the unit of the values; text, at most 20 characters
+- `groups` (required): one strip and box per group, on one scale; a list of 1 to 6, each an object
+  - `label` (required): the group; text, at most 30 characters
+  - `values` (required): every value observed in the group; a list of 1 to 60, each a number
 
 `highlight` names a group, by its label.
 
 ```json
-{"kind": "distribution", "data": {"unit": "<unit>", "groups": [{"label": "<label 1>", "values": [88721.32]}, {"label": "<label 2>", "values": [5746.0, 8627.9, 5779.6, 5617.6, 12592.7]}, {"label": "<label 3>", "values": [34487.0]}, {"label": "<label 4>", "values": [15107.2, 20475.52]}]}}
+{"kind": "distribution", "data": {"unit": "<unit>", "groups": [{"label": "<label 1>", "values": [0.98, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]}, {"label": "<label 2>", "values": [1.41, 1.85]}, {"label": "<label 3>", "values": [1.0, 4.8, 3.0, 3.37, 3.82, 2.0, 1.0, 4.8, 5.46, 1.96, 2.0, 3.75, 1.1]}, {"label": "<label 4>", "values": [3.0]}]}}
 ```
 
 ### `quantile`: Quantile dots, for an uncertain outcome
 
-- `unit` (required): text, at most 20 characters
-- `values` (required): a list of 2 to 30, each a number
-- `threshold` (required): an object
-  - `value` (required): a number
-  - `label`: text, at most 30 characters
+- `unit` (required): the unit of the outcome; text, at most 20 characters
+- `values` (required): the outcomes, each one equal share of the chances; a list of 2 to 30, each a number
+- `threshold` (required): the line the reader judges the outcomes against; an object
+  - `value` (required): where it lies; a number
+  - `label`: what it is, such as a target; text, at most 30 characters
 
-`highlight` names the threshold, as `threshold`, by its label or by its value.
+`highlight` names the threshold, as `threshold`, by its label, or by its value as drawn, such as 1 or 0.25.
 
 ```json
 {"kind": "quantile", "data": {"unit": "<unit>", "values": [1.0, 0.9], "threshold": {"value": 1.0, "label": "<label>"}}}
@@ -347,13 +347,13 @@ The fields of each kind's `data`, what its `highlight` names, and one example of
 
 ### `multiples`: Small multiples, for several series
 
-- `metric` (required): text, at most 40 characters
-- `unit` (required): text, at most 20 characters
-- `x` (required): a list of 2 to 40, each text, at most 24 characters
-- `series` (required): a list of 1 to 12, each an object
-  - `id`: text, at most 40 characters
-  - `label` (required): text, at most 40 characters
-  - `values` (required): a list of 2 to 40, each a number
+- `metric` (required): what is measured, named once above the panels; text, at most 40 characters
+- `unit` (required): its unit; text, at most 20 characters
+- `x` (required): the steps, in order, the same in every panel; a list of 2 to 40, each text, at most 24 characters
+- `series` (required): one panel per series, on the same scales; a list of 1 to 12, each an object
+  - `id`: a short name a highlight can use; text, at most 40 characters
+  - `label` (required): the series; text, at most 40 characters
+  - `values` (required): one value per step of `x`; a list of 2 to 40, each a number
 
 `highlight` names a series, by its id or label.
 
@@ -363,15 +363,15 @@ The fields of each kind's `data`, what its `highlight` names, and one example of
 
 ### `concept`: Concept map, for how ideas relate
 
-- `concepts` (required): a list of 2 to 16, each an object
-  - `id` (required): text, at most 40 characters
-  - `label` (required): text, at most 40 characters
-  - `note`: text, at most 6 words
-- `links` (required): a list of 1 to 24, each an object
-  - `from` (required): text, at most 40 characters
-  - `to` (required): text, at most 40 characters
-  - `label` (required): text, at most 40 characters
-- `direction`: one of `down` or `right`
+- `concepts` (required): the ideas; a list of 2 to 16, each an object
+  - `id` (required): the name links give it; text, at most 40 characters
+  - `label` (required): the idea; text, at most 40 characters
+  - `note`: a few words under it; text, at most 6 words
+- `links` (required): the relations; each reads as `<from> <label> <to>`; a list of 1 to 24, each an object
+  - `from` (required): the `id` of a concept; text, at most 40 characters
+  - `to` (required): the `id` of a concept; text, at most 40 characters
+  - `label` (required): the relation, such as causes; text, at most 40 characters
+- `direction`: the way the map runs, `down` (the default) or `right`; one of `down` or `right`
 
 `highlight` names a node, by its id or label.
 
@@ -381,18 +381,18 @@ The fields of each kind's `data`, what its `highlight` names, and one example of
 
 ### `route`: Node-link diagram, for a route
 
-- `nodes` (required): a list of 2 to 16, each an object
-  - `id` (required): text, at most 40 characters
-  - `label` (required): text, at most 40 characters
-  - `note`: text, at most 6 words
-- `links` (required): a list of 1 to 24, each an object
-  - `from` (required): text, at most 40 characters
-  - `to` (required): text, at most 40 characters
-  - `label`: text, at most 40 characters
-- `path` (required): an object
-  - `label`: text, at most 40 characters
-  - `nodes` (required): a list of 2 to 16, each text, at most 40 characters
-- `direction`: one of `down` or `right`
+- `nodes` (required): the nodes; a list of 2 to 16, each an object
+  - `id` (required): the name links and the path give it; text, at most 40 characters
+  - `label` (required): the node; text, at most 40 characters
+  - `note`: a few words under it; text, at most 6 words
+- `links` (required): the links between nodes; a list of 1 to 24, each an object
+  - `from` (required): the `id` of a node; text, at most 40 characters
+  - `to` (required): the `id` of a node; text, at most 40 characters
+  - `label`: what the link is; text, at most 40 characters
+- `path` (required): the route the reader traces, drawn in terracotta; an object
+  - `label`: what the route is; text, at most 40 characters
+  - `nodes` (required): the `id` of each node on the route, in order, each linked to the next; a list of 2 to 16, each text, at most 40 characters
+- `direction`: the way the drawing runs, `right` (the default) or `down`; one of `down` or `right`
 
 `highlight` names a node, by its id or label; the path is always drawn in terracotta.
 
@@ -402,11 +402,11 @@ The fields of each kind's `data`, what its `highlight` names, and one example of
 
 ### `adjacency`: Adjacency matrix, for many connections
 
-- `verb` (required): text, at most 30 characters
-- `entities` (required): a list of 1 to 30, each text, at most 40 characters
-- `links` (required): a list of at most 900, each an object
-  - `from` (required): text, at most 40 characters
-  - `to` (required): text, at most 40 characters
+- `verb` (required): what a filled cell means, as the row's entity <verb> the column's, such as uses; text, at most 30 characters
+- `entities` (required): the entities, the same in the rows and the columns; a list of 1 to 30, each text, at most 40 characters
+- `links` (required): one filled cell per link; a list of at most 900, each an object
+  - `from` (required): the row's entity, one of `entities`; text, at most 40 characters
+  - `to` (required): the column's entity, one of `entities`; text, at most 40 characters
 
 `highlight` names an entity, by its name: its row and its column.
 
@@ -416,25 +416,25 @@ The fields of each kind's `data`, what its `highlight` names, and one example of
 
 ### `tree`: Tree, for a whole and its parts
 
-- `root` (required): text, at most 40 characters
-- `unit`: text, at most 20 characters
-- `branches` (required): a list of 1 to 30, each an object
-  - `label` (required): text, at most 40 characters
-  - `leaves` (required): a list of at most 30, each text, at most 40 characters
-  - `more`: a whole number from 0 to 99999
+- `root` (required): the whole; text, at most 40 characters
+- `unit`: what the counts count; text, at most 20 characters
+- `branches` (required): its parts; a list of 1 to 30, each an object
+  - `label` (required): the part; text, at most 40 characters
+  - `leaves` (required): what it holds, listed under it; a list of at most 30, each text, at most 40 characters
+  - `more`: how many more it holds than the leaves listed; a whole number from 0 to 99999
 
 `highlight` names the root, a branch or a leaf, by its label.
 
 ```json
-{"kind": "tree", "data": {"root": "<root>", "branches": [{"label": "<label 1>", "leaves": []}, {"label": "<label 2>", "leaves": ["<leaf 1>", "<leaf 2>", "<leaf 3>", "<leaf 4>", "<leaf 5>", "<leaf 6>"], "more": 99999}, {"label": "<label 3>", "leaves": ["<leaf 7>", "<leaf 8>", "<leaf 9>", "<leaf 10>", "<leaf 11>", "<leaf 12>"]}, {"label": "<label 4>", "leaves": ["<leaf 13>", "<leaf 14>", "<leaf 15>", "<leaf 16>", "<leaf 17>", "<leaf 4>"], "more": 99999}], "unit": "<unit>"}}
+{"kind": "tree", "data": {"root": "<root>", "branches": [{"label": "<label 1>", "leaves": ["<leaf 1>", "<leaf 2>", "<leaf 3>"], "more": 1}, {"label": "<label 2>", "leaves": ["<leaf 4>", "<leaf 5>", "<leaf 6>", "<leaf 7>"], "more": 1}, {"label": "<label 3>", "leaves": ["<leaf 8>", "<leaf 9>", "<leaf 10>", "<leaf 11>"], "more": 8}, {"label": "<label 4>", "leaves": ["<leaf 12>", "<leaf 13>", "<leaf 14>"]}], "unit": "<unit>"}}
 ```
 
 ### `sets`: Linear sets, for items in several categories
 
-- `sets` (required): a list of 1 to 6, each text, at most 40 characters
-- `items` (required): a list of 1 to 30, each an object
-  - `label` (required): text, at most 40 characters
-  - `in` (required): a list of at most 6, each text, at most 40 characters
+- `sets` (required): the categories; a list of 1 to 6, each text, at most 40 characters
+- `items` (required): the items; a list of 1 to 30, each an object
+  - `label` (required): the item; text, at most 40 characters
+  - `in` (required): each category it is in, one of `sets`; empty when it is in none; a list of at most 6, each text, at most 40 characters
 
 `highlight` names an item, by its label.
 
@@ -444,13 +444,13 @@ The fields of each kind's `data`, what its `highlight` names, and one example of
 
 ### `structure`: Structure map, for a long document
 
-- `sections` (required): a list of 1 to 30, each an object
-  - `label` (required): text, at most 40 characters
-  - `share` (required): a number from 0 to 100
-- `relations`: a list of at most 30, each an object
-  - `from` (required): text, at most 40 characters
-  - `to` (required): text, at most 40 characters
-  - `label` (required): text, at most 30 characters
+- `sections` (required): the sections of the document, in reading order; a list of 1 to 30, each an object
+  - `label` (required): the section heading; text, at most 40 characters
+  - `share` (required): its share of the text, in percent; a number from 0 to 100
+- `relations`: how sections relate, drawn to the side; a list of at most 30, each an object
+  - `from` (required): the `label` of a section; text, at most 40 characters
+  - `to` (required): the `label` of a section; text, at most 40 characters
+  - `label` (required): the relation, such as gives the evidence for; text, at most 30 characters
 
 `highlight` names a section, by its label.
 
@@ -460,19 +460,19 @@ The fields of each kind's `data`, what its `highlight` names, and one example of
 
 ### `flow`: Flow with a loop, for a repeated process
 
-- `steps` (required): a list of 1 to 12, each an object
-  - `id` (required): text, at most 40 characters
-  - `label` (required): text, at most 40 characters
-  - `note`: text, at most 6 words
-- `loop`: an object
-  - `from` (required): text, at most 40 characters
-  - `to` (required): text, at most 40 characters
-  - `label` (required): text, at most 40 characters
-- `stop`: an object
-  - `from` (required): text, at most 40 characters
-  - `exit` (required): text, at most 40 characters
-  - `label` (required): text, at most 40 characters
-  - `note`: text, at most 6 words
+- `steps` (required): the steps, in order; a list of 1 to 12, each an object
+  - `id` (required): the name the loop and the stop give it; text, at most 40 characters
+  - `label` (required): the step; text, at most 40 characters
+  - `note`: a few words under it; text, at most 6 words
+- `loop`: a return to an earlier step; an object
+  - `from` (required): the `id` of the step it leaves; text, at most 40 characters
+  - `to` (required): the `id` of the earlier step it returns to; text, at most 40 characters
+  - `label` (required): why the process repeats; text, at most 40 characters
+- `stop`: where the process ends; an object
+  - `from` (required): the `id` of the step it is reached from; text, at most 40 characters
+  - `exit` (required): the condition that ends the process, written on the arrow to the stop; text, at most 40 characters
+  - `label` (required): what the stop is; text, at most 40 characters
+  - `note`: a few words under it; text, at most 6 words
 
 `highlight` names a step, by its id or label, or the stop, as `stop` or by its label.
 
@@ -482,15 +482,15 @@ The fields of each kind's `data`, what its `highlight` names, and one example of
 
 ### `lanes`: Swimlanes, for who does each step
 
-- `actors` (required): a list of 2 to 6, each an object
-  - `id` (required): text, at most 40 characters
-  - `label` (required): text, at most 40 characters
-- `steps` (required): a list of 1 to 16, each an object
-  - `id` (required): text, at most 40 characters
-  - `label` (required): text, at most 40 characters
-  - `note`: text, at most 6 words
-  - `actor` (required): text, at most 40 characters
-- `direction`: one of `down` or `right`
+- `actors` (required): who acts, one lane each; a list of 2 to 6, each an object
+  - `id` (required): the name the steps give it; text, at most 40 characters
+  - `label` (required): the actor; text, at most 40 characters
+- `steps` (required): the steps, in order; each leads to the next; a list of 1 to 16, each an object
+  - `id` (required): a short name a highlight can use; text, at most 40 characters
+  - `label` (required): the step; text, at most 40 characters
+  - `note`: a few words under it; text, at most 6 words
+  - `actor` (required): the `id` of the actor who does it; text, at most 40 characters
+- `direction`: the way the steps run, `right` (the default, lanes as rows) or `down` (lanes as columns); one of `down` or `right`
 
 `highlight` names a step, by its id or label, or an actor, by its id or label, which names all of its steps.
 
@@ -500,12 +500,12 @@ The fields of each kind's `data`, what its `highlight` names, and one example of
 
 ### `timeline`: Timeline, for events in time
 
-- `events` (required): a list of 1 to 30, each an object
-  - `date` (required): text
-  - `label` (required): text, at most 40 characters
-- `interval`: an object
-  - `from` (required): text
-  - `to` (required): text
+- `events` (required): the events; a list of 1 to 30, each an object
+  - `date` (required): when it happened, as YYYY-MM-DD; text
+  - `label` (required): the event; text, at most 40 characters
+- `interval`: a span marked above the axis with its length; an object
+  - `from` (required): where it starts, as YYYY-MM-DD; text
+  - `to` (required): where it ends, as YYYY-MM-DD; text
 
 `highlight` names an event, by its label, or the interval, as `interval` or by its length.
 

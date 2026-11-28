@@ -21,7 +21,7 @@ Being invoked means: find the relations in the content that a visual shows bette
 4. Readers take a visual's caption as its message, and its most prominent feature as its point.
 5. Which form works depends on the reader's task. The same numbers may need a table to look up a value, bars to judge a ratio and a line to see a trend; the same network may need a node-link drawing to trace a route and a matrix to scan its links.
 6. Interaction helps only when it reveals a view that a static panel cannot show.
-7. Generated visuals fail mostly through missing content, then wrong values. Language models read text diagrams far more reliably than they draw them, so the code lays out and draws every component.
+7. Generated visuals fail mostly through missing content, then wrong values. Language models read text diagrams far more reliably than they draw them.
 
 ## Instructions
 
@@ -46,9 +46,9 @@ READ all of the content before you plan: a document, data, a choice between opti
 ### 3. Plan the canvas
 
 1. **GROUP by question.** Each group answers one question the reader brings, and its `title` names that question in a few words. ORDER the groups as the reader asks the questions: the question before its answer, the whole before its parts, the main result before its conditions.
-2. **SHOW one relation per component.** CHOOSE the kind by what the reader must do with the relation, from the table below. PREFER a kind that shows the relation through position, length, count or shape over one that sets words in rows. USE `matrix` only when every row is judged on the same options, and `table` only when the reader needs the exact values. FOLLOW the conventions of the reader's field when they differ.
+2. **SHOW one relation per component.** CHOOSE the kind by what the reader must do with the relation, from the table below. PREFER a kind that shows the relation through position, length, count or shape over one that sets words in rows. USE `matrix` only when every row is judged on the same options, and `table` only when the reader needs the exact values. PUT a numeric row of a yes/no comparison, such as a price, in its own `dotplot` or `bars` next to the `matrix`. SHOW two series in one unit in one `line`, and more than four series, or series on different scales, in `multiples`. FOLLOW the conventions of the reader's field when they differ.
 3. **STATE a conclusion in each point.** WRITE each component's `point` as a sentence that states what the reader should conclude, not a topic, and that matches what the drawing shows. THEN ASK: does the drawing let the reader see something the sentence does not already say? IF not, WRITE the point as a sentence in the conversation, fold it into another component, or cut it. DO NOT leave a point vaguer than its drawing, such as "depends on several factors".
-4. **HIGHLIGHT only what the point names.** LIST in `highlight` the one or two items the point is about: the code draws them in terracotta and leaves the rest neutral. IF the point is a small feature of the data, CHANGE the data so that feature stands out, such as by sorting, filtering or giving the difference itself.
+4. **HIGHLIGHT only what the point names.** LIST in `highlight` the one or two items the point is about, as formats/spec.md says for each kind: the code draws them in terracotta and leaves the rest neutral. IN a `matrix`, HIGHLIGHT the option the point names, or the row when the point is about a requirement. IF the point is a small feature of the data, CHANGE the data so that feature stands out, such as by sorting, filtering or giving the difference itself.
 5. **LINK the components the reader must connect.** WRITE each link's `label` so that "<from point> → <to point>: <label>" reads as a sentence, such as "explains why" or "is the cost of".
 6. **CUT** a component that answers no question the GOAL raises, a group left without components, and a link that says nothing the points do not.
 7. **SOURCE every component.** GIVE each one a `source`: what its values rest on, the `section` where the reader finds it, and the `quote` of the passage when the reader may want to check it. STATE limits that change the point in the point itself or in its source. FOR judged positions, such as in a `quadrant`, STATE in the source where they come from.
@@ -84,11 +84,11 @@ WHEN no kind fits a relation, WRITE it as a sentence, and SAY in step 7 which re
 
 ### 4. Write and check the spec
 
-1. **WRITE the spec.** READ [formats/spec.md](formats/spec.md): it is MANDATORY, and it lists every field of every kind. WRITE each component as data only: never SVG, coordinates or sizes. The code places, sizes and draws every component.
+1. **WRITE the spec.** READ [formats/spec.md](formats/spec.md): it is MANDATORY, and it lists every field of every kind. WRITE each component as data only: never SVG, coordinates or sizes. The code places, sizes and draws every component, because models read diagrams far more reliably than they draw them.
 2. **CREATE the unit.** RUN `python3 <skill dir>/scripts/better.pyz create .show/<slug> --by <your name>` at the repo root, with the spec on stdin. DO NOT commit it unless the user asks.
 3. **FIX every refusal.** IF a command refuses the spec, CHANGE the field the refusal names, as its message says, and RUN the command again. IF it reports busy, RUN it again. DO NOT get past a refusal by editing `spec.json` by hand.
 4. **CHECK the spec.** RUN `python3 <skill dir>/scripts/better.pyz check .show/<slug>`. It prints every point, every value each component draws, and its source, then the links. CHECK each value against its source in the extract and the content, CHECK that each point matches what its component shows, and CHECK that nothing the GOAL needs is missing.
-5. **CHANGE the spec** with `python3 <skill dir>/scripts/better.pyz set .show/<slug> <field>`, with the whole new value of that top-level field on stdin: `set` replaces the whole field. READ `spec.json` again before each `set`, THEN RUN `check` after it, as in 4.
+5. **CHANGE the spec** with `python3 <skill dir>/scripts/better.pyz set .show/<slug> canvas --by <your name>`, with a JSON object of the top-level fields to replace on stdin, such as `{"components": [...]}`: each field given is replaced whole. READ `spec.json` again before each `set`, THEN RUN `check` after it, as in 4.
 
 ### 5. Show the canvas and work with the user in the page
 
