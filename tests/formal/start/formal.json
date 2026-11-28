@@ -1,0 +1,158 @@
+{
+  "flow": "start",
+  "design": ".architect/unified-cli",
+  "model": "start.tla",
+  "properties": [
+    {
+      "invariant": "OneCreate",
+      "spec": [
+        "S15"
+      ],
+      "says": "Of the agents that run `create` on one folder, at most one reports the unit created, and the head in the folder is the one it wrote."
+    },
+    {
+      "invariant": "NoBugExit",
+      "spec": [
+        "S15",
+        "S29"
+      ],
+      "says": "A `create` that loses a race with another `create` refuses (exit 1) or is busy (exit 4); it never ends in an internal error (exit 5)."
+    }
+  ],
+  "processes": [
+    {
+      "set": "Creators",
+      "role": "creator",
+      "flow_steps": [
+        "1a",
+        "1b"
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "role": "creator",
+      "label": "CResolve",
+      "flow_step": "1a",
+      "code": "better_ai.paths:resolve_unit"
+    },
+    {
+      "role": "creator",
+      "label": "CSpecCheck",
+      "flow_step": "1b",
+      "code": "better_ai.code.hooks:_has_spec"
+    },
+    {
+      "role": "creator",
+      "label": "CUnitFolder",
+      "flow_step": "1b",
+      "code": "better_ai.paths:make_unit_folder"
+    },
+    {
+      "role": "creator",
+      "label": "CFolderCheck",
+      "flow_step": "1b",
+      "code": "better_ai.paths:make_folder",
+      "args": {
+        "1": "logs"
+      }
+    },
+    {
+      "role": "creator",
+      "label": "CFolderMake",
+      "flow_step": "1b",
+      "code": null
+    },
+    {
+      "role": "creator",
+      "label": "CHead",
+      "flow_step": "1b",
+      "code": "better_ai.paths:create_exclusive",
+      "args": {
+        "1": "code.json"
+      }
+    },
+    {
+      "role": "creator",
+      "label": "CSpecCopy",
+      "flow_step": "1b",
+      "code": "better_ai.paths:create_exclusive",
+      "args": {
+        "1": "spec.jsonl"
+      }
+    },
+    {
+      "role": "creator",
+      "label": "CCreated",
+      "flow_step": null,
+      "code": null
+    }
+  ],
+  "assumptions": [
+    {
+      "id": "A1",
+      "says": "O_CREAT|O_EXCL creation is atomic: of two creators of one file, one gets FileExistsError.",
+      "code": "better_ai.paths:create_exclusive"
+    },
+    {
+      "id": "A2",
+      "says": "The design folder's spec.jsonl does not change while create runs, so reading and checking it is local work.",
+      "code": "better_ai.code.hooks:_checked_copy"
+    },
+    {
+      "id": "A3",
+      "says": "The holds check right after resolve_unit sees the head if and only if code.json is there (`unit.exists()`).",
+      "code": "better_ai.records:create"
+    }
+  ],
+  "configs": [
+    {
+      "file": "as-built-two-top-ups.cfg",
+      "kind": "as-built",
+      "expect": "holds",
+      "property": null,
+      "replay": true
+    },
+    {
+      "file": "as-built-two-creates.cfg",
+      "kind": "as-built",
+      "expect": "holds",
+      "property": null,
+      "replay": true
+    },
+    {
+      "file": "as-built-one-create.cfg",
+      "kind": "as-built",
+      "expect": "holds",
+      "property": null
+    },
+    {
+      "file": "as-built-larger.cfg",
+      "kind": "as-built",
+      "expect": "holds",
+      "property": null
+    },
+    {
+      "file": "without-excl.cfg",
+      "kind": "without",
+      "expect": "violates",
+      "property": "OneCreate",
+      "safeguard": "O_EXCL on the head: create_exclusive replaced by a plain replace."
+    },
+    {
+      "file": "without-tolerance-two-creates.cfg",
+      "kind": "without",
+      "expect": "violates",
+      "property": "NoBugExit",
+      "safeguard": "make_folder taking a folder another create made since its check as made: the mkdir's FileExistsError is an internal error."
+    },
+    {
+      "file": "without-tolerance-two-top-ups.cfg",
+      "kind": "without",
+      "expect": "violates",
+      "property": "NoBugExit",
+      "safeguard": "A spec copy that loses the race being busy: its FileExistsError is an internal error."
+    }
+  ],
+  "notes": "The model covers steps 1a-1b (create). Steps 2a-5 (serve, the page reading the unit, the user opening it) have no requirement that constrains an ordering. CFolderMake (the os.mkdir inside paths.make_folder) is an access inside one function call, after the access its call's gate starts: the harness gates whole calls, so it maps to null and a replay cannot pause between CFolderCheck and CFolderMake. CCreated is local work (printing \"created\")."
+}

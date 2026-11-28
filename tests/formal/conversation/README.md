@@ -11,7 +11,11 @@ same time. TLC checks each model against the invariants named in its config.
   `CloseAnyTime` is whether the page offers Close on every open thread; `StaleGuard` is whether a status that
   predates the user's latest event is ignored.
 - `thread.tla`: the designed thread machine, one state per thread (Your turn, Agent's turn, Done), read from the log
-  by one fold. `Root` is `user`, `question` or `report`.
+  by one fold, `Fold`, built from `Step`, one event at a time. `Root` is `user`, `question` or `report`; a report
+  starts with its own `done` status, as `reply` writes it.
+- `thread_states.tla`: `thread.tla` with the model's view of the thread kept as a variable, for the fixture
+  `thread-states.json.gz` that tests/test_formal_code_threads.py runs the code's fold on (`states-<root>.cfg`; see
+  [docs/testing.md](../../../docs/testing.md#the-thread-fold-every-reachable-log)).
 
 Assumptions (also at the top of each `.tla`): A1 appends are whole and ordered; A2 the agent reads what it was shown
 before it acts, and the `read` of its status is the last line it was shown, which `--read` now makes explicit: the
@@ -34,7 +38,7 @@ The model is one thread with the events above. The fold in the code (`threads` i
 - Threads that start closed by the user: an action of the user that is no message to the agent, such as a verdict or a
   confirmation (D8), a worker's report that it closed a question (D10), a thread an old log marked done or an old
   report with no status (D13), and a decision you answered (D14; one the agent decided or that defaulted stays open,
-  done). The model's roots all start open, and a new report carries its own `done` status.
+  done). The model's roots all start open but the report, which carries its own `done` status.
 - Order: on the pages with decisions (the research board, the discover page, the code dashboard), `page.js` folds the
   events in time order, as `pageDecisionEvents` merges the decisions into the log by time, while Python folds them in
   log order. Both index an event by its line in the log, so `read` means the same in both.

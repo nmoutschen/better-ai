@@ -83,6 +83,15 @@ def _checked_copy(unit: Unit, folder: str, head: dict) -> bytes:
     return data
 
 
+def _copy(unit: Unit, data: bytes) -> None:
+    """Write the change's spec.jsonl, which must not exist: another create that wrote it first makes this one busy
+    (exit 4), and running create again finds the spec there (tests/formal/start)."""
+    try:
+        paths.create_exclusive(unit, SPEC, data)
+    except FileExistsError:
+        raise records.Busy(records.BUSY) from None
+
+
 @records.create_step("code-better")
 def copy_spec_at_create(ctx: records.CreateContext):
     """Before the head is written: check the architect folder's spec; after it is written: copy it into the change."""
@@ -97,7 +106,7 @@ def copy_spec_at_create(ctx: records.CreateContext):
     data = _checked_copy(ctx.unit, folder, ctx.record)
 
     def copy() -> None:
-        paths.create_exclusive(ctx.unit, SPEC, data)
+        _copy(ctx.unit, data)
 
     return copy
 
@@ -112,7 +121,7 @@ def copy_spec_to_started_change(ctx: records.CreateContext) -> bool:
     if folder is None:
         return False
     data = _checked_copy(ctx.unit, folder, head)
-    paths.create_exclusive(ctx.unit, SPEC, data)
+    _copy(ctx.unit, data)
     ctx.run.out(f"copied {folder}/{SPEC} into {ctx.unit.label}")
     return True
 

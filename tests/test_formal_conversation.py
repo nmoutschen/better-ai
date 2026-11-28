@@ -83,7 +83,9 @@ for _config, (_module, _invariant, _slow) in CONFIGS.items():
 
 class ConfigsTest(unittest.TestCase):
     def test_every_config_file_is_listed(self):
-        self.assertEqual({p.stem for p in MODELS.glob("*.cfg")}, set(CONFIGS))
+        # states-*.cfg run thread_states.tla, for the fixture tests/test_formal_code_threads.py checks the code with.
+        configs = {p.stem for p in MODELS.glob("*.cfg") if not p.stem.startswith("states-")}
+        self.assertEqual(configs, set(CONFIGS))
 
 
 if __name__ == "__main__":
