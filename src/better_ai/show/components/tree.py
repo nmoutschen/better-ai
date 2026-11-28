@@ -76,6 +76,20 @@ def _unit(data):
     return data.get("unit") or "items"
 
 
+def _noun(n, unit):
+    """`unit` in the plural, or its singular for one: "1 component", "2 components"."""
+    if n != 1:
+        return f"{n} {unit}"
+    one = (
+        unit[:-3] + "y"
+        if unit.endswith("ies")
+        else unit[:-1]
+        if unit.endswith("s") and not unit.endswith("ss")
+        else unit
+    )
+    return f"1 {one}"
+
+
 def _count(branch):
     return len(branch["leaves"]) + branch.get("more", 0)
 
@@ -89,7 +103,7 @@ def scene(data: dict, frame: Box, point: list[str]) -> Scene:
 
     widths = []  # each column's width
     for b in branches:
-        top = max(text_width(b["label"], 15, 700), text_width(f"{_count(b)} {unit}", 14)) + 28
+        top = max(text_width(b["label"], 15, 700), text_width(_noun(_count(b), unit), 14)) + 28
         leaves = [text_width(x, 15) for x in b["leaves"]]
         if b.get("more"):
             leaves.append(text_width(f"+{b['more']} more", 15))
@@ -138,7 +152,7 @@ def scene(data: dict, frame: Box, point: list[str]) -> Scene:
             fill="heading",
             anchor="middle",
             role="value",
-            attrs={"data-value": f"{data['root']}: {total} {unit}"},
+            attrs={"data-value": f"{data['root']}: {_noun(total, unit)}"},
         )
     )
     bottom = branch_y + BRANCH_H
@@ -167,11 +181,11 @@ def scene(data: dict, frame: Box, point: list[str]) -> Scene:
             Text(
                 cx,
                 branch_y + 50,
-                f"{_count(b)} {unit}",
+                _noun(_count(b), unit),
                 14,
                 anchor="middle",
                 role="value",
-                attrs={"data-value": f"{b['label']}: {_count(b)} {unit}"},
+                attrs={"data-value": f"{b['label']}: {_noun(_count(b), unit)}"},
             )
         )
         rows = list(b["leaves"]) + ([f"+{b['more']} more"] if b.get("more") else [])
@@ -216,12 +230,12 @@ def scene(data: dict, frame: Box, point: list[str]) -> Scene:
 def text(data: dict, width: int, markdown: bool) -> list[str]:
     unit = _unit(data)
     total = sum(_count(b) for b in data["branches"])
-    lines = [f"{data['root']} ({total} {unit})"]
+    lines = [f"{data['root']} ({_noun(total, unit)})"]
     for b in data["branches"]:
         shown = ", ".join(b["leaves"])
         more = f" and {b['more']} more" if b.get("more") else ""
         body = f"{shown}{more}" if shown else f"{b.get('more', 0)} more"
-        lines.append(f"{'- ' if markdown else ''}{b['label']} ({_count(b)} {unit}): {body}")
+        lines.append(f"{'- ' if markdown else ''}{b['label']} ({_noun(_count(b), unit)}): {body}")
     return lines
 
 

@@ -102,17 +102,79 @@ def check(data: dict, where: str = "data") -> list[Problem]:
     found = [p for p in found if p]
     if ok and not found:
         try:
-            _plan(data, SIZE[0], set())
+            _plan_grow(data, SIZE[0], set())
         except ValueError as e:
             found.append(Problem("events", str(e), "other dates, or move the interval's ends, or fewer events"))
     return found
 
 
-def _tick_label(d, year):
-    return f"{d.day} {MONTHS[d.month - 1]}" + (f" {d.year}" if year else "")
+YEAR_STEPS = (1, 2, 5, 10, 20, 25, 50, 100)
+MONTH_STEPS = (1, 2, 3, 6, 12, 24)
+YEAR_SPAN = 1095  # days: a longer span has a tick on each 1 January, labelled with the year
+MONTH_SPAN = 120  # days: a longer span has a tick on each month start
 
 
-def _plan(data, frame_w, named):
+def _mode(span):
+    return "year" if span > YEAR_SPAN else "month" if span >= MONTH_SPAN else "day"
+
+
+def _tick_label(d, mode, crosses):
+    if mode == "year":
+        return str(d.year)
+    if mode == "month":
+        return MONTHS[d.month - 1] + (f" {d.year}" if crosses else "")
+    return f"{d.day} {MONTHS[d.month - 1]}" + (f" {d.year}" if crosses else "")
+
+
+def _ticks(d0, d1, span, mode, crosses, per):
+    """The tick dates: the least step whose labels have room along the axis (`per` units a day)."""
+    if mode == "day":
+        for step in STEPS:
+            ticks = [d0 + datetime.timedelta(days=k) for k in range(0, span + 1, step)]
+            if step * per >= max(text_width(_tick_label(t, mode, crosses), TICK_SIZE) for t in ticks) + 20:
+                return ticks
+        return ticks
+    ticks = [d0]
+    if mode == "year":
+        for step in YEAR_STEPS:
+            ticks = [
+                datetime.date(y, 1, 1)
+                for y in range(d0.year, d1.year + 2)
+                if y % step == 0 and d0 <= datetime.date(y, 1, 1) <= d1
+            ]
+            gap = step * 365.25 * per
+            if ticks and gap >= max(text_width(_tick_label(t, mode, crosses), TICK_SIZE) for t in ticks) + 20:
+                return ticks
+        return ticks or [d0]
+    first = d0 if d0.day == 1 else (d0.replace(day=1) + datetime.timedelta(days=32)).replace(day=1)
+    for step in MONTH_STEPS:
+        ticks, y, m = [], first.year, first.month
+        while datetime.date(y, m, 1) <= d1:
+            ticks.append(datetime.date(y, m, 1))
+            m += step
+            y, m = y + (m - 1) // 12, (m - 1) % 12 + 1
+        if (
+            ticks
+            and step * 30.44 * per >= max(text_width(_tick_label(t, mode, crosses), TICK_SIZE) for t in ticks) + 20
+        ):
+            return ticks
+    return ticks or [d0]
+
+
+def _plan_grow(data, frame_w, named):
+    """`_plan` at the frame's width; a frame too narrow for the data grows until the events have room."""
+    w = frame_w
+    for _ in range(14):
+        for ends in (True, False):  # labels ending at their stem can leave no room; starting only always has
+            try:
+                return _plan(data, w, named, ends)
+            except ValueError as e:
+                err = e
+        w *= 1.3
+    raise err
+
+
+def _plan(data, frame_w, named, ends=True):
     """Where everything goes, in axis coordinates (y up is negative); ValueError when an event has no room."""
     events = [(_day(e["date"]), e["label"], i) for i, e in enumerate(data["events"])]
     iv = data.get("interval")
@@ -120,8 +182,12 @@ def _plan(data, frame_w, named):
     days = [d for d, *_ in events] + ([ia, ib] if iv else [])
     d0, d1 = min(days), max(days)
     span = (d1 - d0).days
-    year = d0.year != d1.year
-    half = text_width("28 May 2026" if year else "28 May", TICK_SIZE) / 2
+    crosses = d0.year != d1.year
+    mode = _mode(span)
+    sample_label = {"year": "2026", "month": "May 2026" if crosses else "May"}.get(
+        mode, "28 May 2026" if crosses else "28 May"
+    )
+    half = text_width(sample_label, TICK_SIZE) / 2
     x0 = half + 14
     w = max(frame_w, 2 * x0 + 160)
     x1 = w - x0
@@ -129,21 +195,10 @@ def _plan(data, frame_w, named):
     def X(d):
         return (x0 + x1) / 2 if span == 0 else x0 + (d - d0).days / span * (x1 - x0)
 
-    # ticks: the least step whose labels have room
-    ticks = [d0]
-    if span:
-        per = (x1 - x0) / span
-        for step in STEPS:
-            lab_w = max(
-                text_width(_tick_label(d0 + datetime.timedelta(days=k), year), TICK_SIZE)
-                for k in range(0, span + 1, step)
-            )
-            if step * per >= lab_w + 20 or step == STEPS[-1]:
-                ticks = [d0 + datetime.timedelta(days=k) for k in range(0, span + 1, step)]
-                break
+    ticks = _ticks(d0, d1, span, mode, crosses, (x1 - x0) / span if span else 0)
     tick_spans = []
     for t in ticks:
-        tw = text_width(_tick_label(t, year), TICK_SIZE)
+        tw = text_width(_tick_label(t, mode, crosses), TICK_SIZE)
         tick_spans.append((X(t) - tw / 2 - 6, X(t) + tw / 2 + 6, len(tick_spans)))
     hidden: set[int] = set()  # tick labels left out, so that a stem can pass: the tick mark stays
 
@@ -169,54 +224,83 @@ def _plan(data, frame_w, named):
             return not any(a <= x <= b for a, b, n in tick_spans if n not in hidden)
         return not (length_span and length_span[0] <= x <= length_span[1])
 
-    placed = {"above": [], "below": []}  # (x, level)
+    placed = {"above": [], "below": []}  # (a, b, stem, level): a label's span, its stem and its level
+
+    def level_for(side, a, b, stem):
+        """The least level where a label over [a, b] with its stem at `stem` crosses nothing, or None. A stem runs
+        through every lower level, so a label sits above the stems under it and below the labels over its own stem."""
+        items = placed[side]
+        lo = max((lv + 1 for ga, gb, gs, lv in items if a - 2 <= gs <= b + 2), default=0)
+        hi = min((lv - 1 for ga, gb, gs, lv in items if ga - 2 <= stem <= gb + 2), default=10**6)
+        level = lo
+        while level <= hi:
+            if any(lv == level and ga - 4 < b and a - 4 < gb for ga, gb, gs, lv in items):
+                level += 1
+                continue
+            return level
+        return None
+
     result = {}
     order = sorted(range(len(events)), key=lambda k: (xs[k], k))
     for k in reversed(order):
         d, label, i = events[k]
         weight = 700 if label in named else 400
         lw = text_width(label, LABEL_SIZE, weight)
-        options = []
-        for side in ("above", "below"):
-            if not free(side, xs[k]):
-                continue
-            reach = xs[k] + 4 + lw + 8
-            level = 1 + max((lv for x, lv in placed[side] if x <= reach), default=-1)
-            options.append((level, len(placed[side]), side))
-        if not options:
+        x = xs[k]
+        start, end = (x + 4, x + 4 + lw), (x - 4 - lw, x - 4)
+        anchors = [("start", start), ("end", end)]
+        if not ends:
+            anchors = anchors[:1]
+        elif start[1] + 6 > w - M and end[0] >= M:
+            anchors.reverse()  # a label that would run past the frame ends at its stem instead
+        elif end[0] < M:
+            anchors = anchors[:1]
+        chosen = None
+        for tries in (0, 1):
+            for anchor, (a, b) in anchors:
+                options = []
+                for side in ("above", "below"):
+                    if free(side, x):
+                        level = level_for(side, a, b, x)
+                        if level is not None:
+                            options.append((level, len(placed[side]), side))
+                if options:
+                    chosen = (min(options), anchor, a, b)
+                    break
+            if chosen or tries:
+                break
             # Both sides are crossed: leave out the date under the stem (two stay).
-            under = [n for a, b, n in tick_spans if a <= xs[k] <= b and n not in hidden]
+            under = [n for a, b, n in tick_spans if a <= x <= b and n not in hidden]
             if not under or len(ticks) - len(hidden) - len(under) < min(2, len(ticks)):
-                raise ValueError(
-                    f"{label!r} ({data['events'][i]['date']}) has no room: its stem would run through a date under "
-                    "the axis and through the interval's length above it"
-                )
+                break
             hidden.update(under)
-            reach = xs[k] + 4 + lw + 8
-            level = 1 + max((lv for x, lv in placed["below"] if x <= reach), default=-1)
-            options.append((level, len(placed["below"]), "below"))
-        level, _, side = min(options)
-        placed[side].append((xs[k], level))
-        result[k] = (side, level, xs[k], lw, weight)
+        if not chosen:
+            raise ValueError(
+                f"{label!r} ({data['events'][i]['date']}) has no room: its stem would run through a date under "
+                "the axis, through the interval's length above it, or through another label"
+            )
+        (level, _, side), anchor, a, b = chosen
+        placed[side].append((a, b, x, level))
+        result[k] = (side, level, x, a, b, anchor, weight)
     return {
-        "hidden": hidden, "w": w, "x0": x0, "x1": x1, "X": X, "ticks": ticks, "year": year, "events": events, "result": result,
-        "length_x": length_x, "interval": (ia, ib) if iv else None,
+        "hidden": hidden, "w": w, "x0": x0, "x1": x1, "X": X, "ticks": ticks, "mode": mode, "crosses": crosses,
+        "events": events, "result": result, "length_x": length_x, "interval": (ia, ib) if iv else None,
     }  # fmt: skip
 
 
 def scene(data: dict, frame: Box, point: list[str]) -> Scene:
     named = set(point)
-    p = _plan(data, frame.w, named)
+    p = _plan_grow(data, frame.w, named)
     X, res, events = p["X"], p["result"], p["events"]
     has_iv = p["interval"] is not None
     base_a = 52 if has_iv else 34
     base_b = 52
-    above = [lv for side, lv, *_ in res.values() if side == "above"]
-    below = [lv for side, lv, *_ in res.values() if side == "below"]
+    above = [r[1] for r in res.values() if r[0] == "above"]
+    below = [r[1] for r in res.values() if r[0] == "below"]
     top = max([base_a + max(above) * PITCH + 12 if above else 0, 40 if has_iv else 0, 12])
     bottom = max([base_b + max(below) * PITCH + 3 if below else 0, 30])
     oy = M + top
-    right = max([p["x1"] + p["x0"] - 6] + [x + 4 + lw + 6 for _, _, x, lw, _ in res.values()])
+    right = max([0] + [r[4] for r in res.values()])
     w = max(p["w"], right + M)
     out = Scene(Box(0, 0, w, oy + bottom + M))
     out.add(Line(p["x0"] - 8, oy, p["x1"] + 8, oy, stroke="ink", width=2, role="axis"))
@@ -224,7 +308,17 @@ def scene(data: dict, frame: Box, point: list[str]) -> Scene:
         x = X(t)
         out.add(Line(x, oy - 4, x, oy + 4, stroke="ink", width=1, role="axis"))
         if n not in p["hidden"]:
-            out.add(Text(x, oy + 26, _tick_label(t, p["year"]), TICK_SIZE, fill="muted", anchor="middle", role="tick"))
+            out.add(
+                Text(
+                    x,
+                    oy + 26,
+                    _tick_label(t, p["mode"], p["crosses"]),
+                    TICK_SIZE,
+                    fill="muted",
+                    anchor="middle",
+                    role="tick",
+                )
+            )
     if has_iv:
         ia, ib = p["interval"]
         hot = "interval" in named or _length(data) in named
@@ -250,7 +344,7 @@ def scene(data: dict, frame: Box, point: list[str]) -> Scene:
             )
         )
     for k, (_d, label, i) in enumerate(events):
-        side, level, x, lw, weight = res[k]
+        side, level, x, a, b, anchor, weight = res[k]
         hot = label in named
         if side == "above":
             base = oy - base_a - level * PITCH
@@ -271,7 +365,18 @@ def scene(data: dict, frame: Box, point: list[str]) -> Scene:
                 attrs={"data-value": f"{label}: {data['events'][i]['date']}"},
             )
         )
-        out.add(Text(x + 4, base, label, LABEL_SIZE, weight, fill="heading" if hot else "ink", role="event"))
+        out.add(
+            Text(
+                a if anchor == "start" else b,
+                base,
+                label,
+                LABEL_SIZE,
+                weight,
+                fill="heading" if hot else "ink",
+                anchor=anchor,
+                role="event",
+            )
+        )
     return out
 
 

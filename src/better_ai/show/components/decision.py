@@ -140,8 +140,10 @@ def scene(data: dict, frame: Box, point: list[str]) -> Scene:
 
 def text(data: dict, width: int, markdown: bool) -> list[str]:
     lines = []
-    for q in data["questions"]:
-        lines.append(f"{'- ' if markdown else ''}{q['label']} Yes: {q['yes']}. No: next question.")
+    last = len(data["questions"]) - 1
+    for i, q in enumerate(data["questions"]):
+        no = data["otherwise"] if i == last else "next question"
+        lines.append(f"{'- ' if markdown else ''}{q['label']} Yes: {q['yes']}. No: {no}.")
     lines.append(f"{'- ' if markdown else ''}Otherwise: {data['otherwise']}")
     return lines
 

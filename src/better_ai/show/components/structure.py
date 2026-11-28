@@ -1,8 +1,9 @@
 """Structure map: the sections of a long document in reading order down a column, each with its share of the text, and
 the relations between sections drawn to the side with their labels.
 
-Reading order is a sand arrow from each section to the next; a relation is an ink arrow with a label. The layout is the
-layered one of `graph.py` (direction down); a relation that runs back up the column is drawn in the outer channel.
+Reading order is a sand arrow from each section to the next; a relation is an ink arrow with a label. The drawing
+keeps its own square routes (D15): each relation leaves the section's right side and runs in a channel of its own,
+right of every label, so that no line crosses a label; a relation that runs back up the column has role "loop".
 """
 
 from __future__ import annotations
