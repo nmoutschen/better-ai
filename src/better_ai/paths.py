@@ -17,6 +17,7 @@ import os
 import re
 import secrets
 import subprocess
+import time
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
@@ -25,6 +26,13 @@ from .skill import OWNER_BY_HEAD, OWNER_BY_ROOT, Skill, UnitKind
 SLUG = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 AGENT = re.compile(r"^[a-z][a-z0-9-]*$")
 NOFOLLOW = getattr(os, "O_NOFOLLOW", 0)
+
+try:
+    import fcntl
+except ImportError:  # Windows has no flock: there, record writes are not locked
+    fcntl = None
+
+LOCK_WAIT = 10.0  # seconds a record write waits for another one to finish before it is busy
 
 
 class Refused(Exception):
@@ -343,3 +351,27 @@ def make_folder(unit: Unit, relative: str) -> None:
         path = unit.target(str(PurePosixPath(*pure.parts[:index])))
         if not path.is_dir():
             os.mkdir(path)
+
+
+@contextlib.contextmanager
+def lock_unit(unit: Unit):
+    """Hold an exclusive lock on the unit's folder (`flock` on the folder itself, no lock file) while a record write
+    checks that its file is unchanged and writes it, so no other `add` or `set` lands between the check and the write.
+    Waits up to LOCK_WAIT seconds for another writer, then raises BlockingIOError. Closing the folder releases it."""
+    if fcntl is None:
+        yield
+        return
+    fd = os.open(unit.path, os.O_RDONLY | NOFOLLOW | getattr(os, "O_DIRECTORY", 0))
+    try:
+        deadline = time.monotonic() + LOCK_WAIT
+        while True:
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                if time.monotonic() > deadline:
+                    raise
+                time.sleep(0.01)
+        yield
+    finally:
+        os.close(fd)

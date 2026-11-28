@@ -39,6 +39,7 @@ reads a file; a step that reads it sets `ctx.raw_read`, and `set` refuses a `--r
 from __future__ import annotations
 
 import argparse
+import contextlib
 import functools
 import json
 import os
@@ -399,6 +400,22 @@ def _still(unit: Unit, relative: str, stat: tuple[int, int] | None) -> None:
         raise Busy(BUSY)
 
 
+@contextlib.contextmanager
+def _writing(unit: Unit, relative: str, stat: tuple[int, int] | None):
+    """Hold the unit's write lock while checking that the file is still the one read, and while the caller writes it:
+    of two writers that read the same file, the one that checks second finds it changed and is busy (exit 4)."""
+    lock = paths.lock_unit(unit)
+    try:
+        lock.__enter__()
+    except BlockingIOError:
+        raise Busy(BUSY) from None
+    try:
+        _still(unit, relative, stat)
+        yield
+    finally:
+        lock.__exit__(None, None, None)
+
+
 def _encode(text: str) -> bytes:
     return text.encode("utf-8", "surrogateescape")
 
@@ -663,11 +680,11 @@ def add(args: argparse.Namespace, run: Run) -> int:
         if errors:
             return _report(run, errors, new=True)
         _make_parent(unit, relative)
-        _still(unit, relative, stat)
-        try:
-            paths.create_exclusive(unit, relative, _encode(_json_file(record)))
-        except FileExistsError:
-            raise Busy(BUSY) from None
+        with _writing(unit, relative, stat):
+            try:
+                paths.create_exclusive(unit, relative, _encode(_json_file(record)))
+            except FileExistsError:
+                raise Busy(BUSY) from None
         return _done(run, relative, chosen)
     ident = chosen
     ids, bad = _ids_of(text)
@@ -694,8 +711,10 @@ def add(args: argparse.Namespace, run: Run) -> int:
     if errors:
         return _report(run, errors, new=True)
     _make_parent(unit, relative)
-    _still(unit, relative, stat)
-    paths.append_line(unit, relative, _encode(("\n" if text and not text.endswith("\n") else "") + _json_line(record)))
+    with _writing(unit, relative, stat):
+        paths.append_line(
+            unit, relative, _encode(("\n" if text and not text.endswith("\n") else "") + _json_line(record))
+        )
     _warn(run, warnings)
     return _done(run, relative, ident)
 
@@ -924,8 +943,8 @@ def set_(args: argparse.Namespace, run: Run) -> int:
     if record == found.record:
         run.out(args.ref)
         return cli.EXIT_DONE
-    _still(unit, found.relative, found.stat)
-    paths.write_atomic(unit, found.relative, _encode(_new_text(found, record)))
+    with _writing(unit, found.relative, found.stat):
+        paths.write_atomic(unit, found.relative, _encode(_new_text(found, record)))
     _warn(run, warnings)
     run.out(args.ref)
     return cli.EXIT_DONE

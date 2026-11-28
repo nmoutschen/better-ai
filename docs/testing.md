@@ -42,7 +42,7 @@ without Java and without TLC.
 | --- | --- | --- | --- |
 | `conversation/thread.tla` | the one state machine every thread of a live page follows (Your turn, Agent's turn, Done), with the user and the agent acting at once | no lost write, a close sticks, Your turn only after reading, Not seen only while unread | every reachable log (26,642) run through Python `page.threads` and page.js `pageThreads` |
 | `conversation/conversation.tla` | the per-item rules as first built, before the thread machine | the same | not linked: it models code that was replaced, and keeps the counterexamples that led to the change |
-| `record/record.tla` | `add` and `set` on one JSONL record file, from several agents | unique ids, no lost record, no lost edit | every ordering (60) replayed with the real `add` and `set` |
+| `record/record.tla` | `add` and `set` on one JSONL record file, from several agents | unique ids, no lost record, no lost edit | every ordering (30) replayed with the real `add` and `set` |
 | `start/start.tla` | `create` on one unit folder, from several agents | one create wins, no internal error | every ordering (688) replayed with the real `create` |
 | `talk/talk.tla` | the page server and `reply` appending to `conversation.jsonl` at once | whole lines, no lost line | every ordering (6) replayed with the real `serve` and `reply` |
 | `ask/ask.tla` | an agent asks the user a decision and sets the answer | decision shape, an answer points to the user's answer | not linked: the agent runs three commands and the user answers over HTTP, which the replay cannot drive yet |
@@ -114,19 +114,18 @@ counts, crashes, orderings inside one mapped call, or steps the mapping leaves t
 
 ### What the models found
 
-The as-built configs model the code as it is. Three of them break a property, and their orderings break the real
-commands the same way:
+The as-built configs model the code as it is. When one breaks a property, its orderings break the real commands the
+same way, and the test passes because it expects the violation. A fix to the code then makes the replayed orderings
+stop breaking the property, and the fix updates the model so the as-built config holds.
 
-- `record`: two `add` runs at once can give two records the same id; an `add` and a `set` at once can lose the added
-  record; two `set` runs at once can lose one edit. Each command checks that the file did not change since it read it
-  (`records._still`), then writes. Another writer can land between the check and the write. `fix-lock.cfg` models a
-  lock held from the read to the write, and holds.
+- `record` (fixed): two `add` runs at once could give two records the same id; an `add` and a `set` at once could lose
+  the added record; two `set` runs at once could lose one edit. Each command checked that the file did not change
+  since it read it, then wrote, and another writer could land between the check and the write. Each now holds the
+  unit's write lock (`paths.lock_unit`, a `flock` on the unit's folder) from the check to the write; the as-built
+  configs hold, and the `without-lock-*` configs, with the lock removed, still break.
 - `start`: two `create` runs on one new folder can end in an internal error (exit 5): `make_folder` checks that a
   folder is missing and then makes it, and the folder can appear in between. `fix-exit.cfg` models a `create` that
   accepts a folder made in the meantime and is busy (exit 4) when it loses, and holds.
-
-These tests pass because they expect the violation. A fix to the code makes the replayed orderings stop breaking the
-property, the test fails, and the fix then updates the model so the as-built config holds.
 
 ### Run it
 

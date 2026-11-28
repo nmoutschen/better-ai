@@ -48,7 +48,7 @@
       "role": "adder",
       "label": "ALock",
       "flow_step": null,
-      "code": null
+      "code": "better_ai.paths:lock_unit"
     },
     {
       "role": "adder",
@@ -87,7 +87,7 @@
       "role": "setter",
       "label": "SLock",
       "flow_step": null,
-      "code": null
+      "code": "better_ai.paths:lock_unit"
     },
     {
       "role": "setter",
@@ -138,36 +138,61 @@
       "id": "A3",
       "says": "Every write changes the file's (size, mtime_ns); on a filesystem with coarse mtime this may not hold.",
       "code": "better_ai.records:_stat"
+    },
+    {
+      "id": "A4",
+      "says": "flock on the unit's folder excludes every other add or set of the unit while held, on a local filesystem; Windows has no flock, and there the code runs as UseLock = FALSE.",
+      "code": "better_ai.paths:lock_unit"
     }
   ],
   "configs": [
     {
       "file": "as-built-two-adds.cfg",
       "kind": "as-built",
-      "expect": "violates",
-      "property": "UniqueIds",
+      "expect": "holds",
+      "property": null,
       "replay": true
     },
     {
       "file": "as-built-add-and-set.cfg",
       "kind": "as-built",
-      "expect": "violates",
-      "property": "NoLostRecord",
+      "expect": "holds",
+      "property": null,
       "replay": true
     },
     {
       "file": "as-built-two-sets.cfg",
       "kind": "as-built",
-      "expect": "violates",
-      "property": "NoLostEdit",
+      "expect": "holds",
+      "property": null,
       "replay": true
     },
     {
-      "file": "fix-lock.cfg",
-      "kind": "fix",
+      "file": "without-lock-two-adds.cfg",
+      "kind": "without",
+      "expect": "violates",
+      "property": "UniqueIds",
+      "safeguard": "The unit's write lock: another writer can land between the check that the file is unchanged and the write."
+    },
+    {
+      "file": "without-lock-add-and-set.cfg",
+      "kind": "without",
+      "expect": "violates",
+      "property": "NoLostRecord",
+      "safeguard": "The unit's write lock: another writer can land between the check that the file is unchanged and the write."
+    },
+    {
+      "file": "without-lock-two-sets.cfg",
+      "kind": "without",
+      "expect": "violates",
+      "property": "NoLostEdit",
+      "safeguard": "The unit's write lock: another writer can land between the check that the file is unchanged and the write."
+    },
+    {
+      "file": "as-built-larger.cfg",
+      "kind": "as-built",
       "expect": "holds",
-      "property": null,
-      "fix": "An exclusive lock held from the read to the write."
+      "property": null
     }
   ],
   "notes": "`set` has no step in the design's record flow; the ask flow's steps 10-11 (set D<n> answered, rewrite the line) are its use."
