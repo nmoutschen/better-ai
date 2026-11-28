@@ -35,10 +35,6 @@ SKILLS = {
 UNUSED = {("show-better", "decision"), ("design-better", "decision")}
 
 
-# A type whose example the skill's text gets in a later task of the same change.
-WRITTEN_LATER = {("show-better", "canvas"): "T12 writes the canvas example in skills/show-better/formats/spec.md"}
-
-
 def written_types(skill) -> dict[str, set[str]]:
     """The record types the commands of the skill write, by the unit kind that holds them."""
     docs = schema.docs_for(skill.package)
@@ -64,10 +60,6 @@ class FormatExamples(unittest.TestCase):
                 self.assertTrue(types, (name, kind))
                 for record_type in sorted(types):
                     if (name, record_type) in UNUSED:
-                        continue
-                    if (name, record_type) in WRITTEN_LATER:
-                        with self.subTest(skill=name, kind=kind, type=record_type):
-                            self.skipTest(WRITTEN_LATER[(name, record_type)])
                         continue
                     with self.subTest(skill=name, kind=kind, type=record_type):
                         self.assertRegex(text, rf'"type":\s*"{re.escape(record_type)}"', f"no example of {record_type}")
