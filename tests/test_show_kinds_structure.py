@@ -195,15 +195,15 @@ class Samples(unittest.TestCase):
                     rng = random.Random(seed)
                     drawn[seed] = [mod.sample(rng) for _ in range(10)]
                 data = drawn[seed][n]
-                    with self.subTest(kind=kind, seed=seed, n=n):
-                        self.assertEqual(schema.validate_instance(data, mod.SCHEMA, {}), [])
-                        self.assertEqual(mod.check(data, "data"), [])
-                        self.assertEqual(spec.limit_problems("data", data, limits), [])
-                        scene = mod.scene(data, frame_of(mod), [])
-                        self.assertEqual(sc.problems(scene), [])
-                        self.assertFalse([t.text for t in texts(scene) if t.text.endswith(("…", "..."))])
-                        ET.fromstring(sc.to_svg(scene, "x"))
-                        self.assertTrue(all(isinstance(line, str) for line in mod.text(data, 80, False)))
+                with self.subTest(kind=kind, seed=seed, n=n):
+                    self.assertEqual(schema.validate_instance(data, mod.SCHEMA, {}), [])
+                    self.assertEqual(mod.check(data, "data"), [])
+                    self.assertEqual(spec.limit_problems("data", data, limits), [])
+                    scene = mod.scene(data, frame_of(mod), [])
+                    self.assertEqual(sc.problems(scene), [])
+                    self.assertFalse([t.text for t in texts(scene) if t.text.endswith(("…", "..."))])
+                    ET.fromstring(sc.to_svg(scene, "x"))
+                    self.assertTrue(all(isinstance(line, str) for line in mod.text(data, 80, False)))
 
     def test_samples_pass_the_spec_check(self):
         for kind in KINDS:
@@ -218,9 +218,7 @@ class Samples(unittest.TestCase):
                     "question": "Q",
                     "lang": "en",
                     "groups": [{"id": "g", "title": "G"}],
-                    "components": [
-                        {"id": "c", "group": "g", "kind": kind, "point": "p", "source": "s", "data": data}
-                    ],
+                    "components": [{"id": "c", "group": "g", "kind": kind, "point": "p", "source": "s", "data": data}],
                     "links": [],
                 }
                 with self.subTest(kind=kind, n=n):
@@ -271,9 +269,7 @@ class Rules(unittest.TestCase):
             rng = random.Random(3)
             for _ in range(40):
                 data = mod.sample(rng)
-                self.assertFalse(
-                    [t for t in words(draw(kind, data)) if ARROW_GLYPHS & set(t)], kind
-                )
+                self.assertFalse([t for t in words(draw(kind, data)) if ARROW_GLYPHS & set(t)], kind)
 
     def test_frame_fits_its_height_and_is_never_narrower(self):
         for kind in KINDS:
