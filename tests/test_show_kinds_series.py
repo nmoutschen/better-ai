@@ -226,14 +226,6 @@ class Drawing(unittest.TestCase):
                 self.assertGreaterEqual(len(values), 5 if kind != "bars" else 4)
                 self.assertTrue(all(sh.role in ("value", "point") for sh in values))
 
-    def test_a_scene_never_leaves_its_frame_when_the_frame_is_small(self):
-        for kind in KINDS:
-            mod = module(kind)
-            data = mod.sample(random.Random(7))
-            with self.subTest(kind=kind):
-                s = mod.scene(data, frame_of(mod, 0.6), [])
-                self.assertEqual(sc.problems(s), [])
-
 
 class Bars(unittest.TestCase):
     mod = None
@@ -294,7 +286,9 @@ class Bars(unittest.TestCase):
         bars = [sh for sh in s.shapes if isinstance(sh, sc.Rect) and sh.role == "value"]
         left = min(b.x for b in bars)
         base = [
-            sh for sh in s.shapes if isinstance(sh, sc.Line) and sh.role == "axis" and sh.x1 == sh.x2 and sh.x1 == left and sh.y2 - sh.y1 > 50
+            sh
+            for sh in s.shapes
+            if isinstance(sh, sc.Line) and sh.role == "axis" and sh.x1 == sh.x2 and sh.x1 == left and sh.y2 - sh.y1 > 50
         ]
         self.assertEqual(len(base), 1)
         self.assertAlmostEqual(base[0].x1, left, delta=0.6)

@@ -235,7 +235,7 @@ def _build(data, W, point, plot_h):
 
     ends = [Y(sr["values"][-1]) for sr in series]
     ys = _dodge(ends, hs, top, bot)
-    for k, sr in enumerate(series):
+    for k in range(len(series)):
         if abs(ys[k] - ends[k]) > 1:
             s.add(sc.Line(x1 + 4, ends[k], x1 + 13, ys[k], stroke="sand", width=1))
         for j, line in enumerate(lab[k]):

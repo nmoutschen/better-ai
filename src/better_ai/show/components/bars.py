@@ -290,7 +290,7 @@ def scene(data, frame, point):
     s, h = _build(data, W, point, 14)
     n = len(data["items"])
     if h < frame.h * W / frame.w and n:
-        s, h = _build(data, W, point, min(14 + (frame.h * W / frame.w - h) / n, 40))
+        s, h = _build(data, W, point, min(14 + (frame.h * W / frame.w - h) / n, 80))
     return c.place(s, frame, W, h)
 
 
