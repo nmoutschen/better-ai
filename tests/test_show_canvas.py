@@ -658,6 +658,25 @@ class RandomCanvases(unittest.TestCase):
             with self.subTest(seed=seed * 10 + n):
                 self.check(record, events)
 
+    def test_most_boxes_are_wide_enough_for_real_kinds_and_a_few_are_refused(self):
+        """Most boxes are 700-1600 wide, so that a real kind that fills one reaches the drawn-at-scale-1 assertions; a
+        narrow minority keeps the refusal path tested."""
+        widths, accepted, refused = [], 0, 0
+        for seed in range(200):
+            record, events = random_canvas(seed, REAL)
+            widths += [e["w"] for e in events if e["type"] == "box"]
+            boxes = spec.live_boxes(events)
+            if any(c.get("fills") in boxes for c in record["components"]):
+                if spec.problems(record, events):
+                    refused += 1
+                else:
+                    accepted += 1
+        wide = sum(700 <= w <= 1600 for w in widths)
+        self.assertGreaterEqual(wide / len(widths), 0.7, f"{wide} of {len(widths)} boxes are 700-1600 wide")
+        self.assertTrue(any(w < 560 for w in widths), "no narrow box")
+        self.assertGreaterEqual(accepted, refused, f"{accepted} filled canvases accepted, {refused} refused")
+        self.assertGreaterEqual(refused, 1)
+
     def check(self, record, events):
         """Every case ends in a refusal of a component too large for the box it fills, or in a clean canvas whose
         drawings are all at scale 1 or more."""

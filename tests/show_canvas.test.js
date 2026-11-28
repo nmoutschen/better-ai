@@ -570,21 +570,12 @@ test('a spec with errors shows them in the view, with the conversation', async (
 
 // ---------- S9 (page part): the matrix's use-case filter ----------
 
-// A matrix drawn as the matrix scene draws it (src/better_ai/show/components/matrix.py): chips with data-role="use" and
-// data-use (the first "all"), each row a transparent rect with data-role="row", data-row and data-tags (space-separated
-// use ids), each mark with data-mark, data-option and data-row, and a count per option with data-role="count".
-const ROWS = [['versions ci', 'yes', 'partly'], ['versions', 'yes', 'unknown'], ['ci', 'partly', 'yes']];
-const MATRIX_SVG = '<svg viewBox="0 0 600 400" role="img" aria-label="Lantern meets the most requirements.">' +
-  '<rect x="20" y="20" width="50" height="28" data-role="use" data-use="all"/><text x="45" y="39" data-role="use" data-use="all">All</text>' +
-  '<rect x="80" y="20" width="160" height="28" data-role="use" data-use="versions"/><text x="160" y="39" data-role="use" data-use="versions">Compare skill versions</text>' +
-  '<rect x="250" y="20" width="100" height="28" data-role="use" data-use="ci"/><text x="300" y="39" data-role="use" data-use="ci">Run in CI</text>' +
-  '<text x="300" y="80" data-role="option">Lantern</text><text x="300" y="96" data-role="count" data-option="0">2 yes, 1 partly</text>' +
-  '<text x="450" y="80" data-role="option">Quill</text><text x="450" y="96" data-role="count" data-option="1">1 yes, 1 partly</text>' +
-  ROWS.map((r, i) => '<rect x="20" y="' + (110 + i * 40) + '" width="560" height="40" data-role="row" data-row="' + i + '" data-tags="' + r[0] + '"/>' +
-    '<text x="24" y="' + (130 + i * 40) + '" data-role="row-label" data-row="' + i + '">Requirement ' + (i + 1) + '</text>' +
-    '<g data-mark="' + r[1] + '" data-value="' + r[1] + '" data-option="0" data-row="' + i + '"><circle cx="300" cy="130" r="11"/></g>' +
-    '<g data-mark="' + r[2] + '" data-value="' + r[2] + '" data-option="1" data-row="' + i + '"><circle cx="450" cy="130" r="11"/></g>').join('') +
-  '</svg>';
+// The matrix as the matrix scene draws it (tests/fixtures/show-canvas/matrix.svg, the real output of
+// src/better_ai/show/components/matrix.py for the data in tests/test_show_integration.py, which checks it is current):
+// chips with data-role="filter-use" and data-use (the first "all"), each row a transparent rect with
+// data-role="filter-row", data-row and data-tags, each mark a <g> with data-mark, data-option and data-row, and a count
+// per option with data-role="filter-count". Rows: 1 (versions, ci) yes/partly, 2 (versions) yes/unknown, 3 (ci) partly/yes.
+const MATRIX_SVG = fs.readFileSync(path.join(__dirname, 'fixtures', 'show-canvas', 'matrix.svg'), 'utf8').trim();
 function withMatrix() {
   const data = copy(DATA);
   data.components.push({ id: 'm1', kind: 'matrix', name: 'Comparison matrix, for choosing between options',
@@ -592,7 +583,7 @@ function withMatrix() {
     text: '', source: { text: 'Made-up data', section: null, quote: null, url: null }, links: [] });
   return data;
 }
-const counts = p => p.$$('#r-m1 [data-role="count"]').map(text);
+const counts = p => p.$$('#r-m1 [data-role="filter-count"]').map(text);
 const dimmed = p => [0, 1, 2].filter(i => p.$$('#r-m1 [data-row="' + i + '"]').every(n => n.classList.contains('dim')));
 
 for (const served of [true, false]) {
@@ -605,7 +596,7 @@ for (const served of [true, false]) {
     const before = p.view();
     chips[1].click();  // Enter on the native button is the same click
     assert.deepEqual(dimmed(p), [2], 'the CI-only row is dimmed');
-    assert.deepEqual(counts(p), ['2 yes, 0 partly', '0 yes, 1 partly']);
+    assert.deepEqual(counts(p), ['2 yes, 0 partly of 2', '0 yes, 1 partly of 2']);
     assert.deepEqual(chips.map(b => b.getAttribute('aria-pressed')), ['false', 'true', 'false']);
     assert.ok(p.$('#r-m1 rect[data-use="versions"]').classList.contains('on'), 'the chip shows as pressed');
     assert.ok(!p.$('#r-m1 rect[data-use="all"]').classList.contains('on'));
@@ -615,11 +606,11 @@ for (const served of [true, false]) {
     p.$('#r-m1 .open').click();
     p.fire(p.$('#r-m1 text[data-use="ci"]'), 'click', p.screen(1660, 640));
     assert.deepEqual(dimmed(p), [1]);
-    assert.deepEqual(counts(p), ['1 yes, 1 partly', '1 yes, 1 partly']);
+    assert.deepEqual(counts(p), ['1 yes, 1 partly of 2', '1 yes, 1 partly of 2']);
     assert.equal(p.$('.passage').hidden, true);
     chips[0].click();
     assert.deepEqual(dimmed(p), []);
-    assert.deepEqual(counts(p), ['2 yes, 1 partly', '1 yes, 1 partly']);
+    assert.deepEqual(counts(p), ['2 yes, 1 partly of 3', '1 yes, 1 partly of 3']);
     if (!served) assert.deepEqual(p.calls, [], 'no request in the export');
   });
 }
@@ -799,6 +790,31 @@ test('N8 in Arrange, the arrow keys move the focused component by 20 units (Shif
   assert.equal(p.rep('c1').style.left, '80px');
   await settle();
   assert.equal(p.sent().length, 1);
+});
+
+test('N8 a mouse drop clears a keyboard move not dropped: Enter after it sends nothing and the component stays', async () => {
+  const p = open();
+  await settle();
+  p.$('[data-mode="arrange"]').click();
+  const handle = p.$('#r-c1 .open');
+  handle.focus();
+  p.key('ArrowRight', handle);
+  drag(p, handle, [200, 200], [300, 260]);
+  p.fire(handle, 'pointerup', { clientX: 300, clientY: 260 });
+  await settle();
+  const left = p.rep('c1').style.left, top = p.rep('c1').style.top;
+  assert.equal(p.sent().length, 1);
+  p.key('Enter', handle);
+  p.key('Escape', handle);
+  await settle();
+  assert.equal(p.sent().length, 1, 'no second move');
+  assert.deepEqual([p.rep('c1').style.left, p.rep('c1').style.top], [left, top], 'no jump back');
+});
+
+test('a component is its own stacking layer, so a lifted one covers the pins of those under it', () => {
+  const css = read('show', 'show.css');
+  const rule = css.match(/\n\.rep \{[^}]*\}/)[0];
+  assert.match(rule, /z-index:\s*0/);
 });
 
 test('N8 New box from the keyboard: Enter places the box at the centre of the view', async () => {
