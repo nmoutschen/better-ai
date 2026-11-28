@@ -138,13 +138,15 @@ def _readable(text: str) -> bool:
 def example(module) -> dict:
     """One example of the kind's data: its sample at the first seed that gives one of a readable size with no run of
     wide letters, or else the shortest of all the seeds."""
-    found = [module.sample(random.Random(seed)) for seed in SEEDS]
     low, high = EXAMPLE_SIZE
-    for data in found:
+    found = []
+    for seed in SEEDS:
+        data = module.sample(random.Random(seed))
         text = json.dumps(data, ensure_ascii=False)
         if low <= len(text) <= high and _readable(text):
             return data
-    return min(found, key=lambda d: len(json.dumps(d, ensure_ascii=False)))
+        found.append((len(text), seed, data))
+    return min(found, key=lambda f: f[:2])[2]
 
 
 def kinds_section() -> str:
