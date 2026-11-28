@@ -49,6 +49,7 @@ TITLE_SIZE = 15  # a group's title, font-body-strong, on the outline
 TITLE_LEFT = 24  # from the outline's left to the title's text (16px left, 8px padding)
 TITLE_RAISE = 3  # the title's baseline, below the outline's top line
 EDGE_MIN = 10  # no route runs closer than this to the canvas's top or left
+KEEP_IN = 12  # a move or a box is kept this far from the canvas's top and left, past the frame margin
 
 # The cell's parts, as show.css draws them: padding and border, the kind label, the point, the drawing, the source.
 CELL_EDGE = 21  # 20px padding and the 1px border
@@ -158,15 +159,15 @@ def _number(value: Any) -> bool:
 
 
 def _boxes(events: list | None) -> dict[str, dict]:
-    """The live boxes whose place and size are numbers, kept at the canvas's margin or further in."""
+    """The live boxes whose place and size are numbers, kept KEEP_IN from the canvas's top and left or further in."""
     found = {}
     for key, b in specs.live_boxes(events).items():
         if not all(_number(b.get(k)) for k in ("x", "y", "w", "h")) or b["w"] <= 0 or b["h"] <= 0:
             continue
         found[key] = {
             "id": key,
-            "x": max(MARGIN, b["x"]),
-            "y": max(MARGIN, b["y"]),
+            "x": max(KEEP_IN, b["x"]),
+            "y": max(KEEP_IN, b["y"]),
             "w": b["w"],
             "h": b["h"],
             "note": str(b.get("note") or ""),
@@ -176,7 +177,7 @@ def _boxes(events: list | None) -> dict[str, dict]:
 
 def _moves(events: list | None) -> dict[str, tuple[float, float]]:
     return {
-        key: (max(MARGIN, x), max(MARGIN, y))
+        key: (max(KEEP_IN, x), max(KEEP_IN, y))
         for key, (x, y) in specs.latest_moves(events).items()
         if _number(x) and _number(y)
     }
@@ -262,7 +263,10 @@ def place(record: dict, events: list | None = None) -> Placed:
     blocks = []  # (group, width, height, [(cell, dx, dy)])
     for g in record.get("groups") or []:
         members = [c for c in cells if c.group == g["id"] and not c.fixed]
-        if not members:
+        title = _title(g, 0, 0)
+        title_w = sc.shape_box(title).x + sc.shape_box(title).w + 2 * TITLE_LEFT
+        if not members:  # every component placed by the user: the outline keeps its title, around no cell
+            blocks.append((g, math.ceil(title_w), PAD_TOP + PAD, []))
             continue
         per_row = min(PER_ROW, math.ceil(math.sqrt(len(members))))
         offsets, y, width = [], PAD_TOP, 0.0
@@ -274,8 +278,7 @@ def place(record: dict, events: list | None = None) -> Placed:
                 x += cell.w + GAP
             width = max(width, x - GAP)
             y += max(cell.h for cell in row) + GAP
-        title = _title(g, 0, 0)
-        w = max(width + PAD, sc.shape_box(title).x + sc.shape_box(title).w + 2 * TITLE_LEFT)
+        w = max(width + PAD, title_w)
         blocks.append((g, math.ceil(w), math.ceil(y - GAP + PAD), offsets))
     target = _row_width(blocks)
     groups, titles = [], []
@@ -509,12 +512,18 @@ def _route(source: Cell, target: Cell, solid: list, titles: list, used: dict) ->
 # ---------------------------------------------------------------- labels
 
 
-def _label_at(label: str, box_x: float, box_y: float) -> tuple[float, float]:
+def _label_at(box_x: float, box_y: float) -> tuple[float, float]:
     return round(box_x, 1), round(box_y + sc.ASCENT * LABEL_SIZE, 1)
 
 
+@functools.lru_cache(maxsize=1024)
+def _label_width(label: str) -> float:
+    return sc.text_width(label, LABEL_SIZE)
+
+
 def _label_box(label: str, at) -> sc.Box:
-    return sc.shape_box(sc.Text(at[0], at[1], label, LABEL_SIZE))
+    """The box of a label written at `at` (its baseline's start), as scene.shape_box gives it, from its cached width."""
+    return sc.Box(at[0], at[1] - sc.ASCENT * LABEL_SIZE, _label_width(label), (sc.ASCENT + sc.DESCENT) * LABEL_SIZE)
 
 
 def _free(box: sc.Box, solid: list, texts: list, segments: list) -> bool:
@@ -528,7 +537,7 @@ def _free(box: sc.Box, solid: list, texts: list, segments: list) -> bool:
 
 def _label(label: str, route: list, solid: list, texts: list, segments: list) -> tuple[float, float]:
     """Where the label of a link goes: beside its longest run that has room, or else at the nearest free place."""
-    w, h = sc.text_width(label, LABEL_SIZE), (sc.ASCENT + sc.DESCENT) * LABEL_SIZE
+    w, h = _label_width(label), (sc.ASCENT + sc.DESCENT) * LABEL_SIZE
     runs = sorted(zip(route, route[1:], strict=False), key=lambda s: -(abs(s[1][0] - s[0][0]) + abs(s[1][1] - s[0][1])))
     for p, q in runs:
         for t in (0.5, 0.3, 0.7, 0.15, 0.85):
@@ -539,7 +548,7 @@ def _label(label: str, route: list, solid: list, texts: list, segments: list) ->
             else:
                 spots = [(x + LABEL_GAP, y - h / 2), (x - LABEL_GAP - w, y - h / 2)]
             for bx, by in spots:
-                at = _label_at(label, bx, by)
+                at = _label_at(bx, by)
                 if _free(_label_box(label, at), solid, texts, segments):
                     return at
     p, q = runs[0]
@@ -548,10 +557,10 @@ def _label(label: str, route: list, solid: list, texts: list, segments: list) ->
         r = ring * 20
         for k in range(-ring, ring + 1):
             for bx, by in ((cx + k * 20, cy - r), (cx + k * 20, cy + r), (cx - r, cy + k * 20), (cx + r, cy + k * 20)):
-                at = _label_at(label, bx, by)
+                at = _label_at(bx, by)
                 if _free(_label_box(label, at), solid, texts, segments):
                     return at
-    return _label_at(label, cx, cy)
+    return _label_at(cx, cy)
 
 
 # ---------------------------------------------------------------- the page data

@@ -168,7 +168,7 @@ def build_schema(kinds: dict | None = None) -> dict:
             "properties": {
                 "from": {"$ref": "#/$defs/id"},
                 "to": {"$ref": "#/$defs/id"},
-                "label": {"$ref": "#/$defs/text"},
+                "label": {"type": "string", "minLength": 1, "maxLength": registry.LIMITS["link_label"]},
             },
         },
     }
@@ -253,6 +253,21 @@ def live_boxes(events: list | None) -> dict[str, dict]:
         elif event.get("type") == "delete" and isinstance(event.get("to"), str):
             boxes.pop(event["to"], None)
     return boxes
+
+
+def deleted_boxes(events: list | None) -> set[str]:
+    """The ids of the boxes the user drew and then deleted, and did not draw again."""
+    drawn: set[str] = set()
+    gone: set[str] = set()
+    for event in events or []:
+        if not isinstance(event, dict):
+            continue
+        if event.get("type") == "box" and isinstance(event.get("id"), str):
+            drawn.add(event["id"])
+            gone.discard(event["id"])
+        elif event.get("type") == "delete" and event.get("to") in drawn:
+            gone.add(event["to"])
+    return gone
 
 
 def latest_moves(events: list | None) -> dict[str, tuple[Any, Any]]:
@@ -424,17 +439,23 @@ def _kind_problems(module, data: Any, where: str) -> list[tuple[str, str, str | 
 
 def _collisions(module, component: dict, where: str, boxes: dict) -> list[tuple[str, str, str | None]]:
     """A component whose data passes every check but whose drawing has a geometry problem is refused (D11): the
-    first problem names what collides, so the agent can change the data. It is drawn at the frame the canvas gives it
-    (D17): the box it fills, or the kind's preferred size."""
+    first problem names what collides, so the agent can change the data. It is drawn once, at the frame the canvas
+    gives it (D17): the box it fills, or the kind's preferred size. A drawing that needs more room than the box it fills
+    is refused too, so the page never draws it below scale 1 (D8)."""
     from . import canvas
     from . import scene as sc
 
     frame = canvas.frame_for(component, module, boxes)
-    found = sc.problems(module.scene(component.get("data"), frame, list(component.get("highlight") or [])))
+    drawn = module.scene(component.get("data"), frame, list(component.get("highlight") or []))
+    fills = component.get("fills")
+    in_box = fills is not None and fills in boxes
+    if in_box and (drawn.frame.w > frame.w + 0.5 or drawn.frame.h > frame.h + 0.5):
+        size = f"{math.ceil(drawn.frame.w)}×{math.ceil(drawn.frame.h)}"
+        return [(where, f"needs {size} units to draw, more than box {fills!r} holds", "a larger box, or less data")]
+    found = sc.problems(drawn)
     if not found:
         return []
-    fills = component.get("fills")
-    if fills is not None and fills in boxes:
+    if in_box:
         return [
             (where, f"cannot be drawn in box {fills!r} without a collision: {found[0]}", "a larger box, or less data")
         ]
@@ -459,6 +480,7 @@ def problems(record: dict, events: list | None = None) -> list[tuple[str, str]]:
     group_ids = [g.get("id") for g in groups if isinstance(g, dict)]
     declared = list(dict.fromkeys(group_ids))
     boxes = live_boxes(events)
+    deleted = deleted_boxes(events)
     filled: dict[str, str] = {}
     for i, c in enumerate(listed):
         if not isinstance(c, dict):
@@ -503,7 +525,8 @@ def problems(record: dict, events: list | None = None) -> list[tuple[str, str]]:
         if fills is not None:
             live = f"live boxes: {_listed(list(boxes))}"
             if fills not in boxes:
-                add(f"{at}.fills", f"no box {fills!r}", live)
+                if fills not in deleted:  # a box the user deleted: the component takes its computed place (S31)
+                    add(f"{at}.fills", f"no box {fills!r}", live)
             elif fills in filled:
                 add(f"{at}.fills", f"box {fills!r} is filled by {filled[fills]!r} already", live)
             else:
@@ -517,6 +540,9 @@ def problems(record: dict, events: list | None = None) -> list[tuple[str, str]]:
         if g.get("id") not in used:
             add(f"groups[{i}]", f"no component uses group {g.get('id')!r}", f"groups: {_listed(declared)}")
     for i, link in enumerate(record.get("links") if isinstance(record.get("links"), list) else []):
+        label, cap = link.get("label") if isinstance(link, dict) else None, registry.LIMITS["link_label"]
+        if isinstance(label, str) and len(label) > cap:
+            add(f"links[{i}].label", f"{len(label)} characters", f"at most {cap}")
         for end in ("from", "to"):
             if isinstance(link, dict) and link.get(end) not in ids:
                 add(f"links[{i}].{end}", *_no("component", link.get(end), list(dict.fromkeys(ids)), "components"))
@@ -591,6 +617,12 @@ def digest(record: dict, events: list | None = None) -> list[str]:
     log = [f"move for {c!r} matches no component; ignored" for c in latest_moves(events) if c not in names]
     taken = {c.get("fills") for c in listed}
     log += [f'box {i} "{b.get("note", "")}": empty' for i, b in live_boxes(events).items() if i not in taken]
+    gone = deleted_boxes(events)
+    log += [
+        f"box {c['fills']} was deleted; {c['id']!r} takes its computed place"
+        for c in listed
+        if c.get("fills") in gone and c.get("fills") not in live_boxes(events)
+    ]
     from . import canvas  # the placement reads this module: imported here, when the digest needs it
 
     log += canvas.overlaps(record, events)
