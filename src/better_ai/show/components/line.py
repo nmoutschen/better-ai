@@ -16,7 +16,7 @@ KIND = "line"
 NAME = "Line with notes"
 TASK = "a trend"
 SIZE = (600, 440)
-LIMITS = {"series": 4, "points": 40, "notes": 6, "label": 40, "note": 12}
+LIMITS = {"series": 6, "points": 40, "notes": 6, "label": 40, "note": 12}
 
 _NAME = {"type": "string", "minLength": 1, "maxLength": LIMITS["label"]}
 _X = {"type": ["string", "number"]}
@@ -148,6 +148,13 @@ def _place_note(text, size, P, region, texts, segs, dots, leaders):
             if any(sc._clip(a, b, fat) for a, b in leaders):
                 continue
             ex, ey = min(max(px, bx), bx + w), min(max(py, by), by + h)
+            if any(
+                sc._clip((px, py), (ex, ey), d)
+                for d in dots
+                if abs(d.x + d.w / 2 - px) > 0.1 or abs(d.y + d.h / 2 - py) > 0.1
+            ):
+                continue
+            ex, ey = min(max(px, bx), bx + w), min(max(py, by), by + h)
             vx, vy = ex - px, ey - py
             n = (vx * vx + vy * vy) ** 0.5 or 1
             start = (px + vx / n * (R + 1), py + vy / n * (R + 1))
@@ -210,12 +217,14 @@ def _build(data, W, point, plot_h):
     for k, sr in enumerate(series):
         pts = [(X(i), Y(v)) for i, v in enumerate(sr["values"])]
         colour = "terracotta" if hl[k] else COLOURS[k % len(COLOURS)]
+        dash = "7 4" if k >= len(COLOURS) and not hl[k] else None
         segs += list(zip(pts, pts[1:], strict=False))
         s.add(
             sc.Path(
                 pts,
                 stroke=colour,
                 width=3.5 if hl[k] else 2.5,
+                dash=dash,
                 role="point" if hl[k] else "value",
                 attrs={"data-label": sr["label"], "data-value": ", ".join(c.fmt(v) for v in sr["values"])},
             )

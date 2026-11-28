@@ -16,7 +16,7 @@ KIND = "dotplot"
 NAME = "Dot plot"
 TASK = "values compared across items"
 SIZE = (600, 560)
-LIMITS = {"items": 15, "label": 40}
+LIMITS = {"items": 30, "label": 40}
 
 _NAME = {"type": "string", "minLength": 1, "maxLength": LIMITS["label"]}
 SCHEMA = {

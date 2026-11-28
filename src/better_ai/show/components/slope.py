@@ -17,7 +17,7 @@ KIND = "slope"
 NAME = "Slope chart"
 TASK = "change between two states"
 SIZE = (600, 560)
-LIMITS = {"items": 10, "label": 40}
+LIMITS = {"items": 30, "label": 40}
 
 _NAME = {"type": "string", "minLength": 1, "maxLength": LIMITS["label"]}
 SCHEMA = {

@@ -227,6 +227,34 @@ class Drawing(unittest.TestCase):
                 self.assertTrue(all(sh.role in ("value", "point") for sh in values))
 
 
+class Growth(unittest.TestCase):
+    def test_a_scene_never_shrinks_and_its_frame_grows_to_fit_the_data(self):
+        for kind in KINDS:
+            mod = module(kind)
+            key = "items" if kind in ("bars", "dotplot", "slope") else "series"
+            rng = random.Random(SEED)
+            biggest = None
+            for _ in range(300):
+                data = mod.sample(rng)
+                if biggest is None or len(data[key]) > len(biggest[key]):
+                    biggest = data
+            self.assertEqual(len(biggest[key]), mod.LIMITS[key], f"{kind}: sample reaches its limit")
+            given = frame_of(mod)
+            s = mod.scene(biggest, given, [])
+            self.assertGreaterEqual(s.frame.w, given.w)
+            self.assertGreaterEqual(s.frame.h, given.h)
+            self.assertEqual(sc.problems(s), [], kind)
+            for t in texts(s):
+                self.assertGreaterEqual(t.size, 12, f"{kind}: nothing is scaled down")
+
+    def test_a_narrower_frame_grows_in_width(self):
+        for kind in KINDS:
+            mod = module(kind)
+            s = mod.scene(EXAMPLES[kind], sc.Box(0, 0, 300, 300), [])
+            self.assertGreaterEqual(s.frame.w, 300)
+            self.assertEqual(sc.problems(s), [], kind)
+
+
 class Bars(unittest.TestCase):
     mod = None
 

@@ -16,7 +16,7 @@ KIND = "multiples"
 NAME = "Small multiples"
 TASK = "several series"
 SIZE = (600, 700)
-LIMITS = {"series": 8, "points": 40, "label": 40, "x": 10}
+LIMITS = {"series": 12, "points": 40, "label": 40, "x": 10}
 
 _NAME = {"type": "string", "minLength": 1, "maxLength": LIMITS["label"]}
 SCHEMA = {

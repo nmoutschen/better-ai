@@ -16,7 +16,7 @@ KIND = "bars"
 NAME = "Segmented bars"
 TASK = "a total and its make-up"
 SIZE = (600, 640)
-LIMITS = {"items": 12, "label": 40, "note": 12, "categories": 4}
+LIMITS = {"items": 30, "label": 40, "note": 12, "categories": 4}
 
 _ID = {"type": "string", "minLength": 1, "maxLength": LIMITS["label"]}
 SCHEMA = {
@@ -61,7 +61,7 @@ FILLS = ["umber", "sand", "linen", "moss-dark"]  # the categories in order
 ON = {"umber": "cream", "moss-dark": "cream", "sand": "heading", "linen": "ink"}
 BAR_H = 26
 MIN_SEGMENT = 0.025  # a nonzero segment is at least this share of the longest bar
-MIN_W = 480  # the drawing is laid out at least this wide, then scaled to a narrower frame
+MIN_W = 480  # the drawing is laid out at least this wide, a narrower frame grows to it
 
 
 def _total(it):

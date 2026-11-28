@@ -2,7 +2,7 @@
 wrapping, the text equivalent's table, and fitting a drawing to its frame.
 
 A kind lays its drawing out in local units from (0, 0) at the frame's width and the height the data needs, then
-`place` moves it into the frame and, only when it is taller than the frame, scales it down as a whole.
+`place` puts it at the frame's origin in a frame as large as the content needs, never smaller than the one given.
 """
 
 from __future__ import annotations
@@ -12,11 +12,9 @@ from typing import NamedTuple
 
 from .. import scene as sc
 
-PAD = 16  # the space kept inside the frame: more than the 6-unit margin even at a scale of 0.55
+PAD = 16  # the space kept inside the frame: twice the 6-unit margin
 SANS_SIZE = {"label": 15, "note": 13, "tick": 13, "value": 14, "total": 16, "head": 15}
-LINE_H = (
-    1.6  # a text line's pitch in text sizes: boxes stay over 4 units apart (7.8 at size 13) down to a scale of 0.55
-)
+LINE_H = 1.6  # a text line's pitch in text sizes: boxes stay over 4 units apart (7.8 at size 13)
 NUMBER_LIMIT = 1e12
 
 
@@ -131,11 +129,10 @@ def ref(item, point):
 
 
 def place(scene_local, frame, nat_w, nat_h):
-    """Put a drawing laid out from (0, 0) into the frame; scale it down as a whole only if it is too tall or wide."""
-    k = min(1.0, frame.w / nat_w if nat_w else 1.0, frame.h / nat_h if nat_h else 1.0)
-    out = sc.Scene(frame, direction=scene_local.direction)
+    """Put a drawing laid out from (0, 0) at scale 1 into a frame as large as it needs: never smaller than `frame`."""
+    out = sc.Scene(sc.Box(frame.x, frame.y, max(frame.w, nat_w), max(frame.h, nat_h)), direction=scene_local.direction)
     for s in scene_local.shapes:
-        out.add(_move(s, k, frame.x + (frame.w - nat_w * k) / 2, frame.y))
+        out.add(_move(s, 1.0, frame.x, frame.y))
     return out
 
 
