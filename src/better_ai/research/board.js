@@ -198,7 +198,10 @@ addEventListener("pointermove", ev => {
   }
   if (!drag) return; const r = svg.getBoundingClientRect(), s = Math.max(vb[2] / r.width, vb[3] / r.height);
   vb[0] = drag[2] - (ev.clientX - drag[0]) * s; vb[1] = drag[3] - (ev.clientY - drag[1]) * s; setView(); });
-const lift = ev => { fingers.delete(ev.pointerId); if (fingers.size < 2) pinch = null; drag = null; wrapEl.classList.remove("drag"); };
+// A lifted finger ends the pinch; with two or more left, it starts again from them, and with one left, that finger drags.
+const lift = ev => {
+  fingers.delete(ev.pointerId); pinch = fingers.size >= 2 ? pair() : null; drag = null; wrapEl.classList.remove("drag");
+  if (fingers.size === 1) { const [f] = fingers.values(); drag = [f.x, f.y, vb[0], vb[1]]; wrapEl.classList.add("drag"); } };
 addEventListener("pointerup", lift);
 addEventListener("pointercancel", lift);
 
