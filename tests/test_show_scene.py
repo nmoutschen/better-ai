@@ -485,3 +485,152 @@ class DrawingLines(unittest.TestCase):
         svg = sc.to_svg(make(sc.Line(20, 50, 20, 200, arrow=True)), "x", prefix="c7")
         self.assertIn('id="c7-sb-arrow-ink"', svg)
         self.assertIn("url(#c7-sb-arrow-ink)", svg)
+
+
+# The brute-force geometry check as it was before the spatial index: the index must find exactly the same problems.
+def slow_problems(scene):
+    """The brute-force reference: the geometry problems of one scene, each a sentence; empty when the scene is clean.
+
+    Checks: text within 4 units of other text; a line or path through a box or a text it does not start or end at;
+    a shape closer than 6 units to the frame; a link (a line or path with an arrowhead) running against the scene's
+    direction, unless its role is "loop"; a last straight run before an arrowhead under twice the arrowhead.
+    """
+    out = []
+    boxes = scene.boxes()
+    f = scene.frame
+    inner = sc.Box(f.x + sc.FRAME_MARGIN, f.y + sc.FRAME_MARGIN, f.w - 2 * sc.FRAME_MARGIN, f.h - 2 * sc.FRAME_MARGIN)
+    for shape, b in boxes:
+        if isinstance(shape, (sc.Line, sc.Path)) and shape.arrow:
+            # The arrowhead spreads half its size either side of the last point.
+            ex, ey = sc._points(shape)[-1]
+            h = sc.ARROW / 2
+            x0, y0 = min(b.x, ex - h), min(b.y, ey - h)
+            b = sc.Box(x0, y0, max(b.x + b.w, ex + h) - x0, max(b.y + b.h, ey + h) - y0)
+        if b.x < inner.x or b.y < inner.y or b.x + b.w > inner.x + inner.w or b.y + b.h > inner.y + inner.h:
+            out.append(f"{sc._describe(shape)} is closer than {sc.FRAME_MARGIN} units to the frame or outside it")
+
+    texts = [(s, b) for s, b in boxes if isinstance(s, sc.Text)]
+    for i, (s1, a) in enumerate(texts):
+        for s2, b in texts[i + 1 :]:
+            gap_x = max(a.x - (b.x + b.w), b.x - (a.x + a.w))
+            gap_y = max(a.y - (b.y + b.h), b.y - (a.y + a.h))
+            if max(gap_x, gap_y) < sc.TEXT_GAP:
+                out.append(f"{sc._describe(s1)} is within {sc.TEXT_GAP} units of {sc._describe(s2)}")
+
+    for shape, _ in boxes:
+        if not isinstance(shape, (sc.Line, sc.Path)):
+            continue
+        pts = sc._points(shape)
+        ends = (pts[0], pts[-1])
+        for other, b in boxes:
+            if shape.role in sc.BACKGROUND:
+                break
+            if other is shape or not isinstance(other, (sc.Text, sc.Rect, sc.Circle, sc.Mark)):
+                continue
+            if any(sc._inside(e, b, sc.TOUCH) for e in ends):
+                continue
+            if isinstance(other, (sc.Circle, sc.Mark)):
+                # A series' own dot sits on one of its points; otherwise test the real circle, not its square.
+                if any(sc._inside(p, b, sc.TOUCH) for p in pts):
+                    continue
+                if any(sc._distance(other.cx, other.cy, p, q) < other.r - sc.INSET for p, q in sc._segments(pts)):
+                    out.append(f"{sc._describe(shape)} crosses {sc._describe(other)}")
+                    break
+                continue
+            core = sc._shrunk(b)
+            if core.w <= 0 or core.h <= 0:
+                continue
+            for p, q in sc._segments(pts):
+                if not sc._clip(p, q, core):
+                    continue
+                if isinstance(other, sc.Rect) and sc._inside(p, b) and sc._inside(q, b):
+                    continue  # inside a container
+                out.append(f"{sc._describe(shape)} crosses {sc._describe(other)}")
+                break
+
+        if not shape.arrow:
+            continue
+        if scene.direction and shape.role != "loop":
+            for (x1, y1), (x2, y2) in sc._segments(pts):
+                dx, dy = {"down": (0, 1), "right": (1, 0), "up": (0, -1), "left": (-1, 0)}[scene.direction]
+                if (x2 - x1) * dx + (y2 - y1) * dy < -0.5:
+                    out.append(f"{sc._describe(shape)} runs backward, against the layout direction ({scene.direction})")
+                    break
+        run = sc._last_run(pts)
+        if run < sc.MIN_LAST_RUN - 1e-6:
+            out.append(
+                f"{sc._describe(shape)} has a last straight run of {sc._n(run)} units before its arrowhead; "
+                f"needs at least {sc.MIN_LAST_RUN}"
+            )
+    return out
+
+
+def random_scene(rng, n):
+    s = sc.Scene(sc.Box(0, 0, 900, 700), direction=rng.choice([None, "down", "right"]))
+    for _ in range(n):
+        k = rng.random()
+        x, y = rng.uniform(-10, 890), rng.uniform(-10, 690)
+        if k < 0.35:
+            s.add(
+                sc.Text(
+                    x,
+                    y,
+                    "W" * rng.randint(1, 12),
+                    rng.choice([12, 16, 20]),
+                    anchor=rng.choice(["start", "middle", "end"]),
+                )
+            )
+        elif k < 0.55:
+            s.add(sc.Rect(x, y, rng.uniform(4, 120), rng.uniform(4, 80)))
+        elif k < 0.65:
+            s.add(sc.Circle(x, y, rng.uniform(3, 20)))
+        elif k < 0.7:
+            s.add(sc.Mark(x, y, rng.uniform(8, 16), rng.choice(["yes", "no", "partly", "unknown"])))
+        elif k < 0.85:
+            s.add(
+                sc.Line(
+                    x,
+                    y,
+                    x + rng.uniform(-200, 200),
+                    y + rng.uniform(-200, 200),
+                    arrow=rng.random() < 0.5,
+                    role=rng.choice([None, None, "grid", "loop"]),
+                )
+            )
+        else:
+            pts = [(x, y)]
+            for _ in range(rng.randint(1, 4)):
+                px, py = pts[-1]
+                pts.append(
+                    (px + rng.uniform(-150, 150), py) if rng.random() < 0.5 else (px, py + rng.uniform(-150, 150))
+                )
+            s.add(sc.Path(pts, arrow=rng.random() < 0.5))
+    return s
+
+
+class Speed(unittest.TestCase):
+    def test_the_index_finds_exactly_what_the_brute_force_finds(self):
+        import random
+
+        rng = random.Random(4711)
+        for i in range(120):
+            s = random_scene(rng, rng.randint(1, 80))
+            self.assertEqual(sorted(sc.problems(s)), sorted(slow_problems(s)), f"scene {i}")
+
+    def test_a_scene_of_6000_shapes_is_checked_in_under_a_second(self):
+        import time
+
+        s = sc.Scene(sc.Box(0, 0, 3000, 4000))
+        for r in range(100):
+            for c in range(20):
+                x, y = 20 + c * 140, 20 + r * 38
+                s.add(sc.Rect(x, y, 120, 30, fill=None))
+                s.add(sc.Text(x + 6, y + 20, "Weekly users", 14))
+                s.add(sc.Mark(x + 104, y + 15, 8, "yes"))
+            s.add(sc.Line(10, 20 + r * 38 + 34, 2900, 20 + r * 38 + 34, stroke="line"))
+            s.add(sc.Line(10, 20 + r * 38 + 2, 30, 20 + r * 38 + 2))
+        for c in range(20):
+            s.add(sc.Line(20 + c * 140 + 130, 10, 20 + c * 140 + 130, 3900, stroke="line"))
+        start = time.perf_counter()
+        sc.problems(s)
+        self.assertLess(time.perf_counter() - start, 1.0)

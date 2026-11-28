@@ -333,6 +333,36 @@ def to_svg(scene, label, prefix=None):
 # ---------- geometry checks ----------
 
 
+def _grown(box, by):
+    return Box(box.x - by, box.y - by, box.w + 2 * by, box.h + 2 * by)
+
+
+class _Grid:
+    """A uniform grid over boxes, so each check looks only at the boxes near a shape instead of every box: a full
+    comparison matrix holds thousands of shapes. `near` gives the indexes, in order, of the boxes whose cells overlap
+    the given box; the caller still tests each one exactly."""
+
+    CELL = 64.0
+
+    def __init__(self, boxes):
+        self.cells = {}
+        for i, b in enumerate(boxes):
+            for key in self._keys(b):
+                self.cells.setdefault(key, []).append(i)
+
+    def _keys(self, b):
+        c = self.CELL
+        x0, x1 = int(b.x // c), int((b.x + max(b.w, 0)) // c)
+        y0, y1 = int(b.y // c), int((b.y + max(b.h, 0)) // c)
+        return [(x, y) for x in range(x0, x1 + 1) for y in range(y0, y1 + 1)]
+
+    def near(self, b):
+        found = set()
+        for key in self._keys(b):
+            found.update(self.cells.get(key, ()))
+        return sorted(found)
+
+
 def _distance(cx, cy, p, q):
     """The distance from (cx, cy) to the segment p-q."""
     (x1, y1), (x2, y2) = p, q
@@ -422,23 +452,28 @@ def problems(scene):
             out.append(f"{_describe(shape)} is closer than {FRAME_MARGIN} units to the frame or outside it")
 
     texts = [(s, b) for s, b in boxes if isinstance(s, Text)]
+    text_index = _Grid(b for _, b in texts)
     for i, (s1, a) in enumerate(texts):
-        for s2, b in texts[i + 1 :]:
+        for j in text_index.near(_grown(a, TEXT_GAP)):
+            if j <= i:
+                continue
+            s2, b = texts[j]
             gap_x = max(a.x - (b.x + b.w), b.x - (a.x + a.w))
             gap_y = max(a.y - (b.y + b.h), b.y - (a.y + a.h))
             if max(gap_x, gap_y) < TEXT_GAP:
                 out.append(f"{_describe(s1)} is within {TEXT_GAP} units of {_describe(s2)}")
 
-    for shape, _ in boxes:
+    solids = [(s, b) for s, b in boxes if isinstance(s, (Text, Rect, Circle, Mark))]
+    solid_index = _Grid(b for _, b in solids)
+    for shape, own in boxes:
         if not isinstance(shape, (Line, Path)):
             continue
         pts = _points(shape)
         ends = (pts[0], pts[-1])
-        for other, b in boxes:
+        for k in solid_index.near(_grown(own, TOUCH)):
+            other, b = solids[k]
             if shape.role in BACKGROUND:
                 break
-            if other is shape or not isinstance(other, (Text, Rect, Circle, Mark)):
-                continue
             if any(_inside(e, b, TOUCH) for e in ends):
                 continue
             if isinstance(other, (Circle, Mark)):
