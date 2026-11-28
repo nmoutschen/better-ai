@@ -61,11 +61,17 @@ def _hops(data: dict) -> set[tuple[str, str]]:
 
 def _build(data: dict):
     hops = _hops(data)
-    nodes = [gk.gr.Node(n["id"], n["label"], n.get("note")) for n in data["nodes"]]
+    # The path's nodes come first, in path order, and its hops first among the edges: the layout's depth-first search
+    # then walks the path, so no hop is an edge it turns into a loop.
+    path = data["path"]["nodes"]
+    rank = {nid: i for i, nid in enumerate(path)}
+    ordered = sorted(data["nodes"], key=lambda n: rank.get(n["id"], len(path)))
+    nodes = [gk.gr.Node(n["id"], n["label"], n.get("note")) for n in ordered]
     edges = [
         gk.gr.Edge(link["from"], link["to"], link.get("label"), point=(link["from"], link["to"]) in hops)
         for link in data["links"]
     ]
+    edges.sort(key=lambda e: rank[e.src] if e.point else len(path))
     return nodes, edges, {"direction": data.get("direction", "right")}
 
 
@@ -99,13 +105,13 @@ def check(data: dict, where: str = "data") -> list[Problem]:
 
 def scene(data: dict, frame, point: list[str]):
     lay = laid(data)[0]
-    out = gk.draw(lay, frame, point)
     hops = len(data["path"]["nodes"]) - 1
     words = f"{hops} hop" + ("" if hops == 1 else "s")
     name = data["path"].get("label")
     key = f"{name}: {words}" if name else f"the path: {words}"
-    dx, _ = gk.offset(lay, out)
-    x = dx + gk.gr.MARGIN
+    x = gk.gr.MARGIN  # the key line starts where the drawing's margin does
+    need = x + 50 + sc.text_width(key, KEY_SIZE, 700) + gk.gr.MARGIN
+    out = gk.draw(lay, sc.Box(0, 0, max(frame.w, need), 0), point)  # the frame holds the key too
     y = lay.h + KEY_GAP + KEY_SIZE / 2
     out.add(sc.Line(x, y, x + 40, y, stroke="terracotta", width=3))
     out.add(

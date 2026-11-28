@@ -29,7 +29,7 @@ def _schema():
                 "type": "array",
                 "minItems": 2,
                 "maxItems": LIMITS["actors"],
-                "items": gk.node_schema(LIMITS, required=()),
+                "items": gk.node_schema(LIMITS, note=False),
             },
             "steps": {
                 "type": "array",
@@ -70,7 +70,11 @@ def check(data: dict, where: str = "data") -> list[Problem]:
 
 
 def scene(data: dict, frame, point: list[str]):
-    return gk.draw(laid(data)[0], frame, point)
+    names = gk.named(point)
+    for actor in data["actors"]:  # naming an actor names all its steps
+        if actor["id"] in names or actor["label"] in names:
+            names |= {s["id"] for s in data["steps"] if s["actor"] == actor["id"]}
+    return gk.draw(laid(data)[0], frame, names)
 
 
 def text(data: dict, width: int, markdown: bool) -> list[str]:

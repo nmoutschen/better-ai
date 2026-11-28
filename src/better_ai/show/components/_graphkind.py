@@ -31,13 +31,15 @@ def text(limit: int) -> dict:
     return {"type": "string", "minLength": 1, "maxLength": limit}
 
 
-def node_schema(limits: dict, extra: dict | None = None, required: tuple = ()) -> dict:
+def node_schema(limits: dict, extra: dict | None = None, required: tuple = (), note: bool = True) -> dict:
     """An item with an id, a label and an optional note, and the kind's own fields."""
     props = {
         "id": ident(),
         "label": text(limits["label"]),
         "note": {"type": "string", "minLength": 1, "maxLength": 80},
     }
+    if not note:
+        del props["note"]
     props.update(extra or {})
     return {
         "type": "object",

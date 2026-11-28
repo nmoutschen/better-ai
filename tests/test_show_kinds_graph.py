@@ -400,6 +400,20 @@ class Route(unittest.TestCase):
         self.assertEqual(words[0].attrs.get("data-value"), "4")
         self.assertGreater(words[0].x, keys[0].x2)
 
+    def test_the_key_line_starts_at_the_margin_and_the_frame_holds_it(self):
+        long = with_(
+            ROUTE,
+            path={"label": "W" * 40, "nodes": ["you", "page"]},
+            nodes=ROUTE["nodes"][:2],
+            links=ROUTE["links"][:1],
+        )
+        for data in (ROUTE, long):
+            s = draw("route", data)
+            key = next(x for x in s.shapes if isinstance(x, sc.Line) and x.stroke == "terracotta" and not x.arrow)
+            self.assertEqual(key.x1, 12)
+            for _, b in s.boxes():
+                self.assertLessEqual(b.x + b.w, s.frame.w - 6 + 1e-6)
+
     def test_one_hop_reads_in_the_singular(self):
         data = with_(ROUTE, path={"nodes": ["you", "page"]})
         self.assertTrue(any("1 hop" in t.text and "hops" not in t.text for t in texts(draw("route", data))))
@@ -574,6 +588,17 @@ class Lanes(unittest.TestCase):
     def test_handoffs_link_consecutive_steps(self):
         self.assertEqual(len(links(draw("lanes", LANES))), 5)
 
+    def test_naming_an_actor_outlines_all_its_steps(self):
+        for name in ("you", "You"):
+            lit = [r for r in rects(draw("lanes", LANES, [name])) if r.stroke == "terracotta"]
+            self.assertEqual(len(lit), 2, name)
+        agent = [r for r in rects(draw("lanes", LANES, ["agent"])) if r.stroke == "terracotta"]
+        self.assertEqual(len(agent), 3)
+
+    def test_an_actor_has_no_note_to_lose(self):
+        actors = [dict(LANES["actors"][0], note="hidden")] + LANES["actors"][1:]
+        self.assertTrue(schema.validate_instance(with_(LANES, actors=actors), load("lanes").SCHEMA, {}))
+
     def test_the_steps_of_the_first_actor_carry_the_point(self):
         lit = [r for r in rects(draw("lanes", LANES, ["s1", "s6"])) if r.stroke == "terracotta"]
         self.assertEqual(len(lit), 2)
@@ -616,6 +641,76 @@ class Lanes(unittest.TestCase):
         self.assertEqual(lines[0], "1. Comment: You")
         self.assertIn("4. Walk: Reviewer", lines)
         self.assertTrue(any("hand" in line.lower() for line in lines))
+
+
+class Turned(unittest.TestCase):
+    """L4: every edge `graph.layout` turns into a loop is a decision of the kind."""
+
+    def samples(self, kind):
+        mod = load(kind)
+        made = []
+        for seed in range(30):
+            rng = random.Random(seed)
+            made += [(seed, n, mod.sample(rng)) for n in range(10)]
+        return [
+            d for seed, n, d in made if (seed, n) in set(sweep.cases([(s, n) for s, n, _ in made], key=lambda c: c[0]))
+        ]
+
+    def test_no_route_hop_is_turned(self):
+        mod = load("route")
+        for data in self.samples("route"):
+            lay, _, edges, _ = mod.laid(data)
+            self.assertFalse([k for k in lay.turned if edges[k].point], data["path"])
+
+    def test_the_path_through_a_link_back_to_an_earlier_node_is_drawn_forward(self):
+        data = {
+            "nodes": [node(i, i.title()) for i in ("agent", "you", "page", "server", "log")],
+            "links": [
+                {"from": "you", "to": "page"},
+                {"from": "page", "to": "server"},
+                {"from": "server", "to": "log"},
+                {"from": "log", "to": "agent"},
+                {"from": "agent", "to": "page"},
+            ],
+            "path": {"nodes": ["you", "page", "server", "log", "agent"]},
+        }
+        self.assertEqual(refused("route", data), [])
+        lay, _, edges, _ = load("route").laid(data)
+        self.assertFalse([k for k in lay.turned if edges[k].point])
+        s = draw("route", data)
+        hot = [p for p in links(s) if p.stroke == "terracotta"]
+        self.assertEqual(len(hot), 4)
+        self.assertFalse([p for p in hot if p.role == "loop"])
+
+    def test_flow_and_lanes_turn_no_edge(self):
+        for kind in ("flow", "lanes"):
+            mod = load(kind)
+            for data in self.samples(kind):
+                self.assertEqual(mod.laid(data)[0].turned, [], kind)
+
+    def test_a_cycle_in_a_concept_map_is_drawn_as_a_loop_on_purpose(self):
+        mod = load("concept")
+        for data in self.samples("concept"):
+            lay = mod.laid(data)[0]
+            looped = sum(1 for r in lay.routes if r.loop)
+            self.assertGreaterEqual(looped, len(lay.turned))
+            drawn = [p for p in links(draw("concept", data)) if p.role == "loop"]
+            self.assertEqual(len(drawn), looped)
+
+
+class Palette(unittest.TestCase):
+    def test_only_palette_colours_are_drawn(self):
+        for kind in KINDS:
+            rng = random.Random(4)
+            for data in [EXAMPLES[kind]] + [load(kind).sample(rng) for _ in range(10)]:
+                s = draw(kind, data, POINTS[kind])
+                for shape in s.shapes:
+                    for field in ("fill", "stroke"):
+                        colour = getattr(shape, field, None)
+                        self.assertTrue(colour is None or colour in sc.PALETTE, (kind, field, colour))
+                svg = sc.to_svg(s, "x")
+                for hexcode in __import__("re").findall(r"#[0-9A-Fa-f]{6}", svg):
+                    self.assertIn(hexcode.upper(), {v.upper() for v in sc.PALETTE.values()}, kind)
 
 
 class Plausible(unittest.TestCase):
