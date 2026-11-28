@@ -80,13 +80,14 @@ def _noun(n, unit):
     """`unit` in the plural, or its singular for one: "1 component", "2 components"."""
     if n != 1:
         return f"{n} {unit}"
-    one = (
-        unit[:-3] + "y"
-        if unit.endswith("ies")
-        else unit[:-1]
-        if unit.endswith("s") and not unit.endswith("ss")
-        else unit
-    )
+    if unit.endswith("ies"):
+        one = unit[:-3] + "y"
+    elif unit.endswith(("ses", "xes", "ches", "shes")):
+        one = unit[:-2]
+    elif unit.endswith("s") and not unit.endswith(("ss", "is", "us")):
+        one = unit[:-1]
+    else:
+        one = unit  # not a plain plural: keep the word whole rather than guess
     return f"1 {one}"
 
 

@@ -188,6 +188,9 @@ def _plan(data, frame_w, named, ends=True):
         mode, "28 May 2026" if crosses else "28 May"
     )
     half = text_width(sample_label, TICK_SIZE) / 2
+    if iv:
+        # The interval's length text is centred on the bracket, which can sit at the axis's start.
+        half = max(half, text_width(_length(data), LABEL_SIZE, 700) / 2)
     x0 = half + 14
     w = max(frame_w, 2 * x0 + 160)
     x1 = w - x0

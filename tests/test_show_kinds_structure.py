@@ -301,6 +301,19 @@ class Rules(unittest.TestCase):
 
 
 class Tree(unittest.TestCase):
+    def test_one_of_an_irregular_unit_keeps_a_readable_word(self):
+        tree = load("tree")
+        for unit, one in (
+            ("status", "1 status"),
+            ("analysis", "1 analysis"),
+            ("boxes", "1 box"),
+            ("classes", "1 class"),
+            ("components", "1 component"),
+            ("stories", "1 story"),
+        ):
+            with self.subTest(unit=unit):
+                self.assertEqual(tree._noun(1, unit), one)
+
     def test_counts_and_more(self):
         s = draw("tree", TREE)
         self.assertIn("Library (21)", words(s))
@@ -448,6 +461,20 @@ class Decision(unittest.TestCase):
 
 
 class Timeline(unittest.TestCase):
+    def test_a_short_interval_at_the_start_of_years_stays_inside_the_frame(self):
+        # The verifier's case: in year mode the tick labels are short, so the interval's length text set the margin.
+        for days in (2, 4, 12):
+            data = {
+                "events": [{"date": "2026-01-01", "label": "A"}, {"date": "2030-02-09", "label": "Z"}],
+                "interval": {
+                    "from": "2026-01-01",
+                    "to": str(date(2026, 1, 1).toordinal() and date.fromordinal(date(2026, 1, 1).toordinal() + days)),
+                },
+            }
+            for width in (240, 300, 600):
+                with self.subTest(days=days, width=width):
+                    self.assertEqual(sc.problems(draw("timeline", data, frame=sc.Box(0, 0, width, 320))), [])
+
     def markers(self, s):
         return [c for c in s.shapes if isinstance(c, sc.Circle)]
 
