@@ -1,5 +1,7 @@
 # Contributing
 
+How the repository is tested, including the formal models and their link to the code: [docs/testing.md](docs/testing.md).
+
 ## The shipped `better.pyz`
 
 Each skill that has scripts ships one file, `skills/<skill>/scripts/better.pyz`, built from the source in

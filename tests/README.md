@@ -30,3 +30,5 @@ env=None)` starts it with `python -I`, `src/` on `sys.path` and `BETTER_AI_SKILL
 temporary folders. The build needs Python 3.12 or later, so on Python 3.10 the tests that build skip themselves (set
 `BETTER_AI_PYTHON310` to a Python 3.10 to run the refusal test from a newer one). `tests/pyz.py` has
 `build_into(tmp)`, for a test that needs the real `.pyz` files.
+
+The formal models and the tests that link them to the code: [docs/testing.md](../docs/testing.md#formal-verification).
