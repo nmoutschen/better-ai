@@ -19,6 +19,7 @@ import random
 import sys
 import unittest
 import xml.etree.ElementTree as ET
+from datetime import date
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -327,7 +328,12 @@ class Tree(unittest.TestCase):
 
     def test_a_branch_without_a_unit_says_items(self):
         data = {"root": "R", "branches": [{"label": "A", "leaves": ["x"]}]}
-        self.assertIn("1 items", words(draw("tree", data)))
+        self.assertIn("1 item", words(draw("tree", data)))
+
+    def test_one_leaf_is_singular(self):
+        data = {"root": "R", "unit": "components", "branches": [{"label": "A", "leaves": ["x"]}]}
+        self.assertIn("1 component", words(draw("tree", data)))
+        self.assertIn("1 component", load("tree").text(data, 80, False)[1])
 
     def test_count_carries_its_value(self):
         s = draw("tree", TREE)
@@ -436,6 +442,9 @@ class Decision(unittest.TestCase):
         lines = load("decision").text(DECISION, 80, False)
         self.assertTrue(any("Exact values needed?" in line and "Table" in line for line in lines))
         self.assertTrue(any("Bars or dots" in line for line in lines))
+        last = [line for line in lines if "Line" not in line and "Table" not in line and "Slope" in line]
+        self.assertTrue(last and "No: Bars or dots" in last[0], last)
+        self.assertFalse(any("next question" in line for line in lines[2:3]))
 
 
 class Timeline(unittest.TestCase):
@@ -524,6 +533,56 @@ class Timeline(unittest.TestCase):
         s = draw("timeline", {"events": events, "interval": {"from": "2026-11-03", "to": "2026-11-20"}})
         self.assertEqual(sc.problems(s), [])
 
+    def test_year_ticks_for_spans_over_three_years(self):
+        events = [
+            {"date": "1950-03-04", "label": "Start"},
+            {"date": "1987-06-01", "label": "Middle"},
+            {"date": "2022-11-30", "label": "End"},
+        ]
+        s = draw("timeline", {"events": events})
+        self.assertEqual(sc.problems(s), [])
+        ticks = [t.text for t in texts(s) if t.role == "tick"]
+        self.assertGreaterEqual(len(ticks), 3)
+        self.assertTrue(all(t.isdigit() and len(t) == 4 for t in ticks), ticks)
+        self.assertTrue(all(int(t) % 5 == 0 for t in ticks), ticks)
+        xs = {int(t.text): t.x for t in texts(s) if t.role == "tick"}
+        a, b = sorted(xs)[:2]
+        mark = {round(c.cx, 1): c for c in self.markers(s)}
+        first, last = min(mark), max(mark)
+        per_day = (last - first) / (date(2022, 11, 30) - date(1950, 3, 4)).days
+        self.assertAlmostEqual(xs[b] - xs[a], (date(b, 1, 1) - date(a, 1, 1)).days * per_day, delta=0.5)
+
+    def test_month_ticks_for_spans_of_a_few_months(self):
+        events = [{"date": "2026-01-10", "label": "A"}, {"date": "2026-06-20", "label": "B"}]
+        s = draw("timeline", events and {"events": events})
+        self.assertEqual(sc.problems(s), [])
+        ticks = [t.text for t in texts(s) if t.role == "tick"]
+        self.assertGreaterEqual(len(ticks), 3)
+        self.assertTrue(all(t in ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul") for t in ticks), ticks)
+
+    def test_the_latest_labels_end_at_their_stem_so_the_frame_does_not_overhang(self):
+        events = [
+            {"date": "2026-11-01", "label": "First"},
+            {"date": "2026-11-28", "label": "The very last event of them all"},
+        ]
+        s = draw("timeline", {"events": events})
+        t = text_at(s, "The very last event of them all")
+        self.assertEqual(t.anchor, "end")
+        self.assertEqual(s.frame.w, load("timeline").SIZE[0])
+        self.assertEqual(sc.problems(s), [])
+        self.assertEqual(text_at(s, "First").anchor, "start")
+
+    def test_a_narrow_frame_grows_instead_of_failing(self):
+        mod = load("timeline")
+        for seed in (54, 3):
+            rng = random.Random(seed)
+            for _ in range(10):
+                data = mod.sample(rng)
+                for w in (240, 300):
+                    s = mod.scene(data, sc.Box(0, 0, w, 300), [])
+                    self.assertGreaterEqual(s.frame.w, w)
+                    self.assertEqual(sc.problems(s), [])
+
     def test_refusals(self):
         bad = {"events": [{"date": "2026-02-30", "label": "A"}]}
         self.assertTrue(any(r.startswith("events[0].date") and "2026-02-30" in r for r in reasons("timeline", bad)))
@@ -536,6 +595,23 @@ class Timeline(unittest.TestCase):
         lines = load("timeline").text(TIMELINE, 80, False)
         self.assertEqual(lines[0].split()[0], "2026-11-13")
         self.assertTrue(any("12 days" in line and "2026-11-16" in line and "2026-11-28" in line for line in lines))
+
+
+class NarrowFrames(unittest.TestCase):
+    def test_every_kind_draws_cleanly_in_a_narrow_frame(self):
+        for kind in KINDS:
+            mod = load(kind)
+            drawn = {}
+            for seed, n in sweep.cases([(s, i) for s in range(30) for i in range(10)], key=lambda c: c[0]):
+                if seed not in drawn:
+                    rng = random.Random(seed)
+                    drawn[seed] = [mod.sample(rng) for _ in range(10)]
+                data = drawn[seed][n]
+                for w in (240, 300):
+                    with self.subTest(kind=kind, seed=seed, n=n, w=w):
+                        s = mod.scene(data, sc.Box(0, 0, w, 300), [])
+                        self.assertGreaterEqual(s.frame.w, w)
+                        self.assertEqual(sc.problems(s), [])
 
 
 class Labels(unittest.TestCase):
