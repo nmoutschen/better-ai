@@ -241,6 +241,16 @@ def schema_text(kinds: dict | None = None) -> str:
 # ---------------------------------------------------------------- what the log holds
 
 
+def _place(event: dict) -> bool:
+    """Whether a box_change names a box by a string and gives its place and size as finite numbers: a line that does
+    not is ignored, as a line the log cannot read is."""
+
+    def number(v: Any) -> bool:
+        return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+
+    return isinstance(event.get("to"), str) and all(number(event.get(k)) for k in ("x", "y", "w", "h"))
+
+
 def live_boxes(events: list | None) -> dict[str, dict]:
     """The boxes the user drew and did not delete, by id: the latest `box` line of each id, unless a later `delete`
     names it, at the place and size of the latest `box_change` after it (D24: the user moved or resized it)."""
@@ -250,9 +260,8 @@ def live_boxes(events: list | None) -> dict[str, dict]:
             continue
         if event.get("type") == "box" and isinstance(event.get("id"), str):
             boxes[event["id"]] = event
-        elif event.get("type") == "box_change" and event.get("to") in boxes:
-            changed = {k: event[k] for k in ("x", "y", "w", "h") if k in event}
-            boxes[event["to"]] = {**boxes[event["to"]], **changed}
+        elif event.get("type") == "box_change" and _place(event) and boxes.get(event["to"]) is not None:
+            boxes[event["to"]] = {**boxes[event["to"]], **{k: event[k] for k in ("x", "y", "w", "h")}}
         elif event.get("type") == "delete" and isinstance(event.get("to"), str):
             boxes.pop(event["to"], None)
     return boxes

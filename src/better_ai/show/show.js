@@ -63,6 +63,9 @@
     whole = false;
     apply(animate);
   }
+  // A place the user gives a component or a box, kept the page data's keep_in from the canvas's top and left, as the
+  // server keeps it: what the page draws and sends is what a reload draws.
+  function keep(v) { return Math.max((data && data.keep_in) || 0, v); }
   function toCanvas(clientX, clientY) {
     var o = origin();
     return { x: (clientX - o.x - view.tx) / view.s, y: (clientY - o.y - view.ty) / view.s };
@@ -224,8 +227,9 @@
     return least;
   }
   // Open in place: fitted with its neighbours at the edges, unless at that scale its smallest text would be under
-  // READABLE px and the component, read at READABLE px, is taller or wider than the view. Then it opens at that scale,
-  // its top at the top of the view, centred across (or at the left when wider), and the reader pans to the rest.
+  // READABLE px and the component, read at READABLE px, is taller than the view. Then it opens at that scale, its top
+  // at the top of the view, centred across (or at the left when wider), and the reader pans down to the rest. A wide,
+  // short component opens fitted: nothing of it is cut.
   function openComponent(id, animate) {
     var c = comps[id], f = rep(id); if (!c || !f) return;
     var wasFocused = document.activeElement === f.querySelector('.open');
@@ -239,7 +243,7 @@
     });
     var d = dims(), fitted = Math.min(d.W * OPEN / Math.max(1, c.w), d.H * OPEN / Math.max(1, c.h));
     var readable = Math.ceil(READABLE / smallestText(f) * 1e4) / 1e4;  // rounded up: never under READABLE px
-    if (fitted >= readable || (c.w * readable <= d.W - 2 * PAD && c.h * readable <= d.H - 2 * PAD)) {
+    if (fitted >= readable || c.h * readable <= d.H - 2 * PAD) {
       fit(c.x, c.y, c.w, c.h, d.W * OPEN, d.H * OPEN, animate);
     } else {
       var w = c.w * readable;
@@ -355,7 +359,7 @@
     if (drag.rep) {
       var c = comps[drag.rep.id];
       lift(drag.rep.node);
-      drag.rep.node.style.left = (c.x + dx / view.s) + 'px'; drag.rep.node.style.top = (c.y + dy / view.s) + 'px';
+      drag.rep.node.style.left = keep(c.x + dx / view.s) + 'px'; drag.rep.node.style.top = keep(c.y + dy / view.s) + 'px';
       return;
     }
     if (drag.box) return place(drag.box.node, boxAfter(drag.box, dx, dy));
@@ -366,7 +370,7 @@
   function boxAfter(held, dx, dy) {
     var b = boxes[held.id].box;
     if (held.resize) return { x: b.x, y: b.y, w: Math.max(LEAST.w, Math.round(b.w + dx / view.s)), h: Math.max(LEAST.h, Math.round(b.h + dy / view.s)) };
-    return { x: Math.round(b.x + dx / view.s), y: Math.round(b.y + dy / view.s), w: b.w, h: b.h };
+    return { x: keep(Math.round(b.x + dx / view.s)), y: keep(Math.round(b.y + dy / view.s)), w: b.w, h: b.h };
   }
   function end(e) {
     if (e && e.pointerId != null) delete pts[e.pointerId];
@@ -383,7 +387,7 @@
     if (!d.rep) return;
     var c = comps[d.rep.id];
     if (e.type === 'pointercancel') return place(d.rep.node, c);  // the browser took the pointer: no drop
-    drop(c.id, Math.round(c.x + (e.clientX - d.x) / view.s), Math.round(c.y + (e.clientY - d.y) / view.s));
+    drop(c.id, keep(Math.round(c.x + (e.clientX - d.x) / view.s)), keep(Math.round(c.y + (e.clientY - d.y) / view.s)));
   }
   // A component moved by the user: drawn above the others, and sent once; a refused move puts it back.
   function lift(node) {
@@ -509,7 +513,7 @@
       e.preventDefault();
       if (keyMove && keyMove.id !== id) putBack();
       if (!keyMove) keyMove = { id: id, x: c.x, y: c.y };
-      keyMove.x += step[0]; keyMove.y += step[1];
+      keyMove.x = keep(keyMove.x + step[0]); keyMove.y = keep(keyMove.y + step[1]);
       place(f, { x: keyMove.x, y: keyMove.y, w: c.w, h: c.h }); lift(f);
       return true;
     }
@@ -538,7 +542,7 @@
       if (keyBox && keyBox.id !== id) putBoxBack();
       if (!keyBox) keyBox = { id: id, x: b.x, y: b.y, w: b.w, h: b.h };
       if (e.shiftKey) { keyBox.w = Math.max(LEAST.w, keyBox.w + step[0]); keyBox.h = Math.max(LEAST.h, keyBox.h + step[1]); }
-      else { keyBox.x += step[0]; keyBox.y += step[1]; }
+      else { keyBox.x = keep(keyBox.x + step[0]); keyBox.y = keep(keyBox.y + step[1]); }
       place(boxes[id].node, keyBox);
       return true;
     }
@@ -574,7 +578,7 @@
     placing = false; newBox.setAttribute('aria-pressed', 'false'); cv.classList.remove('placing');
     if (draft) draft.node.remove();
     var least = (data && data.box_min) || {}, w = Math.max(BOX.w, least.w || 0), h = Math.max(BOX.h, least.h || 0);
-    draft = { x: Math.round(p.x - w / 2), y: Math.round(p.y - h / 2), w: w, h: h, node: el('div', 'box draft') };
+    draft = { x: keep(Math.round(p.x - w / 2)), y: keep(Math.round(p.y - h / 2)), w: w, h: h, node: el('div', 'box draft') };
     place(draft.node, draft);
     world.append(draft.node);
     var d = dims();
