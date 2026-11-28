@@ -9,7 +9,7 @@ from __future__ import annotations
 import random
 
 from .. import scene as sc
-from . import _common as c
+from . import _series as c
 from .bars import MIN_W
 
 KIND = "dotplot"

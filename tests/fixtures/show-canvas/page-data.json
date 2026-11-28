@@ -1,0 +1,44 @@
+{
+  "title": "Review rounds",
+  "question": "Are the review rounds converging?",
+  "lang": "en",
+  "size": {"w": 2000, "h": 1500},
+  "groups": [
+    {"id": "numbers", "title": "Numbers", "x": 20, "y": 20, "w": 1280, "h": 740},
+    {"id": "process", "title": "Process and time", "x": 20, "y": 800, "w": 1280, "h": 680}
+  ],
+  "components": [
+    {"id": "c1", "kind": "bars", "name": "Segmented bars, for a total and its make-up", "point": "Findings fell from 14 to 6 in three rounds.",
+     "x": 40, "y": 100, "w": 600, "h": 600, "moved": false,
+     "svg": "<svg viewBox=\"0 0 560 400\" role=\"img\" aria-label=\"Findings fell from 14 to 6 in three rounds.\"><rect x=\"80\" y=\"40\" width=\"420\" height=\"40\" fill=\"#5C4033\"/><text x=\"510\" y=\"66\" data-value=\"14\" data-source=\"Round 1 found 14 findings.\">14</text><rect x=\"80\" y=\"120\" width=\"270\" height=\"40\" fill=\"#C4B69C\"/><text x=\"360\" y=\"146\" data-value=\"9\">9</text><rect x=\"80\" y=\"200\" width=\"180\" height=\"40\" fill=\"#F2EDE5\"/><text x=\"270\" y=\"226\" data-value=\"6\">6</text></svg>",
+     "text": "Round 1: 14\nRound 2: 9\nRound 3: 6",
+     "source": {"text": "Review log, rounds 1 to 3", "section": "Results", "quote": "Round 1 found 14 findings, round 3 found 6.", "url": "https://example.org/review-log"},
+     "links": [{"to": "c2", "label": "explains"}]},
+    {"id": "c2", "kind": "slope", "name": "Slope chart, for change between two states", "point": "Severe findings fell fastest.",
+     "x": 660, "y": 100, "w": 600, "h": 600, "moved": false,
+     "svg": "<svg viewBox=\"0 0 560 400\" role=\"img\" aria-label=\"Severe findings fell fastest.\"><line x1=\"80\" y1=\"60\" x2=\"480\" y2=\"300\" stroke=\"#5C4033\"/><text x=\"40\" y=\"60\" data-value=\"3\">3</text><text x=\"500\" y=\"300\" data-value=\"0\">0</text></svg>",
+     "text": "Severe: 3 to 0",
+     "source": {"text": "Review log, severity counts", "section": null, "quote": null, "url": null},
+     "links": [{"to": "c4", "label": "leads to"}]},
+    {"id": "c3", "kind": "flow", "name": "Flow with a loop, for a repeated process", "point": "Rounds repeat until no severe finding is left.",
+     "x": 40, "y": 860, "w": 600, "h": 600, "moved": false,
+     "svg": "<svg viewBox=\"0 0 560 400\" role=\"img\" aria-label=\"Rounds repeat until no severe finding is left.\"><rect x=\"40\" y=\"160\" width=\"160\" height=\"60\" fill=\"#FFFCF7\" stroke=\"#C4B69C\"/><text x=\"60\" y=\"196\">Review</text></svg>",
+     "text": "Review, then fix, until no severe finding is left.",
+     "source": {"text": "The review process", "section": null, "quote": null, "url": null},
+     "links": []},
+    {"id": "c4", "kind": "timeline", "name": "Timeline, for events in time", "point": "Round 4 is running now.",
+     "x": 660, "y": 860, "w": 600, "h": 600, "moved": true,
+     "svg": "<svg viewBox=\"0 0 560 400\" role=\"img\" aria-label=\"Round 4 is running now.\"><line x1=\"40\" y1=\"200\" x2=\"520\" y2=\"200\" stroke=\"#33302B\"/><text x=\"40\" y=\"240\" data-value=\"2026-11-28\">28 Nov</text></svg>",
+     "text": "28 Nov: round 4 started.",
+     "source": {"text": "Review log, dates", "section": null, "quote": null, "url": null},
+     "links": []}
+  ],
+  "links": [
+    {"from": "c1", "to": "c2", "label": "explains", "path": [[640, 400], [660, 400]], "label_at": [642, 390]},
+    {"from": "c2", "to": "c4", "label": "leads to", "path": [[960, 700], [960, 860]], "label_at": [970, 780]}
+  ],
+  "boxes": [
+    {"id": "b1", "x": 1360, "y": 100, "w": 600, "h": 400, "note": "show cost against time here"}
+  ],
+  "errors": null
+}
