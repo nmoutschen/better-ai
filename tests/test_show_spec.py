@@ -577,6 +577,29 @@ class LogEvents(unittest.TestCase):
         ]
         self.assertEqual({k: v["note"] for k, v in spec.live_boxes(events).items()}, {"b1": "one again"})
 
+    def test_live_boxes_take_the_latest_box_change_of_each_box_D24(self):
+        def change(to, x, y, w, h):
+            return {"type": "box_change", "to": to, "x": x, "y": y, "w": w, "h": h, "by": "user"}
+
+        events = [
+            self.box("b1", "one"),
+            self.box("b2", "two"),
+            change("b1", 100, 120, 900, 800),
+            change("b1", 140, 160, 1000, 840),
+            change("b9", 1, 1, 1, 1),  # no such box: nothing
+            self.box("b3", "three"),
+            {"type": "delete", "to": "b3", "by": "user"},
+            change("b3", 5, 5, 500, 500),  # a deleted box stays deleted
+        ]
+        live = spec.live_boxes(events)
+        self.assertEqual(set(live), {"b1", "b2"})
+        self.assertEqual(
+            {k: live["b1"][k] for k in ("x", "y", "w", "h", "note")},
+            {"x": 140, "y": 160, "w": 1000, "h": 840, "note": "one"},
+        )
+        self.assertEqual((live["b2"]["x"], live["b2"]["w"]), (1, 300))
+        self.assertEqual(events[0]["x"], 1, "the log's own lines are not changed")
+
     def test_the_latest_move_of_a_component_wins(self):
         events = [self.move("c1", 1, 2), self.move("c2"), self.move("c1", 5, 6)]
         self.assertEqual(spec.latest_moves(events), {"c1": (5, 6), "c2": (10, 20)})

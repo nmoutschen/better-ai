@@ -40,5 +40,6 @@
   "boxes": [
     {"id": "b1", "x": 1360, "y": 100, "w": 600, "h": 400, "note": "show cost against time here"}
   ],
+  "box_min": {"w": 962, "h": 834},
   "errors": null
 }
