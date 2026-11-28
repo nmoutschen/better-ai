@@ -165,6 +165,25 @@
             ],
             "properties": {
               "kind": {
+                "const": "distribution"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "$ref": "#/$defs/data_distribution"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
                 "const": "figure"
               }
             }
@@ -203,6 +222,63 @@
             ],
             "properties": {
               "kind": {
+                "const": "quadrant"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "$ref": "#/$defs/data_quadrant"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "const": "quantile"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "$ref": "#/$defs/data_quantile"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "const": "scatter"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "$ref": "#/$defs/data_scatter"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
                 "const": "sets"
               }
             }
@@ -230,6 +306,25 @@
             "properties": {
               "data": {
                 "$ref": "#/$defs/data_table"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "const": "units"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "$ref": "#/$defs/data_units"
               }
             }
           }
@@ -280,6 +375,49 @@
                 "type": "string",
                 "minLength": 1,
                 "maxLength": 40
+              }
+            }
+          }
+        }
+      }
+    },
+    "data_distribution": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "unit",
+        "groups"
+      ],
+      "properties": {
+        "unit": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20
+        },
+        "groups": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 6,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "label",
+              "values"
+            ],
+            "properties": {
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 30
+              },
+              "values": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 60,
+                "items": {
+                  "type": "number"
+                }
               }
             }
           }
@@ -459,6 +597,267 @@
         }
       }
     },
+    "data_quadrant": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "x",
+        "y",
+        "items"
+      ],
+      "properties": {
+        "x": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "label",
+            "low",
+            "high"
+          ],
+          "properties": {
+            "label": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 24
+            },
+            "low": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 12
+            },
+            "high": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 12
+            }
+          }
+        },
+        "y": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "label",
+            "low",
+            "high"
+          ],
+          "properties": {
+            "label": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 24
+            },
+            "low": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 12
+            },
+            "high": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 12
+            }
+          }
+        },
+        "items": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 12,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "label",
+              "x",
+              "y"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 30
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 30
+              },
+              "x": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "y": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              }
+            }
+          }
+        },
+        "corners": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "top_left": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 18
+            },
+            "top_right": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 18
+            },
+            "bottom_left": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 18
+            },
+            "bottom_right": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 18
+            }
+          }
+        }
+      }
+    },
+    "data_quantile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "unit",
+        "values",
+        "threshold"
+      ],
+      "properties": {
+        "unit": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20
+        },
+        "values": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 30,
+          "items": {
+            "type": "number"
+          }
+        },
+        "threshold": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "value"
+          ],
+          "properties": {
+            "value": {
+              "type": "number"
+            },
+            "label": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 30
+            }
+          }
+        }
+      }
+    },
+    "data_scatter": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "x",
+        "y",
+        "points"
+      ],
+      "properties": {
+        "x": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "label",
+            "unit"
+          ],
+          "properties": {
+            "label": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 30
+            },
+            "unit": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 20
+            },
+            "min": {
+              "type": "number"
+            },
+            "max": {
+              "type": "number"
+            }
+          }
+        },
+        "y": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "label",
+            "unit"
+          ],
+          "properties": {
+            "label": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 30
+            },
+            "unit": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 20
+            },
+            "min": {
+              "type": "number"
+            },
+            "max": {
+              "type": "number"
+            }
+          }
+        },
+        "points": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 30,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "label",
+              "x",
+              "y"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 30
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 30
+              },
+              "x": {
+                "type": "number"
+              },
+              "y": {
+                "type": "number"
+              }
+            }
+          }
+        }
+      }
+    },
     "data_sets": {
       "type": "object",
       "additionalProperties": false,
@@ -554,6 +953,50 @@
               "maxLength": 40
             }
           }
+        }
+      }
+    },
+    "data_units": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "unit",
+        "total",
+        "count",
+        "label",
+        "rest_label"
+      ],
+      "properties": {
+        "unit": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 30
+        },
+        "rest_label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 30
+        },
+        "mark": {
+          "enum": [
+            "yes",
+            "no"
+          ]
         }
       }
     },
