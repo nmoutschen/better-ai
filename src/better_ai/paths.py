@@ -337,9 +337,14 @@ def make_unit_folder(unit: Unit) -> None:
 
 
 def make_folder(unit: Unit, relative: str) -> None:
-    """Make a folder inside the unit (and the folders above it inside the unit), refusing a symlink on the way."""
+    """Make a folder inside the unit (and the folders above it inside the unit), refusing a symlink on the way. A folder
+    another command made at the same time is taken as made (tests/formal/start)."""
     pure = PurePosixPath(relative)
     for index in range(1, len(pure.parts) + 1):
         path = unit.target(str(PurePosixPath(*pure.parts[:index])))
         if not path.is_dir():
-            os.mkdir(path)
+            try:
+                os.mkdir(path)
+            except FileExistsError:  # another create made it since the check: fine if it is a folder, not a symlink
+                if path.is_symlink() or not path.is_dir():
+                    raise
