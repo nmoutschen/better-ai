@@ -1,0 +1,580 @@
+"""Tests for the show-better kinds that draw numbers over items or time: bars, dotplot, slope, line and multiples.
+
+Each kind is a module in `better_ai.show.components` with KIND, NAME, TASK, SIZE, LIMITS, SCHEMA, `check`, `scene`,
+`text` and `sample` (see .architect/show-better-canvas/interfaces.md). What is tested, for every kind:
+
+- the drawing rules (S8): palette colours only, data fills from umber, sand, linen and moss-dark, terracotta only on
+  the items the point names (role "point"), a text naming the unit on every axis (role "axis-unit") beside tick values,
+  no arrow glyph in any text, every value shape carrying `data-value`, and `scene.problems` empty (text within 4 units
+  of text, a line through a box or text, a shape closer than 6 units to the frame);
+- the text equivalent and the refusals of `check`;
+- 200 random samples from a fixed seed: the sample is valid, inside LIMITS, and its scene has no problem.
+
+Bars also have their own requirement (S10): segments with their values, the total at the bar's end, a note per bar and
+a pending item as a short dashed bar marked pending, never as zero.
+"""
+
+import importlib
+import random
+import sys
+import unittest
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+
+from better_ai.show import scene as sc  # noqa: E402
+
+KINDS = ("bars", "dotplot", "slope", "line", "multiples")
+SEED = 20261128
+SAMPLES = 200
+DATA_FILLS = {None, "umber", "sand", "linen", "moss-dark", "cream", "ink", "heading", "muted", "line", "terracotta"}
+ARROW_GLYPHS = "→←↑↓⇒⇐↗↘➔➜"
+
+
+def module(kind):
+    return importlib.import_module(f"better_ai.show.components.{kind}")
+
+
+EXAMPLES = {
+    "bars": {
+        "unit": "findings",
+        "categories": ["severe", "moderate", "minor"],
+        "items": [
+            {"id": "r1", "label": "Round 1", "segments": [3, 6, 5], "note": "mostly missing error states"},
+            {"id": "r2", "label": "Round 2", "segments": [1, 4, 4], "note": "labels and keyboard order"},
+            {"id": "r3", "label": "Round 3", "segments": [0, 2, 4], "note": "wording and small layout"},
+            {"id": "r4", "label": "Round 4", "value": None, "note": "running now"},
+        ],
+        "change": {"from": "r1", "to": "r3"},
+    },
+    "dotplot": {
+        "unit": "minutes",
+        "items": [
+            {"id": "research", "label": "research-better", "value": 31},
+            {"label": "code-better", "value": 22},
+            {"label": "design-better", "value": 14},
+            {"label": "write-better", "value": 6},
+            {"label": "ask-better", "value": 4},
+        ],
+    },
+    "slope": {
+        "metric": "pass rate",
+        "unit": "%",
+        "from": "Before",
+        "to": "After",
+        "items": [
+            {"label": "design-better", "before": 58, "after": 81},
+            {"label": "code-better", "before": 64, "after": 79},
+            {"label": "write-better", "before": 71, "after": 74},
+            {"label": "ask-better", "before": 66, "after": 69},
+            {"id": "research", "label": "research-better", "before": 62, "after": 55},
+        ],
+    },
+    "line": {
+        "unit": "runs",
+        "x_name": "week",
+        "x": [f"{i}" for i in range(1, 13)],
+        "series": [{"id": "runs", "label": "Weekly runs", "values": [20, 24, 23, 30, 34, 33, 41, 52, 50, 58, 61, 66]}],
+        "notes": [
+            {"series": "runs", "at": "7", "text": "eval cases added"},
+            {"series": "runs", "at": "12", "text": "66 runs"},
+        ],
+    },
+    "multiples": {
+        "metric": "pass rate",
+        "unit": "%",
+        "x": ["v1", "v2", "v3", "v4", "v5", "v6"],
+        "series": [
+            {"label": "design-better", "values": [52, 58, 66, 72, 78, 81]},
+            {"label": "code-better", "values": [60, 64, 70, 73, 77, 79]},
+            {"id": "write", "label": "write-better", "values": [61, 70, 74, 74, 74, 74]},
+            {"label": "research-better", "values": [40, 48, 55, 60, 66, 70]},
+        ],
+    },
+}
+POINTS = {
+    "bars": ["r1", "r3"],
+    "dotplot": ["research"],
+    "slope": ["research"],
+    "line": ["runs"],
+    "multiples": ["write"],
+}
+
+
+def frame_of(mod, k=1.0):
+    return sc.Box(0, 0, mod.SIZE[0] * k, mod.SIZE[1] * k)
+
+
+def texts(scene):
+    return [s for s in scene.shapes if isinstance(s, sc.Text)]
+
+
+def words(scene):
+    return [s.text for s in texts(scene)]
+
+
+def with_(data, **changes):
+    out = dict(data)
+    out.update(changes)
+    return out
+
+
+class Api(unittest.TestCase):
+    def test_every_kind_has_the_component_module_api(self):
+        for kind in KINDS:
+            with self.subTest(kind=kind):
+                mod = module(kind)
+                self.assertEqual(mod.KIND, kind)
+                for name in ("NAME", "TASK", "SIZE", "LIMITS", "SCHEMA", "check", "scene", "text", "sample"):
+                    self.assertTrue(hasattr(mod, name), name)
+                self.assertEqual(len(mod.SIZE), 2)
+                self.assertIs(mod.SCHEMA.get("additionalProperties"), False)
+                self.assertIn("items" if kind in ("bars", "dotplot", "slope") else "series", mod.LIMITS)
+                self.assertIn("label", mod.LIMITS)
+
+    def test_the_example_data_is_valid(self):
+        for kind in KINDS:
+            with self.subTest(kind=kind):
+                self.assertEqual(module(kind).check(EXAMPLES[kind], "data"), [])
+
+    def test_no_data_field_holds_a_position_or_svg(self):
+        banned = {"x", "y", "w", "h", "width", "height", "top", "left", "svg"}
+        for kind in KINDS:
+            props = set(module(kind).SCHEMA["properties"])
+            allowed = {"x", "x_name"} if kind in ("line", "multiples") else set()
+            self.assertEqual((props & banned) - allowed, set(), kind)
+
+
+class Drawing(unittest.TestCase):
+    def scenes(self):
+        for kind in KINDS:
+            mod = module(kind)
+            for k in (1.0, 0.8):
+                yield kind, k, mod.scene(EXAMPLES[kind], frame_of(mod, k), POINTS[kind])
+
+    def test_no_geometry_problem(self):
+        for kind, k, s in self.scenes():
+            with self.subTest(kind=kind, frame=k):
+                self.assertEqual(sc.problems(s), [])
+
+    def test_the_svg_is_well_formed_and_named(self):
+        for kind, k, s in self.scenes():
+            with self.subTest(kind=kind, frame=k):
+                root = ET.fromstring(sc.to_svg(s, "label"))
+                self.assertEqual(root.get("role"), "img")
+
+    def test_fills_are_the_data_palette_and_no_arrow_glyph_is_drawn(self):
+        for kind, _, s in self.scenes():
+            with self.subTest(kind=kind):
+                for shape in s.shapes:
+                    if isinstance(shape, (sc.Rect, sc.Circle)):
+                        self.assertIn(shape.fill, DATA_FILLS)
+                for t in words(s):
+                    self.assertFalse(any(g in t for g in ARROW_GLYPHS), t)
+
+    def test_terracotta_marks_only_what_the_point_names(self):
+        for kind in KINDS:
+            mod = module(kind)
+            with self.subTest(kind=kind):
+                plain = mod.scene(EXAMPLES[kind], frame_of(mod), [])
+                self.assertEqual(self.terracotta(plain), [])
+                marked = mod.scene(EXAMPLES[kind], frame_of(mod), POINTS[kind])
+                found = self.terracotta(marked)
+                self.assertTrue(found)
+                self.assertTrue(all(s.role == "point" for s in found))
+
+    @staticmethod
+    def terracotta(scene):
+        out = []
+        for s in scene.shapes:
+            colours = [getattr(s, a, None) for a in ("fill", "stroke")]
+            if "terracotta" in colours:
+                out.append(s)
+        return out
+
+    def test_every_axis_has_tick_values_and_a_unit_text(self):
+        for kind in KINDS:
+            mod = module(kind)
+            with self.subTest(kind=kind):
+                s = mod.scene(EXAMPLES[kind], frame_of(mod), [])
+                units = [t.text for t in texts(s) if t.role == "axis-unit"]
+                self.assertTrue(units)
+                if kind == "line":
+                    self.assertIn("runs", units)
+                    self.assertIn("week", units)
+                elif kind == "slope":
+                    self.assertTrue(any("pass rate" in u and "%" in u for u in units), units)
+                elif kind == "multiples":
+                    self.assertEqual(len(units), 1, "the metric is named once")
+                    self.assertTrue("pass rate" in units[0] and "%" in units[0])
+                else:
+                    self.assertIn(EXAMPLES[kind]["unit"], units)
+                if kind != "slope":
+                    ticks = [t for t in texts(s) if t.role == "tick"]
+                    self.assertGreaterEqual(len(ticks), 3)
+                    for t in ticks:
+                        float(t.text.replace("−", "-"))
+
+    def test_value_shapes_carry_their_value(self):
+        for kind in KINDS:
+            mod = module(kind)
+            with self.subTest(kind=kind):
+                s = mod.scene(EXAMPLES[kind], frame_of(mod), [])
+                values = [sh for sh in s.shapes if "data-value" in sh.attrs]
+                self.assertGreaterEqual(len(values), 5 if kind != "bars" else 4)
+                self.assertTrue(all(sh.role in ("value", "point") for sh in values))
+
+    def test_a_scene_never_leaves_its_frame_when_the_frame_is_small(self):
+        for kind in KINDS:
+            mod = module(kind)
+            data = mod.sample(random.Random(7))
+            with self.subTest(kind=kind):
+                s = mod.scene(data, frame_of(mod, 0.6), [])
+                self.assertEqual(sc.problems(s), [])
+
+
+class Bars(unittest.TestCase):
+    mod = None
+
+    @classmethod
+    def setUpClass(cls):
+        cls.mod = module("bars")
+
+    def draw(self, data=None, point=None):
+        data = data or EXAMPLES["bars"]
+        return self.mod.scene(data, frame_of(self.mod), point if point is not None else [])
+
+    def values(self, s, v):
+        return [sh for sh in s.shapes if sh.attrs.get("data-value") == v]
+
+    def test_segments_carry_their_values_and_the_totals_end_the_bars(self):
+        s = self.draw()
+        names = words(s)
+        for v in ("3", "6", "5", "4", "2"):
+            self.assertIn(v, names)
+        for total in ("14", "9", "6"):
+            self.assertIn(total, names)
+        rects = [sh for sh in s.shapes if isinstance(sh, sc.Rect) and sh.attrs.get("data-value") == "6"]
+        self.assertTrue(rects)
+        end = max(r.x + r.w for r in rects)
+        total_text = [t for t in texts(s) if t.text == "14"][0]
+        self.assertGreater(total_text.x, end - 1)
+
+    def test_the_legend_lists_the_categories_in_order(self):
+        s = self.draw()
+        legend = [t.text for t in texts(s) if t.text in ("severe", "moderate", "minor")]
+        self.assertEqual(legend, ["severe", "moderate", "minor"])
+
+    def test_each_bar_has_its_note_under_it(self):
+        s = self.draw()
+        names = words(s)
+        for note in ("mostly missing error states", "labels and keyboard order", "running now"):
+            self.assertIn(note, names)
+        note = [t for t in texts(s) if t.text == "labels and keyboard order"][0]
+        bar = [sh for sh in s.shapes if isinstance(sh, sc.Rect) and sh.attrs.get("data-value") == "4"][0]
+        self.assertGreater(note.y - 13 * 0.8, bar.y + bar.h - 1)
+
+    def test_a_pending_item_is_a_short_dashed_bar_marked_pending_never_zero(self):
+        s = self.draw()
+        pending = [sh for sh in s.shapes if isinstance(sh, sc.Rect) and sh.attrs.get("data-value") == "pending"]
+        self.assertEqual(len(pending), 1)
+        self.assertTrue(pending[0].dash)
+        self.assertGreater(pending[0].w, 10)
+        longest = max(sh.w for sh in s.shapes if isinstance(sh, sc.Rect) and sh.role == "value" and not sh.dash)
+        self.assertLess(pending[0].w, 2 * longest)
+        self.assertIn("pending", words(s))
+        self.assertEqual(self.values(s, "0"), [], "pending is not zero")
+
+    def test_a_zero_baseline_and_a_value_axis_with_its_unit(self):
+        s = self.draw()
+        ticks = [t.text for t in texts(s) if t.role == "tick"]
+        self.assertEqual(ticks[0], "0")
+        bars = [sh for sh in s.shapes if isinstance(sh, sc.Rect) and sh.role == "value"]
+        left = min(b.x for b in bars)
+        base = [sh for sh in s.shapes if isinstance(sh, sc.Line) and sh.role == "baseline"]
+        self.assertEqual(len(base), 1)
+        self.assertAlmostEqual(base[0].x1, left, delta=0.6)
+
+    def test_the_change_bracket_joins_two_highlighted_totals(self):
+        s = self.draw(point=["r1", "r3"])
+        self.assertIn("−8", words(s))
+        brackets = [sh for sh in s.shapes if isinstance(sh, sc.Path) and sh.role == "point"]
+        self.assertEqual(len(brackets), 1)
+        self.assertEqual(sc.problems(s), [])
+        plain = self.draw(point=[])
+        self.assertIn("−8", words(plain))
+        self.assertFalse([sh for sh in plain.shapes if isinstance(sh, sc.Path) and sh.role == "point"])
+
+    def test_single_value_bars(self):
+        data = {"unit": "minutes", "items": [{"label": "a", "value": 3}, {"label": "b", "value": 12.5}]}
+        s = self.draw(data)
+        self.assertEqual(self.mod.check(data, "data"), [])
+        self.assertIn("12.5", words(s))
+        self.assertEqual(sc.problems(s), [])
+
+    def test_check_refuses_what_the_drawing_cannot_place(self):
+        base = EXAMPLES["bars"]
+        cases = {
+            "both value and segments": with_(
+                base, items=[{"label": "a", "value": 1, "segments": [1, 2, 3]}], change=None
+            ),
+            "neither value nor segments": with_(base, items=[{"label": "a"}], change=None),
+            "negative": with_(base, items=[{"label": "a", "value": -1}], categories=None, change=None),
+            "nan": with_(base, items=[{"label": "a", "value": float("nan")}], categories=None, change=None),
+            "segments of the wrong length": with_(base, items=[{"label": "a", "segments": [1, 2]}], change=None),
+            "segments without categories": with_(
+                base, items=[{"label": "a", "segments": [1]}], categories=None, change=None
+            ),
+            "a segment too small to draw": with_(base, items=[{"label": "a", "segments": [1000, 1, 1]}], change=None),
+            "change names a pending item": with_(base, change={"from": "r1", "to": "r4"}),
+            "change names an unknown item": with_(base, change={"from": "r1", "to": "zz"}),
+            "duplicate labels": with_(
+                base, items=[{"label": "a", "value": 1}, {"label": "a", "value": 2}], categories=None, change=None
+            ),
+        }
+        for name, data in cases.items():
+            data = {k: v for k, v in data.items() if v is not None}
+            with self.subTest(case=name):
+                problems = self.mod.check(data, "data")
+                self.assertTrue(problems, name)
+                self.assertTrue(all(p.path and p.reason for p in problems))
+
+    def test_text_equivalent(self):
+        lines = self.mod.text(EXAMPLES["bars"], 80, False)
+        joined = "\n".join(lines)
+        for part in ("Round 1", "severe", "14", "pending", "mostly missing error states", "findings", "−8"):
+            self.assertIn(part, joined)
+        md = self.mod.text(EXAMPLES["bars"], 80, True)
+        self.assertTrue(any(line.startswith("|") for line in md))
+
+
+class Dotplot(unittest.TestCase):
+    mod = None
+
+    @classmethod
+    def setUpClass(cls):
+        cls.mod = module("dotplot")
+
+    def order(self, data):
+        s = self.mod.scene(data, frame_of(self.mod), [])
+        labels = [d["label"] for d in data["items"]]
+        rows = [(t.y, t.text) for t in texts(s) if t.text in labels]
+        return [name for _, name in sorted(rows)]
+
+    def test_sorted_by_value_unless_the_data_says_keep_order(self):
+        data = with_(EXAMPLES["dotplot"], items=list(reversed(EXAMPLES["dotplot"]["items"])))
+        self.assertEqual(self.order(data)[0], "research-better")
+        self.assertEqual(self.order(data)[-1], "ask-better")
+        kept = with_(data, keep_order=True)
+        self.assertEqual(self.order(kept)[0], "ask-better")
+
+    def test_zero_baseline_and_ring_on_the_highlight(self):
+        s = self.mod.scene(EXAMPLES["dotplot"], frame_of(self.mod), ["research"])
+        self.assertEqual([t.text for t in texts(s) if t.role == "tick"][0], "0")
+        rings = [sh for sh in s.shapes if isinstance(sh, sc.Circle) and sh.stroke == "terracotta"]
+        self.assertEqual(len(rings), 1)
+        self.assertEqual(sc.problems(s), [])
+
+    def test_check_refuses_a_negative_value(self):
+        data = with_(EXAMPLES["dotplot"], items=[{"label": "a", "value": -2}])
+        self.assertTrue(self.mod.check(data, "data"))
+
+    def test_text_equivalent(self):
+        joined = "\n".join(self.mod.text(EXAMPLES["dotplot"], 80, False))
+        for part in ("research-better", "31", "minutes"):
+            self.assertIn(part, joined)
+
+
+class Slope(unittest.TestCase):
+    mod = None
+
+    @classmethod
+    def setUpClass(cls):
+        cls.mod = module("slope")
+
+    def test_names_on_both_ends_and_the_delta_on_the_right(self):
+        s = self.mod.scene(EXAMPLES["slope"], frame_of(self.mod), [])
+        for name in ("design-better", "research-better"):
+            ends = [t for t in texts(s) if name in t.text]
+            self.assertEqual(len(ends), 2, name)
+            self.assertEqual({t.anchor for t in ends}, {"end", "start"})
+        right = [t.text for t in texts(s) if t.anchor == "start" and "design-better" in t.text][0]
+        self.assertIn("+23", right)
+        left = [t.text for t in texts(s) if t.anchor == "end" and "research-better" in t.text][0]
+        self.assertIn("62", left)
+        self.assertIn("−7", [t.text for t in texts(s) if "research-better" in t.text and t.anchor == "start"][0])
+
+    def test_the_headers_name_the_two_states_and_the_metric(self):
+        s = self.mod.scene(EXAMPLES["slope"], frame_of(self.mod), [])
+        self.assertIn("Before", words(s))
+        self.assertIn("After", words(s))
+
+    def test_the_highlight_is_a_terracotta_line(self):
+        s = self.mod.scene(EXAMPLES["slope"], frame_of(self.mod), ["research"])
+        lines = [sh for sh in s.shapes if isinstance(sh, sc.Line) and sh.stroke == "terracotta"]
+        self.assertEqual(len(lines), 1)
+        self.assertEqual(lines[0].attrs["data-value"], "62 to 55")
+
+    def test_close_values_do_not_make_labels_collide(self):
+        items = [{"label": f"item {i}", "before": 50 + i * 0.3, "after": 50 - i * 0.3} for i in range(10)]
+        data = with_(EXAMPLES["slope"], items=items)
+        s = self.mod.scene(data, frame_of(self.mod), [])
+        self.assertEqual(sc.problems(s), [])
+
+    def test_text_equivalent(self):
+        joined = "\n".join(self.mod.text(EXAMPLES["slope"], 80, False))
+        for part in ("design-better", "58", "81", "+23", "pass rate", "Before"):
+            self.assertIn(part, joined)
+
+    def test_check_refuses_a_missing_or_infinite_value(self):
+        data = with_(EXAMPLES["slope"], items=[{"label": "a", "before": float("inf"), "after": 1}])
+        self.assertTrue(self.mod.check(data, "data"))
+
+
+class Line(unittest.TestCase):
+    mod = None
+
+    @classmethod
+    def setUpClass(cls):
+        cls.mod = module("line")
+
+    def test_notes_sit_at_their_points(self):
+        s = self.mod.scene(EXAMPLES["line"], frame_of(self.mod), [])
+        for note in ("eval cases added", "66 runs"):
+            self.assertIn(note, words(s))
+        self.assertEqual(sc.problems(s), [])
+
+    def test_x_ticks_include_the_first_and_last_label(self):
+        s = self.mod.scene(EXAMPLES["line"], frame_of(self.mod), [])
+        ticks = [t.text for t in texts(s) if t.role == "x-tick"]
+        self.assertEqual(ticks[0], "1")
+        self.assertEqual(ticks[-1], "12")
+
+    def test_several_series_are_named_directly(self):
+        data = with_(
+            EXAMPLES["line"],
+            series=[
+                {"label": "alpha", "values": list(range(12))},
+                {"label": "beta", "values": [v * 2 for v in range(12)]},
+            ],
+            notes=[],
+        )
+        s = self.mod.scene(data, frame_of(self.mod), [])
+        self.assertIn("alpha", words(s))
+        self.assertIn("beta", words(s))
+        self.assertEqual(sc.problems(s), [])
+
+    def test_the_highlighted_series_is_a_terracotta_line(self):
+        s = self.mod.scene(EXAMPLES["line"], frame_of(self.mod), ["runs"])
+        self.assertTrue([sh for sh in s.shapes if isinstance(sh, (sc.Line, sc.Path)) and sh.stroke == "terracotta"])
+
+    def test_check_refuses(self):
+        base = EXAMPLES["line"]
+        cases = {
+            "values and x differ in length": with_(base, x=["1", "2"]),
+            "note at an unknown x": with_(base, notes=[{"series": "runs", "at": "99", "text": "t"}]),
+            "note on an unknown series": with_(base, notes=[{"series": "zz", "at": "1", "text": "t"}]),
+            "nan": with_(base, series=[{"label": "a", "values": [float("nan")] * 12}], notes=[]),
+            "a single x": with_(base, x=["1"], series=[{"label": "a", "values": [1]}], notes=[]),
+            "duplicate x": with_(base, x=["1"] * 12),
+        }
+        for name, data in cases.items():
+            with self.subTest(case=name):
+                self.assertTrue(self.mod.check(data, "data"), name)
+
+    def test_text_equivalent(self):
+        joined = "\n".join(self.mod.text(EXAMPLES["line"], 80, False))
+        for part in ("Weekly runs", "66", "week", "eval cases added"):
+            self.assertIn(part, joined)
+
+
+class Multiples(unittest.TestCase):
+    mod = None
+
+    @classmethod
+    def setUpClass(cls):
+        cls.mod = module("multiples")
+
+    def test_one_panel_per_series_with_the_same_scale(self):
+        s = self.mod.scene(EXAMPLES["multiples"], frame_of(self.mod), [])
+        panels = [sh for sh in s.shapes if isinstance(sh, sc.Rect) and sh.role == "panel"]
+        self.assertEqual(len(panels), 4)
+        scales = []
+        for p in panels:
+            inside = [
+                t.text for t in texts(s) if t.role == "tick" and p.x <= t.x <= p.x + p.w and p.y <= t.y <= p.y + p.h
+            ]
+            self.assertGreaterEqual(len(inside), 3)
+            scales.append(inside)
+        self.assertTrue(all(sc_ == scales[0] for sc_ in scales))
+
+    def test_each_panel_has_its_first_and_last_x_labels_and_its_name(self):
+        s = self.mod.scene(EXAMPLES["multiples"], frame_of(self.mod), [])
+        names = words(s)
+        self.assertEqual(names.count("v1"), 4)
+        self.assertEqual(names.count("v6"), 4)
+        for name in ("design-better", "code-better", "write-better", "research-better"):
+            self.assertEqual(names.count(name), 1)
+
+    def test_the_highlight_outlines_its_panel(self):
+        s = self.mod.scene(EXAMPLES["multiples"], frame_of(self.mod), ["write"])
+        outlines = [sh for sh in s.shapes if isinstance(sh, sc.Rect) and sh.stroke == "terracotta"]
+        self.assertEqual(len(outlines), 1)
+
+    def test_check_refuses(self):
+        base = EXAMPLES["multiples"]
+        cases = {
+            "series of the wrong length": with_(base, series=[{"label": "a", "values": [1, 2]}]),
+            "one x": with_(base, x=["v1"], series=[{"label": "a", "values": [1]}]),
+            "inf": with_(base, series=[{"label": "a", "values": [float("inf")] * 6}]),
+        }
+        for name, data in cases.items():
+            with self.subTest(case=name):
+                self.assertTrue(self.mod.check(data, "data"), name)
+
+    def test_text_equivalent(self):
+        joined = "\n".join(self.mod.text(EXAMPLES["multiples"], 80, False))
+        for part in ("design-better", "81", "pass rate", "v1", "v6"):
+            self.assertIn(part, joined)
+
+
+class Samples(unittest.TestCase):
+    def test_every_sample_is_valid_within_limits_and_draws_without_a_problem(self):
+        for kind in KINDS:
+            mod = module(kind)
+            rng = random.Random(SEED)
+            counts, labels = set(), set()
+            for i in range(SAMPLES):
+                data = mod.sample(rng)
+                where = f"{kind} seed={SEED} index={i}"
+                with self.subTest(case=where):
+                    self.assertEqual(mod.check(data, "data"), [], where)
+                    self.assertLessEqual(
+                        len(data.get("items", data.get("series", []))),
+                        mod.LIMITS.get("items", mod.LIMITS.get("series", 99)),
+                    )
+                    for label in self.labels_of(data):
+                        self.assertLessEqual(len(label), mod.LIMITS["label"], where)
+                    s = mod.scene(data, frame_of(mod), [])
+                    self.assertEqual(sc.problems(s), [], where)
+                    ET.fromstring(sc.to_svg(s, "x"))
+                    self.assertTrue(mod.text(data, 80, False))
+                    counts.add(len(data.get("items", data.get("series", []))))
+                    labels.update(len(label) for label in self.labels_of(data))
+            self.assertGreaterEqual(len(counts), 4, f"{kind}: sample varies the count")
+            self.assertGreaterEqual(max(labels) - min(labels), 15, f"{kind}: sample varies the label length")
+
+    @staticmethod
+    def labels_of(data):
+        return [x["label"] for x in data.get("items", data.get("series", []))]
+
+    def test_the_same_seed_gives_the_same_sample(self):
+        for kind in KINDS:
+            mod = module(kind)
+            self.assertEqual(mod.sample(random.Random(5)), mod.sample(random.Random(5)))
+
+
+if __name__ == "__main__":
+    unittest.main()
