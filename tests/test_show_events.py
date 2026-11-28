@@ -1,15 +1,25 @@
 """show-better's page events: what show-events.schema.json accepts and refuses (S30), and which of the canvas's events
-`pending` lists (S14, S15): a box is a tracked item until the agent's reply marks it done; a move is not tracked.
+`pending` lists (S14, S15): a box is a tracked item until the agent's reply marks it done; a move is not tracked. The
+live server serves the canvas's shell and refuses a comment that names no component.
 
 Run with `python3 tests/run.py tests/test_show_events.py`.
 """
 
+import json
+import os
+import signal
+import subprocess
 import sys
+import tempfile
+import time
 import unittest
+import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(ROOT / "tests"))
+import better  # noqa: E402
 
 from better_ai import page, resources, schema  # noqa: E402
 from better_ai import show as package  # noqa: E402  (registers the page)
@@ -104,6 +114,59 @@ class Pending(unittest.TestCase):
 
     def test_a_deleted_box_is_not_listed(self):
         self.assertEqual(self.listed([BOX, user("delete", to="b-1")]), [])
+
+
+class Served(unittest.TestCase):
+    """The live page on a real unit: its shell, and what its events schema refuses."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(os.path.realpath(tmp.name))
+        (self.root / ".git").mkdir()
+        fields = {"title": "The answer is yes.", "question": "Why?"}
+        done = better.call(
+            "show-better", "create", ".show/deck", "--by", "tester", stdin=json.dumps(fields), cwd=self.root
+        )
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.unit = self.root / ".show" / "deck"
+        self.server = subprocess.Popen(
+            better.command("serve", str(self.unit), "--no-browser"),
+            cwd=self.root,
+            env={**os.environ, "BETTER_AI_SKILL": "show-better"},
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+        )
+        self.addCleanup(self.stop)
+        for _ in range(100):
+            if (self.unit / ".server").exists() and (self.unit / ".server").read_text().strip():
+                break
+            time.sleep(0.1)
+        self.base = (self.unit / ".server").read_text().strip().rstrip("/")
+        self.token = (self.unit / ".server-token").read_text().strip()
+
+    def stop(self):
+        if self.server.poll() is None:
+            self.server.send_signal(signal.SIGTERM)
+        self.server.communicate(timeout=20)
+
+    def test_the_shell_holds_the_canvas_view(self):
+        request = urllib.request.Request(self.base + "/", headers={"X-Page-Token": self.token})
+        with urllib.request.urlopen(request, timeout=10) as r:
+            shell = r.read().decode()
+        self.assertIn('<div class="world"></div>', shell)  # the canvas comes from /data
+        self.assertIn('<script src="/show.js"></script>', shell)
+
+    def test_a_comment_that_names_no_component_is_refused_and_not_written(self):
+        params = {"id": "c1", "n": 1, "text": "which source?", "on": {"part": "drawing", "target": {}, "spot": {}}}
+        body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "comment", "params": params}).encode()
+        headers = {"Content-Type": "application/json", "Origin": self.base, "X-Page-Token": self.token}
+        with urllib.request.urlopen(urllib.request.Request(self.base + "/rpc", body, headers), timeout=10) as r:
+            answer = json.loads(r.read())
+        self.assertEqual(answer["error"]["code"], -32602)
+        self.assertIn("component", answer["error"]["message"])
+        self.assertFalse((self.unit / "conversation.jsonl").exists())
 
 
 if __name__ == "__main__":

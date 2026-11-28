@@ -646,3 +646,179 @@ test('S9 a press on a chip starts no pan or move, and a release over a chip stil
   p.fire(p.$('#note'), 'pointermove', { clientX: 400, clientY: 300, buttons: 1 });
   close(p.view().tx, start.tx + 40, 'the pan ended at the release');
 });
+
+// ---------- Follow-up: N1 to N9 ----------
+
+const refuse = method => (url, init) => (url === '/rpc' && JSON.parse(init.body).method === method
+  ? reply({ jsonrpc: '2.0', id: 1, error: { code: -32602, message: 'refused' } }) : undefined);
+const drag = (p, node, from, to, steps = 5) => {
+  p.fire(node, 'pointerdown', { clientX: from[0], clientY: from[1] });
+  for (let i = 1; i <= steps; i++) {
+    p.fire(node, 'pointermove', { clientX: from[0] + (to[0] - from[0]) * i / steps, clientY: from[1] + (to[1] - from[1]) * i / steps });
+  }
+};
+
+test('N1 the wheel over the source passage or the box form scrolls it and does not zoom; the passage stays under the header', async () => {
+  const p = open();
+  await settle();
+  p.$('#r-c1 .open').click();
+  p.$('#r-c1 .src').click();
+  const passage = p.$('.passage'), at = p.view();
+  const ev = p.fire(passage.querySelector('h3'), 'wheel', { deltaY: 100, clientX: 500, clientY: 600 });
+  assert.equal(ev.defaultPrevented, false, 'the passage scrolls');
+  close(p.view().s, at.s, 'no zoom over the passage');
+  // The canvas starts under a 100px header: however the view pans, the passage stays below it.
+  p.cv.rect = { left: 0, top: 100, right: W, bottom: H + 100, width: W, height: H };
+  for (let i = 0; i < 20; i++) p.key('ArrowDown', p.doc.body);
+  assert.equal(passage.hidden, false);
+  assert.ok(parseFloat(passage.style.top) >= 100, 'top ' + passage.style.top + ' is under the header');
+  const q = open();
+  await settle();
+  q.$('[data-mode="arrange"]').click();
+  q.$('.tools .newbox').click();
+  q.fire(q.$('.world'), 'click', q.screen(1400, 1000));
+  const before = q.view(), wheel = q.fire(q.$('.boxform textarea'), 'wheel', { deltaY: -100, clientX: 500, clientY: 400 });
+  assert.equal(wheel.defaultPrevented, false);
+  close(q.view().s, before.s, 'no zoom over the box form');
+});
+
+test('N2 the arrow keys do not pan while focus is in the conversation column', async () => {
+  const p = open();
+  await settle();
+  const button = p.$('.notes [data-filter="all"]'), at = p.view();
+  button.focus();
+  const ev = p.key('ArrowRight', button);
+  assert.equal(ev.defaultPrevented, false);
+  close(p.view().tx, at.tx, 'no pan');
+});
+
+test('N3 a refused move puts the component back, and a refused send keeps the boxes sent before it', async () => {
+  const p = open({ routes: refuse('move') });
+  await settle();
+  p.$('[data-mode="arrange"]').click();
+  p.$('.tools .newbox').click();
+  p.fire(p.$('.world'), 'click', p.screen(1400, 1000));
+  p.$('.boxform textarea').value = 'a box that was saved';
+  p.fire(p.$('.boxform'), 'submit');
+  await settle();
+  const saved = p.sent()[0].params.id;
+  const handle = p.$('#r-c1 .open');
+  drag(p, handle, [200, 200], [300, 240]);
+  p.fire(handle, 'pointerup', { clientX: 300, clientY: 240 });
+  await settle();
+  assert.equal(p.sent()[1].method, 'move');
+  assert.equal(p.rep('c1').style.left, '40px', 'back where it was');
+  assert.equal(p.rep('c1').style.top, '100px');
+  assert.ok(p.$$('.box').find(b => b.dataset.id === saved), 'the saved box is still drawn');
+  assert.ok(p.$$('.box').find(b => b.dataset.id === 'b1'), 'and the box from the page data');
+  // A box the server refuses is not drawn.
+  const q = open({ routes: refuse('box') });
+  await settle();
+  q.$('[data-mode="arrange"]').click();
+  q.$('.tools .newbox').click();
+  q.fire(q.$('.world'), 'click', q.screen(1400, 1000));
+  q.$('.boxform textarea').value = 'refused';
+  q.fire(q.$('.boxform'), 'submit');
+  await settle();
+  assert.deepEqual(q.$$('.box').filter(b => !b.classList.contains('draft')).map(b => b.dataset.id), ['b1']);
+});
+
+test('N4 pointercancel during an Arrange drag puts the component back and sends nothing', async () => {
+  const p = open();
+  await settle();
+  p.$('[data-mode="arrange"]').click();
+  const handle = p.$('#r-c1 .open');
+  drag(p, handle, [200, 200], [300, 260]);
+  assert.notEqual(p.rep('c1').style.left, '40px');
+  p.fire(handle, 'pointercancel', { clientX: 300, clientY: 260 });
+  await settle();
+  assert.equal(p.rep('c1').style.left, '40px');
+  assert.equal(p.rep('c1').style.top, '100px');
+  assert.deepEqual(p.sent(), []);
+});
+
+test('N5 pinch zoom is held to the same limits as the wheel and the buttons', async () => {
+  const p = open();
+  await settle();
+  const touch = id => ({ pointerId: id, pointerType: 'touch' });
+  p.fire(p.cv, 'pointerdown', Object.assign({ clientX: 499, clientY: 400 }, touch(1)));
+  p.fire(p.cv, 'pointerdown', Object.assign({ clientX: 501, clientY: 400 }, touch(2)));
+  p.fire(p.cv, 'pointermove', Object.assign({ clientX: 5000, clientY: 400 }, touch(2)));
+  close(p.view().s, 4, 'at most four times');
+  p.fire(p.cv, 'pointermove', Object.assign({ clientX: 499.001, clientY: 400 }, touch(2)));
+  close(p.view().s, fitted.s / 4, 'at least a quarter of the whole map');
+});
+
+test('N6 a pan that ends over a component does not open it', async () => {
+  const p = open();
+  await settle();
+  const over = p.screen(340, 400), handle = p.$('#r-c1 .open');
+  p.fire(p.cv, 'pointerdown', { clientX: over.clientX - 60, clientY: over.clientY });
+  p.fire(p.cv, 'pointermove', { clientX: over.clientX, clientY: over.clientY });
+  p.fire(handle, 'pointerup', over);
+  p.fire(handle, 'click', over);  // the click a browser fires where the drag ends
+  assert.ok(!p.rep('c1').classList.contains('sel'));
+  p.fire(handle, 'click', { clientX: 5, clientY: 5 });  // a later click opens it
+  assert.ok(p.rep('c1').classList.contains('sel'));
+});
+
+test('N9 the component being dragged, and the one just moved, is drawn above the others', async () => {
+  const p = open();
+  await settle();
+  p.$('[data-mode="arrange"]').click();
+  const one = p.$('#r-c1 .open'), two = p.$('#r-c2 .open');
+  drag(p, one, [200, 200], [260, 200]);
+  assert.ok(p.rep('c1').classList.contains('lifted'), 'while dragged');
+  p.fire(one, 'pointerup', { clientX: 260, clientY: 200 });
+  assert.ok(p.rep('c1').classList.contains('lifted'), 'just moved');
+  drag(p, two, [500, 200], [560, 200]);
+  p.fire(two, 'pointerup', { clientX: 560, clientY: 200 });
+  assert.ok(p.rep('c2').classList.contains('lifted'));
+  assert.ok(!p.rep('c1').classList.contains('lifted'), 'only the last one');
+});
+
+test('N8 in Arrange, the arrow keys move the focused component by 20 units (Shift: 100) and Enter drops it', async () => {
+  const p = open();
+  await settle();
+  p.$('[data-mode="arrange"]').click();
+  const handle = p.$('#r-c1 .open'), at = p.view();
+  handle.focus();
+  assert.ok(p.key('ArrowRight', handle).defaultPrevented);
+  p.key('ArrowRight', handle);
+  p.key('ArrowDown', handle, { shiftKey: true });
+  close(p.view().tx, at.tx, 'the canvas does not pan');
+  assert.equal(p.rep('c1').style.left, '80px');
+  assert.equal(p.rep('c1').style.top, '200px');
+  assert.deepEqual(p.sent(), [], 'nothing before the drop');
+  assert.ok(p.key('Enter', handle).defaultPrevented);
+  await settle();
+  assert.deepEqual(p.sent().map(m => [m.method, m.params]), [['move', { component: 'c1', x: 80, y: 200 }]]);
+  // Esc puts back a move not dropped.
+  p.key('ArrowLeft', handle);
+  p.key('Escape', handle);
+  assert.equal(p.rep('c1').style.left, '80px');
+  await settle();
+  assert.equal(p.sent().length, 1);
+});
+
+test('N8 New box from the keyboard: Enter places the box at the centre of the view', async () => {
+  const p = open();
+  await settle();
+  p.$('[data-mode="arrange"]').click();
+  const newBox = p.$('.tools .newbox');
+  newBox.focus();
+  newBox.click();  // Enter or Space on the button
+  assert.equal(newBox.getAttribute('aria-pressed'), 'true');
+  assert.ok(p.key('Enter', newBox).defaultPrevented, 'the Enter places the box, it does not press New box again');
+  const form = p.$('.boxform');
+  assert.equal(form.hidden, false);
+  assert.equal(p.doc.activeElement, form.querySelector('textarea'));
+  form.querySelector('textarea').value = 'cost against time';
+  p.fire(form, 'submit');
+  await settle();
+  const v = p.view(), cx = (W / 2 - v.tx) / v.s, cy = (H / 2 - v.ty) / v.s;
+  const [box] = p.sent();
+  assert.equal(box.method, 'box');
+  assert.equal(box.params.x, Math.round(cx - 300));
+  assert.equal(box.params.y, Math.round(cy - 200));
+});
