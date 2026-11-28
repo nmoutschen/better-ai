@@ -16,7 +16,7 @@ KIND = "bars"
 NAME = "Segmented bars"
 TASK = "a total and its make-up"
 SIZE = (600, 640)
-LIMITS = {"items": 30, "label": 40, "note": 12, "categories": 4}
+LIMITS = {"items": 30, "label": 40, "note": 12, "categories": 4, "segments": 4}
 
 _ID = {"type": "string", "minLength": 1, "maxLength": LIMITS["label"]}
 SCHEMA = {
@@ -43,7 +43,11 @@ SCHEMA = {
                     "id": _ID,
                     "label": _ID,
                     "value": {"type": ["number", "null"], "minimum": 0},
-                    "segments": {"type": "array", "items": {"type": "number", "minimum": 0}},
+                    "segments": {
+                        "type": "array",
+                        "maxItems": LIMITS["segments"],
+                        "items": {"type": "number", "minimum": 0},
+                    },
                     "note": {"type": "string", "maxLength": 160},
                 },
             },
@@ -82,11 +86,11 @@ def check(data, where):
     items = data.get("items") or []
     cats = data.get("categories") or []
     if len(set(cats)) != len(cats):
-        out.append(c.Problem(f"{where}.categories", "a category name appears twice", "a different name for each"))
+        out.append(c.Problem("categories", "a category name appears twice", "a different name for each"))
     c.unique_names(out, where, "items", items)
     totals = []
     for i, it in enumerate(items):
-        at = f"{where}.items[{i}]"
+        at = f"items[{i}]"
         has_v, has_s = "value" in it, "segments" in it
         if has_v == has_s:
             out.append(c.Problem(at, "has both value and segments, or neither", "one of value or segments"))
@@ -121,7 +125,7 @@ def check(data, where):
             if c.is_finite(v) and v > 0 and top and v < MIN_SEGMENT * top and len(it["segments"]) == len(cats):
                 out.append(
                     c.Problem(
-                        f"{where}.items[{i}].segments[{j}]",
+                        f"items[{i}].segments[{j}]",
                         f"{c.fmt(v)} is too small to draw beside a total of {c.fmt(top)}",
                         f"at least {MIN_SEGMENT:.1%} of the longest total ({c.fmt(top * MIN_SEGMENT)})",
                     )
@@ -131,9 +135,9 @@ def check(data, where):
         for end in ("from", "to"):
             it = _find(items, change[end])
             if it is None:
-                out.append(c.Problem(f"{where}.change.{end}", f"no item {change[end]!r}", "the id or label of an item"))
+                out.append(c.Problem(f"change.{end}", f"no item {change[end]!r}", "the id or label of an item"))
             elif _total(it) is None:
-                out.append(c.Problem(f"{where}.change.{end}", f"{change[end]!r} is pending", "an item with a value"))
+                out.append(c.Problem(f"change.{end}", f"{change[end]!r} is pending", "an item with a value"))
     return out
 
 
@@ -161,6 +165,8 @@ def _build(data, W, point, gap):
     x0 = c.PAD + lw + 14
     x1 = W - c.PAD - max(right, c.width(c.fmt(ticks[-1]), TS) / 2)
     L = x1 - x0
+    ticks = c.fit_ticks(0, max([t for t in totals if t is not None] + [0]) or 1, L * 0.9, TS)
+    axis_max = ticks[-1]
 
     y = c.PAD
     if any("segments" in it for it in items):
@@ -281,16 +287,13 @@ def _build(data, W, point, gap):
         x = x0 + v / axis_max * L
         s.add(sc.Line(x, axis_y, x, axis_y + 5, stroke="ink", width=1, role="axis"))
         c.add_text(s, x, axis_y + 9 + TS * 0.8, c.fmt(v), TS, fill="muted", anchor="middle", role="tick")
-    c.add_text(s, x1, axis_y + 9 + TS + 12 + TS * 0.8, unit, TS, fill="muted", anchor="end", role="axis-unit")
-    return s, axis_y + 9 + 2 * TS + 12 + c.PAD
+    bottom = c.caption(s, unit, TS, x1, axis_y + 9 + TS + 12, W, anchor="end")
+    return s, bottom + c.PAD
 
 
 def scene(data, frame, point):
     W = max(frame.w, MIN_W)
     s, h = _build(data, W, point, 14)
-    n = len(data["items"])
-    if h < frame.h * W / frame.w and n:
-        s, h = _build(data, W, point, min(14 + (frame.h * W / frame.w - h) / n, 80))
     return c.place(s, frame, W, h)
 
 
@@ -314,41 +317,17 @@ def text(data, width, markdown):
     return out
 
 
-POOL = [
-    "round",
-    "review",
-    "missing",
-    "error",
-    "states",
-    "labels",
-    "keyboard",
-    "order",
-    "wording",
-    "layout",
-    "small",
-    "late",
-    "runs",
-    "cases",
-    "cost",
-    "wave",
-]
+POOL = c.POOL
 
 
 def sample(rng: random.Random):
-    n = rng.randint(1, LIMITS["items"])
+    n = c.count(rng, 1, LIMITS["items"])
     segmented = rng.random() < 0.55
-    cats = (
-        [f"cat {k + 1}" if rng.random() < 0.3 else c.rng_label(rng, 3, 20, POOL) for k in range(rng.randint(2, 4))]
-        if segmented
-        else []
-    )
-    cats = list(dict.fromkeys(cats))
-    if segmented and len(cats) < 2:
-        cats = ["first part", "second part"]
-    scale = rng.choice([5, 12, 40, 300, 1000])
+    cats = [c.label(rng, k, 20) for k in range(c.count(rng, 2, LIMITS["categories"]))] if segmented else []
+    scale = rng.choice([5, 12, 40, 300, 1000, 10**7])
     items = []
     for i in range(n):
-        it = {"label": c.rng_label(rng, 3, 36, POOL) + f" {i + 1}"}
+        it = {"label": c.label(rng, i, LIMITS["label"])}
         if rng.random() < 0.3:
             it["id"] = f"item{i + 1}"
         if rng.random() < 0.15 and i:
@@ -356,12 +335,11 @@ def sample(rng: random.Random):
         elif segmented:
             it["segments"] = [0 if rng.random() < 0.15 else rng.randint(max(1, scale // 4), scale) for _ in cats]
         else:
-            v = rng.uniform(0, scale)
-            it["value"] = round(v, rng.choice([0, 1, 2])) if rng.random() < 0.9 else 0
+            it["value"] = 0 if rng.random() < 0.05 else c.number(rng, scale)
         if rng.random() < 0.5:
-            it["note"] = " ".join(rng.choice(POOL) for _ in range(rng.randint(1, LIMITS["note"])))
+            it["note"] = c.words(rng, LIMITS["note"], 12)
         items.append(it)
-    data = {"unit": c.rng_label(rng, 3, 30, POOL), "items": items}
+    data = {"unit": c.name(rng, LIMITS["label"]), "items": items}
     if segmented:
         data["categories"] = cats
     have = [it for it in items if _total(it) is not None]

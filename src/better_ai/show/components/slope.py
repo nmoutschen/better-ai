@@ -11,7 +11,7 @@ import random
 
 from .. import scene as sc
 from . import _common as c
-from .bars import MIN_W, POOL
+from .bars import MIN_W
 
 KIND = "slope"
 NAME = "Slope chart"
@@ -27,8 +27,8 @@ SCHEMA = {
     "properties": {
         "metric": _NAME,
         "unit": {"type": "string", "minLength": 1, "maxLength": 20},
-        "from": {"type": "string", "minLength": 1, "maxLength": 20},
-        "to": {"type": "string", "minLength": 1, "maxLength": 20},
+        "from": {"type": "string", "minLength": 1, "maxLength": 12},
+        "to": {"type": "string", "minLength": 1, "maxLength": 12},
         "items": {
             "type": "array",
             "minItems": 1,
@@ -57,9 +57,9 @@ def check(data, where):
     c.unique_names(out, where, "items", items)
     for i, it in enumerate(items):
         for key in ("before", "after"):
-            c.need_finite(out, f"{where}.items[{i}].{key}", it.get(key))
+            c.need_finite(out, f"items[{i}].{key}", it.get(key))
     if data.get("from") == data.get("to"):
-        out.append(c.Problem(f"{where}.to", "names the same state as from", "two different states"))
+        out.append(c.Problem("to", "names the same state as from", "two different states"))
     return out
 
 
@@ -95,20 +95,11 @@ def _build(data, W, point, ph_min):
     rw_lines = [c.wrap(t, S, cap, 700 if c.ref(it, point) else 400) for t, it in zip(right, items, strict=True)]
     lw = max(c.width(line, S, 700) for ls in lw_lines for line in ls)
     rw = max(c.width(line, S, 700) for ls in rw_lines for line in ls)
-    xa, xb = c.PAD + lw + 12, W - c.PAD - rw - 12
+    xa = max(c.PAD + lw + 12, c.PAD + c.width(data["from"], S, 700) / 2)
+    xb = min(W - c.PAD - rw - 12, W - c.PAD - c.width(data["to"], S, 700) / 2)
 
     y = c.PAD
-    c.add_text(
-        s,
-        (xa + xb) / 2,
-        y + 13 * 0.8,
-        f"{data['metric']} ({data['unit']})",
-        13,
-        fill="muted",
-        anchor="middle",
-        role="axis-unit",
-    )
-    y += 13 + 14
+    y = c.caption(s, f"{data['metric']} ({data['unit']})", 13, (xa + xb) / 2, y, W, anchor="middle") + 14
     c.add_text(s, xa, y + S * 0.8, data["from"], S, weight=700, anchor="middle", fill="heading")
     c.add_text(s, xb, y + S * 0.8, data["to"], S, weight=700, anchor="middle", fill="heading")
     top = y + S + 14
@@ -163,10 +154,7 @@ def _build(data, W, point, ph_min):
 
 def scene(data, frame, point):
     W = max(frame.w, MIN_W)
-    fh = frame.h * W / frame.w
     s, h = _build(data, W, point, 0)
-    if h < fh:
-        s, h = _build(data, W, point, fh - h + 200)
     return c.place(s, frame, W, h)
 
 
@@ -181,20 +169,22 @@ def text(data, width, markdown):
 
 
 def sample(rng: random.Random):
-    n = rng.randint(1, LIMITS["items"])
-    base = rng.choice([1, 10, 100, 5000])
+    n = c.count(rng, 1, LIMITS["items"])
+    base = rng.choice([1, 10, 100, 5000, 10**7])
     items = []
     for i in range(n):
         a = round(rng.uniform(-0.3, 1) * base, rng.choice([0, 1]))
         b = round(a + rng.uniform(-0.4, 0.4) * base, rng.choice([0, 1])) if rng.random() < 0.9 else a
-        it = {"label": c.rng_label(rng, 3, 30, POOL) + f" {i + 1}", "before": a, "after": b}
+        if rng.random() < 0.1:
+            a, b = c.number(rng, base), -c.number(rng, base)
+        it = {"label": c.label(rng, i, LIMITS["label"]), "before": a, "after": b}
         if rng.random() < 0.3:
             it["id"] = f"item{i + 1}"
         items.append(it)
     return {
-        "metric": c.rng_label(rng, 3, 30, POOL),
-        "unit": c.rng_label(rng, 1, 12, POOL),
-        "from": rng.choice(["Before", "v1", "2024", "Start"]),
-        "to": rng.choice(["After", "v2", "2025", "End"]),
+        "metric": c.name(rng, LIMITS["label"]),
+        "unit": c.name(rng, 20),
+        "from": rng.choice(["Before", "v1", "2024", c.name(rng, 12)]),
+        "to": rng.choice(["After", "v2", "2025", c.name(rng, 12)]),
         "items": items,
     }

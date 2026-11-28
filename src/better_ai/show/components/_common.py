@@ -63,6 +63,18 @@ def nice_ticks(lo, hi, n=4):
     return out
 
 
+def fit_ticks(lo, hi, length, size, n=4):
+    """Round tick values from lo to hi that are far enough apart along `length` for their labels at `size`."""
+    for k in range(n, 0, -1):
+        ticks = nice_ticks(lo, hi, k)
+        if len(ticks) < 2:
+            continue
+        wmax = max(width(fmt(t), size) for t in ticks)
+        if length / (len(ticks) - 1) >= wmax + 12:
+            return ticks
+    return [ticks[0], ticks[-1]] if len(ticks) > 1 else nice_ticks(lo, hi, 1)
+
+
 def width(text, size, weight=400):
     return sc.text_width(text, size, weight)
 
@@ -92,6 +104,19 @@ def wrap(text, size, max_w, weight=400):
 
 def add_text(scene, x, y, text, size, **kw):
     return scene.add(sc.Text(x, y, text, size, **kw))
+
+
+def caption(scene, text, size, x, y_top, frame_w, anchor="start", role="axis-unit", fill="muted"):
+    """A short text at `x` that wraps to the frame's width and is moved inside it; returns its bottom."""
+    lines = wrap(text, size, frame_w - 2 * PAD)
+    w = max(width(line, size) for line in lines)
+    if anchor == "end":
+        x = max(x, PAD + w)
+    elif anchor == "middle":
+        x = min(max(x, PAD + w / 2), frame_w - PAD - w / 2)
+    else:
+        x = min(x, frame_w - PAD - w)
+    return lines_block(scene, x, y_top, lines, size, anchor=anchor, fill=fill, role=role)
 
 
 def lines_block(scene, x, y_top, lines, size, **kw):
@@ -129,8 +154,9 @@ def ref(item, point):
 
 
 def place(scene_local, frame, nat_w, nat_h):
-    """Put a drawing laid out from (0, 0) at scale 1 into a frame as large as it needs: never smaller than `frame`."""
-    out = sc.Scene(sc.Box(frame.x, frame.y, max(frame.w, nat_w), max(frame.h, nat_h)), direction=scene_local.direction)
+    """Put a drawing laid out from (0, 0) at scale 1 into a frame that fits it: as wide as the frame given or wider,
+    and as tall as the content."""
+    out = sc.Scene(sc.Box(frame.x, frame.y, max(frame.w, nat_w), nat_h), direction=scene_local.direction)
     for s in scene_local.shapes:
         out.add(_move(s, 1.0, frame.x, frame.y))
     return out
@@ -188,7 +214,7 @@ def unique_names(problems, where, key, items):
         if name in seen:
             problems.append(
                 Problem(
-                    f"{where}.{key}[{i}]",
+                    f"{key}[{i}]",
                     f"{name!r} is also item {seen[name]}",
                     "a different id or label for each item",
                 )
@@ -196,10 +222,77 @@ def unique_names(problems, where, key, items):
         seen.setdefault(name, i)
 
 
-def rng_label(rng, lo, hi, pool):
+POOL = [
+    "round",
+    "review",
+    "missing",
+    "error",
+    "states",
+    "labels",
+    "keyboard",
+    "order",
+    "wording",
+    "layout",
+    "small",
+    "late",
+    "runs",
+    "cases",
+    "cost",
+    "wave",
+]  # noqa: E501
+WIDE = "WMwm@%&Q"  # the widest characters: a text of these is the widest a label of that length can be
+
+
+def rng_label(rng, lo, hi, pool=POOL):
     """A label of lo..hi characters made of pool words."""
-    target = rng.randint(lo, hi)
+    target = rng.randint(lo, max(lo, hi))
     out = rng.choice(pool)
     while len(out) < target:
         out += " " + rng.choice(pool)
     return out[:target].rstrip() or pool[0]
+
+
+def label(rng, i, limit=40):
+    """A label ending in ` <i+1>` of up to `limit` characters: often as long and as wide as allowed."""
+    suffix = f" {i + 1}"
+    room = max(1, limit - len(suffix))
+    r = rng.random()
+    if r < 0.2:
+        base = "".join(rng.choice(WIDE) for _ in range(room))
+    elif r < 0.35:
+        base = " ".join("".join(rng.choice(WIDE) for _ in range(rng.randint(3, 9))) for _ in range(6))[:room].rstrip()
+    elif r < 0.5:
+        base = rng_label(rng, room, room)
+    else:
+        base = rng_label(rng, 3, min(room, 24))
+    return (base or "a") + suffix
+
+
+def name(rng, limit):
+    """A short text of 1..limit characters, sometimes the longest and widest allowed."""
+    r = rng.random()
+    if r < 0.25:
+        return "".join(rng.choice(WIDE) for _ in range(limit))
+    return rng_label(rng, 1, limit)
+
+
+def count(rng, lo, hi):
+    """A count: the limit a quarter of the time, the least a tenth, else anywhere between."""
+    r = rng.random()
+    return hi if r < 0.25 else lo if r < 0.35 else rng.randint(lo, hi)
+
+
+def words(rng, max_words=12, max_len=12):
+    """A note of up to `max_words` words, often the most words and the widest ones."""
+    n = max_words if rng.random() < 0.3 else rng.randint(1, max_words)
+    wide = rng.random() < 0.3
+    return " ".join(
+        "".join(rng.choice(WIDE) for _ in range(max_len)) if wide else rng.choice(POOL)[:max_len] for _ in range(n)
+    )
+
+
+def number(rng, scale, places=(0, 1, 2)):
+    """A value up to `scale`; now and then one with as many digits as the drawing allows."""
+    if rng.random() < 0.1:
+        return round(rng.uniform(0.1, 1) * 1e8, 2)
+    return round(rng.uniform(0, scale), rng.choice(places))

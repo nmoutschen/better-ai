@@ -10,7 +10,7 @@ import random
 
 from .. import scene as sc
 from . import _common as c
-from .bars import MIN_W, POOL
+from .bars import MIN_W
 
 KIND = "dotplot"
 NAME = "Dot plot"
@@ -46,10 +46,10 @@ def check(data, where):
     items = data.get("items") or []
     c.unique_names(out, where, "items", items)
     for i, it in enumerate(items):
-        if c.need_finite(out, f"{where}.items[{i}].value", it.get("value")) and it["value"] < 0:
+        if c.need_finite(out, f"items[{i}].value", it.get("value")) and it["value"] < 0:
             out.append(
                 c.Problem(
-                    f"{where}.items[{i}].value",
+                    f"items[{i}].value",
                     f"{it['value']} is below zero",
                     "a value of 0 or more: the axis starts at zero",
                 )
@@ -74,6 +74,8 @@ def _build(data, W, point, gap):
     x0 = c.PAD + lw + 14
     x1 = W - c.PAD - max(RING + 6 + vw, c.width(c.fmt(ticks[-1]), TS) / 2)
     L = x1 - x0
+    ticks = c.fit_ticks(0, max(it["value"] for it in items) or 1, L * 0.9, TS)
+    top = ticks[-1]
     pitch = LS * c.LINE_H
     rows, y = [], c.PAD + 4
     for ls in lab:
@@ -112,16 +114,13 @@ def _build(data, W, point, gap):
         x = x0 + v / top * L
         s.add(sc.Line(x, axis_y, x, axis_y + 5, stroke="ink", width=1, role="axis"))
         c.add_text(s, x, axis_y + 9 + TS * 0.8, c.fmt(v), TS, fill="muted", anchor="middle", role="tick")
-    c.add_text(s, x1, axis_y + 9 + TS + 12 + TS * 0.8, data["unit"], TS, fill="muted", anchor="end", role="axis-unit")
-    return s, axis_y + 9 + 2 * TS + 12 + c.PAD
+    bottom = c.caption(s, data["unit"], TS, x1, axis_y + 9 + TS + 12, W, anchor="end")
+    return s, bottom + c.PAD
 
 
 def scene(data, frame, point):
     W = max(frame.w, MIN_W)
-    fh = frame.h * W / frame.w
     s, h = _build(data, W, point, 10)
-    if h < fh:
-        s, h = _build(data, W, point, min(10 + (fh - h) / len(data["items"]), 80))
     return c.place(s, frame, W, h)
 
 
@@ -132,18 +131,15 @@ def text(data, width, markdown):
 
 
 def sample(rng: random.Random):
-    n = rng.randint(1, LIMITS["items"])
+    n = c.count(rng, 1, LIMITS["items"])
     scale = rng.choice([5, 31, 100, 2500])
     items = []
     for i in range(n):
-        it = {
-            "label": c.rng_label(rng, 3, 36, POOL) + f" {i + 1}",
-            "value": round(rng.uniform(0, scale), rng.choice([0, 1, 2])),
-        }
+        it = {"label": c.label(rng, i, LIMITS["label"]), "value": c.number(rng, scale)}
         if rng.random() < 0.3:
             it["id"] = f"item{i + 1}"
         items.append(it)
-    data = {"unit": c.rng_label(rng, 3, 30, POOL), "items": items}
+    data = {"unit": c.name(rng, LIMITS["label"]), "items": items}
     if rng.random() < 0.3:
         data["keep_order"] = True
     return data

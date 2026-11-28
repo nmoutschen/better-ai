@@ -10,16 +10,17 @@ import random
 
 from .. import scene as sc
 from . import _common as c
-from .bars import MIN_W, POOL
+from .bars import MIN_W
 
 KIND = "line"
 NAME = "Line with notes"
 TASK = "a trend"
 SIZE = (600, 440)
-LIMITS = {"series": 6, "points": 40, "notes": 6, "label": 40, "note": 12}
+LIMITS = {"series": 6, "x": 40, "values": 40, "notes": 6, "label": 40}
 
 _NAME = {"type": "string", "minLength": 1, "maxLength": LIMITS["label"]}
 _X = {"type": ["string", "number"]}
+_XS = {"type": ["string", "number"], "maxLength": 12}
 SCHEMA = {
     "type": "object",
     "additionalProperties": False,
@@ -27,7 +28,7 @@ SCHEMA = {
     "properties": {
         "unit": _NAME,
         "x_name": _NAME,
-        "x": {"type": "array", "minItems": 2, "maxItems": LIMITS["points"], "items": _X},
+        "x": {"type": "array", "minItems": 2, "maxItems": LIMITS["x"], "items": _XS},
         "series": {
             "type": "array",
             "minItems": 1,
@@ -42,7 +43,7 @@ SCHEMA = {
                     "values": {
                         "type": "array",
                         "minItems": 2,
-                        "maxItems": LIMITS["points"],
+                        "maxItems": LIMITS["values"],
                         "items": {"type": "number"},
                     },
                 },
@@ -54,8 +55,8 @@ SCHEMA = {
             "items": {
                 "type": "object",
                 "additionalProperties": False,
-                "required": ["series", "at", "text"],
-                "properties": {"series": _NAME, "at": _X, "text": {"type": "string", "minLength": 1, "maxLength": 120}},
+                "required": ["line", "at", "text"],
+                "properties": {"line": _NAME, "at": _X, "text": {"type": "string", "minLength": 1, "maxLength": 160}},
             },
         },
     },
@@ -68,9 +69,9 @@ def check(data, where):
     out = []
     xs = [str(v) for v in data.get("x") or []]
     if len(xs) < 2:
-        out.append(c.Problem(f"{where}.x", f"{len(xs)} step", "at least 2 steps"))
+        out.append(c.Problem("x", f"{len(xs)} step", "at least 2 steps"))
     if len(set(xs)) != len(xs):
-        out.append(c.Problem(f"{where}.x", "a step appears twice", "a different label for each step"))
+        out.append(c.Problem("x", "a step appears twice", "a different label for each step"))
     series = data.get("series") or []
     c.unique_names(out, where, "series", series)
     for i, s in enumerate(series):
@@ -78,20 +79,18 @@ def check(data, where):
         if len(vals) != len(xs):
             out.append(
                 c.Problem(
-                    f"{where}.series[{i}].values",
+                    f"series[{i}].values",
                     f"{len(vals)} values for {len(xs)} steps",
                     "one value for each step of x",
                 )
             )
         for j, v in enumerate(vals):
-            c.need_finite(out, f"{where}.series[{i}].values[{j}]", v)
+            c.need_finite(out, f"series[{i}].values[{j}]", v)
     for i, n in enumerate(data.get("notes") or []):
-        if _series(series, n["series"]) is None:
-            out.append(
-                c.Problem(f"{where}.notes[{i}].series", f"no series {n['series']!r}", "the id or label of a series")
-            )
+        if _series(series, n["line"]) is None:
+            out.append(c.Problem(f"notes[{i}].line", f"no series {n['line']!r}", "the id or label of a series"))
         if str(n["at"]) not in xs:
-            out.append(c.Problem(f"{where}.notes[{i}].at", f"{n['at']!r} is not a step of x", "one of the values of x"))
+            out.append(c.Problem(f"notes[{i}].at", f"{n['at']!r} is not a step of x", "one of the values of x"))
     return out
 
 
@@ -191,9 +190,10 @@ def _build(data, W, point, plot_h):
     x0 = c.PAD + max(tickw + 12, c.width(str(xs[0]), TS) / 2)
     x1 = W - c.PAD - max(rw + 16, c.width(str(xs[-1]), TS) / 2)
     X = lambda i: x0 + i / (n - 1) * (x1 - x0)  # noqa: E731
-    y = c.PAD
-    c.add_text(s, c.PAD, y + TS * 0.8, data["unit"], TS, fill="muted", role="axis-unit")
-    top = y + TS + 22
+    pitch = LS * c.LINE_H
+    hs = [len(ls) * pitch - (pitch - LS) for ls in lab]
+    plot_h = max(plot_h, sum(hs) + 8 * (len(series) + 1))
+    top = c.caption(s, data["unit"], TS, c.PAD, c.PAD, W) + 14
     bot = top + plot_h
     Y = lambda v: bot - (v - ymin) / (ymax - ymin) * plot_h  # noqa: E731
     texts, segs, dots = [], [], []
@@ -210,8 +210,7 @@ def _build(data, W, point, plot_h):
         s.add(sc.Line(X(i), bot, X(i), bot + 4, stroke="ink", width=1, role="axis"))
         tx = c.add_text(s, X(i), bot + 16 + TS * 0.8, str(xs[i]), TS, fill="muted", anchor="middle", role="x-tick")
         texts.append(sc.shape_box(tx))
-    c.add_text(s, x1, bot + 16 + TS + 10 + TS * 0.8, data["x_name"], TS, fill="muted", anchor="end", role="axis-unit")
-    y_end = bot + 16 + 2 * TS + 10
+    y_end = c.caption(s, data["x_name"], TS, x1, bot + 16 + TS + 10, W, anchor="end")
 
     single = len(series) == 1
     for k, sr in enumerate(series):
@@ -238,8 +237,6 @@ def _build(data, W, point, plot_h):
                 )
                 dots.append(sc.Box(px - R, py - R, 2 * R, 2 * R))
     # series names at their ends
-    pitch = LS * c.LINE_H
-    hs = [len(ls) * pitch - (pitch - LS) for ls in lab]
     from .slope import _dodge
 
     ends = [Y(sr["values"][-1]) for sr in series]
@@ -262,7 +259,7 @@ def _build(data, W, point, plot_h):
     region = sc.Box(x0 + 3, top, x1 - x0 - 3, plot_h - 3)
     leaders, listed = [], []
     for note in data.get("notes") or []:
-        sr = _series(series, note["series"])
+        sr = _series(series, note["line"])
         i = [str(v) for v in xs].index(str(note["at"]))
         P = (X(i), Y(sr["values"][i]))
         found = _place_note(note["text"], NS, P, region, texts, segs, dots, leaders)
@@ -281,10 +278,7 @@ def _build(data, W, point, plot_h):
 
 def scene(data, frame, point):
     W = max(frame.w, MIN_W)
-    fh = frame.h * W / frame.w
     s, h = _build(data, W, point, 260)
-    if h < fh:
-        s, h = _build(data, W, point, 260 + fh - h)
     return c.place(s, frame, W, h)
 
 
@@ -294,42 +288,39 @@ def text(data, width, markdown):
     rows = [[xs[i]] + [c.fmt(sr["values"][i]) for sr in data["series"]] for i in range(len(xs))]
     out = [f"Unit: {data['unit']}."] + c.table_lines(head, rows, markdown)
     for n in data.get("notes") or []:
-        out.append(f"At {n['at']} ({n['series']}): {n['text']}")
+        out.append(f"At {n['at']} ({n['line']}): {n['text']}")
     return out
 
 
 def sample(rng: random.Random):
-    n = rng.randint(2, 30)
-    k = rng.randint(1, LIMITS["series"])
-    base = rng.choice([1, 10, 100, 5000])
-    xs = (
-        [str(i + 1) for i in range(n)]
-        if rng.random() < 0.5
-        else [c.rng_label(rng, 2, 9, POOL) + str(i) for i in range(n)]
-    )
+    n = c.count(rng, 2, LIMITS["x"])
+    k = c.count(rng, 1, LIMITS["series"])
+    base = rng.choice([1, 10, 100, 5000, 10**8])
+    r = rng.random()
+    if r < 0.4:
+        xs = [str(i + 1) for i in range(n)]
+    elif r < 0.7:
+        xs = ["".join(rng.choice(c.WIDE) for _ in range(9)) + str(i % 10) + str(i // 10) for i in range(n)]
+    else:
+        xs = [c.rng_label(rng, 2, 9) + str(i) for i in range(n)]
+    xs = [x[:12] for x in xs]
     series = []
     for j in range(k):
         v, vals = rng.uniform(0, base), []
         for _ in range(n):
             v += rng.uniform(-0.2, 0.2) * base
             vals.append(round(v, rng.choice([0, 1])))
-        sr = {"label": c.rng_label(rng, 3, 36, POOL) + f" {j + 1}", "values": vals}
+        sr = {"label": c.label(rng, j, LIMITS["label"]), "values": vals}
         if rng.random() < 0.3:
             sr["id"] = f"s{j + 1}"
         series.append(sr)
     notes = []
-    for _ in range(rng.randint(0, LIMITS["notes"])):
+    for _ in range(c.count(rng, 0, LIMITS["notes"])):
         sr = rng.choice(series)
-        notes.append(
-            {
-                "series": sr.get("id", sr["label"]),
-                "at": rng.choice(xs),
-                "text": " ".join(rng.choice(POOL) for _ in range(rng.randint(1, LIMITS["note"]))),
-            }
-        )
+        notes.append({"line": sr.get("id", sr["label"]), "at": rng.choice(xs), "text": c.words(rng, 12, 12)})
     return {
-        "unit": c.rng_label(rng, 3, 30, POOL),
-        "x_name": c.rng_label(rng, 2, 20, POOL),
+        "unit": c.name(rng, LIMITS["label"]),
+        "x_name": c.name(rng, LIMITS["label"]),
         "x": xs,
         "series": series,
         "notes": notes,

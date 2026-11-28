@@ -10,13 +10,15 @@ import random
 
 from .. import scene as sc
 from . import _common as c
-from .bars import MIN_W, POOL
+from .bars import MIN_W
 
 KIND = "multiples"
 NAME = "Small multiples"
 TASK = "several series"
 SIZE = (600, 700)
-LIMITS = {"series": 12, "points": 40, "label": 40, "x": 10}
+LIMITS = {"series": 12, "x": 40, "values": 40, "label": 40}
+END_LABELS = 170  # the two end labels of a panel fit side by side in this width
+X_CHARS = 10  # a panel shows the first and the last step: each label fits half the panel
 
 _NAME = {"type": "string", "minLength": 1, "maxLength": LIMITS["label"]}
 SCHEMA = {
@@ -29,8 +31,8 @@ SCHEMA = {
         "x": {
             "type": "array",
             "minItems": 2,
-            "maxItems": LIMITS["points"],
-            "items": {"type": ["string", "number"]},
+            "maxItems": LIMITS["x"],
+            "items": {"type": ["string", "number"], "maxLength": X_CHARS},
         },
         "series": {
             "type": "array",
@@ -46,7 +48,7 @@ SCHEMA = {
                     "values": {
                         "type": "array",
                         "minItems": 2,
-                        "maxItems": LIMITS["points"],
+                        "maxItems": LIMITS["values"],
                         "items": {"type": "number"},
                     },
                 },
@@ -62,16 +64,26 @@ def check(data, where):
     out = []
     xs = [str(v) for v in data.get("x") or []]
     if len(xs) < 2:
-        out.append(c.Problem(f"{where}.x", f"{len(xs)} step", "at least 2 steps"))
+        out.append(c.Problem("x", f"{len(xs)} step", "at least 2 steps"))
     if len(set(xs)) != len(xs):
-        out.append(c.Problem(f"{where}.x", "a step appears twice", "a different label for each step"))
+        out.append(c.Problem("x", "a step appears twice", "a different label for each step"))
     for i, v in enumerate(xs):
-        if len(v) > LIMITS["x"]:
+        if len(v) > X_CHARS:
             out.append(
                 c.Problem(
-                    f"{where}.x[{i}]",
+                    f"x[{i}]",
                     f"{len(v)} characters",
-                    f"at most {LIMITS['x']} characters: a panel shows the first and the last step",
+                    f"at most {X_CHARS} characters: a panel shows the first and the last step",
+                )
+            )
+    if len(xs) >= 2 and len(data.get("series") or []) > 1:
+        ends = c.width(xs[0], TS) + c.width(xs[-1], TS) + 12
+        if ends > END_LABELS:
+            out.append(
+                c.Problem(
+                    "x",
+                    f"the first and last labels, {xs[0]!r} and {xs[-1]!r}, are too wide to stand side by side in a panel",
+                    "shorter first and last labels",
                 )
             )
     series = data.get("series") or []
@@ -81,13 +93,13 @@ def check(data, where):
         if len(vals) != len(xs):
             out.append(
                 c.Problem(
-                    f"{where}.series[{i}].values",
+                    f"series[{i}].values",
                     f"{len(vals)} values for {len(xs)} steps",
                     "one value for each step of x",
                 )
             )
         for j, v in enumerate(vals):
-            c.need_finite(out, f"{where}.series[{i}].values[{j}]", v)
+            c.need_finite(out, f"series[{i}].values[{j}]", v)
     return out
 
 
@@ -111,8 +123,7 @@ def _build(data, W, point, extra):
     plot_h = 90 + extra
     ph = 10 + title_h + 16 + plot_h + 12 + TS + 12
     y = c.PAD
-    c.add_text(s, c.PAD, y + 13 * 0.8, f"{data['metric']} ({data['unit']})", 13, fill="muted", role="axis-unit")
-    y += 13 + 16
+    y = c.caption(s, f"{data['metric']} ({data['unit']})", 13, c.PAD, y, W) + 16
     for k, sr in enumerate(series):
         px = c.PAD + (k % cols) * (pw + GAP)
         py = y + (k // cols) * (ph + GAP)
@@ -161,13 +172,7 @@ def _build(data, W, point, extra):
 
 def scene(data, frame, point):
     W = max(frame.w, MIN_W)
-    fh = frame.h * W / frame.w
     s, h = _build(data, W, point, 0)
-    if h < fh:
-        rows = (len(data["series"]) + (1 if len(data["series"]) == 1 else 2) - 1) // (
-            1 if len(data["series"]) == 1 else 2
-        )
-        s, h = _build(data, W, point, min((fh - h) / rows, 120))
     return c.place(s, frame, W, h)
 
 
@@ -181,18 +186,24 @@ def text(data, width, markdown):
 
 
 def sample(rng: random.Random):
-    n = rng.randint(1, LIMITS["series"])
-    m = rng.randint(2, 12)
-    base = rng.choice([1, 10, 100, 5000])
-    xs = [f"v{i + 1}" for i in range(m)] if rng.random() < 0.5 else [str(2000 + i) for i in range(m)]
+    n = c.count(rng, 1, LIMITS["series"])
+    m = c.count(rng, 2, LIMITS["x"])
+    base = rng.choice([1, 10, 100, 5000, 10**8])
+    r = rng.random()
+    if r < 0.4:
+        xs = [f"v{i + 1}" for i in range(m)]
+    elif r < 0.7:
+        xs = ["".join(rng.choice(c.WIDE) for _ in range(4)) + f"{i:02d}" for i in range(m)]
+    else:
+        xs = [str(2000 + i) for i in range(m)]
     series = []
     for j in range(n):
         v, vals = rng.uniform(0, base), []
         for _ in range(m):
             v += rng.uniform(-0.2, 0.2) * base
             vals.append(round(v, rng.choice([0, 1])))
-        sr = {"label": c.rng_label(rng, 3, 36, POOL) + f" {j + 1}", "values": vals}
+        sr = {"label": c.label(rng, j, LIMITS["label"]), "values": vals}
         if rng.random() < 0.3:
             sr["id"] = f"s{j + 1}"
         series.append(sr)
-    return {"metric": c.rng_label(rng, 3, 30, POOL), "unit": c.rng_label(rng, 1, 12, POOL), "x": xs, "series": series}
+    return {"metric": c.name(rng, LIMITS["label"]), "unit": c.name(rng, 20), "x": xs, "series": series}

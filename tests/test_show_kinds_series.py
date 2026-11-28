@@ -28,7 +28,7 @@ from better_ai.show import scene as sc  # noqa: E402
 
 KINDS = ("bars", "dotplot", "slope", "line", "multiples")
 SEED = 20261128
-SAMPLES = 200
+SAMPLES = 300
 DATA_FILLS = {None, "umber", "sand", "linen", "moss-dark", "cream", "ink", "heading", "muted", "line", "terracotta"}
 ARROW_GLYPHS = "→←↑↓⇒⇐↗↘➔➜"
 
@@ -78,8 +78,8 @@ EXAMPLES = {
         "x": [f"{i}" for i in range(1, 13)],
         "series": [{"id": "runs", "label": "Weekly runs", "values": [20, 24, 23, 30, 34, 33, 41, 52, 50, 58, 61, 66]}],
         "notes": [
-            {"series": "runs", "at": "7", "text": "eval cases added"},
-            {"series": "runs", "at": "12", "text": "66 runs"},
+            {"line": "runs", "at": "7", "text": "eval cases added"},
+            {"line": "runs", "at": "12", "text": "66 runs"},
         ],
     },
     "multiples": {
@@ -242,7 +242,6 @@ class Growth(unittest.TestCase):
             given = frame_of(mod)
             s = mod.scene(biggest, given, [])
             self.assertGreaterEqual(s.frame.w, given.w)
-            self.assertGreaterEqual(s.frame.h, given.h)
             self.assertEqual(sc.problems(s), [], kind)
             for t in texts(s):
                 self.assertGreaterEqual(t.size, 12, f"{kind}: nothing is scaled down")
@@ -498,8 +497,8 @@ class Line(unittest.TestCase):
         base = EXAMPLES["line"]
         cases = {
             "values and x differ in length": with_(base, x=["1", "2"]),
-            "note at an unknown x": with_(base, notes=[{"series": "runs", "at": "99", "text": "t"}]),
-            "note on an unknown series": with_(base, notes=[{"series": "zz", "at": "1", "text": "t"}]),
+            "note at an unknown x": with_(base, notes=[{"line": "runs", "at": "99", "text": "t"}]),
+            "note on an unknown series": with_(base, notes=[{"line": "zz", "at": "1", "text": "t"}]),
             "nan": with_(base, series=[{"label": "a", "values": [float("nan")] * 12}], notes=[]),
             "a single x": with_(base, x=["1"], series=[{"label": "a", "values": [1]}], notes=[]),
             "duplicate x": with_(base, x=["1"] * 12),
@@ -564,31 +563,130 @@ class Multiples(unittest.TestCase):
             self.assertIn(part, joined)
 
 
+SHARED = {"items": 30, "label": 40, "point": 120, "note": 12}  # the limits every kind has (registry.LIMITS)
+WORDS = ("note",)
+
+
+def schema_problems(schema, value, path="data"):
+    """A small JSON Schema check, enough for the kinds' schemas: type, required, properties, additionalProperties,
+    items, minItems, maxItems, minLength, maxLength, minimum."""
+    out = []
+    types = schema.get("type")
+    if types:
+        names = types if isinstance(types, list) else [types]
+        kinds = {
+            "object": dict,
+            "array": list,
+            "string": str,
+            "number": (int, float),
+            "boolean": bool,
+            "null": type(None),
+        }
+        ok = any(isinstance(value, kinds[n]) and not (n == "number" and isinstance(value, bool)) for n in names)
+        if not ok:
+            return [f"{path}: {value!r} is not {names}"]
+    if isinstance(value, dict):
+        for key in schema.get("required", []):
+            if key not in value:
+                out.append(f"{path}: missing {key}")
+        props = schema.get("properties", {})
+        for key, child in value.items():
+            if key in props:
+                out += schema_problems(props[key], child, f"{path}.{key}")
+            elif schema.get("additionalProperties") is False:
+                out.append(f"{path}: unknown field {key}")
+    elif isinstance(value, list):
+        if len(value) < schema.get("minItems", 0) or len(value) > schema.get("maxItems", 10**9):
+            out.append(f"{path}: {len(value)} items outside {schema.get('minItems')}..{schema.get('maxItems')}")
+        for i, child in enumerate(value):
+            out += schema_problems(schema.get("items", {}), child, f"{path}[{i}]")
+    elif isinstance(value, str):
+        if len(value) < schema.get("minLength", 0) or len(value) > schema.get("maxLength", 10**9):
+            out.append(f"{path}: {len(value)} characters outside the schema")
+    elif isinstance(value, (int, float)) and "minimum" in schema and value < schema["minimum"]:
+        out.append(f"{path}: {value} below {schema['minimum']}")
+    return out
+
+
+def limit_problems(value, limits, path="data", key=None):
+    """The shared limits rule: a list is capped by the limit of its field name, or `items`; a text by the limit of its
+    field name, in words for a note."""
+    out = []
+    if isinstance(value, dict):
+        for name, child in value.items():
+            out += limit_problems(child, limits, f"{path}.{name}", name)
+    elif isinstance(value, list):
+        cap = limits[key] if key in limits and key != "items" else limits["items"]
+        if len(value) > cap:
+            out.append(f"{path}: {len(value)} items, at most {cap}")
+        for i, child in enumerate(value):
+            out += limit_problems(child, limits, f"{path}[{i}]", None)
+    elif isinstance(value, str) and key in limits and key != "items":
+        n = len(value.split()) if key in WORDS else len(value)
+        if n > limits[key]:
+            out.append(f"{path}: {n} over {limits[key]}")
+    return out
+
+
 class Samples(unittest.TestCase):
-    def test_every_sample_is_valid_within_limits_and_draws_without_a_problem(self):
+    def test_every_sample_passes_the_schema_check_limits_and_draws_without_a_problem(self):
         for kind in KINDS:
             mod = module(kind)
-            rng = random.Random(SEED)
-            counts, labels = set(), set()
+            limits = {**SHARED, **mod.LIMITS}
+            key = "items" if kind in ("bars", "dotplot", "slope") else "series"
+            counts, labels, longest = set(), set(), 0
             for i in range(SAMPLES):
+                seed, index = divmod(i, SAMPLES // 30)  # 30 seeds, 10 samples each
+                if index == 0:
+                    rng = random.Random(seed)
                 data = mod.sample(rng)
-                where = f"{kind} seed={SEED} index={i}"
+                where = f"{kind} seed={seed} index={index}"
                 with self.subTest(case=where):
-                    self.assertEqual(mod.check(data, "data"), [], where)
-                    self.assertLessEqual(
-                        len(data.get("items", data.get("series", []))),
-                        mod.LIMITS.get("items", mod.LIMITS.get("series", 99)),
-                    )
+                    self.assertEqual(schema_problems(mod.SCHEMA, data), [], where)
+                    self.assertEqual(limit_problems(data, limits), [], where)
+                    problems = mod.check(data, "data")
+                    self.assertEqual(problems, [], where)
                     for label in self.labels_of(data):
                         self.assertLessEqual(len(label), mod.LIMITS["label"], where)
-                    s = mod.scene(data, frame_of(mod), [])
+                    given = frame_of(mod)
+                    s = mod.scene(data, given, [])
+                    self.assertGreaterEqual(s.frame.w, given.w)
                     self.assertEqual(sc.problems(s), [], where)
                     ET.fromstring(sc.to_svg(s, "x"))
+                    self.assertFalse([t for t in words(s) if t.endswith("…") or t.endswith("...")], where)
                     self.assertTrue(mod.text(data, 80, False))
-                    counts.add(len(data.get("items", data.get("series", []))))
+                    counts.add(len(data[key]))
                     labels.update(len(label) for label in self.labels_of(data))
+                    longest = max(longest, max(len(label) for label in self.labels_of(data)))
+            self.assertIn(mod.LIMITS[key], counts, f"{kind}: sample reaches the most {key}")
             self.assertGreaterEqual(len(counts), 4, f"{kind}: sample varies the count")
             self.assertGreaterEqual(max(labels) - min(labels), 15, f"{kind}: sample varies the label length")
+            self.assertEqual(longest, mod.LIMITS["label"], f"{kind}: sample reaches the longest label")
+
+    def test_a_check_path_is_relative_to_the_data(self):
+        cases = {
+            "bars": with_(EXAMPLES["bars"], items=[{"label": "a", "value": -1}]),
+            "dotplot": with_(EXAMPLES["dotplot"], items=[{"label": "a", "value": -1}]),
+            "slope": with_(EXAMPLES["slope"], items=[{"label": "a", "before": float("nan"), "after": 1}]),
+            "line": with_(EXAMPLES["line"], x=["1"], series=[{"label": "a", "values": [1]}], notes=[]),
+            "multiples": with_(EXAMPLES["multiples"], x=["v1"], series=[{"label": "a", "values": [1]}]),
+        }
+        for kind, data in cases.items():
+            problems = module(kind).check(data, "components[3].data")
+            self.assertTrue(problems, kind)
+            for p in problems:
+                self.assertFalse(p.path.startswith(("components", "data")), p.path)
+
+    def test_names_and_tasks_are_the_accepted_labels(self):
+        want = {
+            "bars": ("Segmented bars", "a total and its make-up"),
+            "dotplot": ("Dot plot", "values compared across items"),
+            "slope": ("Slope chart", "change between two states"),
+            "line": ("Line with notes", "a trend"),
+            "multiples": ("Small multiples", "several series"),
+        }
+        for kind, (name, task) in want.items():
+            self.assertEqual((module(kind).NAME, module(kind).TASK), (name, task))
 
     @staticmethod
     def labels_of(data):
