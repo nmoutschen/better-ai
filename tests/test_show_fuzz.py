@@ -23,9 +23,11 @@ import json
 import math
 import random
 import sys
+import types
 import unittest
 from datetime import datetime, timezone
 from pathlib import Path
+from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -115,7 +117,7 @@ class Maker:
             return self.root
         return self.root["$defs"][target.rsplit("/", 1)[1]]
 
-    def make(self, node, key=None, depth=0):
+    def make(self, node, key=None, depth=0, small=False):
         rng = self.rng
         node = self.ref(node)
         if "enum" in node:
@@ -124,7 +126,7 @@ class Maker:
             return node["const"]
         for name in ("oneOf", "anyOf"):
             if name in node:
-                return self.make(rng.choice(node[name]), key, depth)
+                return self.make(rng.choice(node[name]), key, depth, small)
         kind = node.get("type")
         if isinstance(kind, list):
             kind = rng.choice([k for k in kind if k != "null"] or kind)
@@ -133,7 +135,7 @@ class Maker:
             required = set(node.get("required", ()))
             for name, child in node.get("properties", {}).items():
                 if name in required or rng.random() < 0.6:
-                    out[name] = self.make(child, name, depth + 1)
+                    out[name] = self.make(child, name, depth + 1, small)
             return out
         if kind == "array":
             cap = node.get("maxItems", 20)
@@ -142,10 +144,10 @@ class Maker:
             else:
                 cap = min(cap, self.limits["items"])
             low = min(node.get("minItems", 0), cap)
-            if depth > 4:
-                cap = low
+            if depth > 4 or small:
+                cap = low  # inside a very long list, the shortest lists
             count = rng.choice((low, cap, rng.randint(low, cap), rng.randint(low, min(cap, low + 3))))
-            return [self.make(node.get("items", {}), None, depth + 1) for _ in range(count)]
+            return [self.make(node.get("items", {}), None, depth + 1, small or count > 20) for _ in range(count)]
         if kind == "string" and node.get("pattern") == DATE:
             return f"{rng.randint(1990, 2030):04d}-{rng.randint(1, 12):02d}-{rng.randint(1, 28):02d}"
         if kind == "string":
@@ -203,6 +205,112 @@ def repaired(data, rng):
 
     refer(data)
     return data
+
+
+def unique(values, rng):
+    """`values` (text or numbers) with no value twice."""
+    seen, out = set(), []
+    for n, v in enumerate(values):
+        if v in seen:
+            v = f"{str(v)[:18]}~{n}"
+        seen.add(v)
+        out.append(v)
+    return out
+
+
+def repair_series(data, rng):
+    """line and multiples: each x once, each series a value for each x, a note on a series at an x."""
+    data["x"] = unique(data["x"], rng)
+    n = len(data["x"])
+    for series in data["series"]:
+        values = series["values"]
+        series["values"] = (values + [rng.randint(0, 100) for _ in range(n)])[:n]
+    names = [s.get("id") or s["label"] for s in data["series"]]
+    for note in data.get("notes", []):
+        note["line"] = rng.choice(names)
+        note["at"] = rng.choice(data["x"])
+
+
+def repair_bars(data, rng):
+    """bars: a value or segments for each item, one segment for each category, `change` naming two items."""
+    categories = data.get("categories")
+    items = data["items"]
+    for item in items:
+        if item.get("segments") is not None and categories:
+            item.pop("value", None)
+            item["segments"] = [rng.randint(0, 50) for _ in categories]
+        else:
+            item.pop("segments", None)
+            if item.get("value") is None and rng.random() < 0.8:
+                item["value"] = rng.randint(0, 100)
+            elif item.get("value") is None:
+                item["value"] = None
+    labels = unique([i["label"] for i in items], rng)
+    for item, label in zip(items, labels, strict=True):
+        item["label"] = label
+    if "change" in data:
+        if len(items) >= 2:
+            data["change"] = {"from": labels[0], "to": labels[1]}
+        else:
+            del data["change"]
+
+
+def repair_matrix(data, rng):
+    """matrix: one cell for each option in each row."""
+    n = len(data["options"])
+    uses = [u["id"] for u in data.get("uses", [])]
+    rows = [row for group in data["groups"] for row in group["rows"]]
+    for row, label in zip(rows, unique([r["label"] for r in rows], rng), strict=True):
+        row["label"] = label
+    for group in data["groups"]:
+        for row in group["rows"]:
+            if "tags" in row:
+                row["tags"] = rng.sample(uses, min(len(row["tags"]), len(uses)))
+                if not row["tags"]:
+                    del row["tags"]
+            cells = row["cells"]
+            while len(cells) < n:
+                cells.append({"mark": rng.choice(("yes", "partly", "no", "unknown"))})
+            del cells[n:]
+
+
+def repair_table(data, rng):
+    """table: one cell for each column in each row."""
+    n = len(data["columns"])
+    for row in data["rows"]:
+        while len(row) < n:
+            row.append(rng.choice(("a", 3, "b 2")))
+        del row[n:]
+
+
+def repair_route(data, rng):
+    """route: links between two different nodes, once each, and a path of different nodes along links."""
+    ids = [n["id"] for n in data["nodes"]]
+    path = rng.sample(ids, rng.randint(2, min(len(ids), 6)))
+    pairs = list(zip(path, path[1:], strict=False))
+    while len(pairs) < len(data["links"]):
+        a, b = rng.sample(ids, 2)
+        if (a, b) not in pairs and (b, a) not in pairs:
+            pairs.append((a, b))
+        elif len(pairs) >= len(ids) * (len(ids) - 1) // 2:
+            break
+    links = data["links"]
+    while len(links) < len(pairs):
+        links.append({"from": "", "to": ""})
+    for link, (a, b) in zip(links, pairs, strict=False):
+        link["from"], link["to"] = a, b
+    del links[len(pairs) :]
+    data["path"]["nodes"] = path
+
+
+REPAIRS = {
+    "route": repair_route,
+    "line": repair_series,
+    "multiples": repair_series,
+    "bars": repair_bars,
+    "matrix": repair_matrix,
+    "table": repair_table,
+}
 
 
 def perturb(value, rng, module, key=None):
@@ -268,6 +376,8 @@ def draw_case(kind, source, index):
             data = module.sample(rng)
         elif source == "schema":
             data = repaired(Maker(module, rng).make(module.SCHEMA), rng)
+            if kind in REPAIRS:
+                REPAIRS[kind](data, rng)
         else:
             data = perturb(module.sample(rng), rng, module)
         if accepts(kind, data):
@@ -346,6 +456,85 @@ def counted(kind, source, index):
     return accepts(kind, draw_case(kind, source, index)[0])
 
 
+def stub_kind(scene):
+    """A kind module whose scene is `scene(data, frame, point)`, for tests of the oracle."""
+    return types.SimpleNamespace(
+        KIND="stub",
+        SIZE=(400, 300),
+        LIMITS={},
+        SCHEMA={"type": "object"},
+        check=lambda data, where: [],
+        scene=scene,
+        text=lambda data, width, markdown: [],
+        sample=lambda rng: {},
+    )
+
+
+@contextlib.contextmanager
+def accepted_stub(scene):
+    """The stub kind in the registry, with the check accepting its data: the check itself refuses a scene that collides,
+    which would leave the oracle nothing to see."""
+    with (
+        mock.patch.dict(registry.KINDS, {"stub": stub_kind(scene)}),
+        mock.patch.object(spec, "problems", return_value=[]),
+    ):
+        yield
+
+
+def gap_scene(data, frame, point):
+    out = sc.Scene(frame)
+    out.add(sc.Text(20, 50, "hello", 14))
+    out.add(sc.Text(20 + sc.text_width("hello", 14) + 2, 50, "world", 14))
+    return out
+
+
+def crossing_scene(data, frame, point):
+    out = sc.Scene(frame)
+    out.add(sc.Rect(100, 100, 60, 60))
+    out.add(sc.Line(50, 130, 250, 130))
+    return out
+
+
+def clean_scene(data, frame, point):
+    out = sc.Scene(frame)
+    out.add(sc.Text(20, 50, "hello", 14))
+    out.add(sc.Rect(100, 100, 60, 60))
+    return out
+
+
+class Oracle(unittest.TestCase):
+    """The fuzz suite finds a defect only if its oracle does: `scene.problems` and `check_case` must report the defects
+    they are there for."""
+
+    def test_scene_problems_reports_texts_two_units_apart_and_a_line_through_a_rect(self):
+        frame = sc.Box(0, 0, 400, 300)
+        self.assertTrue(any("within 4 units" in line for line in sc.problems(gap_scene(None, frame, []))))
+        self.assertTrue(sc.problems(crossing_scene(None, frame, [])))
+        self.assertEqual(sc.problems(clean_scene(None, frame, [])), [])
+
+    def test_check_case_reports_what_the_scene_does_wrong(self):
+        for scene, phrase in ((gap_scene, "within 4 units"), (crossing_scene, "")):
+            with accepted_stub(scene):
+                wrong = check_case("stub", "sample", 0)
+            with self.subTest(scene=scene.__name__):
+                self.assertTrue(wrong, "check_case saw nothing wrong")
+                self.assertTrue(all(phrase in line for line in wrong))
+
+    def test_check_case_is_silent_on_a_clean_scene(self):
+        with accepted_stub(clean_scene):
+            self.assertEqual(check_case("stub", "sample", 0), [])
+
+    def test_check_case_reports_a_text_cut_with_an_ellipsis(self):
+        def cut_scene(data, frame, point):
+            out = sc.Scene(frame)
+            out.add(sc.Text(20, 50, "a long label cut…", 14))
+            return out
+
+        with accepted_stub(cut_scene):
+            wrong = check_case("stub", "sample", 0)
+        self.assertTrue(any("ellipsis" in line for line in wrong), wrong)
+
+
 class Kinds(unittest.TestCase):
     """Every kind of the registry, on random valid data (S7)."""
 
@@ -371,9 +560,17 @@ class Kinds(unittest.TestCase):
         for kind in sorted(registry.KINDS):
             with self.subTest(kind=kind):
                 self.assertEqual(counted[kind, "sample"], DRAWN)
+                self.assertGreaterEqual(counted[kind, "schema"], 1, f"no schema data accepted in {DRAWN}")
                 self.assertGreaterEqual(
                     counted[kind, "perturbed"], 1, f"{counted[kind, 'perturbed']} of {DRAWN} accepted"
                 )
+
+    def test_the_schema_source_reaches_the_limits_of_a_matrix(self):
+        """The schema generator makes a matrix with as many groups as its limit, and the check accepts it."""
+        cap = registry.limits_of(registry.KINDS["matrix"])["groups"]
+        reached = [i for i in range(60) if len(draw_case("matrix", "schema", i)[0]["groups"]) == cap]
+        self.assertTrue(reached, f"no matrix of {cap} groups in 60 draws")
+        self.assertTrue(any(counted("matrix", "schema", i) for i in reached), "the matrices at the limit are refused")
 
     def test_random_valid_data_draws_cleanly(self):
         every = [c for c in kind_cases() if sweep.full() or c[2] < 8]
@@ -383,11 +580,15 @@ class Kinds(unittest.TestCase):
                     wrong = check_case(kind, source, index)
                 except Exception as error:
                     self.fail(f"kind={kind} seed={SEED}:{source} index={index} raised {type(error).__name__}: {error}")
-                known = (kind, source, index) in KNOWN
-                if wrong and not known:
-                    self.fail(f"kind={kind} seed={SEED}:{source} index={index}\n  " + "\n  ".join(wrong[:6]))
-                if known and wrong == []:
-                    self.fail(f"kind={kind} seed={SEED}:{source} index={index} is clean now: remove it from KNOWN")
+                phrase = KNOWN.get((kind, source, index))
+                name = f"kind={kind} seed={SEED}:{source} index={index}"
+                if wrong and phrase is None:
+                    self.fail(f"{name}\n  " + "\n  ".join(wrong[:6]))
+                if phrase is not None and not wrong:
+                    self.fail(f"{name} is clean now: remove it from KNOWN")
+                if phrase is not None and any(phrase not in line for line in wrong):
+                    other = [line for line in wrong if phrase not in line]
+                    self.fail(f"{name} fails, but not only with {phrase!r}:\n  " + "\n  ".join(other[:4]))
 
 
 # ---------------------------------------------------------------- canvases
@@ -471,7 +672,7 @@ def random_canvas(seed, kinds=None):
             chosen = rng.choice(free) if free and rng.random() < 0.4 else None
             if chosen is not None:
                 cw, ch = sizes[chosen["id"]]
-                w, h = math.ceil(cw * rng.uniform(1, 1.4)), math.ceil(ch * rng.uniform(1, 1.4))
+                w, h = math.ceil(cw * rng.uniform(0.3, 1.4)), math.ceil(ch * rng.uniform(0.3, 1.4))
             else:
                 w, h = rng.randint(200, 900), rng.randint(200, 700)
             spot = free_spot(w, h)
@@ -491,6 +692,22 @@ def random_canvas(seed, kinds=None):
     return record, events
 
 
+def valid_canvas(seed):
+    """`(record, events, refused)`: the random canvas with the `fills` the check refuses taken off (a box too small or
+    too narrow for its component's drawing). `refused` lists `(component id, line)` for each. Any other refusal is the
+    generator's fault and is left in, for the test to report."""
+    record, events = random_canvas(seed)
+    refused = []
+    for field, line in spec.problems(record, events):
+        for c in record["components"]:
+            index = record["components"].index(c)
+            if c.get("fills") is not None and field.startswith(f"components[{index}]"):
+                refused.append((c["id"], f"{field}: {line}"))
+                c.pop("fills")
+                break
+    return record, events, refused
+
+
 def on_edge(point, box, tol=0.5):
     x, y = point
     in_x = box.x - tol <= x <= box.x + box.w + tol
@@ -500,10 +717,14 @@ def on_edge(point, box, tol=0.5):
     return in_x and in_y and (on_x or on_y)
 
 
-def whole_scene(data):
+def whole_scene(data, titles=()):
+    """The canvas as one scene: each component, box and group outline as a rect, each group title as text, each link as
+    a path with its arrowhead and each label as text."""
     out = sc.Scene(sc.Box(0, 0, data["size"]["w"], data["size"]["h"]))
     for r in data["components"] + data["boxes"]:
         out.add(sc.Rect(r["x"], r["y"], r["w"], r["h"]))
+    for title in titles:
+        out.add(title)
     for link in data["links"]:
         out.add(sc.Path([tuple(p) for p in link["path"]], arrow=True))
         out.add(sc.Text(link["label_at"][0], link["label_at"][1], link["label"], 14))
@@ -545,7 +766,16 @@ def canvas_wrong(record, events):
             wrong.append(f"link {link['from']}->{link['to']} does not end at its target")
         if not link["label"]:
             wrong.append(f"link {link['from']}->{link['to']} has no label")
-    wrong += [f"scene: {line}" for line in sc.problems(whole_scene(data))]
+    titles = canvas.place(record, events).titles
+    wrong += [f"scene: {line}" for line in sc.problems(whole_scene(data, titles))]
+    covered = [("component " + c["id"], rect(c)) for c in data["components"]]
+    covered += [("box " + b["id"], rect(b)) for b in data["boxes"]]
+    covered += [("group title", sc.shape_box(t)) for t in titles]
+    for link in data["links"]:
+        label = sc.shape_box(sc.Text(link["label_at"][0], link["label_at"][1], link["label"], 14))
+        for name, box in covered:
+            if overlap(label, box):
+                wrong.append(f"the label of link {link['from']}->{link['to']} lies over {name}")
     page = canvas.standalone(record, events)
     if not isinstance(page, str) or not page.lstrip().lower().startswith("<!doctype html"):
         wrong.append("standalone is not an html file")
@@ -563,7 +793,7 @@ class Canvases(unittest.TestCase):
         for seed in sweep.cases(range(CANVASES), key=lambda s: s // 10):
             with self.subTest(seed=seed):
                 try:
-                    record, events = random_canvas(seed)
+                    record, events, _ = valid_canvas(seed)
                     problems = spec.problems(record, events)
                     self.assertEqual(problems, [], f"the generator made a canvas the check refuses (seed {seed})")
                     wrong = canvas_wrong(record, events)
@@ -574,8 +804,16 @@ class Canvases(unittest.TestCase):
                 if wrong:
                     self.fail(f"canvas seed={SEED}:{seed}\n  " + "\n  ".join(wrong[:8]))
 
+    def test_a_box_too_small_for_its_component_is_refused_by_name(self):
+        """Boxes from 0.3 of the component's size reach the refusal: some canvases have a fill that is refused, and
+        the refusal names the filling component."""
+        found = [r for seed in sweep.cases(range(CANVASES), key=lambda s: s // 10) for r in valid_canvas(seed)[2]]
+        if not sweep.full():
+            found += [r for seed in range(CANVASES, CANVASES + 60) for r in valid_canvas(seed)[2]]
+        self.assertTrue(found, "no random fill was too small: the box sizes do not reach the refusal")
+
     def test_the_standalone_file_holds_the_data_inline(self):
-        record, events = random_canvas(7)
+        record, events, _ = valid_canvas(7)
         page = canvas.standalone(record, events)
         data = canvas.page_data(spec.without_nulls(record), events)
         for c in data["components"]:
@@ -609,26 +847,87 @@ def deep(n):
     return out
 
 
-def damage(record, rng):
-    """`record` with one to three small changes."""
+RANDOM_OPS = ("drop", "type", "range", "huge", "deep", "empty", "unknown")
+# Damage that a spec never survives: the class, and the field a refusal names (`{i}` is the component or link hit).
+ALWAYS = {
+    "unknown_kind": "components[{i}].kind",
+    "missing_link": "links[{i}].from",
+    "duplicate_id": "components[{i}].id",
+    "unknown_group": "components[{i}].group",
+    "text_over_limit": "components[{i}].point",
+    "list_over_limit": "components[{i}].data",
+}
+OPS = RANDOM_OPS + tuple(ALWAYS)
+
+
+def over_limit_list(component):
+    """The path of a list in the component's data that can be made longer than its limit, with that limit."""
+    module = registry.KINDS.get(component["kind"])
+    limits = registry.limits_of(module)
+    for path, value in shapes_in(component["data"]):
+        if isinstance(value, list) and path and isinstance(path[-1], str) and value:
+            key = path[-1]
+            cap = limits[key] if key in limits and key != "items" else limits["items"]
+            return path, cap
+    return None
+
+
+def always(record, rng, op):
+    """Apply one damage that always invalidates the spec. Returns the field a refusal must name, or None if the spec has
+    nothing to apply it to."""
+    components = record["components"]
+    i = rng.randrange(len(components))
+    if op == "unknown_kind":
+        components[i]["kind"] = rng.choice(("nope", "deck", "svg", "Bars", "bar", "", 7, None))
+    elif op == "missing_link":
+        record["links"].append({"from": "zz", "to": components[0]["id"], "label": "x"})
+        i = len(record["links"]) - 1
+    elif op == "duplicate_id":
+        components.append(copy.deepcopy(components[i]))
+        i = len(components) - 1
+    elif op == "unknown_group":
+        components[i]["group"] = "no-such-group"
+    elif op == "text_over_limit":
+        components[i]["point"] = "W" * (registry.LIMITS["point"] + 50)
+    else:
+        found = over_limit_list(components[i])
+        if found is None:
+            return None
+        path, cap = found
+        target = components[i]["data"]
+        for step in path:
+            target = target[step]
+        while len(target) <= cap:
+            target.append(copy.deepcopy(target[0]))
+    return ALWAYS[op].format(i=i)
+
+
+def damage(record, rng, first=None):
+    """`(record, classes, expected)`: `record` with one to three small changes, the damage classes applied, and, if the
+    damage is one of `ALWAYS` (applied alone), the field a refusal must name. `first` names the class of the first
+    change."""
     record = copy.deepcopy(record)
-    for _ in range(rng.randint(1, 3)):
+    first = first or rng.choice(OPS)
+    if first in ALWAYS:
+        expected = always(record, rng, first)
+        return record, [first], expected
+    classes = []
+    for n in range(rng.randint(1, 3)):
+        op = first if n == 0 else rng.choice(RANDOM_OPS)
+        classes.append(op)
         found = list(shapes_in(record))
         path, value = rng.choice(found[1:])
         parent = record
         for step in path[:-1]:
             parent = parent[step]
         last = path[-1]
-        op = rng.choice(("drop", "type", "kind", "range", "huge", "deep", "empty", "unknown", "link"))
         if op == "drop":
             if isinstance(parent, dict):
                 del parent[last]
             else:
                 parent.pop(last)
         elif op == "type":
-            parent[last] = rng.choice((None, 3, -1, 2.5, "x", [], {}, True, [1], {"a": 1}, value if False else ""))
-        elif op == "kind" and record["components"]:
-            rng.choice(record["components"])["kind"] = rng.choice(("nope", "deck", "svg", "", 7, None, "Bars", "bar"))
+            parent[last] = rng.choice((None, 3, -1, 2.5, "x", [], {}, True, [1], {"a": 1}, ""))
         elif op == "range":
             if isinstance(value, bool) or not isinstance(value, (int, float)):
                 parent[last] = rng.choice((10**30, -(10**30), 1e308, 0.0, -0.0))
@@ -642,11 +941,7 @@ def damage(record, rng):
             parent[last] = rng.choice(("", [], {}, " "))
         elif op == "unknown":
             record["components"][rng.randrange(len(record["components"]))][rng.choice(("x", "w", "svg", "panels"))] = 1
-        elif op == "link" and record.get("links") is not None:
-            record["links"].append(
-                rng.choice(({"from": "c0", "to": "c0"}, {"from": "zz", "to": "c0", "label": ""}, {}))
-            )
-    return record
+    return record, classes, None
 
 
 def examine(record, events=None):
@@ -675,16 +970,18 @@ class Validators(unittest.TestCase):
 
     def test_valid_canvases_pass(self):
         for seed in sweep.cases(range(30), key=lambda s: s // 10):
-            record, events = random_canvas(seed)
+            record, events, _ = valid_canvas(seed)
             with self.subTest(seed=seed):
                 self.assertEqual(examine(record, events), [])
 
     def test_damaged_specs_pass_or_name_a_field(self):
-        for n in sweep.cases(range(MUTATIONS), key=lambda n: n // 20):
+        """The class of the first change is the number of the case modulo the classes, so the sample of a pull request
+        holds every class, the unknown kind and the missing link among them."""
+        for n in sweep.cases(range(MUTATIONS), key=lambda n: n % len(OPS)):
             rng = random.Random(f"{SEED}:damage:{n}")
-            record, events = random_canvas(n % 40)
-            broken = damage(record, rng)
-            with self.subTest(seed=SEED, index=n):
+            record, events, _ = valid_canvas(n % 40)
+            broken, classes, expected = damage(record, rng, OPS[n % len(OPS)])
+            with self.subTest(seed=SEED, index=n, classes=classes):
                 try:
                     lines = examine(broken, events)
                 except Exception as error:
@@ -692,6 +989,29 @@ class Validators(unittest.TestCase):
                 for field, line in lines:
                     self.assertIsInstance(field, str, line)
                     self.assertTrue(field.strip() or "(" in line, f"damage index={n}: no field in {line[:200]!r}")
+                if expected is not None:
+                    self.assertTrue(
+                        any(f.startswith(expected) for f, _ in lines),
+                        f"damage index={n} {classes}: no line names {expected}; lines: {[ln for _, ln in lines][:3]}",
+                    )
+
+    def test_damage_that_always_invalidates_is_refused_by_name(self):
+        """Each class of `ALWAYS`, on several canvases: some line names the field. The unknown kind and the missing link
+        are in the sample of a pull request with a few canvases, the rest with every canvas of a full sweep."""
+        for op in ALWAYS:
+            canvases = range(40) if sweep.full() or op in ("unknown_kind", "missing_link") else range(6)
+            for seed in canvases:
+                record, events, _ = valid_canvas(seed)
+                rng = random.Random(f"{SEED}:always:{op}:{seed}")
+                broken, classes, expected = damage(record, rng, op)
+                if expected is None:
+                    continue
+                with self.subTest(op=op, seed=seed):
+                    lines = examine(broken, events)
+                    self.assertTrue(
+                        any(f.startswith(expected) for f, _ in lines),
+                        f"{op} (canvas {seed}): no line names {expected}; lines: {[ln for _, ln in lines][:3]}",
+                    )
 
     def test_a_spec_nested_very_deeply_is_read_without_raising(self):
         """The file text nests deeper than Python recurses: the check answers with lines (or nothing), never raises."""
