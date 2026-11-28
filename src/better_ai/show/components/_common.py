@@ -12,9 +12,11 @@ from typing import NamedTuple
 
 from .. import scene as sc
 
-PAD = 12  # the space kept inside the frame, twice the 6-unit margin the checks need
+PAD = 16  # the space kept inside the frame: more than the 6-unit margin even at a scale of 0.55
 SANS_SIZE = {"label": 15, "note": 13, "tick": 13, "value": 14, "total": 16, "head": 15}
-LINE_H = 1.35  # a text line's pitch in text sizes: line boxes then stay over 4 units apart up to size 13
+LINE_H = (
+    1.6  # a text line's pitch in text sizes: boxes stay over 4 units apart (7.8 at size 13) down to a scale of 0.55
+)
 NUMBER_LIMIT = 1e12
 
 

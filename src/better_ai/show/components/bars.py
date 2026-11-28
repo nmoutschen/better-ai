@@ -15,7 +15,7 @@ from . import _common as c
 KIND = "bars"
 NAME = "Segmented bars"
 TASK = "a total and its make-up"
-SIZE = (600, 560)
+SIZE = (600, 640)
 LIMITS = {"items": 12, "label": 40, "note": 12, "categories": 4}
 
 _ID = {"type": "string", "minLength": 1, "maxLength": LIMITS["label"]}
@@ -275,14 +275,14 @@ def _build(data, W, point, gap):
         c.add_text(s, bx + 8, (y1 + y2) / 2 + TOT * 0.35, delta_text, TOT, weight=700, fill="heading")
 
     axis_y = y + 14
-    s.add(sc.Line(x0, y_top - 4, x0, axis_y, stroke="ink", width=1.5, role="baseline"))
-    s.add(sc.Line(x0, axis_y, x1, axis_y, stroke="ink", width=1))
+    s.add(sc.Line(x0, y_top, x0, axis_y, stroke="ink", width=1.5, role="axis"))
+    s.add(sc.Line(x0, axis_y, x1, axis_y, stroke="ink", width=1, role="axis"))
     for v in ticks:
         x = x0 + v / axis_max * L
-        s.add(sc.Line(x, axis_y, x, axis_y + 5, stroke="ink", width=1))
+        s.add(sc.Line(x, axis_y, x, axis_y + 5, stroke="ink", width=1, role="axis"))
         c.add_text(s, x, axis_y + 9 + TS * 0.8, c.fmt(v), TS, fill="muted", anchor="middle", role="tick")
-    c.add_text(s, x1, axis_y + 9 + TS + 8 + TS * 0.8, unit, TS, fill="muted", anchor="end", role="axis-unit")
-    return s, axis_y + 9 + 2 * TS + 8 + c.PAD
+    c.add_text(s, x1, axis_y + 9 + TS + 12 + TS * 0.8, unit, TS, fill="muted", anchor="end", role="axis-unit")
+    return s, axis_y + 9 + 2 * TS + 12 + c.PAD
 
 
 def scene(data, frame, point):

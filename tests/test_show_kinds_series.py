@@ -293,7 +293,9 @@ class Bars(unittest.TestCase):
         self.assertEqual(ticks[0], "0")
         bars = [sh for sh in s.shapes if isinstance(sh, sc.Rect) and sh.role == "value"]
         left = min(b.x for b in bars)
-        base = [sh for sh in s.shapes if isinstance(sh, sc.Line) and sh.role == "baseline"]
+        base = [
+            sh for sh in s.shapes if isinstance(sh, sc.Line) and sh.role == "axis" and sh.x1 == sh.x2 and sh.x1 == left
+        ]
         self.assertEqual(len(base), 1)
         self.assertAlmostEqual(base[0].x1, left, delta=0.6)
 
