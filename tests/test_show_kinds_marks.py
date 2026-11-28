@@ -272,6 +272,64 @@ class DrawingRules(unittest.TestCase):
             self.assertGreaterEqual(s.frame.w, mod.SIZE[0] - 1e-6, kind)
 
 
+class PlausibleLabels(unittest.TestCase):
+    """Ordinary text at ordinary length is never refused (D14): it passes the schema, `check`, the shared limits and the
+    geometry checks."""
+
+    def passes(self, kind, data, point=()):
+        mod = load(kind)
+        self.assertEqual(schema.validate_instance(data, mod.SCHEMA, {}), [])
+        self.assertEqual(mod.check(data, "data"), [])
+        self.assertEqual(spec.limit_problems("data", data, registry.limits_of(mod)), [])
+        self.assertEqual(problems_of(mod, data, point), [])
+
+    def test_matrix(self):
+        names = ["Tessera Cloud", "Harbor Enterprise", "Lantern", "Quill for teams"]
+        rows = [
+            {
+                "label": label,
+                "cells": [{"mark": "partly", "note": "only on the paid plan, not in trials"} for _ in names],
+            }
+            for label in ("Runs the agent headless in CI", "Compares two skill versions side by side")
+        ]
+        data = {"options": names, "groups": [{"title": "Running and comparing", "rows": rows}]}
+        self.passes("matrix", data, ["Tessera Cloud"])
+
+    def test_sets_adjacency_table_figure(self):
+        self.passes(
+            "sets",
+            {
+                "sets": ["asks a question", "edits files in the repo"],
+                "items": [{"label": "Case 12: the long run", "in": ["asks a question"]}],
+            },
+        )
+        self.passes(
+            "adjacency",
+            {
+                "verb": "depends on",
+                "entities": ["records", "page shell", "show-better"],
+                "links": [{"from": "show-better", "to": "page shell"}],
+            },
+        )
+        self.passes(
+            "table",
+            {
+                "columns": [{"label": "Model"}, {"label": "Cost per run (USD)", "numeric": True}],
+                "rows": [["Opus, extended thinking", "$0.84"], ["Haiku", "$0.08"]],
+            },
+            ["Haiku / Cost per run (USD)"],
+        )
+        self.passes(
+            "figure",
+            {
+                "value": "47%",
+                "label": "chose the canvas this month",
+                "compare": {"value": "39%", "label": "last month"},
+                "difference": "+8 points",
+            },
+        )
+
+
 class Matrix(unittest.TestCase):
     def scene(self, data=MATRIX, point=()):
         mod = load("matrix")
