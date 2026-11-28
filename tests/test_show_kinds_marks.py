@@ -4,7 +4,7 @@ Each kind is a module in `better_ai.show.components` with the component-module A
 SCHEMA, check, scene, text, sample). What is checked here:
 
 - the API, and that `sample(rng)` gives data the schema and `check` accept, within LIMITS;
-- 200 samples from a fixed seed per kind give a scene with no geometry problem and an SVG that parses;
+- 300 samples (seeds 0..29) per kind, some at every limit, give a scene with no geometry problem and an SVG that parses;
 - the drawing rules: palette colours only (the scene refuses others), terracotta only on the items the point names and
   only as an outline, round marks as `Mark`, no arrow glyph in any text, a 6-unit margin (the geometry check);
 - the matrix: a mark per cell, notes, unknown as a dashed ring, rows under group headings, tags on rows, counts under
@@ -20,8 +20,12 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(ROOT / "tests"))
+
+import sweep  # noqa: E402
 
 from better_ai import schema  # noqa: E402
+from better_ai.show import registry, spec  # noqa: E402
 from better_ai.show import scene as sc  # noqa: E402
 
 KINDS = ["matrix", "sets", "adjacency", "table", "figure"]
@@ -32,6 +36,14 @@ def load(kind):
     import importlib
 
     return importlib.import_module(f"better_ai.show.components.{kind}")
+
+
+def random_sample(mod, seed, n):
+    """The n-th sample of the generator seeded `seed`."""
+    rng = random.Random(seed)
+    for _ in range(n):
+        mod.sample(rng)
+    return mod.sample(rng)
 
 
 def frame_of(mod):
@@ -127,19 +139,42 @@ class Api(unittest.TestCase):
 
 
 class Samples(unittest.TestCase):
-    def test_200_samples_are_valid_and_draw_without_problems(self):
+    def test_300_samples_pass_every_check(self):
+        """Each kind: 300 samples (10 from each of seeds 0..29), small ones and ones at the limits, pass the schema,
+        `check`, the shared limits (T3's `spec.limit_problems`, with the kind's own limits) and `scene.problems`, and
+        no text ends in an ellipsis."""
+        picked = sweep.cases([(s, i) for s in range(30) for i in range(10)], key=lambda c: c[0])
         for kind in KINDS:
             mod = load(kind)
-            rng = random.Random(4242)
-            for n in range(200):
-                data = mod.sample(rng)
-                with self.subTest(kind=kind, n=n):
+            limits = registry.limits_of(mod)
+            for seed, n in picked:
+                data = random_sample(mod, seed, n)
+                with self.subTest(kind=kind, seed=seed, n=n):
                     self.assertEqual(schema.validate_instance(data, mod.SCHEMA, {}), [])
                     self.assertEqual(mod.check(data, "data"), [])
+                    self.assertEqual(spec.limit_problems("data", data, limits), [])
                     scene = mod.scene(data, frame_of(mod), [])
                     self.assertEqual(sc.problems(scene), [])
+                    self.assertFalse([t.text for t in texts(scene) if t.text.endswith(("…", "..."))])
                     ET.fromstring(sc.to_svg(scene, "x"))
                     self.assertTrue(all(isinstance(line, str) for line in mod.text(data, 80, False)))
+
+    def test_samples_reach_the_limits(self):
+        for kind in KINDS:
+            mod = load(kind)
+            rng = random.Random(0)
+            seen = [mod.sample(rng) for _ in range(120)]
+            if kind == "matrix":
+                self.assertTrue(any(len(d["options"]) == 12 for d in seen))
+                self.assertTrue(any(sum(len(g["rows"]) for g in d["groups"]) == 60 for d in seen))
+            if kind == "adjacency":
+                self.assertTrue(any(len(d["links"]) == 900 for d in seen))
+            if kind == "figure":
+                self.assertTrue(any(len(d.get("compare", {}).get("value", "")) == 20 for d in seen))
+            if kind == "table":
+                self.assertTrue(any(len(d["rows"]) == 30 and len(d["columns"]) == 8 for d in seen))
+            if kind == "sets":
+                self.assertTrue(any(len(d["items"]) == 30 and len(d["sets"]) == 6 for d in seen))
 
     def test_samples_vary(self):
         for kind in KINDS:
@@ -160,10 +195,6 @@ class Samples(unittest.TestCase):
                 self.assertLessEqual(len(r["label"]), label)
                 for c in r["cells"]:
                     self.assertLessEqual(len(c.get("note", "").split()), 8)
-        for kind in ("sets", "adjacency", "table"):
-            mod = load(kind)
-            for _ in range(100):
-                self.assertLessEqual(len(str(mod.sample(rng))), 20000)
 
     def test_largest_matrix_draws_without_problems(self):
         mod = load("matrix")
@@ -285,7 +316,9 @@ class Matrix(unittest.TestCase):
     def test_a_count_line_under_each_option_header(self):
         counts = [t for t in texts(self.scene()) if t.role == "count"]
         self.assertEqual([c.attrs["data-option"] for c in counts], ["0", "1", "2"])
-        self.assertEqual([c.text for c in counts], ["2 yes, 0 partly", "2 yes, 1 partly", "0 yes, 1 partly"])
+        self.assertEqual(
+            [c.text for c in counts], ["2 yes, 0 partly of 3", "2 yes, 1 partly of 3", "0 yes, 1 partly of 3"]
+        )
         heads = {t.text: t for t in texts(self.scene()) if t.role == "option"}
         for i, c in enumerate(counts):
             self.assertGreater(c.y, heads[MATRIX["options"][i]].y)

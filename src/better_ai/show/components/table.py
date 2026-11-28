@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import random
 
+from ..problem import Problem
 from ..scene import Box, Line, Scene, text_width
 from .matrix import M, block_height, longest, outline, put_lines, unique, wrap
 
@@ -86,7 +87,7 @@ def check(data: dict, where: str = "data") -> list[tuple[str, str, str | None]]:
             found.append(
                 (f"rows[{i}][0]", f"duplicate row name {f!r}", "first cells differ, so a highlight names one row")
             )
-    return found
+    return [Problem(*p) for p in found]
 
 
 def scene(data: dict, frame: Box, point: list[str]) -> Scene:

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import random
 
+from ..problem import Problem
 from ..scene import Box, Line, Mark, Scene, text_width
 from .matrix import M, block_height, outline, put_lines, unique, wrap
 
@@ -63,7 +64,7 @@ def check(data: dict, where: str = "data") -> list[tuple[str, str, str | None]]:
         for k, s in enumerate(item.get("in", [])):
             if s not in sets:
                 found.append((f"items[{i}].in[{k}]", f"no set {s!r}", ", ".join(sets)))
-    return found
+    return [Problem(*p) for p in found]
 
 
 def scene(data: dict, frame: Box, point: list[str]) -> Scene:

@@ -1,6 +1,6 @@
 """Run every tests/test_*.py module as its own process, in parallel.
 
-    python3 tests/run.py [--jobs N] [module ...]
+    python3 tests/run.py [--jobs N] [module ...]     a module is a name (test_core) or a path (tests/test_core.py)
 
 Each module runs as `python -I tests/run.py --child <module>`, which loads it the way the full discover run does
 and writes its counts as JSON for this process to read.
@@ -62,11 +62,13 @@ def main():
     parser.add_argument("--jobs", type=int, default=os.cpu_count() or 1, help="modules run at once (default: CPUs)")
     parser.add_argument("--child", help=argparse.SUPPRESS)
     parser.add_argument("--result", help=argparse.SUPPRESS)
-    parser.add_argument("modules", nargs="*", help="module names such as test_core (default: all)")
+    parser.add_argument(
+        "modules", nargs="*", help="module names or paths such as test_core or tests/test_core.py (default: all)"
+    )
     args = parser.parse_args()
     if args.child:
         return child(args.child, args.result)
-    names = args.modules or sorted(p.stem for p in (ROOT / "tests").glob("test_*.py"))
+    names = [Path(m).stem for m in args.modules] or sorted(p.stem for p in (ROOT / "tests").glob("test_*.py"))
     start = time.monotonic()
     with ThreadPoolExecutor(max_workers=max(1, args.jobs)) as pool:
         results = list(pool.map(run_module, names))

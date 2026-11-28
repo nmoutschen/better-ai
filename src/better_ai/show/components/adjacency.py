@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import random
 
+from ..problem import Problem
 from ..scene import Box, Rect, Scene, text_width
 from .matrix import M, block_height, longest, outline, put, put_lines, unique, wrap
 
@@ -61,7 +62,7 @@ def check(data: dict, where: str = "data") -> list[tuple[str, str, str | None]]:
         if key in seen:
             found.append((f"links[{i}]", f"the link {key[0]!r} to {key[1]!r} is listed twice", "each link once"))
         seen.add(key)
-    return found
+    return [Problem(*p) for p in found]
 
 
 def scene(data: dict, frame: Box, point: list[str]) -> Scene:

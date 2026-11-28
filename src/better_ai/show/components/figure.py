@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import random
 
+from ..problem import Problem
 from ..scene import Box, Line, Scene, Text, text_width
 from .matrix import M, block_height, longest, put_lines, words, wrap
 
@@ -47,7 +48,9 @@ SCHEMA = _schema()
 
 def check(data: dict, where: str = "data") -> list[tuple[str, str, str | None]]:
     if data.get("difference") and not data.get("compare"):
-        return [("difference", "a difference without a figure to compare with", "add compare, or drop difference")]
+        return [
+            Problem("difference", "a difference without a figure to compare with", "add compare, or drop difference")
+        ]
     return []
 
 

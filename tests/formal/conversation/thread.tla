@@ -9,7 +9,8 @@
 (* by one fold, the same in the page and in `pending`.                     *)
 (*                                                                         *)
 (* Root = "user": you started the thread. "question": the agent posted a   *)
-(* question on its own. "report": the agent posted a report on its own.    *)
+(* question on its own. "report": the agent posted a report on its own,   *)
+(* with its own done status, as `reply` writes it.                         *)
 (* StaleGuard: an agent status counts only if the agent had read the       *)
 (* user's latest event in the thread when it decided (`read`).             *)
 (*                                                                         *)
@@ -30,19 +31,18 @@ Ev(t, by, s, read) == [t |-> t, by |-> by, s |-> s, read |-> read]
 Init ==
   /\ log = CASE Root = "user" -> <<Ev("new", "user", "", 0)>>
              [] Root = "question" -> <<Ev("msg", "agent", "", 0), Ev("status", "agent", "asked", 1)>>
-             [] Root = "report" -> <<Ev("msg", "agent", "", 0)>>
+             [] Root = "report" -> <<Ev("msg", "agent", "", 0), Ev("status", "agent", "done", 1)>>
   /\ snap = Len(log)
 
 UserEvents == {"new", "note", "accept", "reopen"}
 
 \* The fold: the thread's state after the first n events. userAt is the index of the user's latest event; byUser says
 \* the user closed it; seenTo is how far the agent had read, the highest `read` of its statuses so far.
-RECURSIVE Fold(_)
-Fold(n) ==
-  IF n = 0 THEN [state |-> "done", step |-> "new", userAt |-> 0, byUser |-> FALSE, seenTo |-> 0] ELSE
-  LET f == Fold(n - 1)
-      e == log[n]
-      fresh == ~StaleGuard \/ e.read >= f.userAt
+Start == [state |-> "done", step |-> "new", userAt |-> 0, byUser |-> FALSE, seenTo |-> 0]
+
+\* One step of the fold: the thread's state f after event e, the n-th of the log.
+Step(f, e, n) ==
+  LET fresh == ~StaleGuard \/ e.read >= f.userAt
       g == CASE e.t = "new" -> [f EXCEPT !.state = "agent", !.step = "new", !.userAt = n, !.byUser = FALSE]
              [] e.t = "msg" -> [f EXCEPT !.state = "done"]
              [] e.t \in {"note", "reopen"} -> [f EXCEPT !.state = "agent", !.step = "new", !.userAt = n, !.byUser = FALSE]
@@ -57,6 +57,11 @@ Fold(n) ==
              [] OTHER -> f
   IN \* Once the agent has read the user's latest event, the thread shows at least Seen.
      IF g.state = "agent" /\ g.step = "new" /\ g.seenTo >= g.userAt /\ g.userAt > 0 THEN [g EXCEPT !.step = "seen"] ELSE g
+
+\* The fold: the thread's state after the first n events. userAt is the index of the user's latest event; byUser says
+\* the user closed it; seenTo is how far the agent had read, the highest `read` of its statuses so far.
+RECURSIVE Fold(_)
+Fold(n) == IF n = 0 THEN Start ELSE Step(Fold(n - 1), log[n], n)
 
 Now == Fold(Len(log))
 State == Now.state

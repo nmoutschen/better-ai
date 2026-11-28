@@ -75,16 +75,11 @@ def old_design(folder):
     lines(folder, "conversation.jsonl", {**decide, "carries": [], "text": None})
 
 
-def old_show(folder):
-    spec = json.loads((UNITS / "show-better" / "spec.json").read_text())
-    (folder / "spec.json").write_text(json.dumps(spec))
-
-
 CASES = {
     "code-better": (".code/demo", 2, old_code, 1),  # the unit and its spec S1, which the old line points to
     "research-better": (".research/demo", 1, old_research, 1),
     "design-better": (".design/demo", 1, old_design, 1),
-    "show-better": (".show/demo", 1, old_show, 1),
+    "show-better": (".show/demo", 1, None, 0),  # a canvas has no format before this change: an old unit is refused
     "architect-better": (".architect/demo", 1, None, 0),  # architect keeps no format from before this change
     "discover-better": (".discover/demo", 1, None, 0),  # discover has always used the current format
 }
@@ -139,8 +134,7 @@ class OldFormatCountTest(unittest.TestCase):
             "code-better": "dashboard.html",
             "research-better": "board.html",
             "design-better": "index.html",
-            "show-better": "page.html",
-        }
+        }  # show-better's render writes the export, which has no conversation and so no count
         for skill, name in outputs.items():
             unit, setup, make_old, expected = CASES[skill]
             with self.subTest(skill), tempfile.TemporaryDirectory() as tmp:

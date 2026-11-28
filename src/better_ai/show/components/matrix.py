@@ -14,6 +14,7 @@ from __future__ import annotations
 import random
 import textwrap
 
+from ..problem import Problem
 from ..scene import MARKS, Box, Line, Mark, Rect, Scene, Text, text_width
 
 KIND = "matrix"
@@ -240,7 +241,7 @@ def check(data: dict, where: str = "data") -> list[tuple[str, str, str | None]]:
                     found.append((f"{at}.cells[{c}].note", f"a note of {n} words", f"at most {LIMITS['note']} words"))
     if count > LIMITS["rows"]:
         found.append(("groups", f"{count} rows", f"at most {LIMITS['rows']} rows"))
-    return found
+    return [Problem(*p) for p in found]
 
 
 # ---------- scene ----------
@@ -411,9 +412,9 @@ def text(data: dict, width: int, markdown: bool) -> list[str]:
 
 
 def sample(rng: random.Random) -> dict:
-    """Random data: small cases, and (one in three) data at every limit: 12 options, 60 rows, 6 uses and tags, the
+    """Random data: small cases, and (one in seven) data at every limit: 12 options, 60 rows, 6 uses and tags, the
     longest labels and notes, in wide letters."""
-    full = rng.random() < 0.34
+    full = rng.random() < 0.15
     n = LIMITS["options"] if full else rng.choice([1, 2, 3, 4, 6, 8, 12, rng.randint(1, 12)])
     options = unique(rng, n, LIMITS["label"] if full else 24, full)
     count = LIMITS["uses"] if full else rng.choice([0, 0, 1, 2, 3, 6])
@@ -431,7 +432,7 @@ def sample(rng: random.Random) -> dict:
             cells = []
             for _ in options:
                 cell = {"mark": rng.choice(MARKS)}
-                if full or rng.random() < 0.3:
+                if rng.random() < (0.12 if full else 0.3):  # at the limit, notes are the longest but not in every cell
                     cell["note"] = (
                         " ".join(rng.choice(WIDE) for _ in range(LIMITS["note"])) if full else words(rng, 1, 8, 80)
                     )
