@@ -5,25 +5,25 @@ from __future__ import annotations
 import random
 
 from .. import scene as sc
-from ._common import Problem, fmt, place_label, wide
+from ._common import Problem, fmt, place_label, settle, too_wide, wide
 
 KIND = "quadrant"
 NAME = "Quadrant"
 TASK = "options on two judged scales"
 SIZE = (560, 440)
-LIMITS = {"items": 12, "label": 24}
+LIMITS = {"items": 12, "label": 30}
 
 _SCALE = {
     "type": "object",
     "additionalProperties": False,
     "required": ["label", "low", "high"],
     "properties": {
-        "label": {"type": "string", "minLength": 1, "maxLength": 10},
-        "low": {"type": "string", "minLength": 1, "maxLength": 8},
-        "high": {"type": "string", "minLength": 1, "maxLength": 8},
+        "label": {"type": "string", "minLength": 1, "maxLength": 24},
+        "low": {"type": "string", "minLength": 1, "maxLength": 12},
+        "high": {"type": "string", "minLength": 1, "maxLength": 12},
     },
 }
-_CORNER = {"type": "string", "minLength": 1, "maxLength": 14}
+_CORNER = {"type": "string", "minLength": 1, "maxLength": 18}
 SCHEMA = {
     "type": "object",
     "additionalProperties": False,
@@ -92,6 +92,7 @@ def check(data, where):
                         f"scores at least {fmt(MIN_APART)} apart on one scale",
                     )
                 )
+    out += _widths(data)
     if out:
         return out
     # the drawing must place every label cleanly on the preferred frame
@@ -105,10 +106,9 @@ def check(data, where):
     return out
 
 
-def scene(data, frame, point):
-    s = sc.Scene(frame)
-    f, xa, ya = frame, data["x"], data["y"]
-    names = set(point)
+def _plot(data, f):
+    """The plot's left, top, right and bottom: room on the left for the y axis title and its low and high."""
+    ya = data["y"]
     left = (
         f.x
         + 22
@@ -116,7 +116,49 @@ def scene(data, frame, point):
             sc.text_width(ya["label"], 15, 700), sc.text_width(ya["low"], 14, 500), sc.text_width(ya["high"], 14, 500)
         )
     )
-    top, right, bot = f.y + 14, f.x + f.w - 14, f.y + f.h - 64
+    return left, f.y + 14, f.x + f.w - 14, f.y + f.h - 82
+
+
+def _widths(data):
+    """Refusals for text that is too wide for its place on the preferred frame, each saying how much shorter."""
+    f = sc.Box(0, 0, *SIZE)
+    left, _, right, _ = _plot(data, f)
+    xa, ya, out = data["x"], data["y"], []
+    for path, text, size, weight, room, what in (
+        ("y.label", ya["label"], 15, 700, 232, "the y axis title"),
+        ("y.low", ya["low"], 14, 500, 232, "the y axis low end"),
+        ("y.high", ya["high"], 14, 500, 232, "the y axis high end"),
+    ):
+        problem = too_wide(path, text, size, weight, room, what)
+        if problem:
+            out.append(problem)
+    row = right - left - 16
+    problem = too_wide("x.label", xa["label"], 15, 700, row, "the x axis title")
+    if problem:
+        out.append(problem)
+    both = sc.text_width(xa["low"], 14, 500) + sc.text_width(xa["high"], 14, 500) + 24
+    if both > row:
+        key = "low" if sc.text_width(xa["low"], 14, 500) >= sc.text_width(xa["high"], 14, 500) else "high"
+        problem = too_wide(f"x.{key}", xa[key], 14, 500, (row - 24) / 2, "the x axis end text")
+        if problem:
+            out.append(problem)
+    corners = data.get("corners") or {}
+    for pair in (("top_left", "top_right"), ("bottom_left", "bottom_right")):
+        widths = {k: sc.text_width(corners[k][0].upper() + corners[k][1:], 13, 700) for k in pair if k in corners}
+        if sum(widths.values()) + 40 > right - left:
+            key = max(widths, key=widths.get)
+            room = (right - left - 40) / len(widths)
+            problem = too_wide(f"corners.{key}", corners[key], 13, 700, room, "the corner name")
+            if problem:
+                out.append(problem)
+    return out
+
+
+def scene(data, frame, point):
+    s = sc.Scene(frame)
+    f, xa, ya = frame, data["x"], data["y"]
+    names = set(point)
+    left, top, right, bot = _plot(data, f)
     s.add(sc.Rect(left, top, right - left, bot - top, "cream", "sand", 1, role="plot"))
 
     def X(v):
@@ -167,7 +209,7 @@ def scene(data, frame, point):
 
     s.add(sc.Text(left, bot + 22, xa["low"], 14, 500, fill="muted"))
     s.add(sc.Text(right, bot + 22, xa["high"], 14, 500, fill="muted", anchor="end"))
-    s.add(sc.Text((left + right) / 2, bot + 22, xa["label"], 15, 700, anchor="middle", role="axis-unit"))
+    s.add(sc.Text((left + right) / 2, bot + 44, xa["label"], 15, 700, anchor="middle", role="axis-unit"))
     s.add(sc.Text(left - 10, top + PAD + 5, ya["high"], 14, 500, fill="muted", anchor="end"))
     s.add(sc.Text(left - 10, bot - PAD + 5, ya["low"], 14, 500, fill="muted", anchor="end"))
     s.add(sc.Text(left - 10, (top + bot) / 2 + 5, ya["label"], 15, 700, anchor="end", role="axis-unit"))
@@ -217,47 +259,57 @@ def text(data, width, markdown):
     return lines
 
 
-def sample(rng: random.Random):
-    limit = rng.random() < 0.3  # at every limit: the longest and widest labels, then the most items that still fit
-    for _ in range(80):
-        if limit:
-            wide_labels = rng.random() < 0.5
-            n = rng.randint(1, 3) if wide_labels else LIMITS["items"]
-        else:
-            n, wide_labels = rng.choice([1, 2, 4, 6, 9, 12]), False
+def _attempt(rng, limit):
+    long_labels = limit and rng.random() < 0.5
+    n = rng.randint(1, 3) if long_labels else (LIMITS["items"] if limit else rng.choice([1, 2, 4, 6, 9, 12]))
+    spots = []
+    for i in range(n):
+        near = rng.random() < 0.15
+        x = round(rng.uniform(0.47, 0.53) if near else rng.random(), 2)
+        y = round(rng.uniform(0.47, 0.53) if near and rng.random() < 0.5 else rng.random(), 2)
+        if long_labels:  # a long label only fits across the middle of the plot
+            x, y = round(rng.uniform(0.4, 0.6), 2), round((i + rng.uniform(0.2, 0.8)) / n, 2)
+        elif n > 6:  # many items are placed in two columns, a label's width apart
+            x = round([0.1, 0.66][i % 2] + rng.uniform(0, 0.08), 2)
+            y = round(min(0.97, (i // 2 + 0.3) / (n / 2) + rng.uniform(0, 0.05)), 2)
+        spots.append((x, y))
+    stems = ["Pinch zoom", "Arrange mode", "Text export", "Themes", "A", "Weekly active users digest"]
+    stems = stems[:5] if n > 6 else stems  # many items are labelled briefly
+    picked = [rng.choice(stems) for _ in range(n)]
+    label_len = rng.choice([LIMITS["label"], 20, 14])
+    lows, highs = rng.choice(["cheap", "low"]), rng.choice(["costly", "high"])
+    titles = rng.choice([("effort", "value"), ("Implementation effort", "Customer value")])
+    corner_set = [k for k in ("top_left", "bottom_right") if rng.random() < 0.5]
+    corner_ordinary = rng.choice(["Quick wins", "Do first", "Thankless tasks"])
+
+    def make(share):
         items = []
-        for i in range(n):
+        for i, (x, y) in enumerate(spots):
             tail = f" {i + 1}"
-            room = LIMITS["label"] - len(tail)
-            stem = (
-                wide(rng, room)
-                if wide_labels
-                else rng.choice(["Pinch zoom", "Arrange mode", "Text export", "Themes", "A"])[:room]
-            )
-            near = rng.random() < 0.15
-            x = round(rng.uniform(0.47, 0.53) if near else rng.random(), 2)
-            y = round(rng.uniform(0.47, 0.53) if near and rng.random() < 0.5 else rng.random(), 2)
-            if wide_labels:  # a wide label only fits across the middle of the plot
-                x, y = round(rng.uniform(0.4, 0.6), 2), round((i + rng.uniform(0.2, 0.8)) / n, 2)
+            room = (label_len if long_labels else LIMITS["label"]) - len(tail)
+            stem = wide(rng, room, share) if limit and long_labels else picked[i][:room]
             items.append({"label": stem + tail, "x": x, "y": y})
-        corners = {
-            k: (wide(rng, 14) if limit else rng.choice(["cheap and valuable", "do first", "skip"])[:14])
-            for k in ("top_left", "bottom_right")
-            if rng.random() < 0.5
-        }
-        axis = lambda low, high, names: {  # noqa: E731
-            "label": wide(rng, 10) if limit else rng.choice(names),
-            "low": wide(rng, 8) if limit else low,
-            "high": wide(rng, 8) if limit else high,
-        }
-        data = {
-            "x": axis(rng.choice(["cheap", "low"]), rng.choice(["costly", "high"]), ["effort", "cost"]),
-            "y": axis("small", "large", ["value", "benefit"]),
-            "items": items,
-        }
-        if corners:
-            data["corners"] = corners
-        if not check(data, ""):
+
+        def axis(label, low, high):
+            if limit:
+                s = share * 0.15  # the axis texts take what is left of the width
+                return {"label": wide(rng, 24, s), "low": wide(rng, 12, s), "high": wide(rng, 12, s)}
+            return {"label": label, "low": low, "high": high}
+
+        data = {"x": axis(titles[0], lows, highs), "y": axis(titles[1], "small", "large"), "items": items}
+        if corner_set:
+            data["corners"] = {k: wide(rng, 18, share * 0.3) if limit else corner_ordinary for k in corner_set}
+        return data
+
+    data = settle(make, lambda d: check(d, ""))
+    return data if not check(data, "") else None
+
+
+def sample(rng: random.Random):
+    limit = rng.random() < 0.3  # at every limit: the most items, the longest labels with runs of wide characters
+    for _ in range(40):
+        data = _attempt(rng, limit)
+        if data:
             return data
     return {
         "x": {"label": "effort", "low": "low", "high": "high"},

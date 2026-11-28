@@ -58,11 +58,11 @@ def percentile(sorted_values, p):
 
 
 def _around(cx, cy, r, tw, size):
-    """Places for a label of width tw beside a round mark, nearest first: (x, baseline y, anchor)."""
+    """Places for a label beside a round mark, nearest first: (x, baseline y, anchor). The farthest is one line away."""
     out = []
     gap = 6
     mid = cy + 0.3 * size
-    for k in (0, 1, 2, 3, 4):
+    for k in (0, 1):
         up, down = cy - r - gap - 0.2 * size - k * 0.9 * size, cy + r + gap + 0.8 * size + k * 0.9 * size
         if k == 0:
             out += [(cx + r + gap, mid, "start"), (cx - r - gap, mid, "end")]
@@ -77,11 +77,17 @@ def _around(cx, cy, r, tw, size):
     return out
 
 
+def _distance(box, x, y):
+    """How far the point (x, y) is from the box (0 inside it)."""
+    return math.hypot(max(box.x - x, 0, x - box.x - box.w), max(box.y - y, 0, y - box.y - box.h))
+
+
 def place_label(scene, cx, cy, r, text, size=15, weight=400, fill="ink", own=None, attrs=None, role=None, bounds=None):
     """Add `text` beside the round mark at (cx, cy) in the first place with no text within 4 units, no line through
-    it, no other mark under it, inside the bounds and the frame margin. Returns the text, or None when no place is
-    clean: a label is never cut or forced, the caller leaves it out and its check refuses the data."""
-    marks = [b for s, b in scene.boxes() if isinstance(s, (sc.Circle, sc.Mark)) and s is not own]
+    it, no other mark under it, inside the bounds and the frame margin, and with no other mark nearer to it than its
+    own. Returns the text, or None when no place is clean: a label is never cut, forced or left ambiguous, the caller
+    leaves it out and its check refuses the data."""
+    others = [(s, b) for s, b in scene.boxes() if isinstance(s, (sc.Circle, sc.Mark)) and s is not own]
     tw = sc.text_width(text, size, weight)
     for x, y, anchor in _around(cx, cy, r, tw, size):
         shape = sc.Text(x, y, text, size, weight, fill=fill, anchor=anchor, role=role, attrs=dict(attrs or {}))
@@ -91,9 +97,13 @@ def place_label(scene, cx, cy, r, text, size=15, weight=400, fill="ink", own=Non
         ):
             continue
         if any(
-            b.x < m.x + m.w + 2 and m.x < b.x + b.w + 2 and b.y < m.y + m.h + 2 and m.y < b.y + b.h + 2 for m in marks
+            b.x < m.x + m.w + 2 and m.x < b.x + b.w + 2 and b.y < m.y + m.h + 2 and m.y < b.y + b.h + 2
+            for _, m in others
         ):
             continue
+        mine = _distance(b, cx, cy)
+        if any(_distance(b, m.x + m.w / 2, m.y + m.h / 2) <= mine for _, m in others):
+            continue  # another mark is as near to this label as its own
         scene.add(shape)
         if not any(f"text {text!r}" in p for p in sc.problems(scene)):
             return shape
@@ -101,6 +111,36 @@ def place_label(scene, cx, cy, r, text, size=15, weight=400, fill="ink", own=Non
     return None
 
 
-def wide(rng, n):
-    """A text of n of the widest characters, for samples at a limit."""
-    return "".join(rng.choice("WM") for _ in range(n))
+def too_wide(path, text, size, weight, room, what="text"):
+    """A Problem when `text` at this size is wider than `room` units, saying how much shorter it must be."""
+    width = sc.text_width(text, size, weight)
+    if width <= room:
+        return None
+    over = width - room
+    fewer = math.ceil(over / (width / max(len(text), 1)))
+    return Problem(
+        path, f"{what} {text!r} is {over:.0f} units too wide for its place", f"about {fewer} fewer characters"
+    )
+
+
+FILLER = "Weekly active users digest of the enterprise onboarding flow and the service level target"
+
+
+def wide(rng, n, share=1.0):
+    """A text of n characters for samples at a limit: a run of the widest characters (W and M) of `share` of the length,
+    then ordinary words."""
+    k = round(n * share)
+    run = "".join(rng.choice("WM") for _ in range(k))
+    starts = [i for i in range(len(FILLER) - n + 1) if i == 0 or FILLER[i - 1] == " "]
+    start = rng.choice(starts)
+    text = (run + FILLER[start : start + n - k])[:n]
+    return text[:-1] + "x" if text.endswith(" ") else text
+
+
+def settle(make, check):
+    """Data from `make(share)` with the widest text the check still accepts: all W and M runs first, then less."""
+    for share in (1.0, 0.7, 0.4, 0.2, 0.1, 0.0):
+        data = make(share)
+        if not check(data):
+            return data
+    return data

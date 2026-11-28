@@ -5,20 +5,20 @@ from __future__ import annotations
 import random
 
 from .. import scene as sc
-from ._common import Problem, fmt, is_num, percentile, ticks_fitting, wide
+from ._common import Problem, fmt, is_num, percentile, settle, ticks_fitting, too_wide, wide
 
 KIND = "distribution"
 NAME = "Strip and box"
 TASK = "the spread of values"
 SIZE = (560, 400)
-LIMITS = {"groups": 6, "values": 60, "label": 16}
+LIMITS = {"groups": 6, "values": 60, "label": 30}
 
 SCHEMA = {
     "type": "object",
     "additionalProperties": False,
     "required": ["unit", "groups"],
     "properties": {
-        "unit": {"type": "string", "minLength": 1, "maxLength": 12},
+        "unit": {"type": "string", "minLength": 1, "maxLength": 20},
         "groups": {
             "type": "array",
             "minItems": 1,
@@ -54,7 +54,25 @@ def check(data, where):
         for j, v in enumerate(g["values"]):
             if not is_num(v):
                 out.append(Problem(f"{at}.values[{j}]", f"{v!r} is not a finite number", "a number"))
+        if all(is_num(v) for v in g["values"]):
+            for path, text, size, weight, what in (
+                (f"{at}.label", g["label"], 16, 700, "the group label"),
+                (
+                    "unit",
+                    _stat_line(g, _stats(g["values"])[1], data["unit"]),
+                    14,
+                    500,
+                    "the line under the group label",
+                ),
+            ):
+                problem = too_wide(path, text, size, weight, SIZE[0] - 24, what)
+                if problem:
+                    out.append(problem)
     return out
+
+
+def _stat_line(g, med, unit):
+    return f"n = {len(g['values'])}, median {fmt(round(med, 4))} {unit}"
 
 
 def _stats(values):
@@ -68,8 +86,7 @@ def scene(data, frame, point):
     unit, groups, names = data["unit"], data["groups"], set(point)
     size = 14
     allv = [v for g in groups for v in g["values"]]
-    label_w = max(sc.text_width(g["label"], 16, 700) for g in groups)
-    left = f.x + 12 + label_w + 12
+    left = f.x + 12
     right = f.x + f.w - 24
     pad = 10
     ticks = ticks_fitting(min(allv), max(allv), right - left - 2 * pad, size=size)
@@ -81,28 +98,31 @@ def scene(data, frame, point):
         return left + pad + (v - lo) / ((hi - lo) or 1) * (right - left - 2 * pad)
 
     top = f.y + 12
-    row_h = min(72, (f.h - 76 - 8 - 12) / len(groups))
+    # the group label and its figures share a line when they fit, else the figures take a line under it
+    two = any(
+        sc.text_width(g["label"], 16, 700) + 16 + sc.text_width(_stat_line(g, _stats(g["values"])[1], unit), 14, 500)
+        > f.w - 24
+        for g in groups
+    )
+    head = 40 if two else 22
+    row_h = min(72 + (18 if two else 0), (f.h - 76 - 8 - 12) / len(groups))
     axis = top + len(groups) * row_h + 8
     s.frame = sc.Box(f.x, f.y, f.w, axis + 76 - f.y)  # the frame fits its content
-    bh = max(14, min(56, row_h - 24))
+    bh = max(14, min(56, row_h - head - 2))
     lanes = max(1, int((bh - 2 * R) // LANE) + 1)
     order = sorted(range(lanes), key=lambda i: abs(i - (lanes - 1) / 2))  # lanes fill from the box centre outwards
     for k, g in enumerate(groups):
         row = top + k * row_h
-        box_top = row + 22
+        box_top = row + head
         cy = box_top + bh / 2
         q1, med, q3 = _stats(g["values"])
         hot = g["label"] in names
-        s.add(sc.Text(left - 12, cy + 5, g["label"], 16, 700, anchor="end"))
-        s.add(
-            sc.Text(
-                f.x + 12,
-                row + 14,
-                f"n = {len(g['values'])}, median {fmt(round(med, 4))} {unit}",
-                size,
-                500,
-            )
-        )
+        s.add(sc.Text(f.x + 12, row + 14, g["label"], 16, 700))
+        stats = _stat_line(g, med, unit)
+        if two:
+            s.add(sc.Text(f.x + 12, row + 34, stats, size, 500))
+        else:
+            s.add(sc.Text(f.x + f.w - 12, row + 14, stats, size, 500, anchor="end"))
         edge = ("terracotta", 2.5, "point") if hot else ("sand", 1, None)
         s.add(
             sc.Rect(
@@ -170,23 +190,26 @@ def text(data, width, markdown):
 
 
 def sample(rng: random.Random):
-    limit = rng.random() < 0.3  # at every limit: most groups, most values, the longest and widest labels
+    limit = (
+        rng.random() < 0.3
+    )  # at every limit: most groups and values, the longest labels with runs of wide characters
     scale = rng.choice([1, 10, 0.1, 1000, 100000])
-    unit = wide(rng, 12) if limit else rng.choice(["minutes", "$ per run", "tokens"])
-    groups = []
-    for i in range(LIMITS["groups"] if limit else rng.choice([1, 2, 3, 4, 6])):
+    shapes = []
+    for _ in range(LIMITS["groups"] if limit else rng.choice([1, 2, 3, 4, 6])):
         n = LIMITS["values"] if limit else rng.choice([1, 2, 5, 13, 30, 60])
         mid = rng.uniform(5, 40) * scale
         spread = rng.choice([0, 0.1, 0.4, 1.5]) * mid
-        values = [round(mid + rng.gauss(0, spread), rng.choice([0, 1, 2])) for _ in range(n)]
-        tail = str(i + 1)
-        room = LIMITS["label"] - len(tail)
-        stem = (
-            wide(rng, room)
-            if limit
-            else rng.choice(
-                ["v", "ver ", "version ", "old ", "new run ", "baseline of run ", "the second ", "baseline ", "x"]
-            )[:room]
-        )
-        groups.append({"label": stem + tail, "values": values})
-    return {"unit": unit, "groups": groups}
+        shapes.append([round(mid + rng.gauss(0, spread), rng.choice([0, 1, 2])) for _ in range(n)])
+    stems = ["v", "ver ", "version ", "Enterprise customers", "Enterprise onboarding flow", "baseline ", "x"]
+
+    def make(share):
+        groups = []
+        for i, values in enumerate(shapes):
+            tail = str(i + 1)
+            room = LIMITS["label"] - len(tail)
+            stem = wide(rng, room, share) if limit else rng.choice(stems)[:room]
+            groups.append({"label": stem + tail, "values": values})
+        unit = wide(rng, 20, share) if limit else rng.choice(["minutes", "$ per run", "tokens", "minutes per task"])
+        return {"unit": unit, "groups": groups}
+
+    return settle(make, lambda d: check(d, ""))

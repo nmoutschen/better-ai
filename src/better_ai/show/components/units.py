@@ -6,13 +6,13 @@ import math
 import random
 
 from .. import scene as sc
-from ._common import Problem, wide
+from ._common import Problem, settle, too_wide, wide
 
 KIND = "units"
 NAME = "Icon array"
 TASK = "a count out of a total"
 SIZE = (520, 370)
-LIMITS = {"total": 100, "label": 16}
+LIMITS = {"total": 100, "label": 30}
 
 _LABEL = {"type": "string", "minLength": 1, "maxLength": LIMITS["label"]}
 SCHEMA = {
@@ -38,6 +38,14 @@ def check(data, where):
         out.append(
             Problem("count", f"{data['count']} is more than the total, {data['total']}", f"0 to {data['total']}")
         )
+    n = data["total"]
+    for key, count in (("label", data["count"]), ("rest_label", n - data["count"])):
+        problem = too_wide(key, f"{data[key]} ({count})", 18, 500, SIZE[0] - 52, "the legend text")
+        if problem:
+            out.append(problem)
+    problem = too_wide("unit", f"each mark: one of {n} {data['unit']}", 15, 500, SIZE[0] - 20, "the unit text")
+    if problem:
+        out.append(problem)
     if data["label"] == data["rest_label"]:
         out.append(Problem("rest_label", "names both parts the same", "a label that differs from label"))
     return out
@@ -105,22 +113,31 @@ def text(data, width, markdown):
 
 
 def sample(rng: random.Random):
-    limit = rng.random() < 0.3  # at every limit: the most marks, the longest and widest labels
+    limit = rng.random() < 0.3  # at every limit: the most marks, the longest labels with runs of the widest characters
     total = LIMITS["total"] if limit else rng.choice([1, 2, 3, 7, 10, 15, 24, 40, 64, 100])
-    words = ["fail", "pass", "agree", "differ", "done", "open", "late", "on time", "ok", "fail the check"]
-    if limit:
-        a, b = wide(rng, LIMITS["label"]), wide(rng, LIMITS["label"])
-        unit = wide(rng, 20)
-    else:
-        a, b = rng.sample(words, 2)
-        unit = rng.choice(["cases", "runs", "second-round reviews"])
-    if a == b:
-        b += "!"
-    return {
-        "unit": unit,
-        "total": total,
-        "count": rng.randint(0, total),
-        "label": a[: LIMITS["label"]],
-        "rest_label": b[: LIMITS["label"]],
-        "mark": rng.choice(["yes", "no"]),
-    }
+    words = [
+        "fail",
+        "pass",
+        "agree",
+        "differ",
+        "done",
+        "open",
+        "late",
+        "on time",
+        "Completed onboarding",
+        "Enterprise customers",
+    ]
+    count, mark = rng.randint(0, total), rng.choice(["yes", "no"])
+
+    def make(share):
+        if limit:
+            a, b = wide(rng, LIMITS["label"], share), wide(rng, LIMITS["label"], share)
+            unit = wide(rng, 20, share)
+        else:
+            a, b = rng.sample(words, 2)
+            unit = rng.choice(["cases", "runs", "minutes per task", "USD per run"])
+        if a == b:
+            b = b[:-1] + "!"
+        return {"unit": unit, "total": total, "count": count, "label": a, "rest_label": b, "mark": mark}
+
+    return settle(make, lambda d: check(d, ""))

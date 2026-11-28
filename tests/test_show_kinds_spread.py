@@ -17,6 +17,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(ROOT / "tests"))
+import sweep  # noqa: E402
 
 from better_ai import schema  # noqa: E402
 from better_ai.show import registry, spec  # noqa: E402
@@ -155,25 +157,29 @@ class Api(unittest.TestCase):
                 self.assertGreaterEqual(len(labels), 6, f"{kind} sample label lengths vary too little")
 
     def test_samples_reach_every_limit(self):
-        reach = {
-            "scatter": lambda d: len(d["points"]) == 30 and any(len(p["label"]) == 20 for p in d["points"]),
-            "units": lambda d: d["total"] == 100 and len(d["label"]) == 16,
+        items = {
+            "scatter": lambda d: len(d["points"]) == 30,
+            "units": lambda d: d["total"] == 100,
             "distribution": lambda d: len(d["groups"]) == 6 and any(len(g["values"]) == 60 for g in d["groups"]),
-            "quantile": lambda d: len(d["values"]) == 30 and len(d["threshold"].get("label", "")) == 16,
+            "quantile": lambda d: len(d["values"]) == 30,
             "quadrant": lambda d: len(d["items"]) == 12,
         }
-        wide = {
-            "scatter": lambda d: any(len(p["label"]) == 20 and set(p["label"]) & set("WM") for p in d["points"]),
-            "units": lambda d: len(d["label"]) == 16 and set(d["label"]) <= set("WM"),
-            "distribution": lambda d: any(set(g["label"]) & set("WM") and len(g["label"]) == 16 for g in d["groups"]),
-            "quantile": lambda d: set(d["threshold"].get("label", "-")) <= set("WM"),
-            "quadrant": lambda d: any(len(i["label"]) == 24 and set(i["label"]) & set("WM") for i in d["items"]),
+        longest = {
+            "scatter": lambda d: any(len(p["label"]) == 30 for p in d["points"]),
+            "units": lambda d: len(d["label"]) == 30,
+            "distribution": lambda d: any(len(g["label"]) == 30 for g in d["groups"]),
+            "quantile": lambda d: len(d["threshold"].get("label", "")) == 30,
+            "quadrant": lambda d: any(len(i["label"]) >= 28 for i in d["items"]),
         }
         for kind in KINDS:
             data = samples(kind, 300, seed=0)
             with self.subTest(kind=kind):
-                self.assertTrue(any(reach[kind](d) for d in data), "no sample at the item limits")
-                self.assertTrue(any(wide[kind](d) for d in data), "no sample with the longest wide labels")
+                self.assertTrue(any(items[kind](d) for d in data), "no sample with the most items")
+                self.assertTrue(any(longest[kind](d) for d in data), "no sample with the longest labels")
+                self.assertTrue(
+                    any(re.search(r"[WM]{4,}", " ".join(all_labels(d))) for d in data),
+                    "no sample with a run of the widest characters",
+                )
 
     def test_every_list_field_has_its_own_limit_in_the_schema(self):
         def lists(node, path=""):
@@ -196,7 +202,7 @@ class Api(unittest.TestCase):
 def all_labels(data):
     if isinstance(data, dict):
         for key, value in data.items():
-            if key in ("label", "rest_label", "low", "high") and isinstance(value, str):
+            if key in ("label", "rest_label", "low", "high", "unit") and isinstance(value, str):
                 yield value
             else:
                 yield from all_labels(value)
@@ -214,26 +220,24 @@ def size_of(kind, data):
 
 
 class Fuzz(unittest.TestCase):
-    def test_300_samples_from_seeds_0_to_29_pass_every_check(self):
+    def test_samples_from_seeds_0_to_29_pass_every_check(self):
+        cases = sweep.cases([(seed, n) for seed in range(30) for n in range(10)], key=lambda c: c[0])
         for kind in KINDS:
             mod = load(kind)
             bad = []
-            for seed in range(30):
-                rng = random.Random(seed)
-                for n in range(10):
-                    data = mod.sample(rng)
-                    where = (kind, seed, n)
-                    found = [
-                        *schema.validate_instance(data, mod.SCHEMA, {}),
-                        *mod.check(data, "data"),
-                        *spec.limit_problems("data", data, registry.limits_of(mod)),
-                    ]
-                    for point in ([], point_of(kind, data)):
-                        scene = build(kind, data, point)
-                        found += sc.problems(scene)
-                        found += [t.text for t in texts(scene) if t.text.endswith("…")]
-                    if found:
-                        bad.append((where, found[:2]))
+            for seed, n in cases:
+                data = mod.sample(random.Random(seed * 10 + n))
+                found = [
+                    *schema.validate_instance(data, mod.SCHEMA, {}),
+                    *mod.check(data, "data"),
+                    *spec.limit_problems("data", data, registry.limits_of(mod)),
+                ]
+                for point in ([], point_of(kind, data)):
+                    scene = build(kind, data, point)
+                    found += sc.problems(scene)
+                    found += [t.text for t in texts(scene) if t.text.endswith("…")]
+                if found:
+                    bad.append(((kind, seed, n), found[:2]))
             with self.subTest(kind=kind):
                 self.assertEqual(bad[:3], [])
 
@@ -674,6 +678,76 @@ class Fixes(unittest.TestCase):
         few = build("units", {**UNITS, "total": 3, "count": 1})
         self.assertLess(few.frame.h, load("units").SIZE[1])
         self.assertEqual(few.frame.w, load("units").SIZE[0])
+
+
+class Plausible(unittest.TestCase):
+    """Ordinary labels, titles and units are accepted at their ordinary length."""
+
+    def test_ordinary_text_passes_check_and_draws_cleanly(self):
+        cases = {
+            "quadrant": {
+                "x": {"label": "Implementation effort", "low": "cheap", "high": "costly"},
+                "y": {"label": "Customer value", "low": "small", "high": "large"},
+                "items": [
+                    {"label": "Weekly active users digest", "x": 0.2, "y": 0.8},
+                    {"label": "Enterprise onboarding flow", "x": 0.7, "y": 0.3},
+                ],
+                "corners": {"top_left": "Thankless tasks", "bottom_right": "Quick wins"},
+            },
+            "units": {
+                **UNITS,
+                "unit": "minutes per task",
+                "label": "Enterprise customers",
+                "rest_label": "Completed onboarding",
+            },
+            "distribution": {
+                "unit": "minutes per task",
+                "groups": [
+                    {"label": "Enterprise onboarding flow", "values": [3, 4, 5, 9]},
+                    {"label": "Enterprise customers", "values": [4, 6, 8]},
+                ],
+            },
+            "quantile": {**QUANT, "unit": "USD per run", "threshold": {"value": 18, "label": "Service level target"}},
+            "scatter": {
+                "x": {"label": "Implementation effort", "unit": "minutes per task"},
+                "y": {"label": "Customer value", "unit": "USD per run"},
+                "points": [
+                    {"label": "Enterprise customers", "x": 1, "y": 2},
+                    {"label": "Completed onboarding", "x": 3, "y": 5},
+                ],
+            },
+        }
+        for kind, data in cases.items():
+            mod = load(kind)
+            with self.subTest(kind=kind):
+                self.assertEqual(schema.validate_instance(data, mod.SCHEMA, {}), [])
+                self.assertEqual(mod.check(data, "data"), [])
+                names = [t for t in all_labels(data)]
+                self.assertEqual(sc.problems(build(kind, data, names[:1])), [])
+
+    def test_text_too_wide_for_its_place_is_refused_with_how_much_shorter(self):
+        data = {**UNITS, "label": "W" * 30}
+        problems = load("units").check({**data, "unit": "W" * 20}, "data")
+        self.assertTrue(problems)
+        self.assertTrue(all(p.allowed and "fewer characters" in p.allowed for p in problems), problems)
+
+    def test_a_quadrant_label_sits_next_to_its_own_dot(self):
+        quads = [d for d in samples("quadrant", 300, seed=0) if len(d["items"]) == 12]
+        self.assertTrue(quads)
+        for data in quads[:20]:
+            scene = build("quadrant", data)
+            dots = [s for s in scene.shapes if isinstance(s, sc.Circle) and "data-value" in s.attrs]
+            for label in [t for t in texts(scene) if t.role == "label"]:
+                box = sc.shape_box(label)
+
+                def near(d, box=box):
+                    return (
+                        max(box.x - d.cx, 0, d.cx - box.x - box.w) ** 2
+                        + max(box.y - d.cy, 0, d.cy - box.y - box.h) ** 2
+                    )
+
+                nearest = min(dots, key=near)
+                self.assertTrue(nearest.attrs["data-value"].startswith(label.text + ":"), label.text)
 
 
 class Texts(unittest.TestCase):

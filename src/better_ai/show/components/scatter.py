@@ -5,13 +5,13 @@ from __future__ import annotations
 import random
 
 from .. import scene as sc
-from ._common import Problem, fmt, is_num, nice_ticks, place_label, ticks_fitting, wide
+from ._common import Problem, fmt, is_num, nice_ticks, place_label, settle, ticks_fitting, too_wide, wide
 
 KIND = "scatter"
 NAME = "Scatterplot"
 TASK = "two measures across items"
 SIZE = (560, 400)
-LIMITS = {"items": 30, "label": 20}
+LIMITS = {"items": 30, "label": 30}
 
 _AXIS = {
     "type": "object",
@@ -19,7 +19,7 @@ _AXIS = {
     "required": ["label", "unit"],
     "properties": {
         "label": {"type": "string", "minLength": 1, "maxLength": LIMITS["label"]},
-        "unit": {"type": "string", "minLength": 1, "maxLength": 10},
+        "unit": {"type": "string", "minLength": 1, "maxLength": 20},
         "min": {"type": "number"},
         "max": {"type": "number"},
     },
@@ -87,6 +87,11 @@ def check(data, where):
                         f"a value from {fmt(spec.get('min', v))} to {fmt(spec.get('max', v))}, or widen the range",
                     )
                 )
+    for axis, room in (("x", SIZE[0] - 54), ("y", SIZE[0] - 32)):
+        title = f"{data[axis]['label']} ({data[axis]['unit']})"
+        problem = too_wide(f"{axis}.label", title, 15, 500, room, "the axis title")
+        if problem:
+            out.append(problem)
     for axis in ("x", "y"):
         spec = data[axis]
         if "min" in spec and "max" in spec and spec["min"] >= spec["max"]:
@@ -169,32 +174,34 @@ def text(data, width, markdown):
 
 
 def sample(rng: random.Random):
-    limit = rng.random() < 0.3  # at every limit: most points, the longest and widest labels
+    limit = rng.random() < 0.3  # at every limit: most points, the longest labels with runs of the widest characters
     n = LIMITS["items"] if limit else rng.choice([1, 2, 3, 5, 8, 12, 20, 30])
     scale = rng.choice([1, 10, 100, 1000, 0.01, 100000])
     xo, yo = rng.choice([0, 0, -50, 100]) * scale, rng.choice([0, 0, -20, 300]) * scale
     xw, yw = rng.choice([1, 5, 40]) * scale, rng.choice([1, 8, 90]) * scale
     k = rng.choice([0.3, 1, 2])
-
-    def label(i):
-        tail = f" {i}"
-        room = LIMITS["label"] - len(tail)
-        stem = wide(rng, room) if limit else rng.choice(["run", "model", "case", "tool", "a longer name of it"])[:room]
-        return stem + tail
-
-    points = []
-    for i in range(n):
+    xy = []
+    for _ in range(n):
         x = xo + rng.random() * xw
         y = yo + (x - xo) * k * yw / xw * rng.choice([0.5, 1]) + rng.gauss(0, yw * 0.15)
-        points.append({"label": label(i + 1), "x": round(x, 3), "y": round(y, 3)})
+        xy.append((round(x, 3), round(y, 3)))
 
-    def axis(names, units):
-        if limit:
-            return {"label": wide(rng, LIMITS["label"]), "unit": wide(rng, 10)}
-        return {"label": rng.choice(names), "unit": rng.choice(units)}
+    def make(share):
+        def label(i):
+            tail = f" {i}"
+            room = LIMITS["label"] - len(tail)
+            ordinary = rng.choice(["run", "model", "case", "tool", "Enterprise customers", "a longer name of it"])
+            return (wide(rng, room, share) if limit else ordinary[:room]) + tail
 
-    return {
-        "x": axis(["cost per run", "x", "minutes spent"], ["$", "min", "items"]),
-        "y": axis(["score", "findings", "agreement"], ["of 100", "count", "%"]),
-        "points": points,
-    }
+        def axis(names, units):
+            if limit:
+                return {"label": wide(rng, LIMITS["label"], share), "unit": wide(rng, 20, share)}
+            return {"label": rng.choice(names), "unit": rng.choice(units)}
+
+        return {
+            "x": axis(["cost per run", "x", "Implementation effort"], ["$", "min", "USD per run"]),
+            "y": axis(["score", "findings", "Customer value"], ["of 100", "count", "%"]),
+            "points": [{"label": label(i + 1), "x": x, "y": y} for i, (x, y) in enumerate(xy)],
+        }
+
+    return settle(make, lambda d: check(d, ""))
