@@ -10,7 +10,6 @@ import random
 
 from .. import scene as sc
 from . import _series as c
-from .bars import MIN_W
 
 KIND = "dotplot"
 NAME = "Dot plot"
@@ -68,8 +67,8 @@ def _build(data, W, point, gap):
     s = sc.Scene(sc.Box(0, 0, W, 10))
     ticks = c.nice_ticks(0, max(it["value"] for it in items) or 1, 4)
     top = ticks[-1]
-    lab = [c.wrap(it["label"], LS, 0.36 * W) for it in items]
-    lw = max(c.width(line, LS) for ls in lab for line in ls)
+    lab = [c.wrap(it["label"], LS, 0.36 * W, 700) for it in items]
+    lw = max(c.width(line, LS, 700) for ls in lab for line in ls)
     vw = max(c.width(c.fmt(it["value"]), VS, 700) for it in items)
     x0 = c.PAD + lw + 14
     x1 = W - c.PAD - max(RING + 6 + vw, c.width(c.fmt(ticks[-1]), TS) / 2)
@@ -119,7 +118,7 @@ def _build(data, W, point, gap):
 
 
 def scene(data, frame, point):
-    W = max(frame.w, MIN_W)
+    W = max(frame.w, SIZE[0])  # the width `check` measures at: a narrower frame grows to it
     s, h = _build(data, W, point, 10)
     return c.place(s, frame, W, h)
 

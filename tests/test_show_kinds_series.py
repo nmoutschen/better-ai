@@ -705,13 +705,104 @@ class Samples(unittest.TestCase):
                 self.assertEqual(sc.problems(mod.scene(d, frame_of(mod), [])), [])
 
     def test_a_label_too_wide_for_its_place_is_refused_by_width(self):
-        wide = "W" * 20
-        slope = with_(EXAMPLES["slope"], to=wide)
+        wide = "W" * 24
+        slope = with_(EXAMPLES["slope"], to="M" * 24, **{"from": wide})
         problems = module("slope").check(slope, "data")
-        self.assertEqual([p.path for p in problems], ["to"])
-        self.assertIn("shorter", problems[0].reason)
-        line = with_(EXAMPLES["line"], x=[wide] + EXAMPLES["line"]["x"][1:], notes=[])
-        self.assertTrue([p for p in module("line").check(line, "data") if p.path == "x[0]"])
+        self.assertEqual(len(problems), 1)
+        self.assertIn("shorter", problems[0].allowed)
+        # the plot of a line chart shrinks around its end labels: 24 wide characters at both ends still fit
+        line = with_(EXAMPLES["line"], x=[wide] + EXAMPLES["line"]["x"][1:-1] + ["M" * 24], notes=[])
+        self.assertEqual(module("line").check(line, "data"), [])
+        self.assertEqual(sc.problems(module("line").scene(line, frame_of(module("line")), [])), [])
+        multi = with_(EXAMPLES["multiples"], x=[wide] + EXAMPLES["multiples"]["x"][1:-1] + ["M" * 24])
+        self.assertTrue([p for p in module("multiples").check(multi, "data") if p.path.startswith("x[")])
+
+    def test_real_labels_that_fit_are_not_refused(self):
+        months = ["January 2025", "February 2025", "March 2025", "April 2025", "May 2025", "December 2025"]
+        cases = {
+            "slope": with_(EXAMPLES["slope"], **{"from": "Before the change", "to": "After the change"}),
+            "line": with_(
+                EXAMPLES["line"],
+                x=[f"2025-01-{d:02d}T10:00" for d in range(5, 17)],
+                notes=[{"line": "runs", "at": "2025-01-11T10:00", "text": "eval cases added"}],
+            ),
+            "multiples": with_(
+                EXAMPLES["multiples"],
+                x=months,
+                series=[{"label": "a", "values": [1, 2, 3, 4, 5, 6]}, {"label": "b", "values": [2, 3, 4, 5, 6, 7]}],
+            ),
+            "multiples-weeks": with_(
+                EXAMPLES["multiples"],
+                x=["Week of 5 Jan", "Week of 12 Jan", "Week of 19 Jan"],
+                series=[{"label": "a", "values": [1, 2, 3]}, {"label": "b", "values": [2, 3, 4]}],
+            ),
+        }
+        for name, data in cases.items():
+            mod = module(name.split("-")[0])
+            with self.subTest(case=name):
+                self.assertEqual(mod.check(data, "data"), [])
+                self.assertEqual(sc.problems(mod.scene(data, frame_of(mod), [])), [])
+
+    def test_bars_draw_or_refuse_every_segment_value(self):
+        mod = module("bars")
+        data = {
+            "unit": "findings",
+            "categories": ["severe", "moderate", "minor"],
+            "items": [
+                {"label": "Round 1", "segments": [200, 50, 8]},
+                {"label": "Round 2", "segments": [120, 40, 20]},
+            ],
+        }
+        problems = mod.check(data, "data")
+        self.assertEqual([p.path for p in problems], ["items[0].segments[2]"])
+        fine = with_(data, items=[{"label": "Round 1", "segments": [200, 50, 30]}])
+        self.assertEqual(mod.check(fine, "data"), [])
+        shown = [t.text for t in texts(mod.scene(fine, frame_of(mod), []))]
+        for v in ("200", "50", "30"):
+            self.assertIn(v, shown)
+
+    def test_bars_refuse_a_change_from_an_item_to_itself(self):
+        data = with_(EXAMPLES["bars"], change={"from": "r1", "to": "r1"})
+        self.assertTrue(module("bars").check(data, "data"))
+        data = with_(EXAMPLES["bars"], change={"from": "r1", "to": "Round 1"})
+        self.assertTrue(module("bars").check(data, "data"))
+
+    def test_an_over_long_word_breaks_with_a_hyphen(self):
+        from better_ai.show.components import _series
+
+        lines = _series.wrap("W" * 40, 15, 100, 700)
+        self.assertGreater(len(lines), 1)
+        self.assertTrue(all(line.endswith("-") for line in lines[:-1]))
+        self.assertEqual("".join(line.rstrip("-") for line in lines), "W" * 40)
+
+    def test_the_data_colours_are_the_palette_data_colours_only(self):
+        allowed = {"umber", "sand", "linen", "moss-dark", "terracotta-dark"}
+        many = with_(
+            EXAMPLES["line"],
+            series=[{"label": f"s{k}", "values": [k, k + 1, k + 3, k + 2] + [k] * 8} for k in range(4)],
+            notes=[],
+        )
+        for kind in KINDS:
+            mod = module(kind)
+            data = many if kind == "line" else EXAMPLES[kind]
+            s = mod.scene(data, frame_of(mod), [])
+            for sh in s.shapes:
+                if sh.role != "value":
+                    continue
+                if isinstance(sh, (sc.Path, sc.Line)):
+                    self.assertIn(sh.stroke, allowed, f"{kind}: {sh.stroke}")
+                elif isinstance(sh, (sc.Rect, sc.Circle)) and sh.fill is not None:
+                    self.assertIn(sh.fill, allowed, f"{kind}: {sh.fill}")
+
+    def test_slope_samples_reach_the_state_name_limit(self):
+        mod = module("slope")
+        longest = 0
+        for seed in range(30):
+            rng = random.Random(seed)
+            for _ in range(SAMPLES // 30):
+                data = mod.sample(rng)
+                longest = max(longest, len(data["from"]), len(data["to"]))
+        self.assertEqual(longest, mod.SCHEMA["properties"]["from"]["maxLength"])
 
     def test_a_check_path_is_relative_to_the_data(self):
         cases = {

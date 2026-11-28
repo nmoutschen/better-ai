@@ -64,8 +64,6 @@ SCHEMA = {
 FILLS = ["umber", "sand", "linen", "moss-dark"]  # the categories in order
 ON = {"umber": "cream", "moss-dark": "cream", "sand": "heading", "linen": "ink"}
 BAR_H = 26
-MIN_SEGMENT = 0.025  # a nonzero segment is at least this share of the longest bar
-MIN_W = 480  # the drawing is laid out at least this wide, a narrower frame grows to it
 
 
 def _total(it):
@@ -105,11 +103,11 @@ def check(data, where):
                 totals.append(v)
             continue
         seg = it["segments"]
-        if len(seg) != len(cats):
+        if not isinstance(seg, list) or len(seg) != len(cats):
             out.append(
                 c.Problem(
                     f"{at}.segments",
-                    f"{len(seg)} segments for {len(cats)} categories",
+                    f"{len(seg) if isinstance(seg, list) else seg!r} segments for {len(cats)} categories",
                     "one segment per category, in the order of categories",
                 )
             )
@@ -119,17 +117,6 @@ def check(data, where):
             out.append(c.Problem(f"{at}.segments", "a segment is below zero", "segments of 0 or more"))
         elif ok:
             totals.append(sum(seg))
-    top = max(totals) if totals else 0
-    for i, it in enumerate(items):
-        for j, v in enumerate(it.get("segments") or []):
-            if c.is_finite(v) and v > 0 and top and v < MIN_SEGMENT * top and len(it["segments"]) == len(cats):
-                out.append(
-                    c.Problem(
-                        f"items[{i}].segments[{j}]",
-                        f"{c.fmt(v)} is too small to draw beside a total of {c.fmt(top)}",
-                        f"at least {MIN_SEGMENT:.1%} of the longest total ({c.fmt(top * MIN_SEGMENT)})",
-                    )
-                )
     change = data.get("change")
     if change:
         for end in ("from", "to"):
@@ -138,19 +125,44 @@ def check(data, where):
                 out.append(c.Problem(f"change.{end}", f"no item {change[end]!r}", "the id or label of an item"))
             elif _total(it) is None:
                 out.append(c.Problem(f"change.{end}", f"{change[end]!r} is pending", "an item with a value"))
+        if change["from"] == change["to"] or (
+            _find(items, change["from"]) is not None and _find(items, change["from"]) is _find(items, change["to"])
+        ):
+            out.append(c.Problem("change.to", "is the item change.from names", "two different items"))
+    if not out:
+        out += _narrow(data)
     return out
 
 
-def _build(data, W, point, gap):
-    items = data["items"]
-    cats = data.get("categories") or []
-    unit = data["unit"]
-    LS, NS, TS, VS, TOT = 15, 13, 13, 14, 16
-    s = sc.Scene(sc.Box(0, 0, W, 10))
-    totals = [_total(it) for it in items]
-    ticks = c.nice_ticks(0, max([t for t in totals if t is not None] + [0]) or 1, 4)
-    axis_max = ticks[-1]
+def _narrow(data):
+    """A segment too narrow to hold its value, measured as the drawing lays it out at the kind's width."""
+    m = _metrics(data, SIZE[0])
+    out = []
+    for i, it in enumerate(data["items"]):
+        for j, v in enumerate(it.get("segments") or []):
+            need = c.width(c.fmt(v), VS, 700) + 6
+            w = v / m["axis_max"] * m["L"]
+            if v > 0 and w < need:
+                least = need / m["L"] * m["axis_max"]
+                out.append(
+                    c.Problem(
+                        f"items[{i}].segments[{j}]",
+                        f"{c.fmt(v)} is drawn {w:.0f} units wide, too narrow for its value ({need:.0f} needed)",
+                        f"at least {c.fmt(round(least + 0.5))} when the longest total is {c.fmt(m['axis_max'])}, or its own bar",
+                    )
+                )
+    return out
 
+
+LS, NS, TS, VS, TOT = 15, 13, 13, 14, 16
+
+
+def _metrics(data, W):
+    """The horizontal layout the drawing and `check` share: label column, bar area, ticks and the room right of it."""
+    items = data["items"]
+    totals = [_total(it) for it in items]
+    top = max([t for t in totals if t is not None] + [0]) or 1
+    ticks = c.nice_ticks(0, top, 4)
     lab = [c.wrap(it["label"], LS, 0.36 * W, 700) for it in items]
     lw = max(c.width(line, LS, 700) for ls in lab for line in ls)
     texts = ["pending" if t is None else c.fmt(t) for t in totals]
@@ -165,8 +177,22 @@ def _build(data, W, point, gap):
     x0 = c.PAD + lw + 14
     x1 = W - c.PAD - max(right, c.width(c.fmt(ticks[-1]), TS) / 2)
     L = x1 - x0
-    ticks = c.fit_ticks(0, max([t for t in totals if t is not None] + [0]) or 1, L * 0.9, TS)
-    axis_max = ticks[-1]
+    ticks = c.fit_ticks(0, top, L * 0.9, TS)
+    return {
+        "totals": totals, "lab": lab, "texts": texts, "tw": tw, "delta": delta_text,
+        "x0": x0, "x1": x1, "L": L, "ticks": ticks, "axis_max": ticks[-1],
+    }  # fmt: skip
+
+
+def _build(data, W, point, gap):
+    items = data["items"]
+    cats = data.get("categories") or []
+    unit = data["unit"]
+    s = sc.Scene(sc.Box(0, 0, W, 10))
+    m = _metrics(data, W)
+    totals, lab, texts, tw, delta_text = m["totals"], m["lab"], m["texts"], m["tw"], m["delta"]
+    x0, x1, L, ticks, axis_max = m["x0"], m["x1"], m["L"], m["ticks"], m["axis_max"]
+    change = data.get("change")
 
     y = c.PAD
     if any("segments" in it for it in items):
@@ -229,10 +255,7 @@ def _build(data, W, point, gap):
                         attrs={"data-value": c.fmt(v), "data-category": cats[k]},
                     )
                 )
-                if w >= c.width(c.fmt(v), VS, 700) + 6:
-                    c.add_text(
-                        s, x + w / 2, mid + VS * 0.3, c.fmt(v), VS, weight=700, fill=ON[FILLS[k]], anchor="middle"
-                    )
+                c.add_text(s, x + w / 2, mid + VS * 0.3, c.fmt(v), VS, weight=700, fill=ON[FILLS[k]], anchor="middle")
                 x += w
             end = x
         else:
@@ -292,7 +315,7 @@ def _build(data, W, point, gap):
 
 
 def scene(data, frame, point):
-    W = max(frame.w, MIN_W)
+    W = max(frame.w, SIZE[0])  # the width `check` measures at: a narrower frame grows to it
     s, h = _build(data, W, point, 14)
     return c.place(s, frame, W, h)
 
@@ -321,10 +344,14 @@ POOL = c.POOL
 
 
 def sample(rng: random.Random):
+    return c.settle(rng, _make, lambda data: check(data, "data"))
+
+
+def _make(rng, easy):
     n = c.count(rng, 1, LIMITS["items"])
-    segmented = rng.random() < 0.55
+    segmented = rng.random() < 0.55 and not easy
     cats = [c.label(rng, k, 20) for k in range(c.count(rng, 2, LIMITS["categories"]))] if segmented else []
-    scale = rng.choice([5, 12, 40, 300, 1000, 10**7])
+    scale = rng.choice([5, 12, 40, 300, 1000]) if segmented else rng.choice([5, 12, 40, 300, 1000, 10**7])
     items = []
     for i in range(n):
         it = {"label": c.label(rng, i, LIMITS["label"])}

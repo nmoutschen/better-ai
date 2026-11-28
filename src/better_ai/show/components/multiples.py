@@ -10,14 +10,12 @@ import random
 
 from .. import scene as sc
 from . import _series as c
-from .bars import MIN_W
 
 KIND = "multiples"
 NAME = "Small multiples"
 TASK = "several series"
 SIZE = (600, 700)
 LIMITS = {"series": 12, "x": 40, "values": 40, "label": 40}
-END_LABELS = 170  # the two end labels of a panel fit side by side in this width
 
 _NAME = {"type": "string", "minLength": 1, "maxLength": LIMITS["label"]}
 SCHEMA = {
@@ -66,16 +64,6 @@ def check(data, where):
         out.append(c.Problem("x", f"{len(xs)} step", "at least 2 steps"))
     if len(set(xs)) != len(xs):
         out.append(c.Problem("x", "a step appears twice", "a different label for each step"))
-    if len(xs) >= 2 and len(data.get("series") or []) > 1:
-        ends = c.width(xs[0], TS) + c.width(xs[-1], TS) + 12
-        if ends > END_LABELS:
-            out.append(
-                c.Problem(
-                    "x",
-                    f"the first and last labels, {xs[0]!r} and {xs[-1]!r}, are too wide to stand side by side in a panel",
-                    "shorter first and last labels",
-                )
-            )
     series = data.get("series") or []
     c.unique_names(out, where, "series", series)
     for i, s in enumerate(series):
@@ -90,7 +78,33 @@ def check(data, where):
             )
         for j, v in enumerate(vals):
             c.need_finite(out, f"series[{i}].values[{j}]", v)
+    if not out:
+        _, _, tickw, span = _panel(data, SIZE[0])
+        w0, wl = c.width(xs[0], TS), c.width(xs[-1], TS)
+        if w0 + wl + 12 > span:
+            longer = 0 if w0 >= wl else len(xs) - 1
+            per = max(w0, wl) / max(1, len(xs[longer]))
+            over = round((w0 + wl + 12 - span) / per) + 1
+            out.append(
+                c.Problem(
+                    f"x[{longer}]",
+                    f"the first and last labels, {xs[0]!r} and {xs[-1]!r}, are {w0 + wl:.0f} units wide together; "
+                    f"a panel's plot is {span:.0f} wide",
+                    f"about {over} characters shorter in all",
+                )
+            )
     return out
+
+
+def _panel(data, W):
+    """Columns, panel width, the shared ticks, their widest label and the plot's width in a panel."""
+    series = data["series"]
+    vals = [v for sr in series for v in sr["values"]]
+    ticks = c.nice_ticks(min(vals), max(vals), 3)
+    tickw = max(c.width(c.fmt(t), TS) for t in ticks)
+    cols = 1 if len(series) == 1 else 2
+    pw = (W - 2 * c.PAD - GAP * (cols - 1)) / cols
+    return cols, pw, tickw, pw - 36 - tickw
 
 
 def _build(data, W, point, extra):
@@ -101,9 +115,7 @@ def _build(data, W, point, extra):
     vals = [v for sr in series for v in sr["values"]]
     ticks = c.nice_ticks(min(vals), max(vals), 3)
     ymin, ymax = ticks[0], ticks[-1]
-    tickw = max(c.width(c.fmt(t), TS) for t in ticks)
-    cols = 1 if n == 1 else 2
-    pw = (W - 2 * c.PAD - GAP * (cols - 1)) / cols
+    cols, pw, tickw, _ = _panel(data, W)
     pitch = TITLE * c.LINE_H
     lasts = [c.fmt(sr["values"][-1]) for sr in series]
     titles = [
@@ -161,7 +173,7 @@ def _build(data, W, point, extra):
 
 
 def scene(data, frame, point):
-    W = max(frame.w, MIN_W)
+    W = max(frame.w, SIZE[0])  # the width `check` measures at: a narrower frame grows to it
     s, h = _build(data, W, point, 0)
     return c.place(s, frame, W, h)
 
@@ -176,14 +188,36 @@ def text(data, width, markdown):
 
 
 def sample(rng: random.Random):
+    return c.settle(rng, _make, lambda data: check(data, "data"))
+
+
+def _make(rng, easy):
     n = c.count(rng, 1, LIMITS["series"])
     m = c.count(rng, 2, LIMITS["x"])
     base = rng.choice([1, 10, 100, 5000, 10**8])
-    r = rng.random()
-    if r < 0.4:
+    r = 0 if easy else rng.random()
+    if r < 0.3:
         xs = [f"v{i + 1}" for i in range(m)]
-    elif r < 0.7:
+    elif r < 0.5:
         xs = ["".join(rng.choice(c.WIDE) for _ in range(4)) + f"{i:02d}" for i in range(m)]
+    elif r < 0.7:
+        xs = [f"Week of {i + 1} Jan" for i in range(m)]
+    elif r < 0.85:
+        months = [
+            "January",
+            "February",
+            "March",
+            "April",
+            "May",
+            "June",
+            "July",
+            "August",
+            "September",
+            "October",
+            "November",
+            "December",
+        ]
+        xs = [f"{months[i % 12]} {2025 + i // 12}" for i in range(m)]
     else:
         xs = [str(2000 + i) for i in range(m)]
     series = []

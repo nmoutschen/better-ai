@@ -11,7 +11,6 @@ import random
 
 from .. import scene as sc
 from . import _series as c
-from .bars import MIN_W
 
 KIND = "slope"
 NAME = "Slope chart"
@@ -48,7 +47,6 @@ SCHEMA = {
     },
 }
 SIZE_LABEL = 14
-STATE_W = 120  # a state name heads its column: at most this wide
 GAP = 8
 
 
@@ -59,13 +57,23 @@ def check(data, where):
     for i, it in enumerate(items):
         for key in ("before", "after"):
             c.need_finite(out, f"items[{i}].{key}", it.get(key))
-    for key in ("from", "to"):
-        if isinstance(data.get(key), str):
-            why = c.too_wide(data[key], SIZE_LABEL, STATE_W, 700)
-            if why:
-                out.append(c.Problem(key, why, "a short name for the state, as a column head"))
     if data.get("from") == data.get("to"):
         out.append(c.Problem("to", "names the same state as from", "two different states"))
+    if not out:
+        _, _, xa, xb = _columns(data, SIZE[0])
+        wf, wt = (c.width(data[k], SIZE_LABEL, 700) for k in ("from", "to"))
+        room = xb - xa - 12
+        if (wf + wt) / 2 > room:
+            longer = "from" if wf >= wt else "to"
+            per = max(wf, wt) / max(1, len(data[longer]))
+            over = round(((wf + wt) / 2 - room) * 2 / per) + 1
+            out.append(
+                c.Problem(
+                    longer,
+                    f"the two state names are {wf + wt:.0f} units wide as column heads; the columns are {xb - xa:.0f} apart",
+                    f"about {over} characters shorter in all, as short names for the states",
+                )
+            )
     return out
 
 
@@ -88,21 +96,29 @@ def _dodge(centres, heights, lo, hi):
     return [pos[i] for i in range(len(centres))]
 
 
+def _columns(data, W):
+    """The label lines at both ends and the x of the two columns: the layout the drawing and `check` share."""
+    items = data["items"]
+    S = SIZE_LABEL
+    cap = 0.34 * W
+    deltas = [it["after"] - it["before"] for it in items]
+    left = [f"{it['label']}  {c.fmt(it['before'])}" for it in items]
+    right = [f"{c.fmt(it['after'])}  {it['label']}  {c.signed(d)}" for it, d in zip(items, deltas, strict=True)]
+    lw_lines = [c.wrap(t, S, cap, 700) for t in left]
+    rw_lines = [c.wrap(t, S, cap, 700) for t in right]
+    lw = max(c.width(line, S, 700) for ls in lw_lines for line in ls)
+    rw = max(c.width(line, S, 700) for ls in rw_lines for line in ls)
+    xa = max(c.PAD + lw + 12, c.PAD + c.width(data["from"], S, 700) / 2)
+    xb = min(W - c.PAD - rw - 12, W - c.PAD - c.width(data["to"], S, 700) / 2)
+    return lw_lines, rw_lines, xa, xb
+
+
 def _build(data, W, point, ph_min):
     items = data["items"]
     S = SIZE_LABEL
     s = sc.Scene(sc.Box(0, 0, W, 10))
     pitch = S * c.LINE_H
-    deltas = [it["after"] - it["before"] for it in items]
-    cap = 0.34 * W
-    left = [f"{it['label']}  {c.fmt(it['before'])}" for it in items]
-    right = [f"{c.fmt(it['after'])}  {it['label']}  {c.signed(d)}" for it, d in zip(items, deltas, strict=True)]
-    lw_lines = [c.wrap(t, S, cap, 700 if c.ref(it, point) else 400) for t, it in zip(left, items, strict=True)]
-    rw_lines = [c.wrap(t, S, cap, 700 if c.ref(it, point) else 400) for t, it in zip(right, items, strict=True)]
-    lw = max(c.width(line, S, 700) for ls in lw_lines for line in ls)
-    rw = max(c.width(line, S, 700) for ls in rw_lines for line in ls)
-    xa = max(c.PAD + lw + 12, c.PAD + c.width(data["from"], S, 700) / 2)
-    xb = min(W - c.PAD - rw - 12, W - c.PAD - c.width(data["to"], S, 700) / 2)
+    lw_lines, rw_lines, xa, xb = _columns(data, W)
 
     y = c.PAD
     y = c.caption(s, f"{data['metric']} ({data['unit']})", 13, (xa + xb) / 2, y, W, anchor="middle") + 14
@@ -159,7 +175,7 @@ def _build(data, W, point, ph_min):
 
 
 def scene(data, frame, point):
-    W = max(frame.w, MIN_W)
+    W = max(frame.w, SIZE[0])  # the width `check` measures at: a narrower frame grows to it
     s, h = _build(data, W, point, 0)
     return c.place(s, frame, W, h)
 
@@ -175,6 +191,10 @@ def text(data, width, markdown):
 
 
 def sample(rng: random.Random):
+    return c.settle(rng, _make, lambda data: check(data, "data"))
+
+
+def _make(rng, easy):
     n = c.count(rng, 1, LIMITS["items"])
     base = rng.choice([1, 10, 100, 5000, 10**7])
     items = []
@@ -183,14 +203,24 @@ def sample(rng: random.Random):
         b = round(a + rng.uniform(-0.4, 0.4) * base, rng.choice([0, 1])) if rng.random() < 0.9 else a
         if rng.random() < 0.1:
             a, b = c.number(rng, base), -c.number(rng, base)
-        it = {"label": c.label(rng, i, LIMITS["label"]), "before": a, "after": b}
+        it = {"label": c.label(rng, i, LIMITS["label"] if not easy else 20), "before": a, "after": b}
         if rng.random() < 0.3:
             it["id"] = f"item{i + 1}"
         items.append(it)
+    long = c.rng_label(rng, 24, 24)
+    states = [
+        ("Before", "After"),
+        ("v1", "v2"),
+        ("2024", "2025"),
+        (c.name(rng, 8), c.name(rng, 7) + "!"),
+        (long, "Now"),
+        ("Then", long[::-1].strip() or "x"),
+    ]
+    a, b = rng.choice(states[:3] if easy else states)
     return {
         "metric": c.name(rng, LIMITS["label"]),
         "unit": c.name(rng, 20),
-        "from": rng.choice(["Before", "v1", "2024", c.name(rng, 8)]),
-        "to": rng.choice(["After", "v2", "2025", c.name(rng, 8)]),
+        "from": a,
+        "to": b,
         "items": items,
     }

@@ -10,18 +10,16 @@ import random
 
 from .. import scene as sc
 from . import _series as c
-from .bars import MIN_W
 
 KIND = "line"
 NAME = "Line with notes"
 TASK = "a trend"
 SIZE = (600, 440)
-LIMITS = {"series": 6, "x": 40, "values": 40, "notes": 6, "label": 40}
+LIMITS = {"series": 4, "x": 40, "values": 40, "notes": 6, "label": 40}
 
 _NAME = {"type": "string", "minLength": 1, "maxLength": LIMITS["label"]}
 _X = {"type": ["string", "number"]}
 _XS = {"type": ["string", "number"], "maxLength": 24}
-X_W = 110  # a step label is at most this wide, so the labels leave room for the plot
 SCHEMA = {
     "type": "object",
     "additionalProperties": False,
@@ -62,7 +60,7 @@ SCHEMA = {
         },
     },
 }
-COLOURS = ["umber", "moss-dark", "sand", "ink"]
+COLOURS = ["umber", "moss-dark", "sand", "terracotta-dark"]
 TS, NS, LS, R = 13, 13, 14, 3.5
 
 
@@ -71,10 +69,6 @@ def check(data, where):
     xs = [str(v) for v in data.get("x") or []]
     if len(xs) < 2:
         out.append(c.Problem("x", f"{len(xs)} step", "at least 2 steps"))
-    for i, v in enumerate(xs):
-        why = c.too_wide(v, TS, X_W)
-        if why:
-            out.append(c.Problem(f"x[{i}]", why, "a shorter label for the step"))
     if len(set(xs)) != len(xs):
         out.append(c.Problem("x", "a step appears twice", "a different label for each step"))
     series = data.get("series") or []
@@ -96,6 +90,22 @@ def check(data, where):
             out.append(c.Problem(f"notes[{i}].line", f"no series {n['line']!r}", "the id or label of a series"))
         if str(n["at"]) not in xs:
             out.append(c.Problem(f"notes[{i}].at", f"{n['at']!r} is not a step of x", "one of the values of x"))
+    if not out:
+        _, x0, x1 = _axes(data, SIZE[0])
+        w0, wl = c.width(xs[0], TS), c.width(xs[-1], TS)
+        room = x1 - x0 - 12
+        if (w0 + wl) / 2 > room:
+            longer = 0 if w0 >= wl else len(xs) - 1
+            per = max(w0, wl) / max(1, len(xs[longer]))
+            over = round(((w0 + wl) / 2 - room) * 2 / per) + 1
+            out.append(
+                c.Problem(
+                    f"x[{longer}]",
+                    f"the first and last labels, {xs[0]!r} and {xs[-1]!r}, are {w0 + wl:.0f} units wide together; "
+                    f"the plot is {x1 - x0:.0f} wide",
+                    f"about {over} characters shorter in all",
+                )
+            )
     return out
 
 
@@ -179,6 +189,19 @@ def _cross(p1, p2, p3, p4):
     return d1 * d2 < 0 and d3 * d4 < 0
 
 
+def _axes(data, W):
+    """The series name lines and the x of the plot's two sides: the layout the drawing and `check` share."""
+    xs = [str(v) for v in data["x"]]
+    vals = [v for sr in data["series"] for v in sr["values"]]
+    ticks = c.nice_ticks(min(vals), max(vals), 4)
+    tickw = max(c.width(c.fmt(t), TS) for t in ticks)
+    lab = [c.wrap(sr["label"], LS, 0.24 * W, 700) for sr in data["series"]]
+    rw = max(c.width(line, LS, 700) for ls in lab for line in ls)
+    x0 = c.PAD + max(tickw + 12, c.width(xs[0], TS) / 2)
+    x1 = W - c.PAD - max(rw + 16, c.width(xs[-1], TS) / 2)
+    return lab, x0, x1
+
+
 def _build(data, W, point, plot_h):
     xs = data["x"]
     series = data["series"]
@@ -187,13 +210,8 @@ def _build(data, W, point, plot_h):
     vals = [v for sr in series for v in sr["values"]]
     ticks = c.nice_ticks(min(vals), max(vals), 4)
     ymin, ymax = ticks[0], ticks[-1]
-    tickw = max(c.width(c.fmt(t), TS) for t in ticks)
     hl = [c.ref(sr, point) for sr in series]
-    cap = 0.24 * W
-    lab = [c.wrap(sr["label"], LS, cap, 700 if h else 400) for sr, h in zip(series, hl, strict=True)]
-    rw = max(c.width(line, LS, 700) for ls in lab for line in ls)
-    x0 = c.PAD + max(tickw + 12, c.width(str(xs[0]), TS) / 2)
-    x1 = W - c.PAD - max(rw + 16, c.width(str(xs[-1]), TS) / 2)
+    lab, x0, x1 = _axes(data, W)
     X = lambda i: x0 + i / (n - 1) * (x1 - x0)  # noqa: E731
     pitch = LS * c.LINE_H
     hs = [len(ls) * pitch - (pitch - LS) for ls in lab]
@@ -221,14 +239,12 @@ def _build(data, W, point, plot_h):
     for k, sr in enumerate(series):
         pts = [(X(i), Y(v)) for i, v in enumerate(sr["values"])]
         colour = "terracotta" if hl[k] else COLOURS[k % len(COLOURS)]
-        dash = "7 4" if k >= len(COLOURS) and not hl[k] else None
         segs += list(zip(pts, pts[1:], strict=False))
         s.add(
             sc.Path(
                 pts,
                 stroke=colour,
                 width=3.5 if hl[k] else 2.5,
-                dash=dash,
                 role="point" if hl[k] else "value",
                 attrs={"data-label": sr["label"], "data-value": ", ".join(c.fmt(v) for v in sr["values"])},
             )
@@ -282,7 +298,7 @@ def _build(data, W, point, plot_h):
 
 
 def scene(data, frame, point):
-    W = max(frame.w, MIN_W)
+    W = max(frame.w, SIZE[0])  # the width `check` measures at: a narrower frame grows to it
     s, h = _build(data, W, point, 260)
     return c.place(s, frame, W, h)
 
@@ -298,17 +314,25 @@ def text(data, width, markdown):
 
 
 def sample(rng: random.Random):
+    return c.settle(rng, _make, lambda data: check(data, "data"))
+
+
+def _make(rng, easy):
     n = c.count(rng, 2, LIMITS["x"])
     k = c.count(rng, 1, LIMITS["series"])
     base = rng.choice([1, 10, 100, 5000, 10**8])
-    r = rng.random()
-    if r < 0.4:
+    r = 0 if easy else rng.random()
+    if r < 0.3:
         xs = [str(i + 1) for i in range(n)]
-    elif r < 0.7:
+    elif r < 0.5:
         xs = ["".join(rng.choice(c.WIDE) for _ in range(9)) + str(i % 10) + str(i // 10) for i in range(n)]
+    elif r < 0.7:
+        xs = [f"2025-01-{i + 1:02d}T10:00" for i in range(n)]
+    elif r < 0.85:
+        xs = [f"Week of {i + 1} Jan" for i in range(n)]
     else:
-        xs = [c.rng_label(rng, 2, 9) + str(i) for i in range(n)]
-    xs = [x if c.width(x, TS) <= X_W else x[:7] + x[-2:] for x in xs]
+        xs = [c.rng_label(rng, 2, 14) + f" {i}" for i in range(n)]
+    xs = [x[:24] for x in xs]
     series = []
     for j in range(k):
         v, vals = rng.uniform(0, base), []

@@ -73,6 +73,15 @@ def width(text, size, weight=400):
     return sc.text_width(text, size, weight)
 
 
+def settle(rng, make, check, tries=25):
+    """Data from `make(rng, easy)` that `check` accepts: the first of `tries` draws that does, else an easy draw."""
+    for _ in range(tries):
+        data = make(rng, False)
+        if not check(data):
+            return data
+    return make(rng, True)
+
+
 def too_wide(text, size, limit, weight=400):
     """None when `text` is at most `limit` units wide at `size`; else how far over it is, in characters."""
     w = width(text, size, weight)
@@ -94,10 +103,10 @@ def wrap(text, size, max_w, weight=400):
             lines.append(cur)
             cur = ""
         while width(word, size, weight) > max_w and len(word) > 1:
-            k = len(word)
-            while k > 1 and width(word[:k], size, weight) > max_w:
+            k = len(word) - 1
+            while k > 1 and width(word[:k] + "-", size, weight) > max_w:
                 k -= 1
-            lines.append(word[:k])
+            lines.append(word[:k] + "-")
             word = word[k:]
         cur = word
     if cur:
