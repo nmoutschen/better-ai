@@ -8,15 +8,14 @@ from dataclasses import dataclass
 
 from .. import scene as sc
 
-try:
-    from ..spec import Problem
-except ImportError:  # spec.py is built by another task; the same fields until it lands
 
-    @dataclass(frozen=True)
-    class Problem:
-        path: str
-        reason: str
-        allowed: str | None = None
+@dataclass(frozen=True)
+class Problem:
+    """What `check` returns: the data path, why it is refused and what is allowed; spec.py prefixes the path."""
+
+    path: str
+    reason: str
+    allowed: str | None = None
 
 
 def is_num(v):
