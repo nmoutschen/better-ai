@@ -269,6 +269,13 @@ class SkillText(unittest.TestCase):
         self.assertEqual([n for n, _ in steps], [str(i) for i in range(1, 8)])
         self.assertIn("metadata:\n  kind: procedural", text)
 
+    def test_skill_md_says_what_each_arrange_event_needs(self):
+        # Every event the page sends in Arrange is named, with what the agent does: a box_change needs no reply.
+        text = " ".join(read(SKILL_MD).split())
+        for event in ("`move`", "`box`", "`box_change`"):
+            self.assertIn(event, text)
+        self.assertRegex(text, r"`box_change`[^.]*needs no reply")
+
     def test_skill_md_names_other_skills_as_mandates_and_fails_closed(self):
         text = " ".join(read(SKILL_MD).split())
         self.assertIn("USE `/write-better` for the wording if available", text)
