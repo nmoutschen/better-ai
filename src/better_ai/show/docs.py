@@ -451,10 +451,14 @@ def placeholders(data, keep: set):
             return [walk(v, name if not isinstance(v, (dict, list)) else field, True, visit) for v in value]
         if isinstance(value, str) and value not in keep and not NUMBER.match(value):
             return visit(value, field)
+        if isinstance(value, float) and value == 0:
+            return 0.0  # never -0.0
         return value
 
     def note(text, field):
-        first.setdefault(text, field)
+        # a text that is an `id` somewhere is named as the id, so a field that refers to it reads as a reference
+        if field == "id" or text not in first:
+            first[text] = field
         return text
 
     walk(data, "value", False, note)
@@ -503,6 +507,16 @@ def _tame(value) -> bool:
     return all(_tame(v) for v in children)
 
 
+def _tiny(value) -> int:
+    """How many whole numbers below 3 the value holds: an example of 1 of 2 shows little."""
+    if isinstance(value, bool):
+        return 0
+    if isinstance(value, int):
+        return int(abs(value) < 3)
+    children = value.values() if isinstance(value, dict) else value if isinstance(value, list) else ()
+    return sum(_tiny(v) for v in children)
+
+
 def _texts(value):
     if isinstance(value, str):
         yield value
@@ -524,7 +538,8 @@ def example(module) -> dict:
 def _choose(module) -> dict:
     """One example of the kind's data: its sample with placeholders for its text, from the seeds whose sample passes
     the spec checks and is short enough to read, the one with no number of more than four digits, then the one that
-    shows the most fields, then the most distinct texts, then the shortest, then the first seed."""
+    shows the most fields, then the most distinct texts, then the fewest whole numbers below 3, then the shortest,
+    then the first seed."""
     high = EXAMPLE_SIZE[1]
     keep = allowed_words(module.SCHEMA)
     best = None
@@ -533,7 +548,7 @@ def _choose(module) -> dict:
         size = len(json.dumps(data, ensure_ascii=False))
         if size > high:
             continue
-        rank = (not _tame(data), -len(_keys(data)), -len(set(_texts(data))), size, seed)
+        rank = (not _tame(data), -len(_keys(data)), -len(set(_texts(data))), _tiny(data), size, seed)
         if (best is None or rank < best[0]) and _drawable(module.KIND, data):
             best = (rank, data)
     if best is None:

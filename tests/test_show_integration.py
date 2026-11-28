@@ -149,6 +149,32 @@ class Highlights(unittest.TestCase):
             with self.subTest(kind=name):
                 self.assertTrue(module.highlights(docs.example(module)))
 
+    def test_the_examples_hold_plain_values(self):
+        """P2: no -0.0, an id referred to elsewhere is written as an id, and no example of 1 of 2."""
+
+        def walk(value, key=None):
+            if isinstance(value, dict):
+                for k, v in value.items():
+                    yield from walk(v, k)
+            elif isinstance(value, list):
+                for v in value:
+                    yield from walk(v, key)
+            else:
+                yield key, value
+
+        for name in docs.ordered():
+            data = docs.example(registry.KINDS[name])
+            with self.subTest(kind=name):
+                pairs = list(walk(data))
+                self.assertFalse([v for _, v in pairs if isinstance(v, float) and v == 0 and str(v).startswith("-")])
+                ids = {v for k, v in pairs if k == "id"}
+                self.assertTrue(all(str(v).startswith("<id") for v in ids if str(v).startswith("<")), ids)
+        matrix = docs.example(registry.KINDS["matrix"])
+        uses = {u["id"] for u in matrix.get("uses", [])}
+        tags = {t for g in matrix["groups"] for r in g["rows"] for t in r.get("tags", [])}
+        self.assertLessEqual(tags, uses)
+        self.assertGreaterEqual(docs.example(registry.KINDS["units"])["total"], 3)
+
     def test_the_spec_format_says_highlight_is_a_list(self):
         text = (ROOT / "skills" / "show-better" / "formats" / "spec.md").read_text(encoding="utf-8")
         row = next(line for line in text.splitlines() if line.startswith("| `highlight`"))
