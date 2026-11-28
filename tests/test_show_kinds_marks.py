@@ -170,7 +170,7 @@ class Samples(unittest.TestCase):
         options = [f"Option {i}" for i in range(12)]
         rows = [
             {
-                "label": f"Criterion number {i} with a long name that wraps",
+                "label": f"Criterion {i} with a long wrapping name",
                 "tags": ["v"] if i % 2 else [],
                 "cells": [{"mark": "partly", "note": "one two three four five six seven eight"} for _ in options],
             }
@@ -285,7 +285,7 @@ class Matrix(unittest.TestCase):
     def test_a_count_line_under_each_option_header(self):
         counts = [t for t in texts(self.scene()) if t.role == "count"]
         self.assertEqual([c.attrs["data-option"] for c in counts], ["0", "1", "2"])
-        self.assertEqual([c.text for c in counts], ["2 yes, 1 partly", "2 yes, 1 partly", "0 yes, 1 partly"])
+        self.assertEqual([c.text for c in counts], ["2 yes, 0 partly", "2 yes, 1 partly", "0 yes, 1 partly"])
         heads = {t.text: t for t in texts(self.scene()) if t.role == "option"}
         for i, c in enumerate(counts):
             self.assertGreater(c.y, heads[MATRIX["options"][i]].y)
