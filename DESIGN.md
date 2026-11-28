@@ -26,7 +26,7 @@ better-ai's pages share one look: the live pages the skills serve (boards) and t
 
 ## Colour
 
-Light only. Every colour a page uses is one of these. Write it as `var(--name)` in CSS; an SVG attribute or a slide that is exported on its own may write the value.
+Light only. Every colour a page uses is one of these. Write it as `var(--name)` in CSS; an SVG attribute or a canvas that is exported on its own may write the value.
 
 | Name | Value | Role | Allowed on |
 |---|---|---|---|
@@ -40,11 +40,11 @@ Light only. Every colour a page uses is one of these. Write it as `var(--name)` 
 | `--terracotta` | `#E8725C` | edges and bands: the title band, the "working" bar, the selected tab, a selected outline | never as text (2.9:1 on cream). As a fill, heading text only |
 | `--terracotta-dark` | `#AA5141` | terracotta as text: a link hover, "1 comment" | cream 5.2:1, linen 4.5:1 |
 | `--moss-dark` | `#66795A` | done, accepted, a feature, a verifier | as text on cream 4.6:1 only; cream text on it 4.6:1 |
-| `--moss` | `#6B7F5E` | fill only: a done mark on a map or a slide | not as text |
+| `--moss` | `#6B7F5E` | fill only: a done mark on a map or a component | not as text |
 | `--sand` | `#C4B69C` | thin borders of boxes, "seen" bars, a quiet fill | not as text (2.0:1). As a fill, heading text only |
 | `--line` | `#DDD6CA` | hairlines between rows and around panels | not as text |
 | `--error` | `#9A3B2A` | failure, blocked, the page's server not answering | cream 6.8:1, linen 5.9:1; cream text on it 6.8:1 |
-| `--surround` | `#F5F5F5` | behind the versions on the canvas and behind an exported slide | ink 12.1:1 |
+| `--surround` | `#F5F5F5` | behind the versions on design-better's canvas and behind show-better's canvas | ink 12.1:1 |
 | `--surround-dark` | `#1E1E1E` | the canvas's dark surround | cream text only |
 | `--frame` | `#BDBDBD` | the outline of a version on the light surround | not as text |
 | `--frame-dark` | `#5A5A5A` | the outline of a version on the dark surround | not as text |
@@ -85,7 +85,7 @@ The styles are built from these sizes:
 | `--text-heading` | 17px |
 | `--text-title` | 20px |
 
-Slides and drawings, such as the research map and architect-better's diagrams, keep their own type: they are documents and pictures that scale with their frame.
+Drawings, such as show-better's components, the research map and architect-better's diagrams, keep their own type: they are documents and pictures that scale with their frame.
 
 An article page, such as the website or a document a skill writes, uses these, as n14n.dev:
 
@@ -114,12 +114,12 @@ Boards use these tokens for every padding, margin and gap, named by what the spa
 | `--space-item` | 12px | inside an item or a card, between cards, above the view |
 | `--space-section` | 16px | between sections of a column, between tabs |
 | `--space-edge` | 20px | the sides of the header, the view and the side column |
-| `--space-group` | 24px | between groups of cards, around a slide |
+| `--space-group` | 24px | between groups of cards |
 | `--space-wide` | 40px | between the header's title and its figures, the end of a scrolling view |
 
 When no role fits, pick the token whose role is closest, and do not add a value.
 
-Slides keep their own spacing, as their type.
+Drawings keep their own spacing, as their type.
 
 | Layout | Rule |
 |---|---|
@@ -168,7 +168,7 @@ Padding is `--space-edge` at the sides of the header, the view and the side colu
 
 - A new board uses one of these patterns. A new pattern is a change to this document.
 - Put what the user acts on most at the top of the view, and what they read for detail below it or in a pop-up.
-- A drawing, a version or a slide sits on `--surround` or in a 1px `--line` frame. Panels of text sit on cream.
+- A drawing or a version sits on `--surround` or in a 1px `--line` frame. Panels of text sit on cream.
 
 ### Side column
 

@@ -250,7 +250,9 @@ class OtherTexts(unittest.TestCase):
                 for line in text.splitlines():
                     if "show-better" in line:
                         self.assertNotRegex(line, r"visual panels|\bpanels?\b|\bslides?\b", line)
-        self.assertNotRegex(read(ROOT / "DESIGN.md"), r"\bslides?\b")
+        design = read(ROOT / "DESIGN.md")
+        rules = design[: design.index("## Changes and exceptions")]  # the dated history below stays as it was
+        self.assertNotRegex(rules, r"\b[Ss]lides?\b")
 
     def test_the_slides_screenshot_is_gone(self):
         self.assertFalse((ROOT / "docs" / "img" / "show-better-page.png").exists())
