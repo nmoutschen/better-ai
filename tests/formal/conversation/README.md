@@ -15,7 +15,7 @@ same time. TLC checks each model against the invariants named in its config.
   starts with its own `done` status, as `reply` writes it.
 - `thread_states.tla`: `thread.tla` with the model's view of the thread kept as a variable, for the fixture
   `thread-states.json.gz` that tests/test_formal_code_threads.py runs the code's fold on (`states-<root>.cfg`; see
-  [docs/testing.md](../../../docs/testing.md#the-thread-fold-every-reachable-log)).
+  [docs/testing.md](../../../docs/testing.md#the-thread-every-log-the-model-reaches)).
 
 Assumptions (also at the top of each `.tla`): A1 appends are whole and ordered; A2 the agent reads what it was shown
 before it acts, and the `read` of its status is the last line it was shown, which `--read` now makes explicit: the

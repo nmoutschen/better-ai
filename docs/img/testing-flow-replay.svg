@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 240" width="960" height="240" font-family="'Space Grotesk', -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" role="img" aria-label="How a flow model is linked to the code">
+<rect width="960" height="240" fill="#FFFCF7"/>
+<defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#78736B"/></marker></defs>
+<line x1="0" y1="44" x2="960" y2="44" stroke="#C4B69C" stroke-width="1"/>
+<text x="14" y="95.0" font-size="15" font-weight="700" fill="#33302B">TLC</text>
+<line x1="0" y1="136" x2="960" y2="136" stroke="#C4B69C" stroke-width="1"/>
+<text x="14" y="187.0" font-size="15" font-weight="700" fill="#33302B">Tests</text>
+<line x1="0" y1="228" x2="960" y2="228" stroke="#C4B69C" stroke-width="1"/>
+<rect x="91.0" y="14" width="420.0" height="218" fill="none" stroke="#C4B69C" stroke-width="1.5" stroke-dasharray="5 4"/>
+<text x="99.0" y="32" font-size="13" fill="#78736B">orderings.py</text>
+<rect x="521.0" y="14" width="420.0" height="218" fill="none" stroke="#C4B69C" stroke-width="1.5" stroke-dasharray="5 4"/>
+<text x="529.0" y="32" font-size="13" fill="#78736B">test_formal_flows.py</text>
+<rect x="99.0" y="59.0" width="117.3" height="62" fill="#F2EDE5" stroke="#33302B" stroke-width="1.5"/>
+<text x="157.7" y="86.0" font-size="15" text-anchor="middle" fill="#33302B">Explore the</text>
+<text x="157.7" y="104.0" font-size="15" text-anchor="middle" fill="#33302B">model's states</text>
+<rect x="242.3" y="59.0" width="117.3" height="62" fill="#F2EDE5" stroke="#33302B" stroke-width="1.5"/>
+<text x="301.0" y="77.0" font-size="15" text-anchor="middle" fill="#33302B">Keep orderings</text>
+<text x="301.0" y="95.0" font-size="15" text-anchor="middle" fill="#33302B">a replay</text>
+<text x="301.0" y="113.0" font-size="15" text-anchor="middle" fill="#33302B">can make</text>
+<rect x="385.7" y="59.0" width="117.3" height="62" fill="#F2EDE5" stroke="#33302B" stroke-width="1.5"/>
+<text x="444.3" y="77.0" font-size="15" text-anchor="middle" fill="#33302B">Store each</text>
+<text x="444.3" y="95.0" font-size="15" text-anchor="middle" fill="#33302B">with what</text>
+<text x="444.3" y="113.0" font-size="15" text-anchor="middle" fill="#33302B">it breaks</text>
+<rect x="529.0" y="151.0" width="117.3" height="62" fill="#FFFCF7" stroke="#33302B" stroke-width="1.5"/>
+<text x="587.7" y="169.0" font-size="15" text-anchor="middle" fill="#33302B">Start one real</text>
+<text x="587.7" y="187.0" font-size="15" text-anchor="middle" fill="#33302B">command per</text>
+<text x="587.7" y="205.0" font-size="15" text-anchor="middle" fill="#33302B">process</text>
+<rect x="672.3" y="151.0" width="117.3" height="62" fill="#FFFCF7" stroke="#33302B" stroke-width="1.5"/>
+<text x="731.0" y="169.0" font-size="15" text-anchor="middle" fill="#33302B">Release their</text>
+<text x="731.0" y="187.0" font-size="15" text-anchor="middle" fill="#33302B">calls in the</text>
+<text x="731.0" y="205.0" font-size="15" text-anchor="middle" fill="#33302B">ordering</text>
+<rect x="815.7" y="151.0" width="117.3" height="62" fill="#FFFCF7" stroke="#E8725C" stroke-width="2.5"/>
+<text x="874.3" y="169.0" font-size="15" text-anchor="middle" fill="#33302B">Same properties</text>
+<text x="874.3" y="187.0" font-size="15" text-anchor="middle" fill="#33302B">broken as</text>
+<text x="874.3" y="205.0" font-size="15" text-anchor="middle" fill="#33302B">the model?</text>
+<path d="M216.3,90.0 L241.3,90.0" fill="none" stroke="#78736B" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M359.7,90.0 L384.7,90.0" fill="none" stroke="#78736B" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M503.0,90.0 L516.0,90.0 L516.0,182.0 L528.0,182.0" fill="none" stroke="#78736B" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M646.3,182.0 L671.3,182.0" fill="none" stroke="#78736B" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M789.7,182.0 L814.7,182.0" fill="none" stroke="#78736B" stroke-width="1.5" marker-end="url(#a)"/>
+</svg>
