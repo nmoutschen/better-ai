@@ -184,7 +184,9 @@ def sample(rng: random.Random):
         stem = (
             wide(rng, room)
             if limit
-            else rng.choice(["v", "ver ", "version ", "old ", "new run ", "baseline of run ", "the second ", "baseline ", "x"])[:room]
+            else rng.choice(
+                ["v", "ver ", "version ", "old ", "new run ", "baseline of run ", "the second ", "baseline ", "x"]
+            )[:room]
         )
         groups.append({"label": stem + tail, "values": values})
     return {"unit": unit, "groups": groups}

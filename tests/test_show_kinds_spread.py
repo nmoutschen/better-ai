@@ -19,6 +19,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from better_ai import schema  # noqa: E402
+from better_ai.show import registry, spec  # noqa: E402
 from better_ai.show import scene as sc  # noqa: E402
 
 KINDS = ("scatter", "units", "distribution", "quantile", "quadrant")
@@ -192,31 +193,6 @@ class Api(unittest.TestCase):
                     self.assertLessEqual(node["maxItems"], 100)
 
 
-SHARED = {"items": 30, "label": 40, "point": 120, "note": 12}
-
-
-def limit_problems(data, limits):
-    """The shared limits rule (spec.limit_problems): a list is held to the limit named by its field or to `items`,
-    a text to the limit named by its field."""
-    found = []
-
-    def walk(value, where, key):
-        if isinstance(value, dict):
-            for name, child in value.items():
-                walk(child, f"{where}.{name}", name)
-        elif isinstance(value, list):
-            cap = limits[key] if key in limits and key != "items" else limits["items"]
-            if len(value) > cap:
-                found.append((where, len(value), cap))
-            for i, child in enumerate(value):
-                walk(child, f"{where}[{i}]", None)
-        elif isinstance(value, str) and key in limits and key != "items" and len(value) > limits[key]:
-            found.append((where, len(value), limits[key]))
-
-    walk(data, "data", None)
-    return found
-
-
 def all_labels(data):
     if isinstance(data, dict):
         for key, value in data.items():
@@ -247,11 +223,10 @@ class Fuzz(unittest.TestCase):
                 for n in range(10):
                     data = mod.sample(rng)
                     where = (kind, seed, n)
-                    limits = {**SHARED, **mod.LIMITS}
                     found = [
                         *schema.validate_instance(data, mod.SCHEMA, {}),
                         *mod.check(data, "data"),
-                        *limit_problems(data, limits),
+                        *spec.limit_problems("data", data, registry.limits_of(mod)),
                     ]
                     for point in ([], point_of(kind, data)):
                         scene = build(kind, data, point)
