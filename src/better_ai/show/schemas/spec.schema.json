@@ -165,6 +165,25 @@
             ],
             "properties": {
               "kind": {
+                "const": "bars"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "$ref": "#/$defs/data_bars"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
                 "const": "distribution"
               }
             }
@@ -173,6 +192,25 @@
             "properties": {
               "data": {
                 "$ref": "#/$defs/data_distribution"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "const": "dotplot"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "$ref": "#/$defs/data_dotplot"
               }
             }
           }
@@ -203,6 +241,25 @@
             ],
             "properties": {
               "kind": {
+                "const": "line"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "$ref": "#/$defs/data_line"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
                 "const": "matrix"
               }
             }
@@ -211,6 +268,25 @@
             "properties": {
               "data": {
                 "$ref": "#/$defs/data_matrix"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "const": "multiples"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "$ref": "#/$defs/data_multiples"
               }
             }
           }
@@ -287,6 +363,25 @@
             "properties": {
               "data": {
                 "$ref": "#/$defs/data_sets"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "const": "slope"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "$ref": "#/$defs/data_slope"
               }
             }
           }
@@ -381,6 +476,94 @@
         }
       }
     },
+    "data_bars": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "unit",
+        "items"
+      ],
+      "properties": {
+        "unit": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "categories": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 4,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 20
+          }
+        },
+        "items": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 30,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "label"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 40
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 40
+              },
+              "value": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "segments": {
+                "type": "array",
+                "maxItems": 4,
+                "items": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              },
+              "note": {
+                "type": "string",
+                "maxLength": 160
+              }
+            }
+          }
+        },
+        "change": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "from",
+            "to"
+          ],
+          "properties": {
+            "from": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 40
+            },
+            "to": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 40
+            }
+          }
+        }
+      }
+    },
     "data_distribution": {
       "type": "object",
       "additionalProperties": false,
@@ -418,6 +601,53 @@
                 "items": {
                   "type": "number"
                 }
+              }
+            }
+          }
+        }
+      }
+    },
+    "data_dotplot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "unit",
+        "items"
+      ],
+      "properties": {
+        "unit": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "keep_order": {
+          "type": "boolean"
+        },
+        "items": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 30,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "label",
+              "value"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 40
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 40
+              },
+              "value": {
+                "type": "number",
+                "minimum": 0
               }
             }
           }
@@ -466,6 +696,104 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 20
+        }
+      }
+    },
+    "data_line": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "unit",
+        "x_name",
+        "x",
+        "series"
+      ],
+      "properties": {
+        "unit": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "x_name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "x": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 40,
+          "items": {
+            "type": [
+              "string",
+              "number"
+            ],
+            "maxLength": 24
+          }
+        },
+        "series": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 4,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "label",
+              "values"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 40
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 40
+              },
+              "values": {
+                "type": "array",
+                "minItems": 2,
+                "maxItems": 40,
+                "items": {
+                  "type": "number"
+                }
+              }
+            }
+          }
+        },
+        "notes": {
+          "type": "array",
+          "maxItems": 6,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "line",
+              "at",
+              "text"
+            ],
+            "properties": {
+              "line": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 40
+              },
+              "at": {
+                "type": [
+                  "string",
+                  "number"
+                ]
+              },
+              "text": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              }
+            }
+          }
         }
       }
     },
@@ -593,6 +921,73 @@
           "maxItems": 12,
           "items": {
             "$ref": "#/$defs/data_matrix__cell"
+          }
+        }
+      }
+    },
+    "data_multiples": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "metric",
+        "unit",
+        "x",
+        "series"
+      ],
+      "properties": {
+        "metric": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "unit": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20
+        },
+        "x": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 40,
+          "items": {
+            "type": [
+              "string",
+              "number"
+            ],
+            "maxLength": 24
+          }
+        },
+        "series": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 12,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "label",
+              "values"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 40
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 40
+              },
+              "values": {
+                "type": "array",
+                "minItems": 2,
+                "maxItems": 40,
+                "items": {
+                  "type": "number"
+                }
+              }
+            }
           }
         }
       }
@@ -901,6 +1296,71 @@
                   "minLength": 1,
                   "maxLength": 40
                 }
+              }
+            }
+          }
+        }
+      }
+    },
+    "data_slope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "metric",
+        "unit",
+        "from",
+        "to",
+        "items"
+      ],
+      "properties": {
+        "metric": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "unit": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20
+        },
+        "from": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "to": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "items": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 30,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "label",
+              "before",
+              "after"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 40
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 40
+              },
+              "before": {
+                "type": "number"
+              },
+              "after": {
+                "type": "number"
               }
             }
           }
