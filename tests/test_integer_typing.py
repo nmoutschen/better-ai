@@ -39,7 +39,8 @@ class IntegerTyping(unittest.TestCase):
                     pending.extend(node.values())
                 elif isinstance(node, list):
                     pending.extend(node)
-        self.assertGreater(found, 5)
+        # The floor went from 5 to 3: the slides schema held most of the integer fields, and its kinds are gone.
+        self.assertGreater(found, 3)
 
 
 if __name__ == "__main__":
