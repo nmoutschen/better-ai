@@ -14,6 +14,7 @@ import random
 
 from ..problem import Problem
 from ..scene import Box, Circle, Line, Path, Scene, Text, text_width
+from ._common import name_list
 from ._fit import fit_text, too_wide
 
 KIND = "timeline"
@@ -445,3 +446,10 @@ def _draw(rng):
             "to": (start + datetime.timedelta(days=b)).isoformat(),
         }
     return data
+
+
+def highlights(data: dict) -> list[str]:
+    """The names `highlight` accepts for this data: an event, by its label, or the interval, as `interval` or by its
+    length."""
+    interval = ["interval", _length(data)] if data.get("interval") else []
+    return name_list([*(e["label"] for e in data["events"]), *interval])

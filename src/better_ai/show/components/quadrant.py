@@ -6,7 +6,7 @@ import math
 import random
 
 from .. import scene as sc
-from ._common import Problem, fmt, place_label, settle, too_wide, wide
+from ._common import Problem, fmt, name_list, place_label, settle, too_wide, wide
 
 KIND = "quadrant"
 NAME = "Quadrant"
@@ -329,3 +329,8 @@ def sample(rng: random.Random):
         "y": {"label": "value", "low": "low", "high": "high"},
         "items": [{"label": "A", "x": 0.2, "y": 0.8}],
     }
+
+
+def highlights(data: dict) -> list[str]:
+    """The names `highlight` accepts for this data: an item, by its id or label."""
+    return name_list(x for it in data["items"] for x in (it.get("id"), it["label"]))

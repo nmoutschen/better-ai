@@ -10,6 +10,7 @@ import random
 
 from ..problem import Problem
 from ..scene import Box, Line, Mark, Scene, text_width
+from ._common import name_list
 from .matrix import M, block_height, outline, put_lines, unique, wrap
 
 KIND = "sets"
@@ -131,3 +132,8 @@ def sample(rng: random.Random) -> dict:
             for label in unique(rng, n, LIMITS["label"], full)
         ],
     }
+
+
+def highlights(data: dict) -> list[str]:
+    """The names `highlight` accepts for this data: an item, by its label."""
+    return name_list(item["label"] for item in data["items"])

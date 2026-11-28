@@ -18,6 +18,7 @@ import textwrap
 
 from ..problem import Problem
 from ..scene import MARKS, Box, Line, Mark, Rect, Scene, Text, text_width
+from ._common import name_list
 
 KIND = "matrix"
 NAME = "Comparison matrix"
@@ -462,3 +463,8 @@ def sample(rng: random.Random) -> dict:
     if uses:
         data["uses"] = uses
     return data
+
+
+def highlights(data: dict) -> list[str]:
+    """The names `highlight` accepts for this data: an option, by its name, or a row, by its label."""
+    return name_list([*data["options"], *(r["label"] for g in data["groups"] for r in g["rows"])])

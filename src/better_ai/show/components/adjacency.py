@@ -10,6 +10,7 @@ import random
 
 from ..problem import Problem
 from ..scene import Box, Rect, Scene, text_width
+from ._common import name_list
 from .matrix import PITCH, M, block_height, longest, outline, put, put_lines, unique, wrap
 
 KIND = "adjacency"
@@ -149,3 +150,8 @@ def sample(rng: random.Random) -> dict:
     links = [{"from": a, "to": b} for a in ents for b in ents if rng.random() < share]
     verb = longest(rng, LIMITS["verb"]) if full else rng.choice(["uses", "depends on", "calls", "cites"])
     return {"verb": verb, "entities": ents, "links": links}
+
+
+def highlights(data: dict) -> list[str]:
+    """The names `highlight` accepts for this data: an entity, by its name: its row and its column."""
+    return name_list(data["entities"])

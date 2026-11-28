@@ -5,7 +5,7 @@ from __future__ import annotations
 import random
 
 from .. import scene as sc
-from ._common import Problem, axis_fitting, fmt, is_num, nice_ticks, place_label, settle, too_wide, wide
+from ._common import Problem, axis_fitting, fmt, is_num, name_list, nice_ticks, place_label, settle, too_wide, wide
 
 KIND = "scatter"
 NAME = "Scatterplot"
@@ -203,3 +203,8 @@ def sample(rng: random.Random):
         }
 
     return settle(make, lambda d: check(d, ""))
+
+
+def highlights(data: dict) -> list[str]:
+    """The names `highlight` accepts for this data: a point, by its id or label."""
+    return name_list(x for it in data["points"] for x in (it.get("id"), it["label"]))

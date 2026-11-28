@@ -5,7 +5,7 @@ from __future__ import annotations
 import random
 
 from .. import scene as sc
-from ._common import Problem, axis_fitting, fmt, is_num, settle, too_wide, wide
+from ._common import Problem, axis_fitting, fmt, is_num, name_list, settle, too_wide, wide
 
 KIND = "quantile"
 NAME = "Quantile dots"
@@ -221,3 +221,10 @@ def sample(rng: random.Random):
         if data:
             return data
     return {"unit": "minutes", "values": [float(i) for i in range(10)], "threshold": {"value": 6.5}}
+
+
+def highlights(data: dict) -> list[str]:
+    """The names `highlight` accepts for this data: the threshold, as `threshold`, by its label, or by its value as drawn,
+    such as 1 or 0.25."""
+    thr = data["threshold"]
+    return name_list(["threshold", thr.get("label") or f"{fmt(thr['value'])} {data['unit']}", fmt(thr["value"])])

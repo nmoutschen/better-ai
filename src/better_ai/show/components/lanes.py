@@ -11,6 +11,7 @@ import sys
 
 from ..problem import Problem
 from . import _graphkind as gk
+from ._common import name_list
 
 KIND = "lanes"
 NAME = "Swimlanes"
@@ -109,3 +110,11 @@ def sample(rng: random.Random) -> dict:
     if rng.random() < 0.3:
         data["direction"] = rng.choice(["down", "right"])
     return data
+
+
+def highlights(data: dict) -> list[str]:
+    """The names `highlight` accepts for this data: a step, by its id or label, or an actor, by its id or label, which names
+    all of its steps."""
+    acting = {s["actor"] for s in data["steps"]}  # an actor with no step has nothing to outline
+    actors = [a for a in data["actors"] if a["id"] in acting]
+    return name_list(x for it in [*data["steps"], *actors] for x in (it.get("id"), it["label"]))

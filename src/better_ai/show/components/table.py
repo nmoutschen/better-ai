@@ -10,6 +10,7 @@ import random
 
 from ..problem import Problem
 from ..scene import Box, Line, Scene, text_width
+from ._common import name_list
 from .matrix import M, block_height, longest, outline, put_lines, unique, wrap
 
 KIND = "table"
@@ -197,3 +198,10 @@ def sample(rng: random.Random) -> dict:
                 row.append(longest(rng, LIMITS["cell"]) if full else unique(rng, 1, rng.choice([6, 20, 40]))[0])
         rows.append(row[:n])
     return {"columns": cols, "rows": rows}
+
+
+def highlights(data: dict) -> list[str]:
+    """The names `highlight` accepts for this data: a row, by its first cell, or one cell, as `<first cell> / <column
+    label>`."""
+    cols = [c["label"] for c in data["columns"]]
+    return name_list([x for row in data["rows"] for x in (row[0], *(f"{row[0]} / {c}" for c in cols[1:]))])

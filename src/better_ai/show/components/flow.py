@@ -14,6 +14,7 @@ import sys
 from .. import scene as sc
 from ..problem import Problem
 from . import _graphkind as gk
+from ._common import name_list
 
 KIND = "flow"
 NAME = "Flow with a loop"
@@ -159,3 +160,10 @@ def sample(rng: random.Random) -> dict:
             stop["note"] = gk.note(rng, LIMITS["note"], full)
         data["stop"] = stop
     return data
+
+
+def highlights(data: dict) -> list[str]:
+    """The names `highlight` accepts for this data: a step, by its id or label, or the stop, as `stop` or by its label."""
+    stop = data.get("stop")
+    steps = [x for s in data["steps"] for x in (s.get("id"), s["label"])]
+    return name_list([*steps, *(["stop", stop["label"]] if stop else [])])

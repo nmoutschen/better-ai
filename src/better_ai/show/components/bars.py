@@ -11,6 +11,7 @@ import random
 
 from .. import scene as sc
 from . import _series as c
+from ._common import name_list
 
 KIND = "bars"
 NAME = "Segmented bars"
@@ -374,3 +375,9 @@ def _make(rng, easy):
         a, b = rng.sample(have, 2)
         data["change"] = {"from": a.get("id", a["label"]), "to": b.get("id", b["label"])}
     return data
+
+
+def highlights(data: dict) -> list[str]:
+    """The names `highlight` accepts for this data: a bar, by its id or label; a change is drawn in terracotta when both its
+    bars are named."""
+    return name_list(x for it in data["items"] for x in (it.get("id"), it["label"]))

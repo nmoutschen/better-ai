@@ -17,6 +17,7 @@ page test's matrix fixture from the matrix scene.
 """
 
 import ast
+import json
 import random
 import sys
 import unittest
@@ -120,6 +121,26 @@ class Highlights(unittest.TestCase):
         self.assertNotIn("did you mean", found["components[0].highlight[1]"])
         for name in ("Lantern", "Quill", "q"):
             self.assertIn(name, found["components[0].highlight[1]"])
+
+    def test_check_on_the_command_line_names_the_highlight_and_the_closest(self):
+        """The path the agent goes through (lesson L6): a spec on disk and `better.pyz check`."""
+        import tempfile
+
+        from better import call
+        from test_show_spec import SKILL, UNIT, repository
+
+        data = {"unit": "minutes", "items": [{"label": "Lantern", "value": 4}, {"label": "Quill", "value": 6}]}
+        with tempfile.TemporaryDirectory() as root:
+            repository(root)
+            unit = Path(root, UNIT)
+            unit.mkdir(parents=True)
+            (unit / "spec.json").write_text(json.dumps(record_of("dotplot", data, ["Lantren"])), encoding="utf-8")
+            done = call(SKILL, "check", UNIT, cwd=root)
+            self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
+            self.assertIn("components[0].highlight[0]: no highlight 'Lantren'; did you mean 'Lantern'?", done.stdout)
+            (unit / "spec.json").write_text(json.dumps(record_of("dotplot", data, ["Lantern"])), encoding="utf-8")
+            done = call(SKILL, "check", UNIT, cwd=root)
+            self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
 
     def test_the_kinds_docs_describe_every_kind_and_each_example_has_names(self):
         self.assertEqual(set(docs.HIGHLIGHT), set(registry.KINDS))

@@ -10,6 +10,7 @@ import random
 
 from .. import scene as sc
 from . import _series as c
+from ._common import name_list
 
 KIND = "line"
 NAME = "Line with notes"
@@ -357,3 +358,8 @@ def _make(rng, easy):
         "series": series,
         "notes": notes,
     }
+
+
+def highlights(data: dict) -> list[str]:
+    """The names `highlight` accepts for this data: a series, by its id or label."""
+    return name_list(x for it in data["series"] for x in (it.get("id"), it["label"]))

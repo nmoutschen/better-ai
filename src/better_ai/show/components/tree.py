@@ -14,6 +14,7 @@ import random
 
 from ..problem import Problem
 from ..scene import Box, Path, Rect, Scene, Text, text_width
+from ._common import name_list
 from ._fit import fit_text, too_wide
 
 KIND = "tree"
@@ -272,3 +273,8 @@ def sample(rng: random.Random) -> dict:
     if rng.random() < 0.6:
         data["unit"] = rng.choice(["components", "papers", "u" * 20])
     return data
+
+
+def highlights(data: dict) -> list[str]:
+    """The names `highlight` accepts for this data: the root, a branch or a leaf, by its label."""
+    return name_list([data["root"], *(x for b in data["branches"] for x in (b["label"], *b["leaves"]))])

@@ -168,3 +168,8 @@ def settle(make, check):
         if not check(data):
             return data
     return data
+
+
+def name_list(values) -> list[str]:
+    """Names for a kind's `highlights`: in order, each once, without the empty ones."""
+    return list(dict.fromkeys(str(v) for v in values if v is not None and str(v) != ""))

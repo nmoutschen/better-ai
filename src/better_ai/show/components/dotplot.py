@@ -10,6 +10,7 @@ import random
 
 from .. import scene as sc
 from . import _series as c
+from ._common import name_list
 
 KIND = "dotplot"
 NAME = "Dot plot"
@@ -142,3 +143,8 @@ def sample(rng: random.Random):
     if rng.random() < 0.3:
         data["keep_order"] = True
     return data
+
+
+def highlights(data: dict) -> list[str]:
+    """The names `highlight` accepts for this data: an item, by its id or label."""
+    return name_list(x for it in data["items"] for x in (it.get("id"), it["label"]))

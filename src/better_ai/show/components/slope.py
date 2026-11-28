@@ -11,6 +11,7 @@ import random
 
 from .. import scene as sc
 from . import _series as c
+from ._common import name_list
 
 KIND = "slope"
 NAME = "Slope chart"
@@ -224,3 +225,8 @@ def _make(rng, easy):
         "to": b,
         "items": items,
     }
+
+
+def highlights(data: dict) -> list[str]:
+    """The names `highlight` accepts for this data: an item, by its id or label."""
+    return name_list(x for it in data["items"] for x in (it.get("id"), it["label"]))

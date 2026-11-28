@@ -85,7 +85,7 @@ A component is data only: never SVG, coordinates or sizes. The code places, size
 | `kind` | yes | How it is drawn: one of the kinds below |
 | `point` | yes | The conclusion the reader should draw, as a sentence of at most 120 characters. It captions the component |
 | `source` | yes | What its values rest on: `"<text>"`, or `{"text", "section", "quote", "url"}`. `quote` is the passage, shown in place when the reader opens the source; `section` is the heading where the reader finds it, a link when `document` has an `address` and plain text otherwise; `url` a link to the source |
-| `highlight` | no | The items the point is about, by their label or id: the code draws them in terracotta, and nothing else |
+| `highlight` | no | A list of the names of the items the point is about, each a name its kind accepts (listed per kind below): the code draws them in terracotta, and nothing else; `check` refuses any other name |
 | `fills` | no | The `id` of a box the user drew in Arrange: the component takes the box's place and size |
 | `data` | yes | The kind's data, with the fields its section below lists |
 

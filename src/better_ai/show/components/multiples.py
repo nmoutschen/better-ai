@@ -10,6 +10,7 @@ import random
 
 from .. import scene as sc
 from . import _series as c
+from ._common import name_list
 
 KIND = "multiples"
 NAME = "Small multiples"
@@ -231,3 +232,8 @@ def _make(rng, easy):
             sr["id"] = f"s{j + 1}"
         series.append(sr)
     return {"metric": c.name(rng, LIMITS["label"]), "unit": c.name(rng, 20), "x": xs, "series": series}
+
+
+def highlights(data: dict) -> list[str]:
+    """The names `highlight` accepts for this data: a series, by its id or label."""
+    return name_list(x for it in data["series"] for x in (it.get("id"), it["label"]))
