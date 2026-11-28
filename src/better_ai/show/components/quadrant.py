@@ -5,7 +5,7 @@ from __future__ import annotations
 import random
 
 from .. import scene as sc
-from ._common import Problem, fmt, place_label
+from ._common import Problem, fmt, place_label, wide
 
 KIND = "quadrant"
 NAME = "Quadrant"
@@ -18,12 +18,12 @@ _SCALE = {
     "additionalProperties": False,
     "required": ["label", "low", "high"],
     "properties": {
-        "label": {"type": "string", "minLength": 1, "maxLength": 16},
-        "low": {"type": "string", "minLength": 1, "maxLength": 12},
-        "high": {"type": "string", "minLength": 1, "maxLength": 12},
+        "label": {"type": "string", "minLength": 1, "maxLength": 10},
+        "low": {"type": "string", "minLength": 1, "maxLength": 8},
+        "high": {"type": "string", "minLength": 1, "maxLength": 8},
     },
 }
-_CORNER = {"type": "string", "minLength": 1, "maxLength": 20}
+_CORNER = {"type": "string", "minLength": 1, "maxLength": 14}
 SCHEMA = {
     "type": "object",
     "additionalProperties": False,
@@ -71,15 +71,15 @@ def check(data, where):
     for i, it in enumerate(items):
         for key in ("label", "id"):
             name = it.get(key)
-            if name is None:
+            if name is None or (key == "id" and name == it["label"]):
                 continue
             if name in seen:
-                out.append(Problem(f"{where}.items[{i}].{key}", f"{name!r} names two items", "a label of its own"))
+                out.append(Problem(f"items[{i}].{key}", f"{name!r} names two items", "a label of its own"))
             seen[name] = i
     for i, it in enumerate(items):
         for axis in ("x", "y"):
             if not 0 <= it[axis] <= 1:
-                out.append(Problem(f"{where}.items[{i}].{axis}", f"{fmt(it[axis])} is off the scale", "0 to 1"))
+                out.append(Problem(f"items[{i}].{axis}", f"{fmt(it[axis])} is off the scale", "0 to 1"))
     if out:
         return out
     for i, a in enumerate(items):
@@ -87,11 +87,21 @@ def check(data, where):
             if abs(nudged(a["x"]) - nudged(b["x"])) < MIN_APART and abs(nudged(a["y"]) - nudged(b["y"])) < MIN_APART:
                 out.append(
                     Problem(
-                        f"{where}.items[{i}]",
+                        f"items[{i}]",
                         f"{a['label']!r} lies on top of {b['label']!r}",
                         f"scores at least {fmt(MIN_APART)} apart on one scale",
                     )
                 )
+    if out:
+        return out
+    # the drawing must place every label cleanly on the preferred frame
+    drawn = scene(data, sc.Box(0, 0, *SIZE), [])
+    placed = {t.text for t in drawn.shapes if isinstance(t, sc.Text) and t.role == "label"}
+    left = [it["label"] for it in items if it["label"] not in placed]
+    found = sc.problems(drawn)
+    if left or found:
+        what = f"the labels of {', '.join(map(repr, left))} cannot be placed" if left else found[0]
+        out.append(Problem("items", what, "fewer items, shorter labels, or items further apart"))
     return out
 
 
@@ -115,8 +125,8 @@ def scene(data, frame, point):
     def Y(v):
         return bot - PAD - v * (bot - top - 2 * PAD)
 
-    s.add(sc.Line(X(SPLIT), top, X(SPLIT), bot, "sand", 1, dash="5 4"))
-    s.add(sc.Line(left, Y(SPLIT), right, Y(SPLIT), "sand", 1, dash="5 4"))
+    s.add(sc.Line(X(SPLIT), top, X(SPLIT), bot, "sand", 1, dash="5 4", role="grid"))
+    s.add(sc.Line(left, Y(SPLIT), right, Y(SPLIT), "sand", 1, dash="5 4", role="grid"))
 
     dots = []
     for it in data["items"]:
@@ -138,7 +148,15 @@ def scene(data, frame, point):
         if key not in corners:
             continue
         for k in range(4):
-            t = sc.Text(x, y + direction * k * 24, corners[key].upper(), 12, 700, fill="muted", anchor=anchor)
+            t = sc.Text(
+                x,
+                y + direction * k * 24,
+                corners[key][0].upper() + corners[key][1:],
+                13,
+                700,
+                fill="muted",
+                anchor=anchor,
+            )
             b = sc.shape_box(t)
             if not any(
                 abs(cx - (b.x + b.w / 2)) < b.w / 2 + R + 6 and abs(cy - (b.y + b.h / 2)) < b.h / 2 + R + 6
@@ -163,12 +181,12 @@ def scene(data, frame, point):
         if hot:
             marked.append((c, it))
     for c, it in marked:
-        place_label(s, c.cx, c.cy, R + 1.5, it["label"], 15, 700, own=c, bounds=inner)
+        place_label(s, c.cx, c.cy, R + 1.5, it["label"], 15, 700, own=c, bounds=inner, role="label")
     for c in [c for c in s.shapes if isinstance(c, sc.Circle) and c.role != "point"]:
         item = next(i for i, cx, cy, a in dots if a is c.attrs)
-        place_label(s, c.cx, c.cy, R, item["label"], 15, 400, own=c, bounds=inner)
+        place_label(s, c.cx, c.cy, R, item["label"], 15, 400, own=c, bounds=inner, role="label")
 
-    s.add(sc.Text(f.x + 12, f.y + f.h - 14, "dashed lines: the middle (median) of each scale", 13, 400, fill="muted"))
+    s.add(sc.Text(f.x + 12, f.y + f.h - 14, "dashed lines: the middle of each scale", 13, 400, fill="muted"))
     return s
 
 
@@ -200,42 +218,46 @@ def text(data, width, markdown):
 
 
 def sample(rng: random.Random):
-    words = [
-        "Pinch zoom",
-        "Arrange mode",
-        "Source passages",
-        "Text export",
-        "Minimap",
-        "Themes",
-        "A",
-        "Sync across devices of every user",
-    ]
-    for _ in range(60):
-        n = rng.choice([1, 2, 4, 6, 9, 12])
+    limit = rng.random() < 0.3  # at every limit: the longest and widest labels, then the most items that still fit
+    for _ in range(80):
+        if limit:
+            wide_labels = rng.random() < 0.5
+            n = rng.randint(1, 3) if wide_labels else LIMITS["items"]
+        else:
+            n, wide_labels = rng.choice([1, 2, 4, 6, 9, 12]), False
         items = []
         for i in range(n):
-            label = f"{rng.choice(words)} {i + 1}"[: LIMITS["label"]]
+            tail = f" {i + 1}"
+            room = LIMITS["label"] - len(tail)
+            stem = (
+                wide(rng, room)
+                if wide_labels
+                else rng.choice(["Pinch zoom", "Arrange mode", "Text export", "Themes", "A"])[:room]
+            )
             near = rng.random() < 0.15
             x = round(rng.uniform(0.47, 0.53) if near else rng.random(), 2)
             y = round(rng.uniform(0.47, 0.53) if near and rng.random() < 0.5 else rng.random(), 2)
-            items.append({"label": label, "x": x, "y": y})
+            if wide_labels:  # a wide label only fits across the middle of the plot
+                x, y = round(rng.uniform(0.4, 0.6), 2), round((i + rng.uniform(0.2, 0.8)) / n, 2)
+            items.append({"label": stem + tail, "x": x, "y": y})
         corners = {
-            k: rng.choice(["cheap and valuable", "do first", "skip"])
+            k: (wide(rng, 14) if limit else rng.choice(["cheap and valuable", "do first", "skip"])[:14])
             for k in ("top_left", "bottom_right")
             if rng.random() < 0.5
         }
+        axis = lambda low, high, names: {  # noqa: E731
+            "label": wide(rng, 10) if limit else rng.choice(names),
+            "low": wide(rng, 8) if limit else low,
+            "high": wide(rng, 8) if limit else high,
+        }
         data = {
-            "x": {
-                "label": rng.choice(["effort", "cost to build"]),
-                "low": rng.choice(["cheap", "low"]),
-                "high": rng.choice(["costly", "high"]),
-            },
-            "y": {"label": rng.choice(["value", "value to readers"]), "low": "small", "high": "large"},
+            "x": axis(rng.choice(["cheap", "low"]), rng.choice(["costly", "high"]), ["effort", "cost"]),
+            "y": axis("small", "large", ["value", "benefit"]),
             "items": items,
         }
         if corners:
             data["corners"] = corners
-        if not check(data, "data"):
+        if not check(data, ""):
             return data
     return {
         "x": {"label": "effort", "low": "low", "high": "high"},

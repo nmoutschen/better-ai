@@ -5,7 +5,7 @@ from __future__ import annotations
 import random
 
 from .. import scene as sc
-from ._common import Problem, fmt, is_num, percentile, ticks_fitting
+from ._common import Problem, fmt, is_num, percentile, ticks_fitting, wide
 
 KIND = "distribution"
 NAME = "Strip and box"
@@ -18,7 +18,7 @@ SCHEMA = {
     "additionalProperties": False,
     "required": ["unit", "groups"],
     "properties": {
-        "unit": {"type": "string", "minLength": 1, "maxLength": 20},
+        "unit": {"type": "string", "minLength": 1, "maxLength": 12},
         "groups": {
             "type": "array",
             "minItems": 1,
@@ -47,7 +47,7 @@ R, LANE = 4, 10
 def check(data, where):
     out, seen = [], set()
     for i, g in enumerate(data.get("groups", [])):
-        at = f"{where}.groups[{i}]"
+        at = f"groups[{i}]"
         if g["label"] in seen:
             out.append(Problem(f"{at}.label", f"{g['label']!r} names two groups", "give each group its own label"))
         seen.add(g["label"])
@@ -80,10 +80,13 @@ def scene(data, frame, point):
     def X(v):
         return left + pad + (v - lo) / ((hi - lo) or 1) * (right - left - 2 * pad)
 
-    top, axis = f.y + 12, f.y + f.h - 76
-    row_h = (axis - 8 - top) / len(groups)
+    top = f.y + 12
+    row_h = min(72, (f.h - 76 - 8 - 12) / len(groups))
+    axis = top + len(groups) * row_h + 8
+    s.frame = sc.Box(f.x, f.y, f.w, axis + 76 - f.y)  # the frame fits its content
     bh = max(14, min(56, row_h - 24))
     lanes = max(1, int((bh - 2 * R) // LANE) + 1)
+    order = sorted(range(lanes), key=lambda i: abs(i - (lanes - 1) / 2))  # lanes fill from the box centre outwards
     for k, g in enumerate(groups):
         row = top + k * row_h
         box_top = row + 22
@@ -93,7 +96,7 @@ def scene(data, frame, point):
         s.add(sc.Text(left - 12, cy + 5, g["label"], 16, 700, anchor="end"))
         s.add(
             sc.Text(
-                left,
+                f.x + 12,
                 row + 14,
                 f"n = {len(g['values'])}, median {fmt(round(med, 4))} {unit}",
                 size,
@@ -120,8 +123,8 @@ def scene(data, frame, point):
         last = [-1e9] * lanes
         for v in sorted(g["values"]):
             x = X(v)
-            free = [i for i in range(lanes) if x - last[i] >= 2 * R + 1]
-            lane = free[0] if free else max(range(lanes), key=lambda i: x - last[i])
+            free = [i for i in order if x - last[i] >= 2 * R + 1]
+            lane = free[0] if free else max(order, key=lambda i: x - last[i])
             last[lane] = x
             y = cy + (lane - (lanes - 1) / 2) * LANE
             s.add(sc.Circle(x, y, R, "umber", attrs={"data-value": f"{g['label']}: {fmt(v)} {unit}"}))
@@ -167,20 +170,21 @@ def text(data, width, markdown):
 
 
 def sample(rng: random.Random):
-    scale = rng.choice([1, 10, 0.1, 1000])
-    unit = rng.choice(["minutes", "$ per run", "tokens in thousands"])
+    limit = rng.random() < 0.3  # at every limit: most groups, most values, the longest and widest labels
+    scale = rng.choice([1, 10, 0.1, 1000, 100000])
+    unit = wide(rng, 12) if limit else rng.choice(["minutes", "$ per run", "tokens"])
     groups = []
-    for i in range(rng.choice([1, 2, 3, 4, 6])):
-        n = rng.choice([1, 2, 5, 13, 30, 60])
+    for i in range(LIMITS["groups"] if limit else rng.choice([1, 2, 3, 4, 6])):
+        n = LIMITS["values"] if limit else rng.choice([1, 2, 5, 13, 30, 60])
         mid = rng.uniform(5, 40) * scale
         spread = rng.choice([0, 0.1, 0.4, 1.5]) * mid
         values = [round(mid + rng.gauss(0, spread), rng.choice([0, 1, 2])) for _ in range(n)]
         tail = str(i + 1)
-        label = (
-            rng.choice(["v", "ver ", "version ", "old ", "baseline ", "baseline of run ", "the long tail "])[
-                : LIMITS["label"] - len(tail)
-            ]
-            + tail
+        room = LIMITS["label"] - len(tail)
+        stem = (
+            wide(rng, room)
+            if limit
+            else rng.choice(["v", "ver ", "version ", "old ", "new run ", "baseline of run ", "the second ", "baseline ", "x"])[:room]
         )
-        groups.append({"label": label, "values": values})
+        groups.append({"label": stem + tail, "values": values})
     return {"unit": unit, "groups": groups}

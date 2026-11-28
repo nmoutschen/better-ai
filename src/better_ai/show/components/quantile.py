@@ -5,21 +5,21 @@ from __future__ import annotations
 import random
 
 from .. import scene as sc
-from ._common import Problem, fmt, is_num, ticks_fitting
+from ._common import Problem, fmt, is_num, ticks_fitting, wide
 
 KIND = "quantile"
 NAME = "Quantile dots"
 TASK = "an uncertain outcome"
 SIZE = (560, 400)
-LIMITS = {"values": 40, "label": 16}
+LIMITS = {"items": 30, "label": 16}
 
 SCHEMA = {
     "type": "object",
     "additionalProperties": False,
     "required": ["unit", "values", "threshold"],
     "properties": {
-        "unit": {"type": "string", "minLength": 1, "maxLength": 20},
-        "values": {"type": "array", "minItems": 2, "maxItems": LIMITS["values"], "items": {"type": "number"}},
+        "unit": {"type": "string", "minLength": 1, "maxLength": 12},
+        "values": {"type": "array", "minItems": 2, "maxItems": LIMITS["items"], "items": {"type": "number"}},
         "threshold": {
             "type": "object",
             "additionalProperties": False,
@@ -84,12 +84,12 @@ def _avail(frame):
 def check(data, where):
     out = []
     if len(data["values"]) < 2:
-        out.append(Problem(f"{where}.values", "one value is no spread of outcomes", "at least 2 values"))
+        out.append(Problem("values", "one value is no spread of outcomes", "at least 2 values"))
     for j, v in enumerate(data["values"]):
         if not is_num(v):
-            out.append(Problem(f"{where}.values[{j}]", f"{v!r} is not a finite number", "a number"))
+            out.append(Problem(f"values[{j}]", f"{v!r} is not a finite number", "a number"))
     if not is_num(data["threshold"]["value"]):
-        out.append(Problem(f"{where}.threshold.value", "is not a finite number", "a number"))
+        out.append(Problem("threshold.value", "is not a finite number", "a number"))
     if out:
         return out
     frame = sc.Box(0, 0, *SIZE)
@@ -97,7 +97,7 @@ def check(data, where):
     if _fit(data["values"], X, _avail(frame)) is None:
         out.append(
             Problem(
-                f"{where}.values",
+                "values",
                 "too many values fall at nearly the same place for their dots not to overlap",
                 "fewer values, or values that differ more; or use distribution for many values",
             )
@@ -106,21 +106,21 @@ def check(data, where):
 
 
 def scene(data, frame, point):
-    s = sc.Scene(frame)
     f = frame
     unit, values = data["unit"], data["values"]
     thr = data["threshold"]
     ticks, left, right, X = _scale(data, frame)
-    axis = f.y + f.h - 76
     r, levels = _fit(values, X, _avail(frame)) or (R_MIN, _layout(values, X, R_MIN)[0])
-    hot = "threshold" in set(point)
-    lx = X(thr["value"])
+    stacks = max(levels) + 1
+    axis = f.y + HEAD + stacks * (2 * r + 2) + 2  # the frame fits its content
+    s = sc.Scene(sc.Box(f.x, f.y, f.w, axis + 76 - f.y))
     name = thr.get("label") or f"{fmt(thr['value'])} {unit}"
-    past = 0
+    # the point names the line by "threshold", its label or its value
+    hot = bool({"threshold", name, fmt(thr["value"])} & set(point))
+    lx = X(thr["value"])
     dots = []
     for v, lv in zip(sorted(values), levels, strict=True):
         late = v > thr["value"]
-        past += late
         cy = axis - 2 - r - lv * (2 * r + 2)
         dots.append(
             s.add(
@@ -167,16 +167,10 @@ def scene(data, frame, point):
         s.add(sc.Line(X(t), axis, X(t), axis + 6, "ink", 1, role="axis"))
         s.add(sc.Text(X(t), axis + 22, fmt(t), 14, 500, fill="muted", anchor="middle"))
     s.add(sc.Text(right, axis + 42, unit, 14, 500, fill="muted", anchor="end", role="axis-unit"))
-    s.add(
-        sc.Text(
-            f.x + 12,
-            axis + 64,
-            f"each dot: 1 of {len(values)} equally likely; filled: past {name}",
-            13,
-            400,
-            fill="muted",
-        )
-    )
+    key = f"each dot: 1 of {len(values)} equally likely; filled: past {name}"
+    if sc.text_width(key, 13) > f.w - 36:
+        key = f"each dot: 1 of {len(values)} equally likely; filled: past the line"
+    s.add(sc.Text(f.x + 12, axis + 64, key, 13, 400, fill="muted"))
     return s
 
 
@@ -199,21 +193,19 @@ def text(data, width, markdown):
 
 
 def sample(rng: random.Random):
+    limit = rng.random() < 0.3  # at every limit: most values, the longest and widest labels and units
     for _ in range(30):
-        n = rng.choice([2, 3, 5, 10, 20, 30, 40])
-        mid = rng.uniform(5, 60) * rng.choice([1, 10, 0.1])
+        n = LIMITS["items"] if limit else rng.choice([2, 3, 5, 10, 20, 30])
+        mid = rng.uniform(5, 60) * rng.choice([1, 10, 0.1, 10000])
         spread = rng.choice([0.05, 0.2, 0.5]) * mid
         values = [round(mid + rng.gauss(0, spread), rng.choice([0, 1, 2])) for _ in range(n)]
         thr = {"value": round(rng.uniform(min(values), max(values)), 1)}
-        if rng.random() < 0.7:
-            thr["label"] = rng.choice(
-                ["limit", "18 min", "cap", "the budget line", "late", "past the deadline", "over budget by 5%"]
-            )[: LIMITS["label"]]
-        data = {
-            "unit": rng.choice(["minutes", "$", "tokens in thousands", "hours of rework"]),
-            "values": values,
-            "threshold": thr,
-        }
-        if not check(data, "data"):
+        if limit:
+            thr["label"] = wide(rng, LIMITS["label"])
+        elif rng.random() < 0.7:
+            thr["label"] = rng.choice(["limit", "18 min", "cap", "the budget line", "the deadline"])
+        unit = wide(rng, 12) if limit else rng.choice(["minutes", "$", "tokens", "hours"])
+        data = {"unit": unit, "values": values, "threshold": thr}
+        if not check(data, ""):
             return data
     return {"unit": "minutes", "values": [float(i) for i in range(10)], "threshold": {"value": 6.5}}

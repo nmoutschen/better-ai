@@ -87,7 +87,7 @@ QUAD = {
         {"label": "Minimap", "x": 0.25, "y": 0.2},
         {"label": "Themes", "x": 0.85, "y": 0.15},
     ],
-    "corners": {"top_left": "cheap and valuable"},
+    "corners": {"top_left": "Quick wins"},
 }
 DATA = {"scatter": SCATTER, "units": UNITS, "distribution": DIST, "quantile": QUANT, "quadrant": QUAD}
 HIGHLIGHT = {
@@ -143,19 +143,78 @@ class Api(unittest.TestCase):
                     self.assertEqual(schema.validate_instance(data, mod.SCHEMA, {}), [])
                     self.assertEqual(mod.check(data, "data"), [])
 
-    def test_samples_stay_inside_the_limits_and_vary(self):
+    def test_samples_vary_in_count_and_label_length(self):
         for kind in KINDS:
-            mod = load(kind)
             sizes, labels = set(), set()
-            for data in samples(kind):
-                for key, limit in mod.LIMITS.items():
-                    for value in walk(data, key):
-                        self.assertLessEqual(value, limit, f"{kind}: {key}")
+            for data in samples(kind, 300, seed=0):
                 sizes.add(size_of(kind, data))
                 labels |= {len(s) for s in all_labels(data)}
             with self.subTest(kind=kind):
                 self.assertGreaterEqual(len(sizes), 5, f"{kind} sample counts vary too little: {sizes}")
                 self.assertGreaterEqual(len(labels), 6, f"{kind} sample label lengths vary too little")
+
+    def test_samples_reach_every_limit(self):
+        reach = {
+            "scatter": lambda d: len(d["points"]) == 30 and any(len(p["label"]) == 20 for p in d["points"]),
+            "units": lambda d: d["total"] == 100 and len(d["label"]) == 16,
+            "distribution": lambda d: len(d["groups"]) == 6 and any(len(g["values"]) == 60 for g in d["groups"]),
+            "quantile": lambda d: len(d["values"]) == 30 and len(d["threshold"].get("label", "")) == 16,
+            "quadrant": lambda d: len(d["items"]) == 12,
+        }
+        wide = {
+            "scatter": lambda d: any(len(p["label"]) == 20 and set(p["label"]) & set("WM") for p in d["points"]),
+            "units": lambda d: len(d["label"]) == 16 and set(d["label"]) <= set("WM"),
+            "distribution": lambda d: any(set(g["label"]) & set("WM") and len(g["label"]) == 16 for g in d["groups"]),
+            "quantile": lambda d: set(d["threshold"].get("label", "-")) <= set("WM"),
+            "quadrant": lambda d: any(len(i["label"]) == 24 and set(i["label"]) & set("WM") for i in d["items"]),
+        }
+        for kind in KINDS:
+            data = samples(kind, 300, seed=0)
+            with self.subTest(kind=kind):
+                self.assertTrue(any(reach[kind](d) for d in data), "no sample at the item limits")
+                self.assertTrue(any(wide[kind](d) for d in data), "no sample with the longest wide labels")
+
+    def test_every_list_field_has_its_own_limit_in_the_schema(self):
+        def lists(node, path=""):
+            if isinstance(node, dict):
+                if node.get("type") == "array":
+                    yield path, node
+                for key, value in node.items():
+                    yield from lists(value, f"{path}.{key}")
+            elif isinstance(node, list):
+                for value in node:
+                    yield from lists(value, path)
+
+        for kind in KINDS:
+            for path, node in lists(load(kind).SCHEMA):
+                with self.subTest(kind=kind, path=path):
+                    self.assertIn("maxItems", node)
+                    self.assertLessEqual(node["maxItems"], 100)
+
+
+SHARED = {"items": 30, "label": 40, "point": 120, "note": 12}
+
+
+def limit_problems(data, limits):
+    """The shared limits rule (spec.limit_problems): a list is held to the limit named by its field or to `items`,
+    a text to the limit named by its field."""
+    found = []
+
+    def walk(value, where, key):
+        if isinstance(value, dict):
+            for name, child in value.items():
+                walk(child, f"{where}.{name}", name)
+        elif isinstance(value, list):
+            cap = limits[key] if key in limits and key != "items" else limits["items"]
+            if len(value) > cap:
+                found.append((where, len(value), cap))
+            for i, child in enumerate(value):
+                walk(child, f"{where}[{i}]", None)
+        elif isinstance(value, str) and key in limits and key != "items" and len(value) > limits[key]:
+            found.append((where, len(value), limits[key]))
+
+    walk(data, "data", None)
+    return found
 
 
 def all_labels(data):
@@ -170,23 +229,6 @@ def all_labels(data):
             yield from all_labels(value)
 
 
-def walk(data, key):
-    """The measures a LIMITS key bounds: a count of the list named `key`, or the length of a label."""
-    if key == "label":
-        return [len(s) for s in all_labels(data)]
-    if key == "items":
-        return [len(data.get("points") or data.get("items") or [])]
-    if key == "total":
-        return [data.get("total", 0)]
-    if key == "groups":
-        return [len(data.get("groups", []))]
-    if key == "values":
-        if "groups" in data:
-            return [len(g["values"]) for g in data["groups"]]
-        return [len(data.get("values", []))]
-    return []
-
-
 def size_of(kind, data):
     if kind == "units":
         return data["total"]
@@ -196,17 +238,29 @@ def size_of(kind, data):
 
 
 class Fuzz(unittest.TestCase):
-    def test_no_geometry_problems_on_200_samples_of_each_kind(self):
+    def test_300_samples_from_seeds_0_to_29_pass_every_check(self):
         for kind in KINDS:
+            mod = load(kind)
             bad = []
-            for i, data in enumerate(samples(kind)):
-                found = sc.problems(build(kind, data, point_of(kind, data)))
-                if found:
-                    bad.append((i, found[:3]))
-                if len(bad) >= 3:
-                    break
+            for seed in range(30):
+                rng = random.Random(seed)
+                for n in range(10):
+                    data = mod.sample(rng)
+                    where = (kind, seed, n)
+                    limits = {**SHARED, **mod.LIMITS}
+                    found = [
+                        *schema.validate_instance(data, mod.SCHEMA, {}),
+                        *mod.check(data, "data"),
+                        *limit_problems(data, limits),
+                    ]
+                    for point in ([], point_of(kind, data)):
+                        scene = build(kind, data, point)
+                        found += sc.problems(scene)
+                        found += [t.text for t in texts(scene) if t.text.endswith("…")]
+                    if found:
+                        bad.append((where, found[:2]))
             with self.subTest(kind=kind):
-                self.assertEqual(bad, [])
+                self.assertEqual(bad[:3], [])
 
     def test_no_geometry_problems_with_nothing_highlighted(self):
         for kind in KINDS:
@@ -247,7 +301,9 @@ class DrawingRules(unittest.TestCase):
             root = ET.fromstring(svg)
             with self.subTest(kind=kind):
                 self.assertEqual(root.get("aria-label"), "label here")
-                self.assertEqual(root.get("viewBox"), f"0 0 {mod.SIZE[0]} {mod.SIZE[1]}")
+                x, y, w, h = map(float, root.get("viewBox").split())
+                self.assertEqual((x, y, w), (0, 0, mod.SIZE[0]), "never narrower than the frame given")
+                self.assertLessEqual(h, mod.SIZE[1], "the frame fits its content height")
 
     def test_terracotta_only_on_the_items_the_point_names(self):
         for kind in KINDS:
@@ -347,7 +403,7 @@ class Scatter(unittest.TestCase):
         self.assertTrue(any("run 1" in p.reason for p in mod.check(bad, "data")), "duplicate label")
         bad = {**SCATTER, "x": {**SCATTER["x"], "min": 0.5, "max": 1}}
         problems = mod.check(bad, "data")
-        self.assertTrue(any(p.path.startswith("data.points[0]") for p in problems), problems)
+        self.assertTrue(any(p.path.startswith("points[0]") for p in problems), problems)
         bad = {**SCATTER, "x": {**SCATTER["x"], "min": 1, "max": 1}}
         self.assertTrue(mod.check(bad, "data"))
         bad = {**SCATTER, "points": [{"label": "a", "x": float("inf"), "y": 1}]}
@@ -532,7 +588,8 @@ class Quadrant(unittest.TestCase):
         scene, _ = self.items()
         dashed = [s for s in scene.shapes if isinstance(s, sc.Line) and s.dash]
         self.assertEqual(len(dashed), 2)
-        self.assertTrue(any("dashed" in t.text and "median" in t.text for t in texts(scene)))
+        self.assertTrue(any("dashed" in t.text and "middle" in t.text for t in texts(scene)))
+        self.assertTrue(all(s.role == "grid" for s in dashed), "split lines are background")
 
     def test_no_item_sits_on_a_split_line_and_a_nudge_is_stated(self):
         data = {
@@ -580,9 +637,9 @@ class Quadrant(unittest.TestCase):
         scene, dots = self.items(QUAD, ["Pinch zoom"])
         outlined = [d for d in dots if d.stroke == "terracotta"]
         self.assertEqual([d.attrs["data-value"].split(":")[0] for d in outlined], ["Pinch zoom"])
-        self.assertTrue(any(t.text.lower() == "cheap and valuable" for t in texts(scene)))
+        self.assertTrue(any(t.text == "Quick wins" for t in texts(scene)))
         bare = {k: v for k, v in QUAD.items() if k != "corners"}
-        self.assertFalse(any("valuable" in t.text.lower() for t in texts(build("quadrant", bare))))
+        self.assertFalse(any("quick" in t.text.lower() for t in texts(build("quadrant", bare))))
 
     def test_check_refuses_values_off_the_scale_duplicates_and_stacked_items(self):
         mod = load("quadrant")
@@ -591,6 +648,57 @@ class Quadrant(unittest.TestCase):
         self.assertTrue(mod.check({**QUAD, "items": [item, {"label": "b", "x": 0.31, "y": 0.31}]}, "data"), "stacked")
         self.assertTrue(mod.check({**QUAD, "items": [{**item, "x": 1.2}]}, "data"), "off the scale")
         self.assertEqual(mod.check(QUAD, "data"), [])
+
+
+class Fixes(unittest.TestCase):
+    def test_a_label_is_never_cut_and_unplaceable_labels_are_refused_by_check(self):
+        mod = load("quadrant")
+        crowded = {
+            **QUAD,
+            "items": [{"label": "W" * 20 + f" {i}", "x": 0.1 + 0.07 * i, "y": 0.1 + 0.07 * i} for i in range(12)],
+        }
+        problems = mod.check(crowded, "data")
+        self.assertTrue(problems)
+        self.assertEqual(problems[0].path, "items")
+        self.assertIn("fewer items, shorter labels, or items further apart", problems[0].allowed)
+        scene = build("quadrant", crowded)
+        self.assertFalse([t for t in texts(scene) if t.text.endswith("…")])
+
+    def test_check_paths_never_carry_the_where_prefix(self):
+        bad = {**SCATTER, "points": [*SCATTER["points"], {"label": "run 1", "x": 1, "y": 1}]}
+        for problem in load("scatter").check(bad, "components[0].data"):
+            self.assertFalse(problem.path.startswith("components"))
+
+    def test_an_item_whose_id_equals_its_label_is_accepted(self):
+        scatter = {**SCATTER, "points": [{**p, "id": p["label"]} for p in SCATTER["points"]]}
+        self.assertEqual(load("scatter").check(scatter, "data"), [])
+        quad = {**QUAD, "items": [{**i, "id": i["label"]} for i in QUAD["items"]]}
+        self.assertEqual(load("quadrant").check(quad, "data"), [])
+
+    def test_the_quantile_line_is_named_by_its_label_or_its_value_too(self):
+        for name in ("threshold", "18 min", "18"):
+            self.assertTrue(terracotta(build("quantile", QUANT, [name])), name)
+        self.assertFalse(terracotta(build("quantile", QUANT, ["other"])))
+
+    def test_distribution_dots_fill_from_the_box_centre_outwards(self):
+        scene = build("distribution", {"unit": "x", "groups": [{"label": "a", "values": [5, 5, 5]}]})
+        box = next(s for s in scene.shapes if isinstance(s, sc.Rect) and "data-box" in s.attrs)
+        ys = [s.cy for s in scene.shapes if isinstance(s, sc.Circle)]
+        self.assertAlmostEqual(ys[0], box.y + box.h / 2)
+        self.assertEqual(len(set(round(y, 3) for y in ys)), 3)
+
+    def test_corner_names_keep_sentence_case_and_large_numbers_get_separators(self):
+        words = [t.text for t in texts(build("quadrant", QUAD))]
+        self.assertIn("Quick wins", words)
+        big = {**SCATTER, "points": [{"label": "a", "x": 1234567, "y": 1}, {"label": "b", "x": 2000000, "y": 5}]}
+        self.assertTrue(any("," in t.text and t.text[0].isdigit() for t in texts(build("scatter", big))))
+
+    def test_the_frame_fits_the_content_height(self):
+        one = build("distribution", {"unit": "x", "groups": [{"label": "a", "values": [1, 2, 3]}]})
+        self.assertLess(one.frame.h, load("distribution").SIZE[1])
+        few = build("units", {**UNITS, "total": 3, "count": 1})
+        self.assertLess(few.frame.h, load("units").SIZE[1])
+        self.assertEqual(few.frame.w, load("units").SIZE[0])
 
 
 class Texts(unittest.TestCase):
