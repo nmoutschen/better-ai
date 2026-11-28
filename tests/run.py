@@ -62,7 +62,9 @@ def main():
     parser.add_argument("--jobs", type=int, default=os.cpu_count() or 1, help="modules run at once (default: CPUs)")
     parser.add_argument("--child", help=argparse.SUPPRESS)
     parser.add_argument("--result", help=argparse.SUPPRESS)
-    parser.add_argument("modules", nargs="*", help="module names or paths such as test_core or tests/test_core.py (default: all)")
+    parser.add_argument(
+        "modules", nargs="*", help="module names or paths such as test_core or tests/test_core.py (default: all)"
+    )
     args = parser.parse_args()
     if args.child:
         return child(args.child, args.result)

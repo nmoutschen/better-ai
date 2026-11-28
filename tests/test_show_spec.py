@@ -98,7 +98,9 @@ def shape(record):
     with demo_kind():
         docs = schema.docs_for("show")
         context = schema.Context(Path.cwd(), "spec.json", {})
-        return [f"{p.field}: {p.message}" for p in schema.validate_instance(record, docs["spec.schema.json"], docs, context)]
+        return [
+            f"{p.field}: {p.message}" for p in schema.validate_instance(record, docs["spec.schema.json"], docs, context)
+        ]
 
 
 def repository(root):
@@ -341,7 +343,9 @@ class RetiredKinds(unittest.TestCase):
             record = stamped()
             record["components"][1][name] = True
             with self.subTest(name):
-                self.assertEqual(refused(record), [f"components[1].{name}: {name!r} is retired; {registry.RETIRED[name]}"])
+                self.assertEqual(
+                    refused(record), [f"components[1].{name}: {name!r} is retired; {registry.RETIRED[name]}"]
+                )
         record = stamped()
         record["panels"] = [{}]
         self.assertEqual(refused(record), [f"panels: 'panels' is retired; {registry.RETIRED['panels']}"])
@@ -591,12 +595,16 @@ class Digest(unittest.TestCase):
         ]
         with demo_kind():
             lines = spec.digest(stamped(), events)
-        self.assertEqual(lines[-3:], ["", "move for 'c7' matches no component; ignored", 'box b3 "a chart here": empty'])
+        self.assertEqual(
+            lines[-3:], ["", "move for 'c7' matches no component; ignored", 'box b3 "a chart here": empty']
+        )
 
     def test_check_prints_the_digest_and_an_error_prints_no_digest_S29(self):
         with tempfile.TemporaryDirectory() as tmp, demo_kind():
             repository(tmp)
-            self.assertEqual(call(SKILL, "create", UNIT, "--by", "t", stdin=json.dumps(fields()), cwd=tmp).returncode, 0)
+            self.assertEqual(
+                call(SKILL, "create", UNIT, "--by", "t", stdin=json.dumps(fields()), cwd=tmp).returncode, 0
+            )
             done = call(SKILL, "check", UNIT, cwd=tmp)
             self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
             self.assertIn("  c1 [demo] Cost doubled.\n    2023: 4\n", done.stdout)
@@ -651,7 +659,10 @@ class CreateAndSet(Cli):
             self.create()
             only = [component(id="c9", point="One alone.")]
             done = self.better(
-                "set", UNIT, "canvas", stdin=json.dumps({"components": only, "groups": [{"id": "g1", "title": "G"}], "links": []})
+                "set",
+                UNIT,
+                "canvas",
+                stdin=json.dumps({"components": only, "groups": [{"id": "g1", "title": "G"}], "links": []}),
             )
         self.assertEqual(done.returncode, 0, done.stderr)
         head = self.head()
@@ -669,7 +680,9 @@ class CreateAndSet(Cli):
             (folder / "conversation.jsonl").write_text(
                 json.dumps({"type": "move", "component": "c7", "x": 1, "y": 1, "by": "user"}) + "\n"
             )
-            unit = commands.paths.resolve_unit(str(folder), commands.cli.load(resources.build_info({"BETTER_AI_SKILL": SKILL})))
+            unit = commands.paths.resolve_unit(
+                str(folder), commands.cli.load(resources.build_info({"BETTER_AI_SKILL": SKILL}))
+            )
             seen = commands.examine(unit, NOW, better.TEST_CUTOFF)
         self.assertEqual(seen.errors, [])
         self.assertIn("move for 'c7' matches no component; ignored", seen.digest)

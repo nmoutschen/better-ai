@@ -49,7 +49,9 @@ def check(data: dict, where: str) -> list[tuple[str, str, str | None]]:
     for i, item in enumerate(data.get("items", [])):
         label = item.get("label")
         if label in seen:
-            found.append((f"items[{i}].label", f"duplicate label {label!r} (items[{seen[label]}])", "labels must differ"))
+            found.append(
+                (f"items[{i}].label", f"duplicate label {label!r} (items[{seen[label]}])", "labels must differ")
+            )
         seen.setdefault(label, i)
     return found
 
@@ -68,4 +70,6 @@ def text(data: dict, width: int, markdown: bool) -> list[str]:
 
 
 def sample(rng: random.Random) -> dict:
-    return {"items": [{"label": f"item {i}", "value": rng.randint(0, 9)} for i in range(rng.randint(1, LIMITS["items"]))]}
+    return {
+        "items": [{"label": f"item {i}", "value": rng.randint(0, 9)} for i in range(rng.randint(1, LIMITS["items"]))]
+    }
