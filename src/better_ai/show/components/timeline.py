@@ -14,7 +14,8 @@ import random
 
 from ..problem import Problem
 from ..scene import Box, Circle, Line, Path, Scene, Text, text_width
-from ._fit import fit_text, too_wide
+from ._common import name_list, too_wide
+from ._sample import fit_text
 
 KIND = "timeline"
 NAME = "Timeline"
@@ -161,20 +162,44 @@ def _ticks(d0, d1, span, mode, crosses, per):
     return ticks or [d0]
 
 
+def _right(p):
+    """Where the plan's rightmost label ends."""
+    return max([0] + [r[4] for r in p["result"].values()])
+
+
+def _fitted(data, w, named, ends):
+    """`_plan` at width `w`, with the axis's end moved in while a label starting at a late stem runs past the frame, so
+    that a frame at least as wide as the drawing needs holds it; the plan as it was when moving in cannot help."""
+    first = p = _plan(data, w, named, ends)
+    inset = 0.0
+    for _ in range(12):  # a stem moves by a share of the inset only (half of it for one event), so a few rounds
+        over = _right(p) + M - p["w"]
+        if over <= 0.5:
+            return p
+        inset += over
+        if p["x1"] - p["x0"] - over < 160:
+            break
+        try:
+            p = _plan(data, w, named, ends, inset)
+        except ValueError:
+            break
+    return first
+
+
 def _plan_grow(data, frame_w, named):
     """`_plan` at the frame's width; a frame too narrow for the data grows until the events have room."""
     w = frame_w
     for _ in range(14):
         for ends in (True, False):  # labels ending at their stem can leave no room; starting only always has
             try:
-                return _plan(data, w, named, ends)
+                return _fitted(data, w, named, ends)
             except ValueError as e:
                 err = e
         w *= 1.3
     raise err
 
 
-def _plan(data, frame_w, named, ends=True):
+def _plan(data, frame_w, named, ends=True, inset=0.0):
     """Where everything goes, in axis coordinates (y up is negative); ValueError when an event has no room."""
     events = [(_day(e["date"]), e["label"], i) for i, e in enumerate(data["events"])]
     iv = data.get("interval")
@@ -193,7 +218,7 @@ def _plan(data, frame_w, named, ends=True):
         half = max(half, text_width(_length(data), LABEL_SIZE, 700) / 2)
     x0 = half + 14
     w = max(frame_w, 2 * x0 + 160)
-    x1 = w - x0
+    x1 = w - x0 - inset
 
     def X(d):
         return (x0 + x1) / 2 if span == 0 else x0 + (d - d0).days / span * (x1 - x0)
@@ -421,3 +446,10 @@ def _draw(rng):
             "to": (start + datetime.timedelta(days=b)).isoformat(),
         }
     return data
+
+
+def highlights(data: dict) -> list[str]:
+    """The names `highlight` accepts for this data: an event, by its label, or the interval, as `interval` or by its
+    length."""
+    interval = ["interval", _length(data)] if data.get("interval") else []
+    return name_list([*(e["label"] for e in data["events"]), *interval])

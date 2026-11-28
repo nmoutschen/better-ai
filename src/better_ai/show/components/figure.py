@@ -11,7 +11,9 @@ import random
 
 from ..problem import Problem
 from ..scene import Box, Line, Scene, Text, text_width
-from .matrix import M, block_height, longest, put_lines, words, wrap
+from ._common import block_height, name_list, put_lines, wrap
+from ._sample import longest, words
+from .matrix import M
 
 KIND = "figure"
 NAME = "Figure in a sentence"
@@ -187,3 +189,10 @@ def sample(rng: random.Random) -> dict:
                 else rng.choice(["+8 points", "-3 points", "up 20%", "no change"])
             )
     return data
+
+
+def highlights(data: dict) -> list[str]:
+    """The names `highlight` accepts for this data: a part of the figure: `value`, `compare` or `difference`."""
+    return name_list(
+        ["value", "compare" if data.get("compare") else None, "difference" if data.get("difference") else None]
+    )

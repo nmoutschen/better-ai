@@ -10,6 +10,8 @@ import random
 
 from .. import scene as sc
 from . import _series as c
+from ._common import name_list, wrap
+from ._sample import note_words, settle_draws
 
 KIND = "line"
 NAME = "Line with notes"
@@ -60,7 +62,8 @@ SCHEMA = {
         },
     },
 }
-COLOURS = ["umber", "moss-dark", "sand", "terracotta-dark"]
+# Series colours: terracotta is the highlight's only, so the fourth series is linen drawn over an ink casing.
+COLOURS = ["umber", "moss-dark", "sand", "linen"]
 TS, NS, LS, R = 13, 13, 14, 3.5
 
 
@@ -195,7 +198,7 @@ def _axes(data, W):
     vals = [v for sr in data["series"] for v in sr["values"]]
     ticks = c.nice_ticks(min(vals), max(vals), 4)
     tickw = max(c.width(c.fmt(t), TS) for t in ticks)
-    lab = [c.wrap(sr["label"], LS, 0.24 * W, 700) for sr in data["series"]]
+    lab = [wrap(sr["label"], LS, 0.24 * W, 700) for sr in data["series"]]
     rw = max(c.width(line, LS, 700) for ls in lab for line in ls)
     x0 = c.PAD + max(tickw + 12, c.width(xs[0], TS) / 2)
     x1 = W - c.PAD - max(rw + 16, c.width(xs[-1], TS) / 2)
@@ -240,6 +243,8 @@ def _build(data, W, point, plot_h):
         pts = [(X(i), Y(v)) for i, v in enumerate(sr["values"])]
         colour = "terracotta" if hl[k] else COLOURS[k % len(COLOURS)]
         segs += list(zip(pts, pts[1:], strict=False))
+        if colour == "linen":
+            s.add(sc.Path(pts, stroke="ink", width=4.5))  # the casing that shows a linen line on cream
         s.add(
             sc.Path(
                 pts,
@@ -293,7 +298,7 @@ def _build(data, W, point, plot_h):
         tx = c.add_text(s, box.x, box.y + NS * 0.8, note["text"], NS, weight=700, fill="heading", role="note")
         texts.append(sc.shape_box(tx))
     for line in listed:
-        y_end = c.lines_block(s, c.PAD, y_end + 6, c.wrap(line, NS, W - 2 * c.PAD), NS, fill="ink", role="note") - 0
+        y_end = c.lines_block(s, c.PAD, y_end + 6, wrap(line, NS, W - 2 * c.PAD), NS, fill="ink", role="note") - 0
     return s, y_end + c.PAD
 
 
@@ -314,7 +319,7 @@ def text(data, width, markdown):
 
 
 def sample(rng: random.Random):
-    return c.settle(rng, _make, lambda data: check(data, "data"))
+    return settle_draws(rng, _make, lambda data: check(data, "data"))
 
 
 def _make(rng, easy):
@@ -346,7 +351,7 @@ def _make(rng, easy):
     notes = []
     for _ in range(c.count(rng, 0, LIMITS["notes"])):
         sr = rng.choice(series)
-        notes.append({"line": sr.get("id", sr["label"]), "at": rng.choice(xs), "text": c.words(rng, 12, 12)})
+        notes.append({"line": sr.get("id", sr["label"]), "at": rng.choice(xs), "text": note_words(rng, c.POOL, 12, 12)})
     return {
         "unit": c.name(rng, LIMITS["label"]),
         "x_name": c.name(rng, LIMITS["label"]),
@@ -354,3 +359,8 @@ def _make(rng, easy):
         "series": series,
         "notes": notes,
     }
+
+
+def highlights(data: dict) -> list[str]:
+    """The names `highlight` accepts for this data: a series, by its id or label."""
+    return name_list(x for it in data["series"] for x in (it.get("id"), it["label"]))

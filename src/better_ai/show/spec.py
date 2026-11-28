@@ -437,6 +437,20 @@ def _kind_problems(module, data: Any, where: str) -> list[tuple[str, str, str | 
     return found
 
 
+def _highlight_problems(module, component: dict, at: str) -> list[tuple[str, str, str | None]]:
+    """A `highlight` name the kind does not accept for this data draws nothing: refused with the closest name and the
+    names there are (D18)."""
+    names = component.get("highlight")
+    if not isinstance(names, list) or not names:
+        return []
+    allowed = module.highlights(component.get("data"))
+    return [
+        (f"{at}.highlight[{j}]", *_no("highlight", name, allowed, "highlights"))
+        for j, name in enumerate(names)
+        if isinstance(name, str) and name not in allowed
+    ]
+
+
 def _collisions(module, component: dict, where: str, boxes: dict) -> list[tuple[str, str, str | None]]:
     """A component whose data passes every check but whose drawing has a geometry problem is refused (D11): the
     first problem names what collides, so the agent can change the data. It is drawn once, at the frame the canvas
@@ -514,6 +528,7 @@ def problems(record: dict, events: list | None = None) -> list[tuple[str, str]]:
             lines += _not_finite(where, data)
             lines += [(p, r, a) for p, r, a in limit_problems(where, data, registry.limits_of(module))]
             lines += _kind_problems(module, data, where)
+            lines += [] if lines else _highlight_problems(module, c, at)
             lines += [] if lines else _collisions(module, c, where, boxes)
             for path, reason, allowed in lines:
                 add(path, reason, allowed)

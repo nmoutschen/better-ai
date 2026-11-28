@@ -79,3 +79,8 @@ def sample(rng: random.Random) -> dict:
     return {
         "items": [{"label": f"item {i}", "value": rng.randint(0, 9)} for i in range(rng.randint(1, LIMITS["items"]))]
     }
+
+
+def highlights(data: dict) -> list[str]:
+    """The names `highlight` accepts for this data: an item, by its label."""
+    return [item["label"] for item in data["items"]]

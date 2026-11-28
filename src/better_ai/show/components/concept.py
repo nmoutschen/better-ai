@@ -12,6 +12,7 @@ import sys
 
 from ..problem import Problem
 from . import _graphkind as gk
+from ._common import name_list
 
 KIND = "concept"
 NAME = "Concept map"
@@ -100,3 +101,8 @@ def sample(rng: random.Random) -> dict:
     if rng.random() < 0.3:
         data["direction"] = rng.choice(["down", "right"])
     return data
+
+
+def highlights(data: dict) -> list[str]:
+    """The names `highlight` accepts for this data: a node, by its id or label."""
+    return name_list(x for it in data["concepts"] for x in (it.get("id"), it["label"]))

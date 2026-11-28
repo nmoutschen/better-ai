@@ -1,5 +1,6 @@
 """Helpers the numeric kinds (bars, dotplot, slope, line, multiples) share: problems, number text, axis ticks, text
-wrapping, the text equivalent's table, and fitting a drawing to its frame.
+blocks, the text equivalent's table, and fitting a drawing to its frame. Wrapping and the width rule are the shared
+ones of `_common.py`; the random text of samples is in `_sample.py`.
 
 A kind lays its drawing out in local units from (0, 0) at the frame's width and the height the data needs, then
 `place` puts it at the frame's origin in a frame as large as the content needs, never smaller than the one given.
@@ -11,6 +12,7 @@ import math
 
 from .. import scene as sc
 from ..problem import Problem
+from ._common import wrap
 
 PAD = 16  # the space kept inside the frame: twice the 6-unit margin
 SANS_SIZE = {"label": 15, "note": 13, "tick": 13, "value": 14, "total": 16, "head": 15}
@@ -71,47 +73,6 @@ def fit_ticks(lo, hi, length, size, n=4):
 
 def width(text, size, weight=400):
     return sc.text_width(text, size, weight)
-
-
-def settle(rng, make, check, tries=25):
-    """Data from `make(rng, easy)` that `check` accepts: the first of `tries` draws that does, else an easy draw."""
-    for _ in range(tries):
-        data = make(rng, False)
-        if not check(data):
-            return data
-    return make(rng, True)
-
-
-def too_wide(text, size, limit, weight=400):
-    """None when `text` is at most `limit` units wide at `size`; else how far over it is, in characters."""
-    w = width(text, size, weight)
-    if w <= limit:
-        return None
-    over = max(1, round((w - limit) / (w / max(1, len(text)))))
-    return f"{len(text)} characters, {w:.0f} units wide here; at most {limit:.0f}: about {over} characters shorter"
-
-
-def wrap(text, size, max_w, weight=400):
-    """The words of `text` in lines no wider than `max_w`; a word wider than that is cut at characters."""
-    lines, cur = [], ""
-    for word in str(text).split():
-        trial = word if not cur else cur + " " + word
-        if width(trial, size, weight) <= max_w:
-            cur = trial
-            continue
-        if cur:
-            lines.append(cur)
-            cur = ""
-        while width(word, size, weight) > max_w and len(word) > 1:
-            k = len(word) - 1
-            while k > 1 and width(word[:k] + "-", size, weight) > max_w:
-                k -= 1
-            lines.append(word[:k] + "-")
-            word = word[k:]
-        cur = word
-    if cur:
-        lines.append(cur)
-    return lines or [""]
 
 
 def add_text(scene, x, y, text, size, **kw):
@@ -292,15 +253,6 @@ def count(rng, lo, hi):
     """A count: the limit a quarter of the time, the least a tenth, else anywhere between."""
     r = rng.random()
     return hi if r < 0.25 else lo if r < 0.35 else rng.randint(lo, hi)
-
-
-def words(rng, max_words=12, max_len=12):
-    """A note of up to `max_words` words, often the most words and the widest ones."""
-    n = max_words if rng.random() < 0.3 else rng.randint(1, max_words)
-    wide = rng.random() < 0.3
-    return " ".join(
-        "".join(rng.choice(WIDE) for _ in range(max_len)) if wide else rng.choice(POOL)[:max_len] for _ in range(n)
-    )
 
 
 def number(rng, scale, places=(0, 1, 2)):

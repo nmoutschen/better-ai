@@ -340,9 +340,12 @@ class Matrix(unittest.TestCase):
         cells = [m for m in marks if "data-option" in m.attrs]
         self.assertEqual(len(cells), 9)
         self.assertEqual(sorted({m.mark for m in cells}), ["no", "partly", "unknown", "yes"])
+        options = MATRIX["options"]
+        rows = [r["label"] for g in MATRIX["groups"] for r in g["rows"]]
         for m in cells:
             self.assertEqual(m.attrs["data-mark"], m.mark)
-            self.assertEqual(m.attrs["data-value"], m.mark)
+            row, option = rows[int(m.attrs["data-row"])], options[int(m.attrs["data-option"])]
+            self.assertEqual(m.attrs["data-value"], f"{row}, {option}: {m.mark}")
 
     def test_unknown_is_a_dashed_ring_apart_from_no(self):
         svg = sc.to_svg(self.scene(), "x")
@@ -366,13 +369,13 @@ class Matrix(unittest.TestCase):
         self.assertLess(heads[1].y, rows["LLM judge with a rubric"].y)
 
     def test_every_row_carries_its_tags_for_the_filter(self):
-        rows = [s for s in self.scene().shapes if isinstance(s, sc.Rect) and s.role == "row"]
+        rows = [s for s in self.scene().shapes if isinstance(s, sc.Rect) and s.role == "filter-row"]
         self.assertEqual([r.attrs["data-tags"] for r in rows], ["v j", "", "j"])
-        uses = [s for s in self.scene().shapes if isinstance(s, sc.Rect) and s.role == "use"]
+        uses = [s for s in self.scene().shapes if isinstance(s, sc.Rect) and s.role == "filter-use"]
         self.assertEqual([u.attrs["data-use"] for u in uses], ["all", "v", "j"])
 
     def test_a_count_line_under_each_option_header(self):
-        counts = [t for t in texts(self.scene()) if t.role == "count"]
+        counts = [t for t in texts(self.scene()) if t.role == "filter-count"]
         self.assertEqual([c.attrs["data-option"] for c in counts], ["0", "1", "2"])
         self.assertEqual(
             [c.text for c in counts], ["2 yes, 0 partly of 3", "2 yes, 1 partly of 3", "0 yes, 1 partly of 3"]
@@ -423,7 +426,9 @@ class Sets(unittest.TestCase):
         marks = [s for s in mod.scene(SETS, frame_of(mod), []).shapes if isinstance(s, sc.Mark)]
         self.assertEqual(len(marks), 9)
         self.assertEqual(sorted(m.mark for m in marks), ["no"] * 5 + ["yes"] * 4)
-        self.assertTrue(all(m.attrs["data-value"] == m.mark for m in marks))
+        self.assertTrue(
+            all(m.attrs["data-value"] == f"{m.attrs['data-item']}, {m.attrs['data-set']}: {m.mark}" for m in marks)
+        )
 
     def test_check_refuses_a_set_that_does_not_exist(self):
         mod = load("sets")

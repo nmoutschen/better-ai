@@ -6,7 +6,8 @@ import math
 import random
 
 from .. import scene as sc
-from ._common import Problem, settle, too_wide, wide
+from ._common import Problem, name_list, too_wide
+from ._sample import settle, wide
 
 KIND = "units"
 NAME = "Icon array"
@@ -141,3 +142,9 @@ def sample(rng: random.Random):
         return {"unit": unit, "total": total, "count": count, "label": a, "rest_label": b, "mark": mark}
 
     return settle(make, lambda d: check(d, ""))
+
+
+def highlights(data: dict) -> list[str]:
+    """The names `highlight` accepts for this data: the counted part, by `label`, or the rest, by `rest_label`."""
+    rest = data["total"] - data["count"]  # a part of no units has no mark to ring
+    return name_list([data["label"] if data["count"] else None, data["rest_label"] if rest else None])

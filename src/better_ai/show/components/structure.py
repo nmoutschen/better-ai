@@ -13,7 +13,8 @@ import random
 
 from ..problem import Problem
 from ..scene import ASCENT, Box, Path, Rect, Scene, Text, text_width
-from ._fit import fit_text, too_wide
+from ._common import name_list, too_wide
+from ._sample import fit_text
 
 KIND = "structure"
 NAME = "Structure map"
@@ -230,3 +231,8 @@ def sample(rng: random.Random) -> dict:
         if rels:
             data["relations"] = rels
     return data
+
+
+def highlights(data: dict) -> list[str]:
+    """The names `highlight` accepts for this data: a section, by its label."""
+    return name_list(s["label"] for s in data["sections"])

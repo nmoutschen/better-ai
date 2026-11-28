@@ -40,7 +40,7 @@ main.view { min-height:0; overflow:hidden; display:flex; flex-direction:column; 
 .links text { font:var(--font-message); fill:var(--ink); }
 
 /* ---------- A component: a cream box with its kind, its point, its drawing and its source ---------- */
-.rep { position:absolute; margin:0; display:flex; flex-direction:column; padding:var(--space-edge); background:var(--cream);
+.rep { position:absolute; z-index:0; margin:0; display:flex; flex-direction:column; padding:var(--space-edge); background:var(--cream);
   border:1px solid var(--sand); }
 .rep.sel { outline:2px solid var(--terracotta); }
 /* The component being moved, and the one just moved, above the others. */
@@ -66,8 +66,8 @@ body.arranging .rep .open { cursor:move; }
 .rep .usebtn { position:absolute; z-index:1; padding:0; border:0; background:transparent; cursor:pointer; }
 .rep .usebtn:focus-visible { outline:2px solid var(--ink); outline-offset:2px; }
 body.commenting .rep .usebtn { pointer-events:none; }
-.rep rect[data-role="use"] { stroke:var(--sand); stroke-width:1; }
-.rep rect[data-role="use"].on { stroke:var(--ink); stroke-width:2; }
+.rep rect[data-role="filter-use"] { stroke:var(--sand); stroke-width:1; }
+.rep rect[data-role="filter-use"].on { stroke:var(--ink); stroke-width:2; }
 .rep .dim { opacity:.25; }
 /* A component whose data is not ready: its point, and a dashed frame marked pending. */
 .rep.pending .body { align-items:center; justify-content:center; border:1px dashed var(--sand); }

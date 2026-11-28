@@ -38,3 +38,8 @@ def text(data: dict, width: int, markdown: bool) -> list[str]:
 
 def sample(rng: random.Random) -> dict:
     return {"items": [f"v{i}" for i in range(rng.randint(1, LIMITS["items"]))]}
+
+
+def highlights(data: dict) -> list[str]:
+    """The names `highlight` accepts for this data: an item, by its text."""
+    return list(data["items"])

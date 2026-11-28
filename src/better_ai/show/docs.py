@@ -396,31 +396,19 @@ def field_paths(module) -> list[str]:
 
 
 # What each kind's `highlight` names: the code draws those in terracotta. Every registered kind needs an entry.
-HIGHLIGHT = {
-    "matrix": "an option, by its name, or a row, by its label",
-    "quadrant": "an item, by its id or label",
-    "decision": "a question or an outcome, by its label, or the `otherwise` outcome by its text",
-    "figure": "a part of the figure: `value`, `compare` or `difference`",
-    "table": "a row, by its first cell, or one cell, as `<first cell> / <column label>`",
-    "dotplot": "an item, by its id or label",
-    "bars": "a bar, by its id or label; a change is drawn in terracotta when both its bars are named",
-    "slope": "an item, by its id or label",
-    "line": "a series, by its id or label",
-    "scatter": "a point, by its id or label",
-    "units": "the counted part, by `label`, or the rest, by `rest_label`",
-    "distribution": "a group, by its label",
-    "quantile": "the threshold, as `threshold`, by its label, or by its value as drawn, such as 1 or 0.25",
-    "multiples": "a series, by its id or label",
-    "concept": "a node, by its id or label",
-    "route": "a node, by its id or label; the path is always drawn in terracotta",
-    "adjacency": "an entity, by its name: its row and its column",
-    "tree": "the root, a branch or a leaf, by its label",
-    "sets": "an item, by its label",
-    "structure": "a section, by its label",
-    "flow": "a step, by its id or label, or the stop, as `stop` or by its label",
-    "lanes": "a step, by its id or label, or an actor, by its id or label, which names all of its steps",
-    "timeline": "an event, by its label, or the interval, as `interval` or by its length",
-}
+HIGHLIGHT_LEAD = "The names `highlight` accepts for this data: "
+
+
+def _highlight_text(module) -> str:
+    """What a kind's `highlight` names, from the docstring of its `highlights(data)`, the list `check` holds a
+    highlight to (D18)."""
+    said = " ".join((module.highlights.__doc__ or "").split())
+    if not said.startswith(HIGHLIGHT_LEAD):
+        raise ValueError(f"{module.KIND}: highlights() does not say what it names")
+    return said[len(HIGHLIGHT_LEAD) :].rstrip(".")
+
+
+HIGHLIGHT = {name: _highlight_text(module) for name, module in registry.KINDS.items()}
 
 NUMBER = re.compile(r"^[$€£]?[+-]?\d[\d.,:/ -]*%?$")  # a number or a date written as text: 96%, $8.17, 2026-05-21
 
@@ -463,10 +451,14 @@ def placeholders(data, keep: set):
             return [walk(v, name if not isinstance(v, (dict, list)) else field, True, visit) for v in value]
         if isinstance(value, str) and value not in keep and not NUMBER.match(value):
             return visit(value, field)
+        if isinstance(value, float) and value == 0:
+            return 0.0  # never -0.0
         return value
 
     def note(text, field):
-        first.setdefault(text, field)
+        # a text that is an `id` somewhere is named as the id, so a field that refers to it reads as a reference
+        if field == "id" or text not in first:
+            first[text] = field
         return text
 
     walk(data, "value", False, note)
@@ -515,6 +507,16 @@ def _tame(value) -> bool:
     return all(_tame(v) for v in children)
 
 
+def _tiny(value) -> int:
+    """How many whole numbers below 3 the value holds: an example of 1 of 2 shows little."""
+    if isinstance(value, bool):
+        return 0
+    if isinstance(value, int):
+        return int(abs(value) < 3)
+    children = value.values() if isinstance(value, dict) else value if isinstance(value, list) else ()
+    return sum(_tiny(v) for v in children)
+
+
 def _texts(value):
     if isinstance(value, str):
         yield value
@@ -536,7 +538,8 @@ def example(module) -> dict:
 def _choose(module) -> dict:
     """One example of the kind's data: its sample with placeholders for its text, from the seeds whose sample passes
     the spec checks and is short enough to read, the one with no number of more than four digits, then the one that
-    shows the most fields, then the most distinct texts, then the shortest, then the first seed."""
+    shows the most fields, then the most distinct texts, then the fewest whole numbers below 3, then the shortest,
+    then the first seed."""
     high = EXAMPLE_SIZE[1]
     keep = allowed_words(module.SCHEMA)
     best = None
@@ -545,7 +548,7 @@ def _choose(module) -> dict:
         size = len(json.dumps(data, ensure_ascii=False))
         if size > high:
             continue
-        rank = (not _tame(data), -len(_keys(data)), -len(set(_texts(data))), size, seed)
+        rank = (not _tame(data), -len(_keys(data)), -len(set(_texts(data))), _tiny(data), size, seed)
         if (best is None or rank < best[0]) and _drawable(module.KIND, data):
             best = (rank, data)
     if best is None:
@@ -564,6 +567,8 @@ def kinds_section() -> str:
     for name in ordered():
         module = registry.KINDS[name]
         data = example(module)
+        if not module.highlights(data):
+            raise ValueError(f"{name}: the example has nothing a highlight can name")
         out.append(f"\n### `{name}`: {module.NAME}, for {module.TASK}\n\n")
         out.append("\n".join(field_lines(module.SCHEMA, registry.limits_of(module), MEANINGS.get(name))) + "\n\n")
         out.append(f"`highlight` names {HIGHLIGHT[name]}.\n\n")

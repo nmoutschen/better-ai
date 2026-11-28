@@ -5,7 +5,8 @@ from __future__ import annotations
 import random
 
 from .. import scene as sc
-from ._common import Problem, fmt, is_num, percentile, settle, ticks_fitting, too_wide, wide
+from ._common import Problem, axis_fitting, fmt, is_num, name_list, percentile, too_wide
+from ._sample import settle, wide
 
 KIND = "distribution"
 NAME = "Strip and box"
@@ -89,9 +90,7 @@ def scene(data, frame, point):
     left = f.x + 12
     right = f.x + f.w - 24
     pad = 10
-    ticks = ticks_fitting(min(allv), max(allv), right - left - 2 * pad, size=size)
-    right = min(right, f.x + f.w - sc.FRAME_MARGIN - 2 - sc.text_width(fmt(ticks[-1]), size, 500) / 2 + pad)
-    left = max(left, f.x + sc.FRAME_MARGIN + 2 + sc.text_width(fmt(ticks[0]), size, 500) / 2 - pad)
+    ticks, left, right = axis_fitting(min(allv), max(allv), left, right, f, pad, size)
     lo, hi = ticks[0], ticks[-1]
 
     def X(v):
@@ -105,7 +104,8 @@ def scene(data, frame, point):
         for g in groups
     )
     head = 40 if two else 22
-    row_h = min(72 + (18 if two else 0), (f.h - 76 - 8 - 12) / len(groups))
+    # rows share the frame's height, but never so little that a row's label and figures reach the next row
+    row_h = max(head + 14 + 4, min(72 + (18 if two else 0), (f.h - 76 - 8 - 12) / len(groups)))
     axis = top + len(groups) * row_h + 8
     s.frame = sc.Box(f.x, f.y, f.w, axis + 76 - f.y)  # the frame fits its content
     bh = max(14, min(56, row_h - head - 2))
@@ -213,3 +213,8 @@ def sample(rng: random.Random):
         return {"unit": unit, "groups": groups}
 
     return settle(make, lambda d: check(d, ""))
+
+
+def highlights(data: dict) -> list[str]:
+    """The names `highlight` accepts for this data: a group, by its label."""
+    return name_list(g["label"] for g in data["groups"])

@@ -1,7 +1,7 @@
 """Linear sets: items in several categories, with the matrix marks: a yes or no per item and set.
 
 Each item names the sets it is in. The scene draws a round mark per item and set, so a reader sees which items are in
-all sets, in none, or in some. Each mark carries `data-value` (yes or no).
+all sets, in none, or in some. Each mark carries `data-value` (`<item>, <set>: yes` or no).
 """
 
 from __future__ import annotations
@@ -10,7 +10,9 @@ import random
 
 from ..problem import Problem
 from ..scene import Box, Line, Mark, Scene, text_width
-from .matrix import M, block_height, outline, put_lines, unique, wrap
+from ._common import block_height, name_list, outline, put_lines, wrap
+from ._sample import unique
+from .matrix import M
 
 KIND = "sets"
 NAME = "Linear sets"
@@ -96,7 +98,7 @@ def scene(data: dict, frame: Box, point: list[str]) -> Scene:
                     y + h / 2,
                     R,
                     mark,
-                    attrs={"data-value": mark, "data-item": item["label"], "data-set": s},
+                    attrs={"data-value": f"{item['label']}, {s}: {mark}", "data-item": item["label"], "data-set": s},
                 )
             )
         y += h
@@ -131,3 +133,8 @@ def sample(rng: random.Random) -> dict:
             for label in unique(rng, n, LIMITS["label"], full)
         ],
     }
+
+
+def highlights(data: dict) -> list[str]:
+    """The names `highlight` accepts for this data: an item, by its label."""
+    return name_list(item["label"] for item in data["items"])

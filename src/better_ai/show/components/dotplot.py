@@ -10,6 +10,7 @@ import random
 
 from .. import scene as sc
 from . import _series as c
+from ._common import name_list, wrap
 
 KIND = "dotplot"
 NAME = "Dot plot"
@@ -67,7 +68,7 @@ def _build(data, W, point, gap):
     s = sc.Scene(sc.Box(0, 0, W, 10))
     ticks = c.nice_ticks(0, max(it["value"] for it in items) or 1, 4)
     top = ticks[-1]
-    lab = [c.wrap(it["label"], LS, 0.36 * W, 700) for it in items]
+    lab = [wrap(it["label"], LS, 0.36 * W, 700) for it in items]
     lw = max(c.width(line, LS, 700) for ls in lab for line in ls)
     vw = max(c.width(c.fmt(it["value"]), VS, 700) for it in items)
     x0 = c.PAD + lw + 14
@@ -142,3 +143,8 @@ def sample(rng: random.Random):
     if rng.random() < 0.3:
         data["keep_order"] = True
     return data
+
+
+def highlights(data: dict) -> list[str]:
+    """The names `highlight` accepts for this data: an item, by its id or label."""
+    return name_list(x for it in data["items"] for x in (it.get("id"), it["label"]))

@@ -729,7 +729,7 @@ class Plausible(unittest.TestCase):
         data = {**UNITS, "label": "W" * 30}
         problems = load("units").check({**data, "unit": "W" * 20}, "data")
         self.assertTrue(problems)
-        self.assertTrue(all(p.allowed and "fewer characters" in p.allowed for p in problems), problems)
+        self.assertTrue(all(p.allowed and "shorten it by about" in p.allowed for p in problems), problems)
 
     def test_a_quadrant_label_sits_next_to_its_own_dot(self):
         quads = [d for d in samples("quadrant", 300, seed=0) if len(d["items"]) == 12]

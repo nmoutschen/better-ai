@@ -11,7 +11,8 @@ import random
 
 from ..problem import Problem
 from ..scene import Box, Path, Rect, Scene, Text, text_width
-from ._fit import fit_text, too_wide
+from ._common import name_list, too_wide
+from ._sample import fit_text
 
 KIND = "decision"
 NAME = "Decision tree"
@@ -161,3 +162,9 @@ def sample(rng: random.Random) -> dict:
         for _ in range(n)
     ]
     return {"questions": questions, "otherwise": fit_text(rng, rng.choice([8, 40]), 18, 700, OUTCOME_MAX - 1)}
+
+
+def highlights(data: dict) -> list[str]:
+    """The names `highlight` accepts for this data: a question or an outcome, by its label, or the `otherwise` outcome by
+    its text."""
+    return name_list([*(x for q in data["questions"] for x in (q["label"], q["yes"])), data["otherwise"]])
