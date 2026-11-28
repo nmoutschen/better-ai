@@ -4,10 +4,11 @@
 (* agents share (src/better_ai/records.py).                                *)
 (*                                                                         *)
 (* An adder reads the file (`_read`), picks the next id (`assign_id`),     *)
-(* checks that the file's size and mtime are still the ones it read        *)
-(* (`_still`), then appends one line (`paths.append_line`).                *)
-(* A setter reads the file (`_locate`), checks the same way, then replaces *)
-(* the whole file with its edited copy (`paths.write_atomic`).             *)
+(* takes the unit's write lock (`paths.lock_unit`), checks that the        *)
+(* file's size and mtime are still the ones it read (`_still`), appends    *)
+(* one line (`paths.append_line`) and releases the lock.                   *)
+(* A setter reads the file (`_locate`), locks and checks the same way,     *)
+(* then replaces the whole file with its edited copy (`write_atomic`).     *)
 (*                                                                         *)
 (* Each label is one atomic step. What the model assumes of the OS:        *)
 (*  A1. `_read` returns a consistent snapshot (it re-reads until the stat  *)
@@ -15,8 +16,8 @@
 (*  A2. One O_APPEND `write` of a line is atomic; `os.replace` is atomic.  *)
 (*  A3. Every write changes the file's (size, mtime_ns), so `stat` is a    *)
 (*      counter. On a filesystem with coarse mtime this may not hold.      *)
-(* UseLock = TRUE models one fix: an exclusive lock held from the read to  *)
-(* the write.                                                              *)
+(* UseLock = FALSE removes the lock, as the code was before it: then a    *)
+(* writer can land between another's check and its write.                  *)
 (***************************************************************************)
 EXTENDS Naturals, Sequences, FiniteSets, TLC
 
@@ -46,9 +47,9 @@ end define;
 fair process adder \in Adders
 variables seen = <<>>, seenStat = 0, rec = [id |-> 0, v |-> 0, by |-> 0];
 begin
-  ALock:   if UseLock then await ~lock; lock := TRUE; end if;
   ARead:   seen := file; seenStat := stat;
            rec := [id |-> MaxId(seen) + 1, v |-> 0, by |-> self];
+  ALock:   if UseLock then await ~lock; lock := TRUE; end if;
   ACheck:  if stat # seenStat then goto AUnlock; end if;   \* busy: exit 4, nothing written
   AAppend: file := Append(file, rec); stat := stat + 1;
            added := added \cup {rec};
@@ -58,8 +59,8 @@ end process;
 fair process setter \in Setters
 variables sseen = <<>>, sseenStat = 0;
 begin
-  SLock:    if UseLock then await ~lock; lock := TRUE; end if;
   SRead:    sseen := file; sseenStat := stat;
+  SLock:    if UseLock then await ~lock; lock := TRUE; end if;
   SCheck:   if stat # sseenStat then goto SUnlock; end if;  \* busy: exit 4, nothing written
   SReplace: file := [k \in DOMAIN sseen |->
                        IF sseen[k].id = self THEN [sseen[k] EXCEPT !.v = self] ELSE sseen[k]];
@@ -68,7 +69,7 @@ begin
   SUnlock:  if UseLock then lock := FALSE; end if;
 end process;
 end algorithm; *)
-\* BEGIN TRANSLATION (chksum(pcal) = "3072fa67" /\ chksum(tla) = "24875780")
+\* BEGIN TRANSLATION
 VARIABLES file, stat, lock, added, edited, pc
 
 (* define statement *)
@@ -98,8 +99,16 @@ Init == (* Global variables *)
         (* Process setter *)
         /\ sseen = [self \in Setters |-> <<>>]
         /\ sseenStat = [self \in Setters |-> 0]
-        /\ pc = [self \in ProcSet |-> CASE self \in Adders -> "ALock"
-                                        [] self \in Setters -> "SLock"]
+        /\ pc = [self \in ProcSet |-> CASE self \in Adders -> "ARead"
+                                        [] self \in Setters -> "SRead"]
+
+ARead(self) == /\ pc[self] = "ARead"
+               /\ seen' = [seen EXCEPT ![self] = file]
+               /\ seenStat' = [seenStat EXCEPT ![self] = stat]
+               /\ rec' = [rec EXCEPT ![self] = [id |-> MaxId(seen'[self]) + 1, v |-> 0, by |-> self]]
+               /\ pc' = [pc EXCEPT ![self] = "ALock"]
+               /\ UNCHANGED << file, stat, lock, added, edited, sseen, 
+                               sseenStat >>
 
 ALock(self) == /\ pc[self] = "ALock"
                /\ IF UseLock
@@ -107,17 +116,9 @@ ALock(self) == /\ pc[self] = "ALock"
                           /\ lock' = TRUE
                      ELSE /\ TRUE
                           /\ lock' = lock
-               /\ pc' = [pc EXCEPT ![self] = "ARead"]
+               /\ pc' = [pc EXCEPT ![self] = "ACheck"]
                /\ UNCHANGED << file, stat, added, edited, seen, seenStat, rec, 
                                sseen, sseenStat >>
-
-ARead(self) == /\ pc[self] = "ARead"
-               /\ seen' = [seen EXCEPT ![self] = file]
-               /\ seenStat' = [seenStat EXCEPT ![self] = stat]
-               /\ rec' = [rec EXCEPT ![self] = [id |-> MaxId(seen'[self]) + 1, v |-> 0, by |-> self]]
-               /\ pc' = [pc EXCEPT ![self] = "ACheck"]
-               /\ UNCHANGED << file, stat, lock, added, edited, sseen, 
-                               sseenStat >>
 
 ACheck(self) == /\ pc[self] = "ACheck"
                 /\ IF stat # seenStat[self]
@@ -143,8 +144,15 @@ AUnlock(self) == /\ pc[self] = "AUnlock"
                  /\ UNCHANGED << file, stat, added, edited, seen, seenStat, 
                                  rec, sseen, sseenStat >>
 
-adder(self) == ALock(self) \/ ARead(self) \/ ACheck(self) \/ AAppend(self)
+adder(self) == ARead(self) \/ ALock(self) \/ ACheck(self) \/ AAppend(self)
                   \/ AUnlock(self)
+
+SRead(self) == /\ pc[self] = "SRead"
+               /\ sseen' = [sseen EXCEPT ![self] = file]
+               /\ sseenStat' = [sseenStat EXCEPT ![self] = stat]
+               /\ pc' = [pc EXCEPT ![self] = "SLock"]
+               /\ UNCHANGED << file, stat, lock, added, edited, seen, seenStat, 
+                               rec >>
 
 SLock(self) == /\ pc[self] = "SLock"
                /\ IF UseLock
@@ -152,16 +160,9 @@ SLock(self) == /\ pc[self] = "SLock"
                           /\ lock' = TRUE
                      ELSE /\ TRUE
                           /\ lock' = lock
-               /\ pc' = [pc EXCEPT ![self] = "SRead"]
+               /\ pc' = [pc EXCEPT ![self] = "SCheck"]
                /\ UNCHANGED << file, stat, added, edited, seen, seenStat, rec, 
                                sseen, sseenStat >>
-
-SRead(self) == /\ pc[self] = "SRead"
-               /\ sseen' = [sseen EXCEPT ![self] = file]
-               /\ sseenStat' = [sseenStat EXCEPT ![self] = stat]
-               /\ pc' = [pc EXCEPT ![self] = "SCheck"]
-               /\ UNCHANGED << file, stat, lock, added, edited, seen, seenStat, 
-                               rec >>
 
 SCheck(self) == /\ pc[self] = "SCheck"
                 /\ IF stat # sseenStat[self]
@@ -188,7 +189,7 @@ SUnlock(self) == /\ pc[self] = "SUnlock"
                  /\ UNCHANGED << file, stat, added, edited, seen, seenStat, 
                                  rec, sseen, sseenStat >>
 
-setter(self) == SLock(self) \/ SRead(self) \/ SCheck(self)
+setter(self) == SRead(self) \/ SLock(self) \/ SCheck(self)
                    \/ SReplace(self) \/ SUnlock(self)
 
 (* Allow infinite stuttering to prevent deadlock on termination. *)
@@ -205,5 +206,5 @@ Spec == /\ Init /\ [][Next]_vars
 
 Termination == <>(\A self \in ProcSet: pc[self] = "Done")
 
-\* END TRANSLATION 
+\* END TRANSLATION
 =============================================================================
