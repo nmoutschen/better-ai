@@ -16,7 +16,7 @@ Running it does not mean a redesign. A run can end with a brief and a few questi
 Use something else nearby:
 
 - For a small change inside one screen, such as a clearer label, [`/code-better`](code-better.md) is enough. If you call `/design-better` for it, it applies its design rules and hands the change to `/code-better` without a brief.
-- To introduce a dense document with visual panels, use [`/show-better`](show-better.md).
+- To show content where a visual beats prose as a canvas of components, use [`/show-better`](show-better.md).
 - For the words in the interface, such as labels, button text and messages, `/design-better` calls [`/write-better`](write-better.md) itself.
 
 ## What you can do with it

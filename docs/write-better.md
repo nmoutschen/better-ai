@@ -15,7 +15,7 @@ You often get it without naming it: it loads by itself when an agent writes text
 
 Running it does not mean the text needs large changes. A text that already meets its rules keeps its length and structure.
 
-Use [`/show-better`](show-better.md) instead when a long, dense document needs visual panels before it.
+Use [`/show-better`](show-better.md) instead when content is better shown than told, such as a long, dense document, a comparison of many options or a status: it shows it as a canvas of components.
 
 ## What you can do with it
 
@@ -88,7 +88,7 @@ It calls:
 - [`/ask-better`](ask-better.md) if it must ask about the goal.
 - [`/decide-better`](decide-better.md) when the text is for a decision you make.
 - [`/review-better`](review-better.md) to review a text without rewriting it.
-- [`/show-better`](show-better.md) to introduce a long, dense document with visual panels.
+- [`/show-better`](show-better.md) to show content where a visual beats prose as a canvas of components.
 
 It is called by most skills, for the text you read:
 
@@ -96,7 +96,7 @@ It is called by most skills, for the text you read:
 - [`/design-better`](design-better.md) for the words in an interface and its report.
 - [`/research-better`](research-better.md) to present its findings.
 - [`/review-better`](review-better.md) for its report.
-- [`/show-better`](show-better.md) to check the wording of panels.
+- [`/show-better`](show-better.md) to check the wording of its points, labels and sources.
 - [`/interview-me`](interview-me.md) for the wording of your guides.
 - [`/do-better`](do-better.md) to check a correction to text.
 
