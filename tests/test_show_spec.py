@@ -574,6 +574,20 @@ class LogEvents(unittest.TestCase):
         ]
         self.assertEqual({k: v["note"] for k, v in spec.live_boxes(events).items()}, {"b1": "one again"})
 
+    def test_a_malformed_box_change_is_ignored_and_never_raises(self):
+        good = {"x": 5, "y": 6, "w": 700, "h": 500}
+        bad = [
+            {"type": "box_change", "to": ["b1"], **good},
+            {"type": "box_change", "to": {"id": "b1"}, **good},
+            {"type": "box_change", "to": None, **good},
+            {"type": "box_change", "to": "b1", **{**good, "x": "10"}},
+            {"type": "box_change", "to": "b1", **{**good, "w": True}},
+            {"type": "box_change", "to": "b1", **{**good, "h": float("nan")}},
+            {"type": "box_change", "to": "b1", "x": 5, "y": 6, "w": 700},
+        ]
+        live = spec.live_boxes([self.box("b1"), *bad])
+        self.assertEqual({k: live["b1"][k] for k in ("x", "y", "w", "h")}, {"x": 1, "y": 2, "w": 300, "h": 200})
+
     def test_live_boxes_take_the_latest_box_change_of_each_box_D24(self):
         def change(to, x, y, w, h):
             return {"type": "box_change", "to": to, "x": x, "y": y, "w": w, "h": h, "by": "user"}

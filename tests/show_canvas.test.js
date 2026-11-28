@@ -1070,3 +1070,67 @@ test('at 800px the header and the tool row wrap, and the view column cannot wide
   assert.match(css, /\n\.tools\s*\{[^}]*flex-wrap:\s*wrap/, 'the tool row wraps');
   assert.match(css, /\n\.zoombar\s*\{[^}]*flex-wrap:\s*wrap/, 'and its buttons');
 });
+
+// ---------- Round 2: what the page sends at the canvas's top-left edge is what /data keeps (keep_in) ----------
+
+test('a New box near the canvas origin, dragged far past it, is sent and drawn at keep_in or further in', async () => {
+  const p = open();
+  await settle();
+  const keep = DATA.keep_in;
+  assert.equal(keep, 12);
+  p.$('[data-mode="arrange"]').click();
+  p.$('.tools .newbox').click();
+  p.fire(p.$('.world'), 'click', p.screen(30, 30));
+  p.$('.boxform textarea').value = 'near the origin';
+  p.fire(p.$('.boxform'), 'submit');
+  await settle();
+  const [made] = p.sent();
+  assert.ok(made.params.x >= keep && made.params.y >= keep, JSON.stringify(made.params));
+  const b = boxNode(p, made.params.id);
+  assert.deepEqual([b.style.left, b.style.top], [px(made.params.x), px(made.params.y)], 'drawn where it is sent');
+  const from = p.screen(made.params.x + 100, made.params.y + 100);
+  drag(p, b, [from.clientX, from.clientY], [from.clientX - 2000, from.clientY - 2000]);
+  p.fire(b, 'pointerup', { clientX: from.clientX - 2000, clientY: from.clientY - 2000 });
+  await settle();
+  const moved = p.sent()[1].params;
+  assert.deepEqual([moved.x, moved.y], [keep, keep]);
+  assert.deepEqual([b.style.left, b.style.top], [px(keep), px(keep)], 'drawn where it is kept');
+  b.focus();
+  p.key('ArrowLeft', b, { altKey: true });
+  p.key('ArrowUp', b);
+  assert.deepEqual([b.style.left, b.style.top], [px(keep), px(keep)], 'the arrows stop at keep_in');
+});
+
+test('a component dragged or moved by the arrows past the canvas origin is sent and drawn at keep_in or further in', async () => {
+  const p = open();
+  await settle();
+  const keep = DATA.keep_in;
+  p.$('[data-mode="arrange"]').click();
+  const handle = p.$('#r-c1 .open'), from = p.screen(C1.x + 50, C1.y + 50);
+  drag(p, handle, [from.clientX, from.clientY], [from.clientX - 2000, from.clientY - 2000]);
+  p.fire(handle, 'pointerup', { clientX: from.clientX - 2000, clientY: from.clientY - 2000 });
+  await settle();
+  assert.deepEqual(p.sent()[0].params, { component: 'c1', x: keep, y: keep });
+  assert.deepEqual([p.rep('c1').style.left, p.rep('c1').style.top], [px(keep), px(keep)]);
+  handle.focus();
+  p.key('ArrowLeft', handle, { shiftKey: true });
+  p.key('ArrowUp', handle);
+  p.key('Enter', handle);
+  await settle();
+  assert.deepEqual(p.sent()[1].params, { component: 'c1', x: keep, y: keep });
+});
+
+// ---------- Round 2: a short, wide component that fits opens fitted, nothing cut ----------
+
+const EXAMPLE = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'show-canvas', 'example-matrix.json'), 'utf8'));
+
+test('the matrix kind\'s documented example, short and wide, opens fitted with nothing cut', async () => {
+  const p = open({ data: EXAMPLE });
+  await settle();
+  const c = EXAMPLE.components[0];
+  p.$('#r-m1 .open').click();
+  const v = p.view();
+  close(v.s, Math.min(W * 0.8 / c.w, H * 0.8 / c.h), 'fitted at 80% of the view');
+  const left = v.tx + c.x * v.s, top = v.ty + c.y * v.s;
+  assert.ok(left >= 0 && top >= 0 && left + c.w * v.s <= W && top + c.h * v.s <= H, 'the whole component is in view');
+});

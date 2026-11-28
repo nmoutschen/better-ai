@@ -150,7 +150,19 @@ class PageData(unittest.TestCase):
         data = placed(record)
         self.assertEqual(
             set(data),
-            {"title", "question", "lang", "size", "groups", "components", "links", "boxes", "box_min", "errors"},
+            {
+                "title",
+                "question",
+                "lang",
+                "size",
+                "groups",
+                "components",
+                "links",
+                "boxes",
+                "box_min",
+                "keep_in",
+                "errors",
+            },
         )
         self.assertIsNone(data["errors"])
         self.assertEqual((data["title"], data["question"], data["lang"]), ("Costs rose.", "What changed?", "en"))
@@ -402,20 +414,32 @@ class Boxes(unittest.TestCase):
 class BoxMin(unittest.TestCase):
     """D24: the page data carries the smallest box every registered kind fits, which New box draws at least."""
 
-    def test_every_kind_fits_a_box_of_box_min_and_one_kind_needs_its_whole_width(self):
+    def test_every_kinds_documented_example_fills_a_box_min_box_and_check_passes(self):
         least = canvas.box_min()
         self.assertEqual(set(least), {"w", "h"})
+        box = {"type": "box", "id": "b", "x": 100, "y": 100, **least, "note": "here", "by": "user", "at": AT}
         for name, module in registry.KINDS.items():
             with self.subTest(name):
-                component = {"fills": "b", "point": "A short point.", "source": "report p. 3"}
-                self.assertIsNone(canvas.narrow(module, least))
-                frame = canvas.frame_for(component, module, {"b": least})
-                self.assertGreaterEqual(frame.h, module.SIZE[1])
+                component = {
+                    "id": "c1",
+                    "group": "g1",
+                    "kind": name,
+                    "point": "A short point.",
+                    "source": "report p. 3",
+                    "fills": "b",
+                    "data": docs.example(module),
+                }
+                record = stamped(groups=[{"id": "g1", "title": "G"}], components=[component], links=[])
+                self.assertEqual(spec.problems(record, [box]), [])
         narrower = {"w": least["w"] - 1, "h": least["h"]}
         self.assertTrue([m for m in registry.KINDS.values() if canvas.narrow(m, narrower)], "the width is the least")
 
-    def test_the_page_data_carries_box_min(self):
-        self.assertEqual(placed(canvas_of([demo("a", "g")]))["box_min"], canvas.box_min())
+    def test_the_page_data_carries_box_min_and_keep_in(self):
+        with kinds():
+            least = canvas.box_min()
+        data = placed(canvas_of([demo("a", "g")]))
+        self.assertEqual(data["box_min"], least)
+        self.assertEqual(data["keep_in"], canvas.KEEP_IN)
 
     def test_the_page_tests_fixture_carries_the_real_box_min(self):
         held = json.loads((HERE / "fixtures" / "show-canvas" / "page-data.json").read_text(encoding="utf-8"))
@@ -453,7 +477,32 @@ def tall_matrix():
     return record, canvas.page_data(record, [])
 
 
+EXAMPLE = HERE / "fixtures" / "show-canvas" / "example-matrix.json"
+
+
+def example_matrix():
+    """The page data of a canvas with the matrix kind's documented example: short and wide, it fits the window, and the
+    page test opens it fitted. `python3 tests/test_show_canvas.py --write` rebuilds the file."""
+    matrix = {
+        "id": "m1",
+        "group": "g1",
+        "kind": "matrix",
+        "point": "Lantern meets the most requirements.",
+        "source": "Made-up data",
+        "data": docs.example(registry.KINDS["matrix"]),
+    }
+    record = stamped(groups=[{"id": "g1", "title": "Options"}], components=[matrix], links=[])
+    return record, canvas.page_data(record, [])
+
+
 class TallMatrix(unittest.TestCase):
+    def test_the_page_tests_example_matrix_is_the_real_page_data(self):
+        record, data = example_matrix()
+        self.assertEqual(spec.problems(record, []), [])
+        self.assertEqual(json.loads(EXAMPLE.read_text(encoding="utf-8")), data, "rebuild with --write")
+        c = data["components"][0]
+        self.assertGreater(c["w"] / c["h"], 1000 / 800, "wider than the test's view, for its size")
+
     def test_the_page_tests_tall_matrix_is_the_real_page_data(self):
         record, data = tall_matrix()
         self.assertEqual(spec.problems(record, []), [])
@@ -541,6 +590,18 @@ class NewBoxWalk(unittest.TestCase):
         again = next(c for c in self.data()["components"] if c["id"] == "c2")  # a reload reads /data again
         self.assertEqual((again["x"], again["y"], again["w"], again["h"]), tuple(moved[k] for k in "xywh"))
         self.assertEqual(call(SKILL, "check", UNIT, cwd=self.cwd).returncode, 0)
+
+    def test_a_box_and_a_move_sent_at_keep_in_are_kept_where_the_page_drew_them(self):
+        data = self.data()
+        keep, least = data["keep_in"], data["box_min"]
+        self.send("box", {"id": "b-edge", "x": keep, "y": keep, **least, "note": "here"})
+        self.send("box_change", {"to": "b-edge", "x": keep, "y": keep, "w": least["w"], "h": least["h"]})
+        self.send("move", {"component": "c1", "x": keep, "y": keep})
+        again = self.data()  # a reload
+        (drawn,) = again["boxes"]
+        self.assertEqual((drawn["x"], drawn["y"]), (keep, keep))
+        c1 = next(c for c in again["components"] if c["id"] == "c1")
+        self.assertEqual((c1["x"], c1["y"]), (keep, keep))
 
     def test_a_moved_box_no_component_fills_is_drawn_where_it_was_dropped(self):
         least = self.data()["box_min"]
@@ -1056,5 +1117,6 @@ class Export(unittest.TestCase):
 if __name__ == "__main__":
     if sys.argv[1:] == ["--write"]:
         TALL.write_text(json.dumps(tall_matrix()[1], ensure_ascii=False) + "\n", encoding="utf-8")
+        EXAMPLE.write_text(json.dumps(example_matrix()[1], ensure_ascii=False) + "\n", encoding="utf-8")
     else:
         unittest.main()
