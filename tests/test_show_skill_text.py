@@ -156,6 +156,18 @@ class Examples(unittest.TestCase):
             },
         )
 
+    def test_every_field_of_every_kind_has_a_meaning(self):
+        for name, module in registry.KINDS.items():
+            with self.subTest(name):
+                self.assertEqual(sorted(docs.MEANINGS.get(name, {})), sorted(docs.field_paths(module)))
+                self.assertTrue(all(docs.MEANINGS[name].values()))
+
+    def test_examples_keep_numbers_to_four_digits(self):
+        for name, module in registry.KINDS.items():
+            with self.subTest(name):
+                text = json.dumps(docs.example(module))
+                self.assertNotRegex(text, r"\d{5}", text)
+
     def test_every_kind_says_what_its_highlight_names(self):
         section = docs.kinds_section()
         for name in registry.KINDS:
@@ -176,12 +188,56 @@ def strings(value):
             yield from strings(child)
 
 
+# The commands the two files document that run without a page: each runs on a scratch unit (L6).
+RUNNABLE = ("create", "set", "check", "render", "pending")
+
+
+def documented_commands() -> list[list[str]]:
+    """Every `better.pyz <verb> ...` the two files name, for the verbs above, with the unit and the writer filled in."""
+    found = []
+    for path in (SKILL_MD, SPEC_MD):
+        for line in re.findall(r"better\.pyz ((?:" + "|".join(RUNNABLE) + r") [^`\n]*)", read(path)):
+            line = re.sub(r"\.show/(<slug>|SLUG)", UNIT, line)
+            line = line.replace("<your name>", "tester").replace("AGENT", "tester")
+            words = line.split()
+            if words not in found:
+                found.append(words)
+    return found
+
+
+class DocumentedCommands(unittest.TestCase):
+    def test_every_documented_command_runs_on_a_scratch_unit(self):
+        commands = documented_commands()
+        self.assertEqual({c[0] for c in commands}, set(RUNNABLE))
+        with tempfile.TemporaryDirectory() as root:
+            import subprocess
+
+            subprocess.run(["git", "init", "-q", root], check=True)
+            example = [json.loads(b) for b in json_blocks(read(SPEC_MD)) if '"type": "canvas"' in b][0]
+            stdin = {"create": json.dumps(example), "set": json.dumps({"links": []})}
+            for words in sorted(commands, key=lambda c: c[0] != "create"):
+                with self.subTest(" ".join(words)):
+                    self.assertNotRegex(" ".join(words), r"<|>|[A-Z]{3,}", "a placeholder left in the command")
+                    done = call("show-better", *words, stdin=stdin.get(words[0]), cwd=root)
+                    if "canvas.standalone is T9's" in done.stderr:
+                        self.skipTest("the page render is T9's, not merged into this branch yet")
+                    self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+
+
 class DataOnly(unittest.TestCase):
     def test_spec_md_says_how_set_replaces_a_field_and_what_comes_before_and_after(self):
         text = " ".join(read(SPEC_MD).split())
-        self.assertIn("`set` replaces the whole top-level field", text)
+        self.assertIn("better.pyz set .show/SLUG canvas", text)
+        self.assertIn('{"components": [...]}', text)
+        self.assertIn("each field given is replaced whole", text)
         self.assertIn("READ `spec.json` again before each `set`", text)
         self.assertIn("RUN `check` after it", text)
+        self.assertNotRegex(text, r"set \.show/(SLUG|<slug>) (FIELD|<field>)")
+
+    def test_skill_md_names_set_with_the_canvas_record(self):
+        text = " ".join(read(SKILL_MD).split())
+        self.assertIn("better.pyz set .show/<slug> canvas", text)
+        self.assertNotIn("set .show/<slug> <field>", text)
 
     def test_the_skill_and_the_format_describe_components_as_data_only(self):
         for path in (SKILL_MD, SPEC_MD):
