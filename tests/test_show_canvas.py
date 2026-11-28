@@ -630,6 +630,48 @@ class Links(unittest.TestCase):
                 self.assertTrue(p[0] == q[0] or p[1] == q[1], f"not square: {p} {q}")
         self.assertEqual(sc.problems(whole_scene(data)), [])
 
+    def test_a_label_sits_beside_its_own_link_even_when_long(self):
+        # A reader matches a label to its arrow by nearness: a label far from its link reads as belonging to another.
+        long = "is confirmed by the pilot results"
+        record = canvas_of(
+            [demo("a", "g1"), demo("b", "g1"), demo("c", "g2"), demo("d", "g2")],
+            links=[{"from": "a", "to": "b", "label": long}, {"from": "c", "to": "d", "label": "produces"}],
+        )
+        data = placed(record)
+        for link in data["links"]:
+            box = label_box(link)
+            near = min(_gap_to_segment(box, p, q) for p, q in zip(link["path"], link["path"][1:], strict=False))
+            with self.subTest(label=link["label"]):
+                self.assertLessEqual(near, 12, f"label {near:.0f} units from its link")
+        self.assertEqual(sc.problems(whole_scene(data)), [])
+
+    def test_linked_components_of_a_group_are_placed_in_the_links_direction(self):
+        # Arrows run with the reading order: a link's target comes after its source, whatever the spec's order.
+        record = canvas_of(
+            [demo("a", "g1"), demo("b", "g1"), demo("c", "g1")],
+            links=[{"from": "c", "to": "a", "label": "feeds"}, {"from": "b", "to": "c", "label": "makes"}],
+        )
+        data = placed(record)
+        at = {c["id"]: (c["y"], c["x"]) for c in data["components"]}
+        self.assertLess(at["b"], at["c"])
+        self.assertLess(at["c"], at["a"])
+
+    def test_a_cycle_inside_a_group_still_places_every_component(self):
+        record = canvas_of(
+            [demo("a", "g1"), demo("b", "g1")],
+            links=[{"from": "a", "to": "b", "label": "x"}, {"from": "b", "to": "a", "label": "y"}],
+        )
+        self.assertEqual(sorted(c["id"] for c in placed(record)["components"]), ["a", "b"])
+
+
+def _gap_to_segment(box, p, q):
+    """The distance from a box to a square segment p-q."""
+    x0, x1 = min(p[0], q[0]), max(p[0], q[0])
+    y0, y1 = min(p[1], q[1]), max(p[1], q[1])
+    dx = max(x0 - (box.x + box.w), box.x - x1, 0)
+    dy = max(y0 - (box.y + box.h), box.y - y1, 0)
+    return max(dx, dy)
+
 
 class UserPath(unittest.TestCase):
     """S31 and S18 through the path the user goes through: create, the log the page writes, check, and `/data`."""

@@ -292,9 +292,34 @@ def _row_width(blocks: list) -> float:
     return chosen
 
 
+def _in_link_order(members: list, links: list) -> list:
+    """The cells of a group, each link's target after its source where the links allow it (a cycle keeps the spec's
+    order), so arrows inside a group run with the reading order."""
+    ids = {c.id for c in members}
+    before = {
+        c.id: {k["from"] for k in links if k["to"] == c.id and k["from"] in ids and k["from"] != c.id} for c in members
+    }
+    done, out, left = set(), [], list(members)
+    while left:
+        ready = next((c for c in left if before[c.id] <= done), left[0])
+        out.append(ready)
+        done.add(ready.id)
+        left.remove(ready)
+    return out
+
+
+def _gap_between(cell, after, links: list) -> float:
+    """The room between two cells side by side: GAP, or more when a link between them carries a label that needs it
+    beside its run, clear of both cells."""
+    labels = [k["label"] for k in links if {k["from"], k["to"]} == {cell.id, after.id}]
+    need = max((_label_width(label) for label in labels), default=0.0)
+    return max(GAP, math.ceil(need + 2 * (8 + LABEL_GAP)))
+
+
 def place(record: dict, events: list | None = None) -> Placed:
     """Cells, group outlines and the boxes left, without the links."""
     cells, boxes = _cells(record, events)
+    links = list(record.get("links") or [])
     fixed = [c.box() for c in cells if c.fixed] + [sc.Box(b["x"], b["y"], b["w"], b["h"]) for b in boxes.values()]
     blocks = []  # (group, width, height, [(cell, dx, dy)])
     for g in record.get("groups") or []:
@@ -304,14 +329,15 @@ def place(record: dict, events: list | None = None) -> Placed:
         if not members:  # every component placed by the user: the outline keeps its title, around no cell
             blocks.append((g, math.ceil(title_w), PAD_TOP + PAD, []))
             continue
+        members = _in_link_order(members, links)
         per_row = min(PER_ROW, math.ceil(math.sqrt(len(members))))
         offsets, y, width = [], PAD_TOP, 0.0
         for start in range(0, len(members), per_row):
             row = members[start : start + per_row]
             x = PAD
-            for cell in row:
+            for cell, after in zip(row, row[1:] + [None], strict=True):
                 offsets.append((cell, x, y))
-                x += cell.w + GAP
+                x += cell.w + (_gap_between(cell, after, links) if after else GAP)
             width = max(width, x - GAP)
             y += max(cell.h for cell in row) + GAP
         w = max(width + PAD, title_w)
