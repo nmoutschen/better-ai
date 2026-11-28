@@ -83,7 +83,7 @@ def demo_kind():
             docs["spec.schema.json"] = spec.build_schema(registry.KINDS)
         return docs
 
-    with mock.patch.dict(registry.KINDS, {"demo": show_demo_kind}), mock.patch.object(schema, "docs_for", docs_for):
+    with mock.patch.dict(registry.KINDS, {"demo": show_demo_kind}, clear=True), mock.patch.object(schema, "docs_for", docs_for):
         yield
 
 
