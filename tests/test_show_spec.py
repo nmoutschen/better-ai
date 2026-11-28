@@ -627,9 +627,9 @@ class LogEvents(unittest.TestCase):
         self.assertEqual(
             refused(record, [self.box("b3"), self.box("b5")]),
             [
-                # a 300 x 200 box is smaller than the demo drawing: refused, never shrunk (D8)
-                "components[0].data: needs 300×100 units to draw, more than box 'b3' holds; a larger box, or less data",
-                "components[1].data: needs 300×70 units to draw, more than box 'b3' holds; a larger box, or less data",
+                # a 300-wide box is narrower than the demo drawing and its cell: refused, never shrunk (D8, D21)
+                "components[0].data: needs at least 342 units wide; box 'b3' is narrower; a larger box, or less data",
+                "components[1].data: needs at least 342 units wide; box 'b3' is narrower; a larger box, or less data",
                 "components[1].fills: box 'b3' is filled by 'c1' already; live boxes: b3, b5",
             ],
         )

@@ -192,13 +192,20 @@ def _overlap(a: sc.Box, b: sc.Box, gap: float = 0.0) -> bool:
 
 def frame_for(component: dict, module, boxes: dict) -> sc.Box:
     """The frame a component's scene is drawn in: the box it fills, less the cell's kind label, point and source line,
-    when `boxes` (the live boxes, by id) holds that box with a size; otherwise the kind's preferred size. `check` draws
+    but never narrower than the kind's preferred width (D21), when `boxes` (the live boxes, by id) holds that box with a
+    size; otherwise the kind's preferred size. `check` draws
     the component at the same frame, so data that collides only in a small box is refused."""
     box = boxes.get(component.get("fills")) if component.get("fills") is not None else None
     if box is None or not all(_number(box.get(k)) for k in ("w", "h")) or box["w"] <= 0 or box["h"] <= 0:
         return sc.Box(0, 0, *module.SIZE)
-    inner = max(1.0, box["w"] - 2 * CELL_EDGE)
+    inner = max(float(module.SIZE[0]), box["w"] - 2 * CELL_EDGE)  # never narrower than the kind prefers (D21)
     return sc.Box(0, 0, inner, max(1.0, box["h"] - _chrome(inner, component, module, None)))
+
+
+def narrow(module, box: dict) -> float | None:
+    """The width a box needs, when it is narrower than the kind's preferred drawing and its cell; else None."""
+    needed = module.SIZE[0] + 2 * CELL_EDGE
+    return needed if _number(box.get("w")) and box["w"] < needed else None
 
 
 def _cells(record: dict, events: list | None) -> tuple[list[Cell], dict[str, dict]]:

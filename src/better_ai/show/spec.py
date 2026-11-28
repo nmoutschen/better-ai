@@ -445,10 +445,13 @@ def _collisions(module, component: dict, where: str, boxes: dict) -> list[tuple[
     from . import canvas
     from . import scene as sc
 
-    frame = canvas.frame_for(component, module, boxes)
-    drawn = module.scene(component.get("data"), frame, list(component.get("highlight") or []))
     fills = component.get("fills")
     in_box = fills is not None and fills in boxes
+    wide = canvas.narrow(module, boxes[fills]) if in_box else None
+    if wide is not None:
+        return [(where, f"needs at least {wide} units wide; box {fills!r} is narrower", "a larger box, or less data")]
+    frame = canvas.frame_for(component, module, boxes)
+    drawn = module.scene(component.get("data"), frame, list(component.get("highlight") or []))
     if in_box and (drawn.frame.w > frame.w + 0.5 or drawn.frame.h > frame.h + 0.5):
         size = f"{math.ceil(drawn.frame.w)}×{math.ceil(drawn.frame.h)}"
         return [(where, f"needs {size} units to draw, more than box {fills!r} holds", "a larger box, or less data")]

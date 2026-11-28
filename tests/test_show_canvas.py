@@ -477,13 +477,14 @@ class UserPath(unittest.TestCase):
         self.assertIn("components[0].fills: no box 'zz'", done.stdout)
 
     def test_a_component_too_large_for_the_box_it_fills_is_refused_not_shrunk(self):
+        # wide enough for the kind (D21), too short for its drawing
         small = {
             "type": "box",
             "id": "b1",
             "x": 1800,
             "y": 200,
-            "w": 200,
-            "h": 300,
+            "w": 400,
+            "h": 150,
             "note": "here",
             "by": "user",
             "at": AT,
@@ -494,7 +495,7 @@ class UserPath(unittest.TestCase):
         self.assertEqual(done.returncode, 1, done.stdout)
         self.assertRegex(
             done.stdout,
-            r"components\[0\]\.data: needs 300×\d+ units to draw, more than box 'b1' holds; "
+            r"components\[0\]\.data: needs 358×\d+ units to draw, more than box 'b1' holds; "
             r"a larger box, or less data",
         )
         self.assertTrue(commands.load(unit)["errors"])
