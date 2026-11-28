@@ -67,7 +67,7 @@ function open({ data = DATA, served = true, routes = () => undefined, store = {}
       calls.push({ url, init });
       const routed = routes(url, init);
       if (routed !== undefined) return routed;
-      if (url === '/data') return reply(data);
+      if (url === '/data') return reply(copy(data));  // a fresh object, as from the network
       if (url === '/rpc') return reply({ jsonrpc: '2.0', id: 1, result: 'saved' });
       return new Promise(() => {});
     },
