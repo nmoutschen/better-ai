@@ -21,6 +21,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(ROOT / "tests"))
+
+import sweep  # noqa: E402
 
 from better_ai import schema  # noqa: E402
 from better_ai.show import registry, spec  # noqa: E402
@@ -192,19 +195,23 @@ class Samples(unittest.TestCase):
         for kind in KINDS:
             mod = load(kind)
             limits = registry.limits_of(mod)
+            made = {}
             for seed in range(30):
                 rng = random.Random(seed)
                 for n in range(10):
-                    data = mod.sample(rng)
-                    with self.subTest(kind=kind, seed=seed, n=n):
-                        self.assertEqual(schema.validate_instance(data, mod.SCHEMA, {}), [])
-                        self.assertEqual(mod.check(data, "data"), [])
-                        self.assertEqual(spec.limit_problems("data", data, limits), [])
-                        scene = draw(kind, data)
-                        self.assertEqual(sc.problems(scene), [])
-                        self.assertFalse([t.text for t in texts(scene) if t.text.endswith(("…", "..."))])
-                        ET.fromstring(sc.to_svg(scene, "x"))
-                        self.assertTrue(all(isinstance(line, str) for line in mod.text(data, 80, False)))
+                    made[(seed, n)] = mod.sample(rng)
+            # a pull request runs at least one sample of each seed; BETTER_AI_SWEEP=full runs all 300
+            for seed, n in sweep.cases(list(made), key=lambda c: c[0]):
+                data = made[(seed, n)]
+                with self.subTest(kind=kind, seed=seed, n=n):
+                    self.assertEqual(schema.validate_instance(data, mod.SCHEMA, {}), [])
+                    self.assertEqual(mod.check(data, "data"), [])
+                    self.assertEqual(spec.limit_problems("data", data, limits), [])
+                    scene = draw(kind, data)
+                    self.assertEqual(sc.problems(scene), [])
+                    self.assertFalse([t.text for t in texts(scene) if t.text.endswith(("…", "..."))])
+                    ET.fromstring(sc.to_svg(scene, "x"))
+                    self.assertTrue(all(isinstance(line, str) for line in mod.text(data, 80, False)))
 
     def test_samples_reach_the_limits(self):
         for kind in KINDS:
@@ -213,7 +220,9 @@ class Samples(unittest.TestCase):
             seen = [mod.sample(rng) for _ in range(120)]
             lim = mod.LIMITS
             if kind == "concept":
-                self.assertTrue(any(len(d["concepts"]) == lim["concepts"] and len(d["links"]) == lim["links"] for d in seen))
+                self.assertTrue(
+                    any(len(d["concepts"]) == lim["concepts"] and len(d["links"]) == lim["links"] for d in seen)
+                )
                 self.assertTrue(any(len(c["label"]) == lim["label"] for d in seen for c in d["concepts"]))
                 self.assertTrue(any(len(link["label"]) == lim["label"] for d in seen for link in d["links"]))
             if kind == "route":
@@ -224,7 +233,9 @@ class Samples(unittest.TestCase):
                 self.assertTrue(any("loop" in d and "stop" in d for d in seen))
                 self.assertTrue(any("loop" not in d and "stop" not in d for d in seen))
             if kind == "lanes":
-                self.assertTrue(any(len(d["steps"]) == lim["steps"] and len(d["actors"]) == lim["actors"] for d in seen))
+                self.assertTrue(
+                    any(len(d["steps"]) == lim["steps"] and len(d["actors"]) == lim["actors"] for d in seen)
+                )
                 self.assertTrue(any(d.get("direction") == "down" for d in seen))
                 self.assertTrue(any(d.get("direction") == "right" for d in seen))
             self.assertTrue(any(len(s["label"]) == lim["label"] for d in seen for s in _items(d)), kind)
@@ -265,7 +276,9 @@ class DrawingRules(unittest.TestCase):
                 self.assertEqual(len(drawn), 1)
                 self.assertTrue(isinstance(drawn[0], sc.Rect))
                 self.assertEqual(drawn[0].fill in ("cream", "linen"), True)
-                self.assertEqual([t for t in texts(draw(kind, EXAMPLES[kind], POINTS[kind])) if t.fill == "terracotta"], [])
+                self.assertEqual(
+                    [t for t in texts(draw(kind, EXAMPLES[kind], POINTS[kind])) if t.fill == "terracotta"], []
+                )
 
     def test_a_point_that_names_nothing_draws_no_terracotta(self):
         for kind in ("concept", "flow", "lanes"):
@@ -421,8 +434,12 @@ class Route(unittest.TestCase):
         self.assertIn("reads", shown)
 
     def test_duplicate_ids_and_labels_and_unknown_link_ends_are_refused(self):
-        self.assertEqual(refused("route", with_(ROUTE, nodes=ROUTE["nodes"] + [node("you", "Other")]))[0][0], "nodes[6].id")
-        self.assertEqual(refused("route", with_(ROUTE, nodes=ROUTE["nodes"] + [node("x", "You")]))[0][0], "nodes[6].label")
+        self.assertEqual(
+            refused("route", with_(ROUTE, nodes=ROUTE["nodes"] + [node("you", "Other")]))[0][0], "nodes[6].id"
+        )
+        self.assertEqual(
+            refused("route", with_(ROUTE, nodes=ROUTE["nodes"] + [node("x", "You")]))[0][0], "nodes[6].label"
+        )
         bad = with_(ROUTE, links=ROUTE["links"] + [{"from": "you", "to": "nope"}])
         self.assertEqual(refused("route", bad)[0][0], "links[6].to")
 
@@ -447,7 +464,11 @@ class Flow(unittest.TestCase):
 
     def test_steps_run_forward_in_order(self):
         s = draw("flow", FLOW)
-        ys = [t.y for t in texts(s) if t.text in ("Review the build", "Sort findings by severity", "Fix severe and moderate", "Check the fixes")]
+        ys = [
+            t.y
+            for t in texts(s)
+            if t.text in ("Review the build", "Sort findings by severity", "Fix severe and moderate", "Check the fixes")
+        ]
         self.assertEqual(ys, sorted(ys))
         self.assertEqual(s.direction, "down")
 
@@ -564,9 +585,15 @@ class Lanes(unittest.TestCase):
         self.assertIn("you, agent, rev", found[0][2])
 
     def test_duplicate_ids_and_actor_labels_are_refused(self):
-        self.assertEqual(refused("lanes", with_(LANES, actors=LANES["actors"] + [node("you", "Other")]))[0][0], "actors[3].id")
-        self.assertEqual(refused("lanes", with_(LANES, actors=LANES["actors"] + [node("x", "You")]))[0][0], "actors[3].label")
-        self.assertEqual(refused("lanes", with_(LANES, steps=LANES["steps"] + [LANES["steps"][0]]))[0][0], "steps[6].id")
+        self.assertEqual(
+            refused("lanes", with_(LANES, actors=LANES["actors"] + [node("you", "Other")]))[0][0], "actors[3].id"
+        )
+        self.assertEqual(
+            refused("lanes", with_(LANES, actors=LANES["actors"] + [node("x", "You")]))[0][0], "actors[3].label"
+        )
+        self.assertEqual(
+            refused("lanes", with_(LANES, steps=LANES["steps"] + [LANES["steps"][0]]))[0][0], "steps[6].id"
+        )
 
     def test_an_actor_with_no_step_is_drawn_as_an_empty_lane(self):
         data = with_(LANES, actors=LANES["actors"] + [node("idle", "Idle")])
