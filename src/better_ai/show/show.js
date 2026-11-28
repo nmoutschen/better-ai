@@ -91,7 +91,58 @@
     if (said) { var sr = el('p', 'sr', said); sr.id = 'l-' + c.id; f.append(sr); open.setAttribute('aria-describedby', sr.id); }
     f.append(open);
     values(f).forEach(function (v) { v.setAttribute('tabindex', '-1'); });
+    filters(f);
     return f;
+  }
+
+  // ---------- A matrix's use-case filter: chips drawn with data-role="use" ----------
+  // Each chip gets a native button over it, named by its label, so the filter works from the keyboard and above the
+  // component's own button. A use dims the rows whose data-tags lack it and recounts each option over the rows in view.
+  function chipsOf(f, use) {
+    return Array.prototype.filter.call(f.querySelectorAll('[data-role="use"]'), function (n) { return use == null || n.getAttribute('data-use') === use; });
+  }
+  function filters(f) {
+    var seen = [];
+    chipsOf(f).forEach(function (n) {
+      var use = n.getAttribute('data-use');
+      if (seen.indexOf(use) >= 0) return;
+      seen.push(use);
+      var label = chipsOf(f, use).map(function (x) { return x.textContent.trim(); }).filter(Boolean)[0] || use;
+      var b = el('button', 'usebtn'); b.type = 'button'; b.dataset.use = use; b.setAttribute('aria-label', label);
+      f.append(b);
+    });
+    if (seen.length) setUse(f, seen[0]);
+  }
+  // Each chip's button over its drawn chip, in the component's own units (the world's scale taken out).
+  function placeChips(f) {
+    var box = f.getBoundingClientRect(), s = view.s || 1;
+    f.querySelectorAll('.usebtn').forEach(function (b) {
+      var rect = chipsOf(f, b.dataset.use).filter(function (n) { return n.tagName.toLowerCase() === 'rect'; })[0];
+      var r = rect && rect.getBoundingClientRect();
+      if (!r || !r.width) return;
+      b.style.left = (r.left - box.left) / s + 'px'; b.style.top = (r.top - box.top) / s + 'px';
+      b.style.width = r.width / s + 'px'; b.style.height = r.height / s + 'px';
+    });
+  }
+  function tagsOf(row) { return String(row.getAttribute('data-tags') || '').split(/[\s,]+/).filter(Boolean); }
+  function setUse(f, use) {
+    var all = chipsOf(f)[0], first = all ? all.getAttribute('data-use') : 'all', shown = {};
+    f.querySelectorAll('[data-role="row"]').forEach(function (row) {
+      var i = row.getAttribute('data-row'), on = use === first || tagsOf(row).indexOf(use) >= 0;
+      shown[i] = on;
+      f.querySelectorAll('[data-row="' + i + '"]').forEach(function (n) { n.classList.toggle('dim', !on); });
+    });
+    f.querySelectorAll('[data-role="count"]').forEach(function (c) {
+      var j = c.getAttribute('data-option'), yes = 0, partly = 0;
+      f.querySelectorAll('[data-mark][data-option="' + j + '"]').forEach(function (m) {
+        if (!shown[m.getAttribute('data-row')]) return;
+        if (m.getAttribute('data-mark') === 'yes') yes++;
+        else if (m.getAttribute('data-mark') === 'partly') partly++;
+      });
+      c.textContent = yes + ' yes, ' + partly + ' partly';
+    });
+    chipsOf(f).forEach(function (n) { n.classList.toggle('on', n.getAttribute('data-use') === use); });
+    f.querySelectorAll('.usebtn').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.use === use)); });
   }
   function linksSvg(d) {
     var w = size.w, h = size.h;
@@ -128,6 +179,7 @@
     world.insertAdjacentHTML('beforeend', linksSvg(d));
     (d.boxes || []).forEach(drawBox);
     (d.components || []).forEach(function (c) { world.append(figure(c)); });
+    Object.keys(comps).forEach(function (id) { if (rep(id)) placeChips(rep(id)); });
     var empty = !(d.components || []).length && !(d.boxes || []).length;
     stateLine.textContent = empty ? 'The agent is preparing the canvas.' : '';
     stateLine.hidden = !empty;
@@ -227,6 +279,7 @@
   cv.addEventListener('pointerdown', function (e) {
     if (e.pointerType === 'mouse' && e.button) return;
     if (form.contains(e.target) || passage.contains(e.target)) return;
+    if (e.target.closest && (e.target.closest('.usebtn') || e.target.closest('[data-role="use"]'))) return;  // a chip filters
     pts[e.pointerId] = { x: e.clientX, y: e.clientY };
     released = null;
     if (count() === 2) {
@@ -295,6 +348,8 @@
     if (passage.contains(t)) { if (t.closest('.x')) hidePassage(); return; }
     var f = t.closest('.rep');
     if (comments && f && comments.click(e, function () { openPop(f, t, e.clientX, e.clientY); }, openEdit)) return;
+    var chip = f && (t.closest('.usebtn') || t.closest('[data-role="use"]'));
+    if (chip) return setUse(f, chip.getAttribute('data-use'));
     if (mode === 'arrange') {
       var del = t.closest('.del');
       if (del) return deleteBox(del.closest('.box').dataset.id);

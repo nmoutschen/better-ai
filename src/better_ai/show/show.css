@@ -60,6 +60,13 @@ main.view { min-height:0; overflow:hidden; display:flex; flex-direction:column; 
 body.commenting .rep .open { pointer-events:none; }
 body.commenting .rep, body.commenting .rep * { cursor:crosshair; }
 body.arranging .rep .open { cursor:move; }
+/* A matrix's use-case filter: a button over each drawn chip; the chosen chip outlined in ink, rows out of the use dimmed. */
+.rep .usebtn { position:absolute; z-index:1; padding:0; border:0; background:transparent; cursor:pointer; }
+.rep .usebtn:focus-visible { outline:2px solid var(--ink); outline-offset:2px; }
+body.commenting .rep .usebtn { pointer-events:none; }
+.rep rect[data-role="use"] { stroke:var(--sand); stroke-width:1; }
+.rep rect[data-role="use"].on { stroke:var(--ink); stroke-width:2; }
+.rep .dim { opacity:.25; }
 /* A component whose data is not ready: its point, and a dashed frame marked pending. */
 .rep.pending .body { align-items:center; justify-content:center; border:1px dashed var(--sand); }
 .rep .pend { font:var(--font-label); letter-spacing:.08em; text-transform:uppercase; color:var(--ink); }
