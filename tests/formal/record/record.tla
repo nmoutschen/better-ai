@@ -1,0 +1,209 @@
+---------------------------- MODULE record -----------------------------
+(***************************************************************************)
+(* How `better.pyz add` and `set` write a JSONL record file that several   *)
+(* agents share (src/better_ai/records.py).                                *)
+(*                                                                         *)
+(* An adder reads the file (`_read`), picks the next id (`assign_id`),     *)
+(* checks that the file's size and mtime are still the ones it read        *)
+(* (`_still`), then appends one line (`paths.append_line`).                *)
+(* A setter reads the file (`_locate`), checks the same way, then replaces *)
+(* the whole file with its edited copy (`paths.write_atomic`).             *)
+(*                                                                         *)
+(* Each label is one atomic step. What the model assumes of the OS:        *)
+(*  A1. `_read` returns a consistent snapshot (it re-reads until the stat  *)
+(*      before and after agree).                                           *)
+(*  A2. One O_APPEND `write` of a line is atomic; `os.replace` is atomic.  *)
+(*  A3. Every write changes the file's (size, mtime_ns), so `stat` is a    *)
+(*      counter. On a filesystem with coarse mtime this may not hold.      *)
+(* UseLock = TRUE models one fix: an exclusive lock held from the read to  *)
+(* the write.                                                              *)
+(***************************************************************************)
+EXTENDS Naturals, Sequences, FiniteSets, TLC
+
+CONSTANTS Adders, Setters, UseLock
+\* Setters must be 1..N: setter s edits the record with id s, present at the start.
+
+Ids(f) == {f[k].id : k \in DOMAIN f}
+MaxId(f) == IF f = <<>> THEN 0 ELSE CHOOSE m \in Ids(f) : \A n \in Ids(f) : n <= m
+
+(* --algorithm record
+variables
+  file = [k \in Setters |-> [id |-> k, v |-> 0, by |-> 0]],
+  stat = 0,
+  lock = FALSE,
+  added = {},   \* the records each adder reported as written (exit 0)
+  edited = {};  \* the setters that reported their edit as written (exit 0)
+
+define
+  \* No two records in the file have the same id.
+  UniqueIds == Cardinality(Ids(file)) = Len(file)
+  \* A record an adder reported as written is still in the file.
+  NoLostRecord == \A r \in added : \E k \in DOMAIN file : file[k] = r
+  \* An edit a setter reported as written is still in the file.
+  NoLostEdit == \A s \in edited : \E k \in DOMAIN file : file[k].id = s /\ file[k].v = s
+end define;
+
+fair process adder \in Adders
+variables seen = <<>>, seenStat = 0, rec = [id |-> 0, v |-> 0, by |-> 0];
+begin
+  ALock:   if UseLock then await ~lock; lock := TRUE; end if;
+  ARead:   seen := file; seenStat := stat;
+           rec := [id |-> MaxId(seen) + 1, v |-> 0, by |-> self];
+  ACheck:  if stat # seenStat then goto AUnlock; end if;   \* busy: exit 4, nothing written
+  AAppend: file := Append(file, rec); stat := stat + 1;
+           added := added \cup {rec};
+  AUnlock: if UseLock then lock := FALSE; end if;
+end process;
+
+fair process setter \in Setters
+variables sseen = <<>>, sseenStat = 0;
+begin
+  SLock:    if UseLock then await ~lock; lock := TRUE; end if;
+  SRead:    sseen := file; sseenStat := stat;
+  SCheck:   if stat # sseenStat then goto SUnlock; end if;  \* busy: exit 4, nothing written
+  SReplace: file := [k \in DOMAIN sseen |->
+                       IF sseen[k].id = self THEN [sseen[k] EXCEPT !.v = self] ELSE sseen[k]];
+            stat := stat + 1;
+            edited := edited \cup {self};
+  SUnlock:  if UseLock then lock := FALSE; end if;
+end process;
+end algorithm; *)
+\* BEGIN TRANSLATION (chksum(pcal) = "3072fa67" /\ chksum(tla) = "24875780")
+VARIABLES file, stat, lock, added, edited, pc
+
+(* define statement *)
+UniqueIds == Cardinality(Ids(file)) = Len(file)
+
+NoLostRecord == \A r \in added : \E k \in DOMAIN file : file[k] = r
+
+NoLostEdit == \A s \in edited : \E k \in DOMAIN file : file[k].id = s /\ file[k].v = s
+
+VARIABLES seen, seenStat, rec, sseen, sseenStat
+
+vars == << file, stat, lock, added, edited, pc, seen, seenStat, rec, sseen, 
+           sseenStat >>
+
+ProcSet == (Adders) \cup (Setters)
+
+Init == (* Global variables *)
+        /\ file = [k \in Setters |-> [id |-> k, v |-> 0, by |-> 0]]
+        /\ stat = 0
+        /\ lock = FALSE
+        /\ added = {}
+        /\ edited = {}
+        (* Process adder *)
+        /\ seen = [self \in Adders |-> <<>>]
+        /\ seenStat = [self \in Adders |-> 0]
+        /\ rec = [self \in Adders |-> [id |-> 0, v |-> 0, by |-> 0]]
+        (* Process setter *)
+        /\ sseen = [self \in Setters |-> <<>>]
+        /\ sseenStat = [self \in Setters |-> 0]
+        /\ pc = [self \in ProcSet |-> CASE self \in Adders -> "ALock"
+                                        [] self \in Setters -> "SLock"]
+
+ALock(self) == /\ pc[self] = "ALock"
+               /\ IF UseLock
+                     THEN /\ ~lock
+                          /\ lock' = TRUE
+                     ELSE /\ TRUE
+                          /\ lock' = lock
+               /\ pc' = [pc EXCEPT ![self] = "ARead"]
+               /\ UNCHANGED << file, stat, added, edited, seen, seenStat, rec, 
+                               sseen, sseenStat >>
+
+ARead(self) == /\ pc[self] = "ARead"
+               /\ seen' = [seen EXCEPT ![self] = file]
+               /\ seenStat' = [seenStat EXCEPT ![self] = stat]
+               /\ rec' = [rec EXCEPT ![self] = [id |-> MaxId(seen'[self]) + 1, v |-> 0, by |-> self]]
+               /\ pc' = [pc EXCEPT ![self] = "ACheck"]
+               /\ UNCHANGED << file, stat, lock, added, edited, sseen, 
+                               sseenStat >>
+
+ACheck(self) == /\ pc[self] = "ACheck"
+                /\ IF stat # seenStat[self]
+                      THEN /\ pc' = [pc EXCEPT ![self] = "AUnlock"]
+                      ELSE /\ pc' = [pc EXCEPT ![self] = "AAppend"]
+                /\ UNCHANGED << file, stat, lock, added, edited, seen, 
+                                seenStat, rec, sseen, sseenStat >>
+
+AAppend(self) == /\ pc[self] = "AAppend"
+                 /\ file' = Append(file, rec[self])
+                 /\ stat' = stat + 1
+                 /\ added' = (added \cup {rec[self]})
+                 /\ pc' = [pc EXCEPT ![self] = "AUnlock"]
+                 /\ UNCHANGED << lock, edited, seen, seenStat, rec, sseen, 
+                                 sseenStat >>
+
+AUnlock(self) == /\ pc[self] = "AUnlock"
+                 /\ IF UseLock
+                       THEN /\ lock' = FALSE
+                       ELSE /\ TRUE
+                            /\ lock' = lock
+                 /\ pc' = [pc EXCEPT ![self] = "Done"]
+                 /\ UNCHANGED << file, stat, added, edited, seen, seenStat, 
+                                 rec, sseen, sseenStat >>
+
+adder(self) == ALock(self) \/ ARead(self) \/ ACheck(self) \/ AAppend(self)
+                  \/ AUnlock(self)
+
+SLock(self) == /\ pc[self] = "SLock"
+               /\ IF UseLock
+                     THEN /\ ~lock
+                          /\ lock' = TRUE
+                     ELSE /\ TRUE
+                          /\ lock' = lock
+               /\ pc' = [pc EXCEPT ![self] = "SRead"]
+               /\ UNCHANGED << file, stat, added, edited, seen, seenStat, rec, 
+                               sseen, sseenStat >>
+
+SRead(self) == /\ pc[self] = "SRead"
+               /\ sseen' = [sseen EXCEPT ![self] = file]
+               /\ sseenStat' = [sseenStat EXCEPT ![self] = stat]
+               /\ pc' = [pc EXCEPT ![self] = "SCheck"]
+               /\ UNCHANGED << file, stat, lock, added, edited, seen, seenStat, 
+                               rec >>
+
+SCheck(self) == /\ pc[self] = "SCheck"
+                /\ IF stat # sseenStat[self]
+                      THEN /\ pc' = [pc EXCEPT ![self] = "SUnlock"]
+                      ELSE /\ pc' = [pc EXCEPT ![self] = "SReplace"]
+                /\ UNCHANGED << file, stat, lock, added, edited, seen, 
+                                seenStat, rec, sseen, sseenStat >>
+
+SReplace(self) == /\ pc[self] = "SReplace"
+                  /\ file' = [k \in DOMAIN sseen[self] |->
+                                IF sseen[self][k].id = self THEN [sseen[self][k] EXCEPT !.v = self] ELSE sseen[self][k]]
+                  /\ stat' = stat + 1
+                  /\ edited' = (edited \cup {self})
+                  /\ pc' = [pc EXCEPT ![self] = "SUnlock"]
+                  /\ UNCHANGED << lock, added, seen, seenStat, rec, sseen, 
+                                  sseenStat >>
+
+SUnlock(self) == /\ pc[self] = "SUnlock"
+                 /\ IF UseLock
+                       THEN /\ lock' = FALSE
+                       ELSE /\ TRUE
+                            /\ lock' = lock
+                 /\ pc' = [pc EXCEPT ![self] = "Done"]
+                 /\ UNCHANGED << file, stat, added, edited, seen, seenStat, 
+                                 rec, sseen, sseenStat >>
+
+setter(self) == SLock(self) \/ SRead(self) \/ SCheck(self)
+                   \/ SReplace(self) \/ SUnlock(self)
+
+(* Allow infinite stuttering to prevent deadlock on termination. *)
+Terminating == /\ \A self \in ProcSet: pc[self] = "Done"
+               /\ UNCHANGED vars
+
+Next == (\E self \in Adders: adder(self))
+           \/ (\E self \in Setters: setter(self))
+           \/ Terminating
+
+Spec == /\ Init /\ [][Next]_vars
+        /\ \A self \in Adders : WF_vars(adder(self))
+        /\ \A self \in Setters : WF_vars(setter(self))
+
+Termination == <>(\A self \in ProcSet: pc[self] = "Done")
+
+\* END TRANSLATION 
+=============================================================================

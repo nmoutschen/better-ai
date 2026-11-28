@@ -1,0 +1,10 @@
+{
+  "as-built-one-user.cfg": [
+    {"steps": [[1, "UWrite"], [10, "AWrite"], [11, "AWrite"]], "broken": []},
+    {"steps": [[1, "UWrite"], [11, "AWrite"], [10, "AWrite"]], "broken": []},
+    {"steps": [[10, "AWrite"], [1, "UWrite"], [11, "AWrite"]], "broken": []},
+    {"steps": [[10, "AWrite"], [11, "AWrite"], [1, "UWrite"]], "broken": []},
+    {"steps": [[11, "AWrite"], [1, "UWrite"], [10, "AWrite"]], "broken": []},
+    {"steps": [[11, "AWrite"], [10, "AWrite"], [1, "UWrite"]], "broken": []}
+  ]
+}

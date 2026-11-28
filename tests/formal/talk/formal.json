@@ -1,0 +1,131 @@
+{
+  "flow": "talk",
+  "design": ".architect/unified-cli",
+  "model": "talk.tla",
+  "properties": [
+    {
+      "invariant": "WholeLines",
+      "spec": [
+        "S62"
+      ],
+      "says": "Every line in conversation.jsonl is whole: no write from the page server or `reply` lands inside another's line."
+    },
+    {
+      "invariant": "NoLostLine",
+      "spec": [
+        "S62"
+      ],
+      "says": "A line the page server answered as saved, or `reply` exited 0 for, is in conversation.jsonl, whole."
+    }
+  ],
+  "processes": [
+    {
+      "set": "Users",
+      "role": "user",
+      "flow_steps": [
+        "1",
+        "2a",
+        "3a"
+      ]
+    },
+    {
+      "set": "Agents",
+      "role": "agent",
+      "flow_steps": [
+        "6a",
+        "6c"
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "role": "user",
+      "label": "UEnd",
+      "flow_step": null,
+      "code": null
+    },
+    {
+      "role": "user",
+      "label": "UWrite",
+      "flow_step": "3a",
+      "code": "better_ai.paths:append_line",
+      "args": {
+        "1": "conversation.jsonl"
+      }
+    },
+    {
+      "role": "user",
+      "label": "URest",
+      "flow_step": null,
+      "code": null
+    },
+    {
+      "role": "agent",
+      "label": "AEnd",
+      "flow_step": null,
+      "code": null
+    },
+    {
+      "role": "agent",
+      "label": "AWrite",
+      "flow_step": "6c",
+      "code": "better_ai.paths:append_line",
+      "args": {
+        "1": "conversation.jsonl"
+      }
+    },
+    {
+      "role": "agent",
+      "label": "ARest",
+      "flow_step": null,
+      "code": null
+    }
+  ],
+  "assumptions": [
+    {
+      "id": "A1",
+      "says": "One write on an O_APPEND descriptor to a local file moves to the end and writes all its bytes as one step: no other write lands inside it or overwrites it. Not true on NFS.",
+      "code": "better_ai.paths:append_line"
+    },
+    {
+      "id": "A2",
+      "says": "A read sees a prefix of the file made of whole writes, and the reader drops text after the last newline.",
+      "code": "better_ai.page:Conversation.lines"
+    },
+    {
+      "id": "A3",
+      "says": "Nothing else rewrites conversation.jsonl: add and set refuse its record types (S10). No crash and no short write (disk full) is modelled.",
+      "code": "better_ai.records:_form"
+    }
+  ],
+  "configs": [
+    {
+      "file": "as-built.cfg",
+      "kind": "as-built",
+      "expect": "holds",
+      "property": null
+    },
+    {
+      "file": "as-built-one-user.cfg",
+      "kind": "as-built",
+      "expect": "holds",
+      "property": null,
+      "replay": true
+    },
+    {
+      "file": "without-o-append.cfg",
+      "kind": "without",
+      "expect": "violates",
+      "property": "NoLostLine",
+      "safeguard": "O_APPEND: the writer finds the end, then writes there, and a write in between is overwritten."
+    },
+    {
+      "file": "without-one-write.cfg",
+      "kind": "without",
+      "expect": "violates",
+      "property": "WholeLines",
+      "safeguard": "One write per line: the line goes out in two writes, and another line lands between them."
+    }
+  ],
+  "notes": "UEnd/AEnd and URest/ARest have no code: O_APPEND finds the end inside the write, and the code writes each line once; they act only in the without configurations. The agent is modelled as `reply` without --to, whose only access to the log is its one append. `reply --to` and `status` first read the log to check the ids they name (twice, through Conversation.events), then append their lines in one write; the log is append-only (A3), so what they checked cannot change before the write, and their reads are not modelled. The page server's handler threads also hold Conversation.lock around the append; with A1 the lock is not needed for these properties. `wait` (flow steps 4a-5b) and the page's poll (6d-6e) only read the log; no spec record constrains their ordering, so they are not modelled (see the report's gaps)."
+}
