@@ -1,10 +1,10 @@
-# Slides spec
+# Canvas spec
 
-The spec is one record, type `slides`. MAKE the unit with `create`, which takes the spec on stdin, and CHANGE it with `set`; the commands below are the ones you use on it.
+The spec is one record, type `canvas`. MAKE the unit with `create`, which takes the spec on stdin, and CHANGE it with `set`; the commands below are the ones you use on it.
 
 ```
 python3 <skill dir>/scripts/better.pyz create .show/SLUG --by AGENT
-python3 <skill dir>/scripts/better.pyz set .show/SLUG slides
+python3 <skill dir>/scripts/better.pyz set .show/SLUG FIELD
 python3 <skill dir>/scripts/better.pyz check .show/SLUG
 python3 <skill dir>/scripts/better.pyz render .show/SLUG
 python3 <skill dir>/scripts/better.pyz render .show/SLUG --format text
@@ -17,296 +17,251 @@ python3 <skill dir>/scripts/better.pyz status .show/SLUG accepted ID... --text
 python3 <skill dir>/scripts/better.pyz pending .show/SLUG
 ```
 
-`create` and `set` take the spec on stdin, `reply` and `status --text` the words on stdin. `--read N` is the line of the last event you read: the `_i` of the last line `wait` or `serve` printed, or the number on the last line of `pending`. `check` names each wrong field as `panels[2].items[0].value: required`.
+`create` and `set` take the spec or the field on stdin, `reply` and `status --text` the words on stdin. `--read N` is the line of the last event you read: the `_i` of the last line `wait` or `serve` printed, or the number on the last line of `pending`.
 
-Text output takes `--width N` (default 72) and `--ascii` (ASCII characters only). `--format text --screen-reader` prints each slide as sentences and value lists, without box lines, bars, rules or symbols. In text output, an `svg` visual shows only its `alt`.
+`set .show/SLUG FIELD` takes the new value of one top-level field, such as `components` or `links`: `set` replaces the whole top-level field, so GIVE every component, not only the one you change. READ `spec.json` again before each `set`, because the user may have changed the canvas since you last read it, and RUN `check` after it.
 
-The page shows the opening slide, then one slide per panel. Slide N is panel N − 1.
+A refusal names the field, the reason and what is allowed: `components[3].data.rows[2].cells[1].mark: unknown mark 'maybe'; use yes, partly, no or unknown`, `links[2].to: no component 'x'; components: a, b, c`. A component whose data passes every check but cannot be drawn without labels or lines colliding is refused with the collision it would make: GIVE fewer items, or shorter labels and notes.
+
+`render` writes `.show/SLUG/page.html`: the canvas alone, with the user's moves, read-only, with no conversation; it opens without a server and is the same file as the page's Export. Text output takes `--width N` (default 72) and `--ascii` (ASCII characters only). `--format text --screen-reader` prints each component as sentences and value lists, without box lines, bars, rules or symbols.
 
 ## Top level
 
 ```json
 {
-  "type": "slides",
+  "type": "canvas",
   "title": "<the answer to the reader's question, as a sentence>",
-  "question": "<the reader's question, shown above the title>",
-  "summary": "<one or two sentences that give the answer>",
-  "source": "<where the content comes from; may contain [<text>](<https URL>) links>",
-  "document": {"title": "<the document this introduces>", "address": "<its https URL>"},
-  "lang": "<language code>",
-  "style": {"background": "<colour>", "point": "<colour>", "serif": "<font stack>"},
-  "panels": [ ... ]
+  "question": "<the reader's question>",
+  "source": "<where the content comes from>",
+  "document": {"title": "<the document the canvas is about>", "address": "https://example.org/the-document"},
+  "lang": "en",
+  "groups": [
+    {"id": "g1", "title": "<the question this group answers>"},
+    {"id": "g2", "title": "<the question this group answers>"}
+  ],
+  "components": [
+    {
+      "id": "c1",
+      "group": "g1",
+      "kind": "figure",
+      "point": "<the conclusion the reader should draw, as a sentence>",
+      "source": {"text": "<what the values rest on>", "section": "<section heading>", "quote": "<the passage, word for word>"},
+      "data": {"value": "<figure>", "label": "<what it counts>", "compare": {"value": "<other figure>", "label": "<what that counts>"}}
+    },
+    {
+      "id": "c2",
+      "group": "g2",
+      "kind": "table",
+      "point": "<the conclusion the reader should draw, as a sentence>",
+      "source": "<what the values rest on>",
+      "data": {"columns": [{"label": "<column>"}, {"label": "<column>"}], "rows": [["<item>", "<value>"]]}
+    }
+  ],
+  "links": [{"from": "c1", "to": "c2", "label": "<what the link means>"}]
 }
 ```
 
-A field that is optional may be `null`, which means the same as leaving it out. `type` is always `"slides"`.
-
-`style` is optional: the project's look for the slides and their drawings. Its keys are `background`, `tint` (fills, detail boxes), `ink` (lines, text), `heading`, `muted`, `line` (rules), `point` (the highlight), `serif` (headlines) and `sans` (labels). Colours are CSS colours, such as `#1C1A17` or `rgb(28, 26, 23)`; fonts are font stacks, such as `"'Inter', sans-serif"`. The page around the slides keeps its own look.
-
-`document.address` is optional. When it is set, the opening slide links to the document, and each slide's source links to the section it names. `document.sections`, a list of `{"id", "label", "gist"}`, is needed only by the `map` kind.
-
-## Every panel
+`type` is always `"canvas"`. `create` stamps `at`, `by` and `format`: DO NOT type them. A field that is optional may be `null`, which means the same as leaving it out.
 
 | Field | Required | Meaning |
 |---|---|---|
-| `template` | no | `visual` (default), `compare`, `statement` or `title` |
-| `part` | no | The story part: a short question of two to five words, under 28 characters. Consecutive panels with the same part are grouped in the strip |
-| `headline` | yes | A full sentence that answers the part's question. On a `title` panel, the title |
-| `source` | yes | What the slide's claim rests on: `"<text>"`, or `{"text": "<text>", "section": "<section heading in the document>"}`. With `document.address`, the section becomes a link |
-| `overview` | no | `true` on at most one `visual` panel of kind `flow`, `timeline`, `concept` or `groups` |
-| `focus` | no | On a panel after the overview: the overview labels this slide covers, `["<label>"]`. The slide shows a small copy of the overview with them marked |
+| `title` | yes | The answer to the reader's question, as a sentence |
+| `question` | no | The question the canvas answers, shown above the title |
+| `source` | no | Where the content as a whole comes from |
+| `document` | no | The document the canvas is about: its `title`, and its `address` when it has a URL, so that each component's `section` becomes a link to that section |
+| `lang` | no | The language code of the text, such as `en` |
+| `groups` | yes | The parts of the canvas, each `{"id", "title"}`, drawn as dashed outlines. Every group holds at least one component |
+| `components` | yes | The components, in reading order |
+| `links` | no | Arrows from one component to another, each `{"from", "to", "label"}` |
 
-`note` and `read` are not used: put both in `source`.
+## Every component
 
-### `visual`: one visual
+A component is data only: never SVG, coordinates or sizes. The code places, sizes and draws every component, and keeps each component the user moved where they put it, by its `id`.
 
-```json
-{"template": "visual", "part": "<part>", "headline": "<headline>", "kind": "<kind>", ...the kind's fields, "source": "<source>"}
-```
+| Field | Required | Meaning |
+|---|---|---|
+| `id` | yes | A name for the component: letters, digits, `-` and `_`. Links and the user's moves name it. KEEP it when you change the component |
+| `group` | yes | The `id` of its group |
+| `kind` | yes | How it is drawn: one of the kinds below |
+| `point` | yes | The conclusion the reader should draw, as a sentence of at most 120 characters. It captions the component |
+| `source` | yes | What its values rest on: `"<text>"`, or `{"text", "section", "quote", "url"}`. `quote` is the passage, shown in place when the reader opens the source; `section` is the heading in `document`; `url` a link to the source |
+| `highlight` | no | The items the point is about, by their label or id: the code draws them in terracotta, and nothing else |
+| `fills` | no | The `id` of a box the user drew in Arrange: the component takes the box's place and size |
+| `data` | yes | The kind's data, with the fields its section below lists |
 
-### `compare`: two visuals in one frame
-
-```json
-{"template": "compare", "part": "<part>", "headline": "<headline>",
- "a": {"label": "<what side A shows>", "kind": "<kind>", ...the kind's fields},
- "b": {"label": "<what side B shows>", "kind": "<kind>", ...the kind's fields},
- "source": "<source>"}
-```
-
-Both sides of the same `bars`, `dots`, `slope`, `line` or `scatter` kind are drawn on one scale, at one height, with one key. Each side must be something the document reports.
-
-### `statement`: one figure and its comparison
+## Links
 
 ```json
-{"template": "statement", "part": "<part>", "headline": "<headline>",
- "figure": "<short figure>", "sentence": "<one sentence on what it counts>", "compare": "<what it is compared to>",
- "source": "<source>"}
+{"from": "<component id>", "to": "<component id>", "label": "<what the link means>"}
 ```
 
-`check` warns when `compare` is missing.
+The text renderings print each link as `<from point> → <to point>: <label>`. WRITE the label so that line reads as a sentence, such as `explains why` or `is the cost of`.
 
-### `title`: kicker, title, body and actions
+## Retired kinds
 
-A layout for the closing slide. The opening slide uses the same layout, drawn from the top-level `question`, `title`, `summary` and `source`.
+A spec that uses one is refused with what replaces it.
 
-```json
-{"template": "title", "part": "<kicker>", "headline": "<the answer, restated>", "body": "<a short paragraph>",
- "actions": [{"text": "<what to do>", "panel": <number of the panel it points to>}],
- "source": "<source>"}
-```
-
-`part` is the kicker; without it, the kicker is the top-level `question`. Each action links to its panel's slide.
-
-## Details
-
-Any item that has a `label` may carry a detail. Clicking its label or mark opens the detail under the visual.
-
-```json
-{"label": "<item>", ..., "detail": {"text": "<what it is>", "source": "<where it comes from; may contain a link>", "evidence": "<strong|moderate|weak|stated>"}}
-```
-
-On kinds that draw one mark per item (`dots`, `effects`, `fork`, `lanes`), `evidence` sets the mark's fill: strong is filled ink, moderate half filled, weak hollow. When any item on the slide has evidence, the slide gets a key, and an item without it, or with `stated`, is drawn as a small dot, "no evidence given"; the point of the slide is ringed in terracotta. Every mark on the slide is in the key.
+| Kind | Use instead |
+|---|---|
+| `svg` | a sentence in the conversation, or the kind that shows the relation |
+| `text` | a sentence in the conversation, or the kind that shows the relation |
+| `numbers` | `figure` |
+| `dots` | `distribution` |
+| `map` | `structure` |
+| `fork` | `decision` |
+| `groups` | `tree` or `sets` |
+| `pairs` | `matrix` or `dotplot` |
+| `effects` | `matrix` or `dotplot` |
 
 ## Kinds
 
-### `map`: the document's parts in order
+The fields of each kind's `data`, and one example of the data, made by the code from random words. The limits are checked by `create`, `set` and `check`.
+
+### `matrix`: Comparison matrix, for choosing between options
+
+- `options` (required): a list of 1 to 12, each text, at most 40 characters
+- `uses`: a list of at most 6, each an object
+  - `id` (required): text, at most 20 characters
+  - `label` (required): text, at most 40 characters
+- `groups` (required): a list of 1 to 60, each an object
+  - `title` (required): text, at most 40 characters
+  - `rows` (required): a list of 1 to 60, each an object
+    - `label` (required): text, at most 40 characters
+    - `tags`: a list of at most 6, each text, at most 20 characters
+    - `cells` (required): a list of 1 to 12, each an object
+      - `mark` (required): one of `yes`, `partly`, `no` or `unknown`
+      - `note`: text, at most 8 words
 
 ```json
-{"kind": "map", "highlight": ["<section-id>"]}
+{"kind": "matrix", "data": {"options": ["agent review configura 1"], "groups": [{"title": "run record time", "rows": [{"label": "internat 1", "cells": [{"mark": "unknown"}]}, {"label": "agent in 2", "cells": [{"mark": "unknown"}]}, {"label": "internationalisation age 3", "cells": [{"mark": "partly"}]}]}]}}
 ```
 
-Draws `document.sections`, or its own `sections` list. `highlight` marks the parts to read first.
+### `quadrant`: Quadrant, for options on two judged scales
 
-### `concept`: how ideas relate
+- `x` (required): an object
+  - `label` (required): text, at most 24 characters
+  - `low` (required): text, at most 12 characters
+  - `high` (required): text, at most 12 characters
+- `y` (required): an object
+  - `label` (required): text, at most 24 characters
+  - `low` (required): text, at most 12 characters
+  - `high` (required): text, at most 12 characters
+- `items` (required): a list of 1 to 12, each an object
+  - `id`: text, at most 30 characters
+  - `label` (required): text, at most 30 characters
+  - `x` (required): a number from 0 to 1
+  - `y` (required): a number from 0 to 1
+- `corners`: an object
+  - `top_left`: text, at most 18 characters
+  - `top_right`: text, at most 18 characters
+  - `bottom_left`: text, at most 18 characters
+  - `bottom_right`: text, at most 18 characters
 
 ```json
-{"kind": "concept",
- "nodes": [{"id": "<node-a>", "label": "<idea>", "highlight": true}, {"id": "<node-b>", "label": "<idea>"}],
- "edges": [{"from": "<node-a>", "to": "<node-b>", "label": "<how they relate>"}]}
+{"kind": "quadrant", "data": {"x": {"label": "effort", "low": "cheap", "high": "costly"}, "y": {"label": "value", "low": "small", "high": "large"}, "items": [{"label": "Text export 1", "x": 0.49, "y": 0.52}]}}
 ```
 
-Every edge needs a `label` that says how the two relate, in a few words. Up to about 12 nodes.
+### `figure`: Figure in a sentence, for one or two numbers
 
-### `flow`: a process or sequence
+- `value` (required): text, at most 20 characters
+- `label` (required): text, at most 80 characters
+- `compare`: an object
+  - `value` (required): text, at most 20 characters
+  - `label` (required): text, at most 80 characters
+- `difference`: text, at most 20 characters
 
 ```json
-{"kind": "flow", "arrow": "<what every arrow means>",
- "steps": [{"label": "<step>", "note": "<optional detail>"}, {"label": "<step>", "highlight": true}]}
+{"kind": "figure", "data": {"value": "670 minutes", "label": "run case", "compare": {"value": "69,903 runs", "label": "configuration judge cost dependency internationalisation judge reproducibility"}, "difference": "up 20%"}}
 ```
 
-Up to 7 steps.
+### `table`: Table, for exact values
 
-### `lanes`: who does each step
+- `columns` (required): a list of 1 to 8, each an object
+  - `label` (required): text, at most 40 characters
+  - `numeric`: `true` or `false`
+- `rows` (required): a list of 1 to 30, each a list of 1 to 8, each text, at most 40 characters
 
 ```json
-{"kind": "lanes", "actors": ["<actor>", "<actor>"],
- "steps": [{"label": "<step>", "actor": "<actor>"}, {"label": "<step>", "actor": "<actor>", "highlight": true}]}
+{"kind": "table", "data": {"columns": [{"label": "model ti 1"}, {"label": "unreadab 2", "numeric": true}], "rows": [["reproduc 1", "$8.17"], ["reproducibility flow 2", "862%"], ["dependency page model internationalisa 3", "8047%"]]}}
 ```
 
-Actors are rows; steps follow one shared order along them. A step in another actor's lane than the one before is a hand-off, drawn as an arrow between lanes. Up to 5 actors and 10 steps.
+### `scatter`: Scatterplot, for two measures across items
 
-### `fork`: one input, two to four outcomes
+- `x` (required): an object
+  - `label` (required): text, at most 30 characters
+  - `unit` (required): text, at most 20 characters
+  - `min`: a number
+  - `max`: a number
+- `y` (required): an object
+  - `label` (required): text, at most 30 characters
+  - `unit` (required): text, at most 20 characters
+  - `min`: a number
+  - `max`: a number
+- `points` (required): a list of 1 to 30, each an object
+  - `id`: text, at most 30 characters
+  - `label` (required): text, at most 30 characters
+  - `x` (required): a number
+  - `y` (required): a number
 
 ```json
-{"kind": "fork", "input": "<what comes in>", "decider": "<what decides the branch>",
- "branches": [{"label": "<branch>", "outcome": "<helps|hurts|never|neutral>", "note": "<optional detail>", "highlight": true}]}
+{"kind": "scatter", "data": {"x": {"label": "Implementation effort", "unit": "USD per run"}, "y": {"label": "score", "unit": "count"}, "points": [{"label": "a longer name of it 1", "x": 0.854, "y": 119.183}]}}
 ```
 
-Each outcome is shown by a glyph and a word: ▲ helps, ▼ hurts, ✕ never, = neutral.
+### `units`: Icon array, for a count out of a total
 
-### `groups`: categories and what belongs to each
+- `unit` (required): text, at most 20 characters
+- `total` (required): a whole number from 1 to 100
+- `count` (required): a whole number from 0 to 100
+- `label` (required): text, at most 30 characters
+- `rest_label` (required): text, at most 30 characters
+- `mark`: one of `yes` or `no`
 
 ```json
-{"kind": "groups", "groups": [{"label": "<category>", "items": ["<item>", "<item>"], "highlight": true}]}
+{"kind": "units", "data": {"unit": "runs", "total": 1, "count": 1, "label": "late", "rest_label": "fail", "mark": "no"}}
 ```
 
-Up to 4 groups, about 15 items in total.
+### `distribution`: Strip and box, for the spread of values
 
-### `tree`: a whole broken into parts
+- `unit` (required): text, at most 20 characters
+- `groups` (required): a list of 1 to 6, each an object
+  - `label` (required): text, at most 30 characters
+  - `values` (required): a list of 1 to 60, each a number
 
 ```json
-{"kind": "tree", "unit": "<unit>",
- "root": {"label": "<whole>", "children": [{"label": "<part>", "value": <number>}, {"label": "<part>", "value": <number>, "highlight": true}]}}
+{"kind": "distribution", "data": {"unit": "$ per run", "groups": [{"label": "v1", "values": [1.15, 1.0]}, {"label": "version 2", "values": [2.4, 2.44, 2.0, 2.0, 2.44]}, {"label": "ver 3", "values": [10.42]}]}}
 ```
 
-A node without `value` takes the sum of its children. Up to 4 levels.
+### `quantile`: Quantile dots, for an uncertain outcome
 
-### `sets`: overlapping categories
+- `unit` (required): text, at most 20 characters
+- `values` (required): a list of 2 to 30, each a number
+- `threshold` (required): an object
+  - `value` (required): a number
+  - `label`: text, at most 30 characters
 
 ```json
-{"kind": "sets", "sets": ["<set>", "<set>"],
- "regions": [{"label": "<item>", "in": ["<set>", "<set>"], "count": <number>, "highlight": true}]}
+{"kind": "quantile", "data": {"unit": "minutes", "values": [95956.9, 58898.1, 44921.33, 56468.0, 67443.81, 96051.8, 90034.29, 70840.99, 82441.11, 65084.0], "threshold": {"value": 90879.4, "label": "Service level target"}}}
 ```
 
-A set with no region is shown as "none found".
+### `adjacency`: Adjacency matrix, for many connections
 
-### `matrix`: which items have which property
+- `verb` (required): text, at most 30 characters
+- `entities` (required): a list of 1 to 30, each text, at most 40 characters
+- `links` (required): a list of at most 900, each an object
+  - `from` (required): text, at most 40 characters
+  - `to` (required): text, at most 40 characters
 
 ```json
-{"kind": "matrix", "columns": ["<property>", "<property>"],
- "rows": [{"label": "<item>", "group": "<group>", "cells": [null, "up"]}],
- "legend": {"same": "<word for this mark>"}, "blank": "<what a blank cell means>"}
+{"kind": "adjacency", "data": {"verb": "uses", "entities": ["record c 1", "check re 2"], "links": [{"from": "record c 1", "to": "record c 1"}, {"from": "record c 1", "to": "check re 2"}]}}
 ```
 
-Each cell is `yes`, `no`, `up`, `down`, `same`, or `null`. Up to 10 rows and 5 columns.
+### `sets`: Linear sets, for items in several categories
 
-### `pairs`: items that help in one form and not in another
+- `sets` (required): a list of 1 to 6, each text, at most 40 characters
+- `items` (required): a list of 1 to 30, each an object
+  - `label` (required): text, at most 40 characters
+  - `in` (required): a list of at most 6, each text, at most 40 characters
 
 ```json
-{"kind": "pairs", "columns": ["<first form>", "<second form>"],
- "rows": [{"label": "<item>", "left": [{"label": "<form>", "effect": "up"}], "right": [{"label": "<form>", "effect": "down"}]}]}
+{"kind": "sets", "data": {"sets": ["budget configu 1", "judge pa 2", "budget dependency 3", "dependency unreadable 4", "configuration check model 5", "time cost reco 6"], "items": [{"label": "configuration check mode 1", "in": ["budget dependency 3", "configuration check model 5"]}]}}
 ```
-
-Up to 7 rows.
-
-### `effects`: findings that raise or lower different outcomes
-
-```json
-{"kind": "effects", "rows": [{"group": "<group>", "label": "<finding>", "outcome": "<what it measured>", "effect": "<up|down|same>"}]}
-```
-
-Up to 12 rows.
-
-### `quadrant`: options on two judged dimensions
-
-```json
-{"kind": "quadrant", "basis": "<where the positions come from>",
- "x": {"label": "<dimension>", "low": "<low end>", "high": "<high end>"}, "y": {"label": "<dimension>", "low": "<low end>", "high": "<high end>"},
- "quadrants": {"bottom_left": "<name>", "top_right": "<name>"},
- "items": [{"label": "<option>", "x": <0 to 1>, "y": <0 to 1>}]}
-```
-
-### `numbers`: one to three figures
-
-```json
-{"kind": "numbers", "figures": [{"value": "<formatted value>", "label": "<what it counts>"}]}
-```
-
-### `units`: a count out of a total
-
-```json
-{"kind": "units", "unit": "<what one square counts>", "parts": [{"label": "<part>", "count": <number>, "highlight": true}]}
-```
-
-Up to 3 parts and 100 units.
-
-### `bars`: values compared across items
-
-```json
-{"kind": "bars", "unit": "<unit>", "sort": "desc", "items": [{"label": "<item>", "value": <number>}]}
-```
-
-Bars start at zero. `max` sets the scale's end.
-
-### `slope`: change between two states
-
-```json
-{"kind": "slope", "from": "<first state>", "to": "<second state>", "unit": "<unit>",
- "items": [{"label": "<item>", "before": <number>, "after": <number>}]}
-```
-
-The scale starts at zero unless `"y_from_zero": false`, which requires a `y_note`.
-
-### `dots`: the spread of values
-
-```json
-{"kind": "dots", "unit": "<unit>", "groups": [{"label": "<group>", "values": [<number>, <number>]}]}
-```
-
-### `scatter`: two measures across many items
-
-```json
-{"kind": "scatter", "x_label": "<measure (unit)>", "y_label": "<measure (unit)>",
- "points": [{"x": <number>, "y": <number>, "label": "<item>"}, {"x": <number>, "y": <number>}]}
-```
-
-### `line`: a trend over an ordered axis
-
-```json
-{"kind": "line", "unit": "<unit>", "x_label": "<axis label>",
- "series": [{"name": "<series>", "points": [["<x>", <number>], ["<x>", <number>]]}],
- "annotations": [{"series": "<series>", "x": "<x>", "text": "<what happened here>"}]}
-```
-
-### `timeline`: events in time
-
-```json
-{"kind": "timeline", "events": [{"date": "<date>", "label": "<event>"}]}
-```
-
-Events are evenly spaced. Up to 8 events.
-
-### `table`: exact values
-
-```json
-{"kind": "table", "columns": [{"label": "<column>"}, {"label": "<column>", "unit": "<unit>"}],
- "rows": [["<item>", <number>]], "highlight_rows": [<row number>]}
-```
-
-### `text`: a point no visual makes clearer
-
-```json
-{"kind": "text", "body": ["<short paragraph>"]}
-```
-
-### `svg`: a relation no other kind fits
-
-```json
-{"kind": "svg", "alt": "<what the diagram shows, in words>", "svg": "<svg viewBox=\"0 0 800 <height>\">...</svg>"}
-```
-
-The SVG must have a `viewBox` and contain only static drawing elements: `g`, `defs`, `desc`, `symbol`, `use`, `path`, `rect`, `circle`, `ellipse`, `line`, `polyline`, `polygon`, `text`, `tspan`, `textPath`, `marker`, gradients, `stop`, `clipPath`, `mask` and `pattern`. Links and `url()` may only point to an `id` in the same SVG. No `title`, `style` element, comments, scripts, event handlers, images or animation. Use only the colours of the shared vocabulary, each for its one meaning. The page draws them with the slide's `style`, so a project's style restyles the diagram too:
-
-| Colour | Hex | Means |
-|---|---|---|
-| Terracotta | `#E8725C` | The point of the slide: the highlighted item or path. Not for text |
-| Ink | `#33302B` | Normal lines and text; strong evidence |
-| Sand | `#C4B69C` | Dashed: indirect, or the deck's reading. Solid: secondary lines |
-| Moss | `#6B7F5E` | Holds, helps |
-| Umber | `#5C4033` | People and external actors |
-| Linen | `#F2EDE5` | Neutral node fill, with ink text |
-| Muted | `#78736B` | Ordinary marks and bars; annotations, on cream only |
-
-A failure or a harm shows by glyph and word, such as ▼ or ✕, not by a colour.
-
-Use `font-family="Space Grotesk, sans-serif"` and font sizes of 13 to 16 in an 800-wide `viewBox`.
