@@ -6,6 +6,7 @@ The kinds are throwaway ones put into the registry for the test: `tests/show_dem
 `tests/show_tall_kind.py`, whose scene returns a frame taller than its preferred size."""
 
 import json
+import math
 import random
 import re
 import shutil
@@ -469,19 +470,23 @@ def random_canvas(seed, modules=(show_demo_kind, show_tall_kind)):
 
     filled = set()
     for b in range(rng.choice((0, 0, 1, 2, 3))):
-        w, h = rng.randint(200, 900), rng.randint(200, 700)
+        # A box a component fills is at least that component's cell, so its drawing has the room the check asks for.
+        free = [c for c in components if c["id"] not in filled]
+        chosen = rng.choice(free) if free and rng.random() < 0.4 else None
+        if chosen is not None:
+            cw, ch = sizes[chosen["id"]]
+            w, h = math.ceil(cw * rng.uniform(1, 1.4)), math.ceil(ch * rng.uniform(1, 1.4))
+        else:
+            w, h = rng.randint(200, 900), rng.randint(200, 700)
         spot = free_spot(w, h)
         if spot is None:
             continue
         events.append({"type": "box", "id": f"b{b}", "x": spot[0], "y": spot[1], "w": w, "h": h, "note": "here"})
-        if rng.random() < 0.3:
+        if chosen is not None:
+            chosen["fills"] = f"b{b}"
+            filled.add(chosen["id"])
+        elif rng.random() < 0.4:
             events.append({"type": "delete", "to": f"b{b}"})
-        elif rng.random() < 0.5:
-            free = [c for c in components if c["id"] not in filled]
-            if free:
-                chosen = rng.choice(free)
-                chosen["fills"] = f"b{b}"
-                filled.add(chosen["id"])
     for c in rng.sample(components, rng.choice((0, 0, 1, 2, 3)) if len(components) >= 3 else 0):
         if c["id"] in filled:
             continue

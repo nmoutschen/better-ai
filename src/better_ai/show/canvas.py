@@ -189,6 +189,17 @@ def _overlap(a: sc.Box, b: sc.Box, gap: float = 0.0) -> bool:
     return a.x < b.x + b.w + gap and b.x < a.x + a.w + gap and a.y < b.y + b.h + gap and b.y < a.y + a.h + gap
 
 
+def frame_for(component: dict, module, boxes: dict) -> sc.Box:
+    """The frame a component's scene is drawn in: the box it fills, less the cell's kind label, point and source line,
+    when `boxes` (the live boxes, by id) holds that box with a size; otherwise the kind's preferred size. `check` draws
+    the component at the same frame, so data that collides only in a small box is refused."""
+    box = boxes.get(component.get("fills")) if component.get("fills") is not None else None
+    if box is None or not all(_number(box.get(k)) for k in ("w", "h")) or box["w"] <= 0 or box["h"] <= 0:
+        return sc.Box(0, 0, *module.SIZE)
+    inner = max(1.0, box["w"] - 2 * CELL_EDGE)
+    return sc.Box(0, 0, inner, max(1.0, box["h"] - _chrome(inner, component, module, None)))
+
+
 def _cells(record: dict, events: list | None) -> tuple[list[Cell], dict[str, dict]]:
     """Each component as a cell, sized from its scene's frame, at the place the user gave it if any; and the live boxes
     no component fills."""
@@ -202,9 +213,7 @@ def _cells(record: dict, events: list | None) -> tuple[list[Cell], dict[str, dic
         box = boxes.get(fills) if fills not in taken else None
         if box is not None:
             taken.add(fills)
-            inner = max(1.0, box["w"] - 2 * CELL_EDGE)
-            frame = sc.Box(0, 0, inner, max(1.0, box["h"] - _chrome(inner, c, module, document)))
-            drawn = module.scene(c.get("data"), frame, highlight)
+            drawn = module.scene(c.get("data"), frame_for(c, module, boxes), highlight)
             cell = Cell(c["id"], c["group"], c, module, drawn, box["x"], box["y"], box["w"], box["h"], fixed=True)
         else:
             drawn = module.scene(c.get("data"), sc.Box(0, 0, *module.SIZE), highlight)
