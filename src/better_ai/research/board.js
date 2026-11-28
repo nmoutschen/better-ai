@@ -174,11 +174,33 @@ document.querySelectorAll("[data-z]").forEach(b => b.addEventListener("click", (
   if (b.dataset.z !== "fit") zoom(b.dataset.z === "in" ? 1 / 1.4 : 1.4); }));
 // Double-click zooms in on that point; with Shift, out.
 wrapEl.addEventListener("dblclick", ev => { if (ev.target.closest(".q")) return; ev.preventDefault(); userMoved(); const [x, y] = toMap(ev); zoom(ev.shiftKey ? 1.6 : 1 / 1.6, x, y); });
-let drag = null;
-wrapEl.addEventListener("pointerdown", ev => { if (ev.target.closest(".q")) return; userMoved(); drag = [ev.clientX, ev.clientY, vb[0], vb[1]]; wrapEl.classList.add("drag"); });
-addEventListener("pointermove", ev => { if (!drag) return; const r = svg.getBoundingClientRect(), s = Math.max(vb[2] / r.width, vb[3] / r.height);
+// Two fingers pinch: from one move to the next, the view scales by how far their spread changed, about their middle, and
+// pans by how far their middle moved. Points are screen pixels; f is the zoom factor (below 1 zooms in).
+function pinchStep(last, now) {
+  const gap = p => Math.max(1, Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y)), mid = p => [(p[0].x + p[1].x) / 2, (p[0].y + p[1].y) / 2];
+  const [lx, ly] = mid(last), [cx, cy] = mid(now);
+  return { f: gap(last) / gap(now), cx, cy, dx: cx - lx, dy: cy - ly };
+}
+let drag = null, pinch = null;
+const fingers = new Map();
+const pair = () => [...fingers.values()].slice(0, 2).map(p => ({ x: p.x, y: p.y }));
+wrapEl.addEventListener("pointerdown", ev => {
+  if (ev.target.closest(".q")) return; userMoved();
+  fingers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+  if (fingers.size >= 2) { drag = null; pinch = pair(); return; }
+  drag = [ev.clientX, ev.clientY, vb[0], vb[1]]; wrapEl.classList.add("drag"); });
+addEventListener("pointermove", ev => {
+  if (fingers.has(ev.pointerId)) fingers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+  if (pinch && fingers.size >= 2) {
+    const now = pair(), step = pinchStep(pinch, now), r = svg.getBoundingClientRect(), s = Math.max(vb[2] / r.width, vb[3] / r.height);
+    vb[0] -= step.dx * s; vb[1] -= step.dy * s;
+    const [x, y] = toMap({ clientX: step.cx, clientY: step.cy }); zoom(step.f, x, y); pinch = now; return;
+  }
+  if (!drag) return; const r = svg.getBoundingClientRect(), s = Math.max(vb[2] / r.width, vb[3] / r.height);
   vb[0] = drag[2] - (ev.clientX - drag[0]) * s; vb[1] = drag[3] - (ev.clientY - drag[1]) * s; setView(); });
-addEventListener("pointerup", () => { drag = null; wrapEl.classList.remove("drag"); });
+const lift = ev => { fingers.delete(ev.pointerId); if (fingers.size < 2) pinch = null; drag = null; wrapEl.classList.remove("drag"); };
+addEventListener("pointerup", lift);
+addEventListener("pointercancel", lift);
 
 // ---------- The conversation: page.js, shared with the other pages; the board adds the worker's closing messages ----------
 // A decision is one of the coordinator's messages, placed where it happened (pageDecisionEvents). One written before this
