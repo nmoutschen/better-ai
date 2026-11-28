@@ -46,6 +46,11 @@ def subtitle_of(spec) -> str:
     return ""
 
 
+def banner_subtitle(spec) -> str:
+    """The banner's sub-title: the subtitle, else, for an old deck with neither subtitle nor question, its summary."""
+    return subtitle_of(spec) or plain(spec.get("summary") if isinstance(spec.get("summary"), str) else "")
+
+
 def without_nulls(value):
     """The value with each object field that holds null left out: an optional field set to null means the same as one
     that is not there. A null inside a list, such as an empty cell, stays."""
@@ -625,7 +630,7 @@ def render(spec: dict) -> str:
         "{{LANG}}": esc(spec.get("lang", "en")),
         "{{TITLE}}": esc(spec["title"]),
         "{{ICON}}": banner.icon_link("show-better"),
-        "{{BANNER}}": banner.html("show-better", spec["title"], subtitle_of(spec)),
+        "{{BANNER}}": banner.html("show-better", spec["title"], banner_subtitle(spec)),
         "{{MAIN}}": main,
     }
     # One pass, so a placeholder inside the content is not filled in.

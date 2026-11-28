@@ -6,6 +6,7 @@ them. The live page runs as a real server, as the agent runs it: `serve`, the us
 and `pending`.
 """
 
+import contextlib
 import copy
 import json
 import os
@@ -178,11 +179,17 @@ class Commands(unittest.TestCase):
         text = better(self.cwd, "render", UNIT, "--format", "text")
         self.assertEqual(text.returncode, 0, text.stdout + text.stderr)
         self.assertIn("THE ANSWER IS YES.\nWhy did it drop?\n", text.stdout)
-        # an old spec with neither a question nor a subtitle still works, with a warning
-        (unit / "spec.json").write_text(json.dumps({k: v for k, v in old.items() if k != "question"}))
+        # an old spec with neither a question nor a subtitle still works, with a warning, and its banner shows its summary
+        plain = {k: v for k, v in old.items() if k != "question"} | {"summary": "Sales fell after the form changed."}
+        (unit / "spec.json").write_text(json.dumps(plain))
         done = better(self.cwd, "check", UNIT)
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
         self.assertIn("warning: no 'subtitle'", done.stderr)
+        self.assertEqual(better(self.cwd, "render", UNIT).returncode, 0)
+        self.assertIn('title="Sales fell after the form changed.">', (unit / "page.html").read_text())
+        with contextlib.chdir(self.cwd), mock.patch.dict(os.environ, {"BETTER_AI_SKILL": SKILL}):
+            served = page.page_data(commands.load(paths.resolve_unit(UNIT, package.SKILL)), commands.PAGE_SPEC)
+        self.assertEqual(served["heading"]["subtitle"], "Sales fell after the form changed.")
         (unit / "spec.json").write_text(json.dumps(old))
         # and it can be changed: `set` with the type the spec says it has
         done = better(self.cwd, "set", UNIT, "slides", stdin=json.dumps({"type": "slides", "title": "A new answer."}))

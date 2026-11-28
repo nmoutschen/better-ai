@@ -147,7 +147,7 @@ def load(unit: Unit) -> dict:
         spec = seen.spec
         return {
             "title": spec["title"],
-            "subtitle": deck.subtitle_of(spec),
+            "subtitle": deck.banner_subtitle(spec),
             "lang": spec.get("lang") or "en",
             "style": deck.style_css(spec),
             "slides": deck.slides_html(spec),
@@ -163,7 +163,7 @@ def revision(unit: Unit) -> str:
 
 
 def heading(data) -> tuple[object, object]:
-    """The banner: the deck's title, and its subtitle."""
+    """The banner: the deck's title, and its subtitle (deck.banner_subtitle)."""
     return data.get("title"), data.get("subtitle")
 
 

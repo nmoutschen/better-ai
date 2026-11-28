@@ -160,12 +160,12 @@ Every board has the same banner, drawn by `page/banner.py`: the shell and show-b
 
 | Board | Title | Sub-title |
 |---|---|---|
-| architect | the design's title | its summary |
+| architect | the design's title | its summary, else the request |
 | code | the goal's first line | the rest of the goal, else what the change builds against |
-| canvas | the canvas's title | the question to the user |
+| canvas | the canvas's title | the question to the user, else "Compare the versions side by side" |
 | discover | the idea's first sentence | the rest of the idea, else the appetite |
 | research | the board's title | its goal |
-| show | the deck's title | its subtitle |
+| show | the deck's title | its subtitle; an old deck's question, else its summary |
 
 - A skill gives only its `heading(data)`: the title and the sub-title. The server adds them to the page's data as `heading`, and `pageHeading` in page.js writes them into the banner and the tab's title.
 - Every part sits on one line, centred on the banner's height. The title and the sub-title cut off with an ellipsis, and each element's `title` attribute holds the whole text.
