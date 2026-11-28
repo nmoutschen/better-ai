@@ -97,11 +97,11 @@
     return f;
   }
 
-  // ---------- A matrix's use-case filter: chips drawn with data-role="use" ----------
+  // ---------- A matrix's use-case filter: chips drawn with data-role="filter-use" ----------
   // Each chip gets a native button over it, named by its label, so the filter works from the keyboard and above the
   // component's own button. A use dims the rows whose data-tags lack it and recounts each option over the rows in view.
   function chipsOf(f, use) {
-    return Array.prototype.filter.call(f.querySelectorAll('[data-role="use"]'), function (n) { return use == null || n.getAttribute('data-use') === use; });
+    return Array.prototype.filter.call(f.querySelectorAll('[data-role="filter-use"]'), function (n) { return use == null || n.getAttribute('data-use') === use; });
   }
   function filters(f) {
     var seen = [];
@@ -129,19 +129,20 @@
   function tagsOf(row) { return String(row.getAttribute('data-tags') || '').split(/[\s,]+/).filter(Boolean); }
   function setUse(f, use) {
     var all = chipsOf(f)[0], first = all ? all.getAttribute('data-use') : 'all', shown = {};
-    f.querySelectorAll('[data-role="row"]').forEach(function (row) {
+    f.querySelectorAll('[data-role="filter-row"]').forEach(function (row) {
       var i = row.getAttribute('data-row'), on = use === first || tagsOf(row).indexOf(use) >= 0;
       shown[i] = on;
       f.querySelectorAll('[data-row="' + i + '"]').forEach(function (n) { n.classList.toggle('dim', !on); });
     });
-    f.querySelectorAll('[data-role="count"]').forEach(function (c) {
+    var inView = Object.keys(shown).filter(function (i) { return shown[i]; }).length;
+    f.querySelectorAll('[data-role="filter-count"]').forEach(function (c) {
       var j = c.getAttribute('data-option'), yes = 0, partly = 0;
       f.querySelectorAll('[data-mark][data-option="' + j + '"]').forEach(function (m) {
         if (!shown[m.getAttribute('data-row')]) return;
         if (m.getAttribute('data-mark') === 'yes') yes++;
         else if (m.getAttribute('data-mark') === 'partly') partly++;
       });
-      c.textContent = yes + ' yes, ' + partly + ' partly';
+      c.textContent = yes + ' yes, ' + partly + ' partly of ' + inView;
     });
     chipsOf(f).forEach(function (n) { n.classList.toggle('on', n.getAttribute('data-use') === use); });
     f.querySelectorAll('.usebtn').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.use === use)); });
@@ -281,7 +282,7 @@
   cv.addEventListener('pointerdown', function (e) {
     if (e.pointerType === 'mouse' && e.button) return;
     if (form.contains(e.target) || passage.contains(e.target)) return;
-    if (e.target.closest && (e.target.closest('.usebtn') || e.target.closest('[data-role="use"]'))) return;  // a chip filters
+    if (e.target.closest && (e.target.closest('.usebtn') || e.target.closest('[data-role="filter-use"]'))) return;  // a chip filters
     pts[e.pointerId] = { x: e.clientX, y: e.clientY };
     released = null;
     if (count() === 2) {
@@ -335,6 +336,7 @@
   }
   function drop(id, x, y) {
     var c = comps[id], node = rep(id), was = { x: c.x, y: c.y };
+    if (keyMove && keyMove.id === id) keyMove = null;  // a keyboard move not dropped is stale once the component drops
     c.x = x; c.y = y;
     place(node, c); lift(node);
     send('move', { component: id, x: x, y: y }, 'Move of ' + short(c.point), null, function () {
@@ -363,7 +365,7 @@
     if (passage.contains(t)) { if (t.closest('.x')) hidePassage(); return; }
     var f = t.closest('.rep');
     if (comments && f && comments.click(e, function () { openPop(f, t, e.clientX, e.clientY); }, openEdit)) return;
-    var chip = f && (t.closest('.usebtn') || t.closest('[data-role="use"]'));
+    var chip = f && (t.closest('.usebtn') || t.closest('[data-role="filter-use"]'));
     if (chip) return setUse(f, chip.getAttribute('data-use'));
     if (mode === 'arrange') {
       var del = t.closest('.del');

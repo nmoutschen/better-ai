@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import random
 
 from .. import scene as sc
@@ -170,14 +171,26 @@ def scene(data, frame, point):
     s.add(sc.Line(X(SPLIT), top, X(SPLIT), bot, "sand", 1, dash="5 4", role="grid"))
     s.add(sc.Line(left, Y(SPLIT), right, Y(SPLIT), "sand", 1, dash="5 4", role="grid"))
 
+    def clear(p, line, span):
+        """`p`, or the place a dot's radius and a unit off the split line at `line` when it is nearer than that (a
+        short plot makes NUDGE less than a radius), and how far that moves it in values."""
+        if abs(p - line) >= R + 1:
+            return p, 0.0
+        q = line + R + 1 if p >= line else line - R - 1
+        return q, abs(q - p) / span
+
     dots = []
     for it in data["items"]:
         nx, ny = nudged(it["x"]), nudged(it["y"])
+        cx, ex = clear(X(nx), X(SPLIT), right - left - 2 * PAD)
+        cy, ey = clear(Y(ny), Y(SPLIT), bot - top - 2 * PAD)
         attrs = {"data-value": f"{it['label']}: {fmt(it['x'])}, {fmt(it['y'])}"}
-        moved = [n for n, a, b in (("x", it["x"], nx), ("y", it["y"], ny)) if a != b]
-        if moved:
-            attrs["data-nudged"] = f"{' and '.join(moved)} moved by at most {fmt(NUDGE)} off the split line"
-        dots.append((it, X(nx), Y(ny), attrs))
+        moves = [(n, abs(b - a) + e) for n, a, b, e in (("x", it["x"], nx, ex), ("y", it["y"], ny, ey)) if a != b or e]
+        if moves:
+            most = max(NUDGE, math.ceil(max(m for _, m in moves) * 1000) / 1000)
+            which = " and ".join(n for n, _ in moves)
+            attrs["data-nudged"] = f"{which} moved by at most {fmt(most)} off the split line"
+        dots.append((it, cx, cy, attrs))
 
     corners = data.get("corners") or {}
     where = {

@@ -426,7 +426,7 @@ def layout(nodes, edges, direction="down", lanes=None):
             kind[k] = "loop"
         else:
             kind[k] = "side" if e.side else "forward"
-    turned = sorted(k for k in back | same if kind[k] == "loop")
+    turned = sorted(k for k in back | same if kind[k] == "loop" and not edges[k].loop)
 
     # A label rank after each node rank whose plain edges carry a label.
     labelled = {base[e.src] for k, e in enumerate(edges) if kind[k] == "forward" and e.label}

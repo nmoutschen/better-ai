@@ -10,7 +10,7 @@ import random
 
 from ..problem import Problem
 from ..scene import Box, Rect, Scene, text_width
-from .matrix import M, block_height, longest, outline, put, put_lines, unique, wrap
+from .matrix import PITCH, M, block_height, longest, outline, put, put_lines, unique, wrap
 
 KIND = "adjacency"
 NAME = "Adjacency matrix"
@@ -71,8 +71,20 @@ def scene(data: dict, frame: Box, point: list[str]) -> Scene:
     named = set(point)
     caption = f"a filled cell: the row {data['verb']} the column"
     row_w = min(200, max([80] + [text_width(e, 15, 700) + 12 for e in ents]))
-    s = max(PITCH_MIN, min(PITCH_MAX, (frame.w - 2 * M - row_w) / n))
-    s = max(s, max(block_height(wrap(e, 15, row_w - 14, 700), 15) for e in ents) + 10)  # a row label fits its row
+    floor = max(block_height(wrap(e, 15, row_w - 14, 700), 15) for e in ents) + 10  # a row label fits its row
+
+    def pitch(width):
+        return max(PITCH_MIN, min(PITCH_MAX, (width - 2 * M - row_w) / n), floor)
+
+    def height(s):
+        heads = max(block_height(wrap(e, 13, s - 8, 700), 13) for e in ents)
+        return M + 4 + 14 + PITCH + 8 + heads + 10 + n * s + M + 4
+
+    # Cells grow with a wider frame only while the grid still fits the frame's height, and never shrink below their
+    # size at the preferred width: a box at least as large as the preferred drawing always holds it.
+    least, s = pitch(SIZE[0]), pitch(frame.w)
+    while s > least and height(s) > frame.h:
+        s = max(least, s - 1)
     w = max(frame.w, 2 * M + row_w + n * s, text_width(caption, 14) + 2 * M)
     out = Scene(Box(0, 0, w, frame.h))
     y = put(out, M + 4, M + 4, caption, 14, fill="muted", role="caption") + 8

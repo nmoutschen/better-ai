@@ -60,7 +60,8 @@ SCHEMA = {
         },
     },
 }
-COLOURS = ["umber", "moss-dark", "sand", "terracotta-dark"]
+# Series colours: terracotta is the highlight's only, so the fourth series is linen drawn over an ink casing.
+COLOURS = ["umber", "moss-dark", "sand", "linen"]
 TS, NS, LS, R = 13, 13, 14, 3.5
 
 
@@ -240,6 +241,8 @@ def _build(data, W, point, plot_h):
         pts = [(X(i), Y(v)) for i, v in enumerate(sr["values"])]
         colour = "terracotta" if hl[k] else COLOURS[k % len(COLOURS)]
         segs += list(zip(pts, pts[1:], strict=False))
+        if colour == "linen":
+            s.add(sc.Path(pts, stroke="ink", width=4.5))  # the casing that shows a linen line on cream
         s.add(
             sc.Path(
                 pts,

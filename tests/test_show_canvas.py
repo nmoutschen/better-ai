@@ -6,6 +6,7 @@ The kinds are throwaway ones put into the registry for the test: `tests/show_dem
 `tests/show_tall_kind.py`, whose scene returns a frame taller than its preferred size."""
 
 import json
+import math
 import random
 import re
 import shutil
@@ -614,15 +615,24 @@ def random_canvas(seed, modules=(show_demo_kind, show_tall_kind)):
 
     filled = set()
     for b in range(rng.choice((0, 0, 1, 2, 3))):
-        # Boxes of any size: a component that fills one too small for its drawing is refused by check.
-        w, h = rng.randint(200, 900), rng.randint(200, 700)
+        # Most boxes are 700-1600 wide, so a real kind that fills one is drawn and reaches the scale-1 checks: a box a
+        # component fills is sized from its cell, at least as large, within 700-1600 wide. One in five is narrower than
+        # any kind's preferred width, so the refusal of a box too small stays tested.
+        free = [c for c in components if c["id"] not in filled]
+        chosen = rng.choice(free) if free and rng.random() < 0.5 else None
+        if rng.random() < 0.2:
+            w, h = rng.randint(200, 550), rng.randint(200, 700)
+        elif chosen is not None:
+            cw, ch = sizes[chosen["id"]]
+            w = min(1600, max(700, math.ceil(cw * rng.uniform(1, 1.3))))
+            h = math.ceil(ch * rng.uniform(1, 1.3))
+        else:
+            w, h = rng.randint(700, 1600), rng.randint(600, 1800)
         spot = free_spot(w, h)
         if spot is None:
             continue
         events.append({"type": "box", "id": f"b{b}", "x": spot[0], "y": spot[1], "w": w, "h": h, "note": "here"})
-        free = [c for c in components if c["id"] not in filled]
-        if free and rng.random() < 0.5:
-            chosen = rng.choice(free)
+        if chosen is not None:
             chosen["fills"] = f"b{b}"
             filled.add(chosen["id"])
         if rng.random() < 0.3:

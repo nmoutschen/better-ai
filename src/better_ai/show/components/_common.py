@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from decimal import Decimal
 
 from .. import scene as sc
 from ..problem import Problem
@@ -18,8 +19,12 @@ def fmt(v):
     """A number as the reader writes it: no exponent, no trailing zeros."""
     if isinstance(v, int) or float(v).is_integer():
         return f"{int(v):,}"
-    whole, _, frac = f"{round(v, 10):.10f}".rstrip("0").partition(".")
+    near = round(float(v), 10)  # the shortest decimal that is this float: no 2.4000000002 from the binary value
+    whole, _, frac = format(Decimal(repr(near)), "f").partition(".")
+    frac = frac.rstrip("0")
     sign, digits = ("-", whole[1:]) if whole.startswith("-") else ("", whole)
+    if not frac:
+        return f"{int(near):,}"
     return f"{sign}{int(digits):,}.{frac}"
 
 
@@ -39,14 +44,33 @@ def nice_ticks(lo, hi, n=4):
     return ticks
 
 
+def _apart(ticks, length, size):
+    widest = max(sc.text_width(fmt(t), size, 500) for t in ticks)
+    return len(ticks) == 1 or (length / (len(ticks) - 1)) >= widest + 12
+
+
 def ticks_fitting(lo, hi, length, size=14):
     """Ticks over lo..hi whose labels do not crowd each other along `length` units."""
     for n in (5, 4, 3, 2, 1):
         ticks = nice_ticks(lo, hi, n)
-        widest = max(sc.text_width(fmt(t), size, 500) for t in ticks)
-        if len(ticks) == 1 or (length / (len(ticks) - 1)) >= widest + 12:
+        if _apart(ticks, length, size):
             return ticks
     return ticks
+
+
+def axis_fitting(lo, hi, left, right, frame, pad, size=14):
+    """`(ticks, left, right)` of an axis from `left` to `right` whose values run from `pad` inside each end: the ends
+    move in so the outer tick labels stay inside the frame margin, and the ticks are thinned again, by their measured
+    width, over the shorter axis that leaves."""
+    length = right - left - 2 * pad
+    for _ in range(6):
+        ticks = ticks_fitting(lo, hi, length, size)
+        a = max(left, frame.x + sc.FRAME_MARGIN + 2 + sc.text_width(fmt(ticks[0]), size, 500) / 2 - pad)
+        b = min(right, frame.x + frame.w - sc.FRAME_MARGIN - 2 - sc.text_width(fmt(ticks[-1]), size, 500) / 2 + pad)
+        if _apart(ticks, b - a - 2 * pad, size) or b - a - 2 * pad >= length:
+            return ticks, a, b
+        length = b - a - 2 * pad
+    return ticks, a, b
 
 
 def percentile(sorted_values, p):

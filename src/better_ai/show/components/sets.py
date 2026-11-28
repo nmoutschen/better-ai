@@ -1,7 +1,7 @@
 """Linear sets: items in several categories, with the matrix marks: a yes or no per item and set.
 
 Each item names the sets it is in. The scene draws a round mark per item and set, so a reader sees which items are in
-all sets, in none, or in some. Each mark carries `data-value` (yes or no).
+all sets, in none, or in some. Each mark carries `data-value` (`<item>, <set>: yes` or no).
 """
 
 from __future__ import annotations
@@ -96,7 +96,7 @@ def scene(data: dict, frame: Box, point: list[str]) -> Scene:
                     y + h / 2,
                     R,
                     mark,
-                    attrs={"data-value": mark, "data-item": item["label"], "data-set": s},
+                    attrs={"data-value": f"{item['label']}, {s}: {mark}", "data-item": item["label"], "data-set": s},
                 )
             )
         y += h

@@ -2,8 +2,10 @@
 
 A mark is yes, partly, no or unknown (a dashed ring), with an optional note of a few words. Rows carry use-case tags: the
 page filters rows by them and recounts, per option, the yes and partly over the rows in view. The scene draws every
-row and the count for all rows under each option header (`role="count"`, `data-option`); each row is a transparent
-`Rect` (`role="row"`, `data-tags`) and each mark carries `data-mark` and `data-option`.
+row and the count for all rows under each option header (`role="filter-count"`, `data-option`); each row is a
+transparent `Rect` (`role="filter-row"`, `data-row`, `data-tags`), each chip is `role="filter-use"` with `data-use`, and
+each mark carries `data-mark`, `data-option` and `data-row` (the filter's roles are its own, so no other kind's role
+can be taken for them).
 
 The scene may be wider and taller than the frame it is given (60 rows and 12 options need room): its own `frame` says
 how much. This module also holds the small drawing helpers the other table-like kinds use (`wrap`, `put`, `words`).
@@ -295,12 +297,22 @@ def scene(data: dict, frame: Box, point: list[str]) -> Scene:
                     fill="cream",
                     stroke="ink" if on else "sand",
                     width=2 if on else 1,
-                    role="use",
+                    role="filter-use",
                     attrs=attrs,
                 )
             )
             out.add(
-                Text(x + cwid / 2, y + 19, label, 13, 700, anchor="middle", fill="ink", role="use", attrs=dict(attrs))
+                Text(
+                    x + cwid / 2,
+                    y + 19,
+                    label,
+                    13,
+                    700,
+                    anchor="middle",
+                    fill="ink",
+                    role="filter-use",
+                    attrs=dict(attrs),
+                )
             )
             x += cwid + 8
         y += 28 + 14
@@ -321,7 +333,7 @@ def scene(data: dict, frame: Box, point: list[str]) -> Scene:
             12,
             anchor="middle",
             fill="muted",
-            role="count",
+            role="filter-count",
             attrs={"data-option": str(j)},
         )
     y = count_top + 12 + 8
@@ -341,7 +353,7 @@ def scene(data: dict, frame: Box, point: list[str]) -> Scene:
             note_h = max(block_height(nl, 11) if nl else 0 for nl in notes)
             h = max(8 + 22 + (4 + note_h if note_h else 0) + 8, 12 + block_height(lab, 14) + 8)
             attrs = {"data-row": str(index), "data-tags": " ".join(row.get("tags", []))}
-            out.add(Rect(M, y, w - 2 * M, h, fill=None, stroke=None, role="row", attrs=attrs))
+            out.add(Rect(M, y, w - 2 * M, h, fill=None, stroke=None, role="filter-row", attrs=attrs))
             put_lines(out, M + 4, y + 12, lab, 14, fill="ink", role="row-label", attrs={"data-row": str(index)})
             for j, cell in enumerate(row["cells"]):
                 cx = x0 + j * cw + cw / 2
@@ -353,7 +365,7 @@ def scene(data: dict, frame: Box, point: list[str]) -> Scene:
                         cell["mark"],
                         attrs={
                             "data-mark": cell["mark"],
-                            "data-value": cell["mark"],
+                            "data-value": f"{row['label']}, {options[j]}: {cell['mark']}",
                             "data-option": str(j),
                             "data-row": str(index),
                         },

@@ -252,13 +252,20 @@ def _marker(colour):
 
 
 def _mark_svg(m):
-    cx, cy, r = m.cx, m.cy, m.r
+    """A round mark: its circle and glyph in one `<g>` that carries the mark's attributes, so that dimming or styling
+    the mark (the matrix filter) takes the whole of it."""
     x = _extra(m)
+    body = _mark_parts(m)
+    return f"<g{x}>{body}</g>" if x else body
+
+
+def _mark_parts(m):
+    cx, cy, r = m.cx, m.cy, m.r
     cream = PALETTE["cream"]
     if m.mark == "unknown":
         return (
             f'<circle cx="{_n(cx)}" cy="{_n(cy)}" r="{_n(r)}" fill="{cream}" stroke="{PALETTE["muted"]}" '
-            f'stroke-width="1.5" stroke-dasharray="3 2.5"{x}/>'
+            f'stroke-width="1.5" stroke-dasharray="3 2.5"/>'
             f'<text x="{_n(cx)}" y="{_n(cy + 0.38 * r)}" font-family="{FONTS["sans"]}" font-size="{_n(1.1 * r)}" '
             f'font-weight="700" fill="{PALETTE["muted"]}" text-anchor="middle">?</text>'
         )
@@ -285,7 +292,7 @@ def _mark_svg(m):
             f'{_n(cx)} {_n(cy)} S{_n(cx + 0.2 * r)} {_n(cy + b)} {_n(cx + a)} {_n(cy)}" fill="none" '
             f'stroke="{PALETTE["heading"]}" stroke-width="{_n(0.16 * r)}" stroke-linecap="round"/>',
         )
-    return f'<circle cx="{_n(cx)}" cy="{_n(cy)}" r="{_n(r)}" fill="{PALETTE[fill]}"{x}/>' + glyph
+    return f'<circle cx="{_n(cx)}" cy="{_n(cy)}" r="{_n(r)}" fill="{PALETTE[fill]}"/>' + glyph
 
 
 def _shape_svg(s):

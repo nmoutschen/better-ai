@@ -5,7 +5,7 @@ from __future__ import annotations
 import random
 
 from .. import scene as sc
-from ._common import Problem, fmt, is_num, settle, ticks_fitting, too_wide, wide
+from ._common import Problem, axis_fitting, fmt, is_num, settle, too_wide, wide
 
 KIND = "quantile"
 NAME = "Quantile dots"
@@ -66,9 +66,7 @@ def _scale(data, frame):
     t = data["threshold"]["value"]
     lo, hi = min(min(data["values"]), t), max(max(data["values"]), t)
     left, right = f.x + 24, f.x + f.w - 24
-    ticks = ticks_fitting(lo, hi, right - left - 2 * PAD)
-    right = min(right, f.x + f.w - sc.FRAME_MARGIN - 2 - sc.text_width(fmt(ticks[-1]), 14, 500) / 2 + PAD)
-    left = max(left, f.x + sc.FRAME_MARGIN + 2 + sc.text_width(fmt(ticks[0]), 14, 500) / 2 - PAD)
+    ticks, left, right = axis_fitting(lo, hi, left, right, f, PAD)
     span = (ticks[-1] - ticks[0]) or 1
 
     def X(v):

@@ -5,7 +5,7 @@ from __future__ import annotations
 import random
 
 from .. import scene as sc
-from ._common import Problem, fmt, is_num, nice_ticks, place_label, settle, ticks_fitting, too_wide, wide
+from ._common import Problem, axis_fitting, fmt, is_num, nice_ticks, place_label, settle, too_wide, wide
 
 KIND = "scatter"
 NAME = "Scatterplot"
@@ -114,10 +114,8 @@ def scene(data, frame, point):
     ywide = max(sc.text_width(fmt(t), size, 500) for t in yt)
     left = f.x + 12 + ywide + 10
     right = f.x + f.w - 22
-    xt = ticks_fitting(xlo, xhi, right - left - 2 * PAD, size=size)
     # the end labels of the x axis must fit inside the frame
-    left = max(left, f.x + sc.FRAME_MARGIN + 2 + sc.text_width(fmt(xt[0]), size, 500) / 2 - PAD)
-    right = min(right, f.x + f.w - sc.FRAME_MARGIN - 2 - sc.text_width(fmt(xt[-1]), size, 500) / 2 + PAD)
+    xt, left, right = axis_fitting(xlo, xhi, left, right, f, PAD, size)
     # tick values stay inside the plot: the axis spans the ticks, points sit inside it by PAD
     x0, x1, y0, y1 = xt[0], xt[-1], yt[0], yt[-1]
 
