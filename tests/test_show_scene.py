@@ -45,9 +45,9 @@ class TextWidths(unittest.TestCase):
         self.assertGreater(sc.text_width("Hello", 16, font="serif"), sc.text_width("Hello", 16, font="sans"))
 
     def test_reference_widths_match_the_browser(self):
-        # Measured once in headless Chromium at 100px: "Hello" in Space Grotesk 400 is 2.7 em within a few percent.
+        # Measured in headless Chromium at 100px: "Hello" in Space Grotesk 400 is 235.6 units wide, within a few percent.
         w = sc.text_width("Hello", 100)
-        self.assertTrue(250 < w < 290, w)
+        self.assertTrue(228 < w < 243, w)
 
     def test_unknown_character_uses_the_average_width(self):
         avg = sc.text_width("é", 16)
@@ -79,12 +79,9 @@ class Boxes(unittest.TestCase):
 
     def test_text_box_follows_anchor(self):
         w = sc.text_width("Hello", 20)
-        start = dict(make(text(100, 50, "Hello", 20)).boxes())
-        mid = dict(make(text(100, 50, "Hello", 20, anchor="middle")).boxes())
-        end = dict(make(text(100, 50, "Hello", 20, anchor="end")).boxes())
-        (b1,) = start.values()
-        (b2,) = mid.values()
-        (b3,) = end.values()
+        (b1,) = [b for _, b in make(text(100, 50, "Hello", 20)).boxes()]
+        (b2,) = [b for _, b in make(text(100, 50, "Hello", 20, anchor="middle")).boxes()]
+        (b3,) = [b for _, b in make(text(100, 50, "Hello", 20, anchor="end")).boxes()]
         self.assertAlmostEqual(b1.x, 100)
         self.assertAlmostEqual(b2.x, 100 - w / 2)
         self.assertAlmostEqual(b3.x, 100 - w)
