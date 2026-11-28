@@ -123,9 +123,11 @@ stop breaking the property, and the fix updates the model so the as-built config
   since it read it, then wrote, and another writer could land between the check and the write. Each now holds the
   unit's write lock (`paths.lock_unit`, a `flock` on the unit's folder) from the check to the write; the as-built
   configs hold, and the `without-lock-*` configs, with the lock removed, still break.
-- `start`: two `create` runs on one new folder can end in an internal error (exit 5): `make_folder` checks that a
-  folder is missing and then makes it, and the folder can appear in between. `fix-exit.cfg` models a `create` that
-  accepts a folder made in the meantime and is busy (exit 4) when it loses, and holds.
+- `start` (fixed): two `create` runs on one new folder could end in an internal error (exit 5): `make_folder` checked
+  that a folder was missing and then made it, and the folder could appear in between; two runs that both copied the
+  design's spec into a started change failed the same way. `make_folder` now takes a folder made in the meantime as
+  made, and a spec copy that loses is busy (exit 4). The as-built configs hold, and the `without-tolerance-*`
+  configs, with the old behaviour, still break.
 
 ### Run it
 

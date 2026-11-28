@@ -18,8 +18,7 @@
 (*  - A head and no spec (a change started before the copy existed): it   *)
 (*    copies the spec exclusively and exits 0 (S15's exception).           *)
 (*  - A spec already there: refused, exit 1.                               *)
-(* An exception the command does not catch (FileExistsError from `mkdir`  *)
-(* or from the spec copy) is an internal error, exit 5.                    *)
+(* An exception the command does not catch is an internal error, exit 5.  *)
 (*                                                                         *)
 (* Which unit a creator targets is fixed by its id, as replay.py does:     *)
 (*  1..9    the same new unit (unit 1);                                    *)
@@ -32,12 +31,13 @@
 (*  A2. The design folder's `spec.jsonl` does not change while `create`    *)
 (*      runs, so reading and checking it is local work.                    *)
 (* Excl = FALSE removes the safeguard O_EXCL on the head (a plain replace).*)
-(* FixExit = TRUE models the fix: mkdir tolerates a folder that appeared,  *)
-(* and a spec copy that finds the file is busy (exit 4).                   *)
+(* Tolerant = TRUE is the code as it is: mkdir takes a folder that        *)
+(* appeared since the check as made, and a spec copy that finds the file   *)
+(* is busy (exit 4). FALSE is the code before: both are an internal error. *)
 (***************************************************************************)
 EXTENDS Integers, FiniteSets, TLC
 
-CONSTANTS Creators, Excl, FixExit
+CONSTANTS Creators, Excl, Tolerant
 
 Target(c) == IF c < 20 THEN 1 ELSE 2
 Units == {Target(c) : c \in Creators}
@@ -71,7 +71,7 @@ begin
   CFolderCheck: logsSeen := "logs" \in files[Target(self)];
   CFolderMake:  if ~logsSeen then
                   if "logs" \in files[Target(self)] then
-                    if ~FixExit then result[self] := 5; goto Done; end if;  \* mkdir: FileExistsError
+                    if ~Tolerant then result[self] := 5; goto Done; end if;  \* mkdir: FileExistsError
                   else
                     files[Target(self)] := files[Target(self)] \cup {"logs"};
                   end if;
@@ -83,7 +83,7 @@ begin
                   headBy[Target(self)] := self;
                 end if;
   CSpecCopy:    if "spec" \in files[Target(self)] then
-                  result[self] := IF FixExit THEN 4 ELSE 5; goto Done;
+                  result[self] := IF Tolerant THEN 4 ELSE 5; goto Done;
                 else
                   files[Target(self)] := files[Target(self)] \cup {"spec"};
                   if existing then result[self] := 0; goto Done; end if;   \* "copied"
@@ -145,7 +145,7 @@ CFolderCheck(self) == /\ pc[self] = "CFolderCheck"
 CFolderMake(self) == /\ pc[self] = "CFolderMake"
                      /\ IF ~logsSeen[self]
                            THEN /\ IF "logs" \in files[Target(self)]
-                                      THEN /\ IF ~FixExit
+                                      THEN /\ IF ~Tolerant
                                                  THEN /\ result' = [result EXCEPT ![self] = 5]
                                                       /\ pc' = [pc EXCEPT ![self] = "Done"]
                                                  ELSE /\ pc' = [pc EXCEPT ![self] = "CHead"]
@@ -171,7 +171,7 @@ CHead(self) == /\ pc[self] = "CHead"
 
 CSpecCopy(self) == /\ pc[self] = "CSpecCopy"
                    /\ IF "spec" \in files[Target(self)]
-                         THEN /\ result' = [result EXCEPT ![self] = IF FixExit THEN 4 ELSE 5]
+                         THEN /\ result' = [result EXCEPT ![self] = IF Tolerant THEN 4 ELSE 5]
                               /\ pc' = [pc EXCEPT ![self] = "Done"]
                               /\ files' = files
                          ELSE /\ files' = [files EXCEPT ![Target(self)] = files[Target(self)] \cup {"spec"}]

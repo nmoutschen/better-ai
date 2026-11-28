@@ -284,6 +284,30 @@ class Units(Repo):
             run("code-better", "check", str(self.unit), cwd=self.repo.parent / "wt").returncode, 0, "main's unit"
         )
 
+    def test_a_folder_another_create_made_after_the_check_is_taken_as_made(self):
+        # tests/formal/start: two creates both see `logs` missing; the second mkdir finds it there.
+        unit = self.resolve(str(self.unit))
+        real = os.mkdir
+
+        def made_by_another(path, *args):
+            real(path, *args)
+            raise FileExistsError(path)
+
+        with mock.patch.object(os, "mkdir", made_by_another):
+            paths.make_folder(unit, "logs")
+        self.assertTrue((self.unit / "logs").is_dir())
+
+    def test_a_symlink_another_process_put_there_after_the_check_is_still_refused(self):
+        unit = self.resolve(str(self.unit))
+        (self.repo / "elsewhere").mkdir()
+
+        def symlinked(path, *args):
+            os.symlink(self.repo / "elsewhere", path)
+            raise FileExistsError(path)
+
+        with mock.patch.object(os, "mkdir", symlinked), self.assertRaises(FileExistsError):
+            paths.make_folder(unit, "logs")
+
     def test_s19_paths_outside_the_skill_folder_slug_are_refused_before_anything_is_read(self):
         for argument in ("../../x", "/tmp/x", "x", ".code", ".code/x/y", "docs/x", ".code/audit"):
             with self.subTest(argument=argument):
