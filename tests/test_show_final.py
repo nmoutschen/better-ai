@@ -78,6 +78,17 @@ def words_of(data, key=None):
 
 
 class NamedValues(unittest.TestCase):
+    def test_scatter_and_quadrant_values_name_both_axes(self):
+        # A comment on a point must say which number is which: "run 1: cost 0.1, score 42", not "run 1: 0.1, 42".
+        for kind in ("scatter", "quadrant"):
+            module = registry.KINDS[kind]
+            for seed, data in samples(module):
+                xl, yl = data["x"]["label"], data["y"]["label"]
+                for v in values_of(module, data):
+                    with self.subTest(kind=kind, seed=seed, value=v[:50]):
+                        self.assertIn(xl, v)
+                        self.assertIn(yl, v)
+
     def test_every_kind_draws_values_and_each_one_is_named(self):
         for kind, module in sorted(registry.KINDS.items()):
             drawn = 0
