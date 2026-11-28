@@ -15,7 +15,7 @@ KIND = "sets"
 NAME = "Linear sets"
 TASK = "items in several categories"
 SIZE = (560, 400)
-LIMITS = {"items": 30, "sets": 6, "label": 40}
+LIMITS = {"items": 30, "sets": 6, "in": 6, "label": 40}
 
 CW = 100  # a set column
 R = 13  # the radius of a mark
@@ -37,7 +37,7 @@ def _schema():
                     "type": "object",
                     "additionalProperties": False,
                     "required": ["label", "in"],
-                    "properties": {"label": label, "in": {"type": "array", "items": label}},
+                    "properties": {"label": label, "in": {"type": "array", "maxItems": LIMITS["in"], "items": label}},
                 },
             },
         },
@@ -102,7 +102,7 @@ def scene(data: dict, frame: Box, point: list[str]) -> Scene:
         out.add(Line(M, y, w - M, y, stroke="line", width=1))
         if item["label"] in named:
             outline(out, Box(M, y - h, w - 2 * M, h))
-    out.frame = Box(0, 0, w, max(frame.h, y + 14))
+    out.frame = Box(0, 0, w, y + 14)
     return out
 
 
@@ -117,9 +117,16 @@ def text(data: dict, width: int, markdown: bool) -> list[str]:
 
 
 def sample(rng: random.Random) -> dict:
-    sets = unique(rng, rng.choice([1, 2, 3, 3, 4, 6, rng.randint(1, 6)]), 28)
-    n = rng.choice([1, 3, 6, 12, 30, rng.randint(1, 30)])
+    """Random data: small cases, and (one in three) 6 sets and 30 items with the longest labels, in wide letters."""
+    full = rng.random() < 0.34
+    sets = unique(
+        rng, LIMITS["sets"] if full else rng.choice([1, 2, 3, 3, 4, 6, rng.randint(1, 6)]), 40 if full else 28, full
+    )
+    n = LIMITS["items"] if full else rng.choice([1, 3, 6, 12, 30, rng.randint(1, 30)])
     return {
         "sets": sets,
-        "items": [{"label": label, "in": [s for s in sets if rng.random() < 0.5]} for label in unique(rng, n, 40)],
+        "items": [
+            {"label": label, "in": [s for s in sets if full or rng.random() < 0.5]}
+            for label in unique(rng, n, LIMITS["label"], full)
+        ],
     }

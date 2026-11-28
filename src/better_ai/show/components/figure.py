@@ -10,13 +10,13 @@ from __future__ import annotations
 import random
 
 from ..scene import Box, Line, Scene, Text, text_width
-from .matrix import M, block_height, put_lines, words, wrap
+from .matrix import M, block_height, longest, put_lines, words, wrap
 
 KIND = "figure"
-NAME = "Figure"
-TASK = "one number and what it is compared with"
+NAME = "Figure in a sentence"
+TASK = "one or two numbers"
 SIZE = (560, 360)
-LIMITS = {"items": 1, "label": 80, "value": 20}
+LIMITS = {"items": 1, "label": 80, "value": 20, "difference": 20}
 
 BIG, SMALL = 120, 48
 
@@ -37,7 +37,7 @@ def _schema():
                 "required": ["value", "label"],
                 "properties": {"value": value, "label": label},
             },
-            "difference": {"type": "string", "minLength": 1, "maxLength": LIMITS["value"]},
+            "difference": {"type": "string", "minLength": 1, "maxLength": LIMITS["difference"]},
         },
     }
 
@@ -57,18 +57,24 @@ def _underline(out, x, y, size, s, anchor="start", weight=700):
     out.add(Line(x1, y, x1 + w, y, stroke="terracotta", width=3))
 
 
+def _fit(s, size, width, weight=700, least=16.0):
+    """The largest size up to `size` at which `s` fits `width`."""
+    while size > least and text_width(s, size, weight) > width:
+        size -= 2
+    return size
+
+
 def scene(data: dict, frame: Box, point: list[str]) -> Scene:
     named = set(point)
     w = frame.w
-    inner = w - 2 * M - 24
+    left = M + 12
+    inner = w - 2 * left
     out = Scene(Box(0, 0, w, frame.h))
-    big = float(BIG)
-    while big > 24 and text_width(data["value"], big, 700) > inner:
-        big -= 4
+    big = _fit(data["value"], BIG, inner, least=24)
     y = M + 8
     out.add(
         Text(
-            M + 12,
+            left,
             y + 0.8 * big,
             data["value"],
             big,
@@ -80,41 +86,49 @@ def scene(data: dict, frame: Box, point: list[str]) -> Scene:
     )
     y += big + 10
     if "value" in named:
-        _underline(out, M + 12, y, big, data["value"])
+        _underline(out, left, y, big, data["value"])
         y += 10
-    y = put_lines(out, M + 12, y + 4, wrap(data["label"], 22, inner), 22, fill="ink", role="label")
+    y = put_lines(out, left, y + 4, wrap(data["label"], 22, inner), 22, fill="ink", role="label")
     cmp = data.get("compare")
     if cmp:
         y += 14
-        out.add(Line(M + 12, y, w - M - 12, y, stroke="line", width=1))
+        out.add(Line(left, y, w - left, y, stroke="line", width=1))
         y += 22
+        small = _fit(cmp["value"], SMALL, inner, least=20)
         out.add(
             Text(
-                M + 12,
-                y + 0.8 * SMALL,
+                left,
+                y + 0.8 * small,
                 cmp["value"],
-                SMALL,
+                small,
                 700,
                 fill="muted",
                 role="compare",
                 attrs={"data-value": cmp["value"]},
             )
         )
-        vw = text_width(cmp["value"], SMALL, 700)
+        vw = text_width(cmp["value"], small, 700)
         if "compare" in named:
-            _underline(out, M + 12, y + SMALL + 6, SMALL, cmp["value"])
-        side = M + 12 + vw + 16
-        lines = wrap(cmp["label"], 22, max(w - M - 12 - side, 60))
-        lab_top = y + (SMALL - block_height(lines, 22)) / 2
-        put_lines(out, side, max(lab_top, y), lines, 22, fill="muted", role="label")
-        y += max(SMALL, block_height(lines, 22)) + 14
+            _underline(out, left, y + small + 6, small, cmp["value"])
+        side = left + vw + 16
+        if w - left - side >= 140:  # the label sits beside the value
+            lines = wrap(cmp["label"], 22, w - left - side)
+            put_lines(
+                out, side, y + max(0, (small - block_height(lines, 22)) / 2), lines, 22, fill="muted", role="label"
+            )
+            y += max(small, block_height(lines, 22)) + 14
+        else:  # too narrow beside: the label goes under the value
+            y += small + (16 if "compare" in named else 10)
+            lines = wrap(cmp["label"], 22, inner)
+            y = put_lines(out, left, y, lines, 22, fill="muted", role="label") + 9
         if data.get("difference"):
+            d = _fit(data["difference"], 22, inner, least=14)
             out.add(
                 Text(
-                    M + 12,
-                    y + 0.8 * 22,
+                    left,
+                    y + 0.8 * d,
                     data["difference"],
-                    22,
+                    d,
                     700,
                     fill="ink",
                     role="difference",
@@ -122,9 +136,9 @@ def scene(data: dict, frame: Box, point: list[str]) -> Scene:
                 )
             )
             if "difference" in named:
-                _underline(out, M + 12, y + 22 + 6, 22, data["difference"])
-            y += 22 + 12
-    out.frame = Box(0, 0, w, max(frame.h, y + M + 8))
+                _underline(out, left, y + d + 6, d, data["difference"])
+            y += d + 12
+    out.frame = Box(0, 0, w, y + M + 8)
     return out
 
 
@@ -140,22 +154,33 @@ def text(data: dict, width: int, markdown: bool) -> list[str]:
 
 
 def sample(rng: random.Random) -> dict:
+    """Random data: small cases, and (one in three) every text at its limit, in wide letters."""
+    full = rng.random() < 0.34
+
     def value():
-        return rng.choice(["%d%%", "%.1f%%", "%d", "$%d", "%d minutes", "%d,%03d runs"])
+        if full:
+            return longest(rng, LIMITS["value"])
+        return rng.choice(
+            [
+                f"{rng.randint(0, 100)}%",
+                f"{rng.random() * 100:.1f}%",
+                f"${rng.randint(0, 10**6)}",
+                f"{rng.randint(1, 999)} minutes",
+                f"{rng.randint(1, 99)},{rng.randint(0, 999):03d} runs",
+                words(rng, 1, 2, LIMITS["value"]),
+            ]
+        )[: LIMITS["value"]]
 
-    def fill(pattern):
-        n = rng.randint(0, 999)
-        return pattern % (
-            (rng.randint(1, 99), n)
-            if pattern.count("%") == 2 and "%%" not in pattern
-            else n
-            if "%." not in pattern
-            else n / 10
-        )
+    def label(cap):
+        return longest(rng, cap) if full else words(rng, 1, 8, rng.choice([8, 30, cap]))
 
-    data = {"value": fill(value())[:20], "label": words(rng, 1, 8, rng.choice([8, 30, 80]))}
-    if rng.random() < 0.7:
-        data["compare"] = {"value": fill(value())[:20], "label": words(rng, 1, 6, rng.choice([8, 30, 80]))}
-        if rng.random() < 0.7:
-            data["difference"] = rng.choice(["+8 points", "-3 points", "up 20%", "no change"])
+    data = {"value": value(), "label": label(LIMITS["label"])}
+    if full or rng.random() < 0.7:
+        data["compare"] = {"value": value(), "label": label(LIMITS["label"])}
+        if full or rng.random() < 0.7:
+            data["difference"] = (
+                longest(rng, LIMITS["difference"])
+                if full
+                else rng.choice(["+8 points", "-3 points", "up 20%", "no change"])
+            )
     return data

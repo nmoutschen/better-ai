@@ -9,13 +9,13 @@ from __future__ import annotations
 import random
 
 from ..scene import Box, Rect, Scene, text_width
-from .matrix import M, block_height, outline, put, put_lines, unique, wrap
+from .matrix import M, block_height, longest, outline, put, put_lines, unique, wrap
 
 KIND = "adjacency"
 NAME = "Adjacency matrix"
-TASK = "many connections between the same things"
+TASK = "many connections"
 SIZE = (560, 510)
-LIMITS = {"items": 30, "label": 40, "verb": 30}
+LIMITS = {"items": 30, "entities": 30, "links": 900, "label": 40, "verb": 30}
 
 PITCH_MAX, PITCH_MIN = 70, 44
 
@@ -28,9 +28,10 @@ def _schema():
         "required": ["verb", "entities", "links"],
         "properties": {
             "verb": {"type": "string", "minLength": 1, "maxLength": LIMITS["verb"]},
-            "entities": {"type": "array", "minItems": 1, "maxItems": LIMITS["items"], "items": label},
+            "entities": {"type": "array", "minItems": 1, "maxItems": LIMITS["entities"], "items": label},
             "links": {
                 "type": "array",
+                "maxItems": LIMITS["links"],
                 "items": {
                     "type": "object",
                     "additionalProperties": False,
@@ -113,7 +114,7 @@ def scene(data: dict, frame: Box, point: list[str]) -> Scene:
         if e in named:
             outline(out, Box(ox - row_w + 2, oy + k * s, row_w + n * s - 2, s), 3)
             outline(out, Box(ox + k * s, oy, s, n * s), 3)
-    out.frame = Box(0, 0, w, max(frame.h, oy + n * s + M + 4))
+    out.frame = Box(0, 0, w, oy + n * s + M + 4)
     return out
 
 
@@ -126,6 +127,12 @@ def text(data: dict, width: int, markdown: bool) -> list[str]:
 
 
 def sample(rng: random.Random) -> dict:
-    ents = unique(rng, rng.choice([1, 2, 4, 6, 10, 20, 30, rng.randint(1, 30)]), rng.choice([10, 20, 40]))
-    links = [{"from": a, "to": b} for a in ents for b in ents if rng.random() < rng.choice([0.05, 0.2, 0.5])]
-    return {"verb": rng.choice(["uses", "depends on", "calls", "cites"]), "entities": ents, "links": links}
+    """Random data: small cases, and (one in three) 30 entities with the longest labels and every one of the 900
+    links, or a share of them."""
+    full = rng.random() < 0.34
+    n = LIMITS["entities"] if full else rng.choice([1, 2, 4, 6, 10, 20, 30, rng.randint(1, 30)])
+    ents = unique(rng, n, LIMITS["label"] if full else rng.choice([10, 20, 40]), full)
+    share = 1 if full and rng.random() < 0.5 else rng.choice([0.05, 0.2, 0.5])
+    links = [{"from": a, "to": b} for a in ents for b in ents if rng.random() < share]
+    verb = longest(rng, LIMITS["verb"]) if full else rng.choice(["uses", "depends on", "calls", "cites"])
+    return {"verb": verb, "entities": ents, "links": links}

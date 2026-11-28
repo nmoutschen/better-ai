@@ -18,9 +18,19 @@ from ..scene import MARKS, Box, Line, Mark, Rect, Scene, Text, text_width
 
 KIND = "matrix"
 NAME = "Comparison matrix"
-TASK = "options compared on several criteria"
+TASK = "choosing between options"
 SIZE = (760, 600)
-LIMITS = {"items": 60, "rows": 60, "options": 12, "label": 40, "note": 8, "uses": 6}
+LIMITS = {
+    "items": 60,
+    "groups": 60,
+    "rows": 60,
+    "options": 12,
+    "cells": 12,
+    "tags": 6,
+    "label": 40,
+    "note": 8,
+    "uses": 6,
+}
 
 M = 8  # the margin kept inside the frame (the geometry check needs 6)
 CW = 112  # an option column
@@ -45,7 +55,12 @@ def _schema():
                     "properties": {"id": {"type": "string", "minLength": 1, "maxLength": 20}, "label": label},
                 },
             },
-            "groups": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/group"}},
+            "groups": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": LIMITS["groups"],
+                "items": {"$ref": "#/$defs/group"},
+            },
         },
         "$defs": {
             "group": {
@@ -54,7 +69,12 @@ def _schema():
                 "required": ["title", "rows"],
                 "properties": {
                     "title": label,
-                    "rows": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/row"}},
+                    "rows": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": LIMITS["rows"],
+                        "items": {"$ref": "#/$defs/row"},
+                    },
                 },
             },
             "row": {
@@ -63,11 +83,15 @@ def _schema():
                 "required": ["label", "cells"],
                 "properties": {
                     "label": label,
-                    "tags": {"type": "array", "items": {"type": "string", "minLength": 1}},
+                    "tags": {
+                        "type": "array",
+                        "maxItems": LIMITS["tags"],
+                        "items": {"type": "string", "minLength": 1, "maxLength": 20},
+                    },
                     "cells": {
                         "type": "array",
                         "minItems": 1,
-                        "maxItems": LIMITS["options"],
+                        "maxItems": LIMITS["cells"],
                         "items": {"$ref": "#/$defs/cell"},
                     },
                 },
@@ -89,17 +113,17 @@ SCHEMA = _schema()
 
 
 def wrap(text: str, size: float, width: float, weight: int = 400) -> list[str]:
-    """`text` in lines no wider than `width`, broken at spaces; a word wider than a line is broken by characters."""
+    """`text` in lines no wider than `width`, broken at spaces; a word wider than a line is broken inside, with a hyphen."""
     lines, line = [], ""
     for word in str(text).split():
         while text_width(word, size, weight) > width and len(word) > 1:
             fit = len(word) - 1
-            while fit > 1 and text_width(word[:fit], size, weight) > width:
+            while fit > 1 and text_width(word[:fit] + "-", size, weight) > width:
                 fit -= 1
             if line:
                 lines.append(line)
                 line = ""
-            lines.append(word[:fit])
+            lines.append(word[:fit] + "-")
             word = word[fit:]
         trial = f"{line} {word}".strip()
         if line and text_width(trial, size, weight) > width:
@@ -128,23 +152,43 @@ def block_height(lines, size):
     return len(lines) * (size + PITCH) - PITCH
 
 
-def words(rng: random.Random, low: int, high: int, cap: int) -> str:
-    """Random lower-case words, `low` to `high` of them, at most `cap` characters, never empty."""
+WIDE = ["WWWWWWWWWW", "MMMMMMMM", "WMWMWMWM", "WWW", "MWWWMW"]
+
+
+def words(rng: random.Random, low: int, high: int, cap: int, wide: bool | None = None) -> str:
+    """Random words, `low` to `high` of them, at most `cap` characters, never empty. About one text in four is made of
+    wide letters (W and M), the widest the font draws; `wide` forces it or forbids it."""
     bank = (
         "run model case judge page record source check cost time budget review trial option flow agent "
         "unreadable internationalisation configuration reproducibility dependency"
     ).split()
-    out = " ".join(rng.choice(bank) for _ in range(rng.randint(low, high)))
+    if wide is None:
+        wide = rng.random() < 0.25
+    out = " ".join(rng.choice(WIDE if wide else bank) for _ in range(rng.randint(low, high)))
     return (out[:cap].rstrip() or "a")[:cap]
 
 
-def unique(rng: random.Random, n: int, cap: int) -> list[str]:
-    """`n` different labels of varied length, each at most `cap` characters."""
+def longest(rng: random.Random, cap: int) -> str:
+    """A text of exactly `cap` characters, in wide letters: one word, or words of different lengths."""
+    if rng.random() < 0.5:
+        return ("WM" * cap)[:cap]
+    out = ""
+    while len(out) < cap:
+        out += rng.choice(WIDE) + " "
+    out = out[:cap]
+    return out[:-1] + "W" if out.endswith(" ") else out
+
+
+def unique(rng: random.Random, n: int, cap: int, full: bool = False) -> list[str]:
+    """`n` different labels of varied length, each at most `cap` characters; `full` makes each as long as allowed."""
     out: list[str] = []
     while len(out) < n:
-        w = words(rng, 1, 5 if rng.random() < 0.7 else 8, rng.choice([8, 14, 24, cap]))
         suffix = f" {len(out) + 1}"
-        w = w[: cap - len(suffix)].rstrip() + suffix
+        if full:
+            w = longest(rng, cap - len(suffix)) + suffix
+        else:
+            w = words(rng, 1, 5 if rng.random() < 0.7 else 8, rng.choice([8, 14, 24, cap]))
+            w = w[: cap - len(suffix)].rstrip() + suffix
         if w not in out:
             out.append(w)
     return out
@@ -221,10 +265,13 @@ def scene(data: dict, frame: Box, point: list[str]) -> Scene:
     chips = [text_width(label, 13, 700) + 22 for _, label in uses] if len(uses) > 1 else []
     rows = [r for g in data["groups"] for r in g["rows"]]
     label_w = min(230, max([120] + [text_width(r["label"], 14) + 12 for r in rows]))
+    counts = _counts(rows, n)
+    count_text = [f"{yes} yes, {partly} partly of {len(rows)}" for yes, partly in counts]
+    base = max([CW] + [text_width(t, 12) + 12 for t in count_text])  # an option column fits its count line
     key_w = sum(2 * 9 + 6 + text_width(word, 12) + 18 for _, word in KEY) - 18
-    w = max(frame.w, M + label_w + n * CW + M, key_w + 2 * M, (max(chips) + 2 * M) if chips else 0)
-    free = w - (M + label_w + n * CW + M)
-    cw = CW + min(free / n, 40)
+    w = max(frame.w, M + label_w + n * base + M, key_w + 2 * M, (max(chips) + 2 * M) if chips else 0)
+    free = w - (M + label_w + n * base + M)
+    cw = base + min(free / n, 40)
     label_w += free - min(free / n, 40) * n
     x0 = M + label_w  # where the option columns start
     out = Scene(Box(0, 0, w, frame.h))
@@ -263,14 +310,13 @@ def scene(data: dict, frame: Box, point: list[str]) -> Scene:
         put_lines(
             out, x0 + j * cw + cw / 2, head_top, lines, 14, weight=700, anchor="middle", fill="heading", role="option"
         )
-    counts = _counts(rows, n)
     count_top = head_top + head_h + 6
-    for j, (yes, partly) in enumerate(counts):
+    for j, line in enumerate(count_text):
         put(
             out,
             x0 + j * cw + cw / 2,
             count_top,
-            f"{yes} yes, {partly} partly",
+            line,
             12,
             anchor="middle",
             fill="muted",
@@ -327,7 +373,7 @@ def scene(data: dict, frame: Box, point: list[str]) -> Scene:
         out.add(Mark(x + 9, y + 9, 9, mark))
         put(out, x + 2 * 9 + 6, y + 3, word, 12, fill="muted", role="key")
         x += 2 * 9 + 6 + text_width(word, 12) + 18
-    out.frame = Box(0, 0, w, max(frame.h, y + 18 + M))
+    out.frame = Box(0, 0, w, y + 18 + M)
     return out
 
 
@@ -365,28 +411,38 @@ def text(data: dict, width: int, markdown: bool) -> list[str]:
 
 
 def sample(rng: random.Random) -> dict:
-    n = rng.choice([1, 2, 3, 4, 6, 8, 12, rng.randint(1, 12)])
-    options = unique(rng, n, 24)
-    uses = [{"id": f"u{i}", "label": words(rng, 1, 4, 40)} for i in range(rng.choice([0, 0, 1, 2, 3, 6]))]
+    """Random data: small cases, and (one in three) data at every limit: 12 options, 60 rows, 6 uses and tags, the
+    longest labels and notes, in wide letters."""
+    full = rng.random() < 0.34
+    n = LIMITS["options"] if full else rng.choice([1, 2, 3, 4, 6, 8, 12, rng.randint(1, 12)])
+    options = unique(rng, n, LIMITS["label"] if full else 24, full)
+    count = LIMITS["uses"] if full else rng.choice([0, 0, 1, 2, 3, 6])
+    uses = [
+        {"id": f"u{i}", "label": longest(rng, LIMITS["label"]) if full else words(rng, 1, 4, 40)} for i in range(count)
+    ]
+    budget = LIMITS["rows"] if full else rng.choice([1, 3, 8, 20, rng.randint(1, 60)])
+    labels = iter(unique(rng, 60, LIMITS["label"], full))
     groups = []
-    budget = rng.choice([1, 3, 8, 20, rng.randint(1, 60)])
-    labels = iter(unique(rng, 60, 40))
-    for _ in range(rng.randint(1, min(5, budget))):
-        take = max(1, min(budget, rng.randint(1, 15)))
+    for _ in range(5 if full else rng.randint(1, min(5, budget))):
+        take = max(1, min(budget, rng.randint(1, 15) if not full else 12))
         budget -= take
         rows = []
         for _ in range(take):
             cells = []
             for _ in options:
                 cell = {"mark": rng.choice(MARKS)}
-                if rng.random() < 0.3:
-                    cell["note"] = words(rng, 1, 8, 80)
+                if full or rng.random() < 0.3:
+                    cell["note"] = (
+                        " ".join(rng.choice(WIDE) for _ in range(LIMITS["note"])) if full else words(rng, 1, 8, 80)
+                    )
+                    cell["note"] = cell["note"][:80].rstrip()
                 cells.append(cell)
             row = {"label": next(labels), "cells": cells}
-            if uses and rng.random() < 0.5:
-                row["tags"] = sorted({rng.choice(uses)["id"] for _ in range(rng.randint(1, 2))})
+            if uses and (full or rng.random() < 0.5):
+                k = LIMITS["tags"] if full else rng.randint(1, 2)
+                row["tags"] = sorted({rng.choice(uses)["id"] for _ in range(k)})
             rows.append(row)
-        groups.append({"title": words(rng, 1, 3, 40), "rows": rows})
+        groups.append({"title": longest(rng, LIMITS["label"]) if full else words(rng, 1, 3, 40), "rows": rows})
         if budget <= 0:
             break
     data = {"options": options, "groups": groups}

@@ -9,13 +9,13 @@ from __future__ import annotations
 import random
 
 from ..scene import Box, Line, Scene, text_width
-from .matrix import M, block_height, outline, put_lines, unique, wrap
+from .matrix import M, block_height, longest, outline, put_lines, unique, wrap
 
 KIND = "table"
 NAME = "Table"
 TASK = "exact values"
 SIZE = (560, 360)
-LIMITS = {"items": 30, "columns": 8, "label": 40, "cell": 40}
+LIMITS = {"items": 30, "rows": 30, "columns": 8, "label": 40, "cell": 40}
 
 
 def _schema():
@@ -149,7 +149,7 @@ def scene(data: dict, frame: Box, point: list[str]) -> Scene:
         for j in range(1, n):
             if f"{row[0]} / {cols[j]['label']}" in named:
                 outline(out, Box(xs[j] + 3, y - h + 3, widths[j] - 6, h - 6))
-    out.frame = Box(0, 0, w, max(frame.h, y + M + 6))
+    out.frame = Box(0, 0, w, y + M + 6)
     return out
 
 
@@ -157,8 +157,12 @@ def text(data: dict, width: int, markdown: bool) -> list[str]:
     cols = [c["label"] for c in data["columns"]]
     rows = [[_cell(v) for v in r] for r in data["rows"]]
     if markdown:
-        lines = ["| " + " | ".join(cols) + " |", "|" + "|".join(" --- " for _ in cols) + "|"]
-        return lines + ["| " + " | ".join(r) + " |" for r in rows]
+
+        def esc(v):
+            return v.replace("|", "\\|")
+
+        lines = ["| " + " | ".join(esc(c) for c in cols) + " |", "|" + "|".join(" --- " for _ in cols) + "|"]
+        return lines + ["| " + " | ".join(esc(v) for v in r) + " |" for r in rows]
     ws = [max(len(c), *(len(r[j]) for r in rows)) for j, c in enumerate(cols)]
     right = [bool(c.get("numeric")) for c in data["columns"]]
 
@@ -169,19 +173,26 @@ def text(data: dict, width: int, markdown: bool) -> list[str]:
 
 
 def sample(rng: random.Random) -> dict:
-    n = rng.choice([1, 2, 3, 4, 6, 8, rng.randint(1, 8)])
-    labels = unique(rng, n, rng.choice([8, 16, 40]))
-    numeric = [j > 0 and rng.random() < 0.6 for j in range(n)]
+    """Random data: small cases, and (one in three) 8 columns and 30 rows with every text at its limit, in wide
+    letters."""
+    full = rng.random() < 0.34
+    n = LIMITS["columns"] if full else rng.choice([1, 2, 3, 4, 6, 8, rng.randint(1, 8)])
+    labels = unique(rng, n, LIMITS["label"] if full else rng.choice([8, 16, 40]), full)
+    numeric = [j > 0 and (full or rng.random() < 0.6) for j in range(n)]
     cols = [{"label": lab, **({"numeric": True} if num else {})} for lab, num in zip(labels, numeric, strict=True)]
     rows = []
-    for name in unique(rng, rng.choice([1, 3, 5, 10, 30, rng.randint(1, 30)]), rng.choice([10, 40])):
+    count = LIMITS["rows"] if full else rng.choice([1, 3, 5, 10, 30, rng.randint(1, 30)])
+    for name in unique(rng, count, LIMITS["cell"] if full else rng.choice([10, 40]), full):
         row = [name]
         for j in range(1, n):
             if numeric[j]:
-                row.append(
-                    rng.choice(["$%.2f", "%.1f", "%d", "%.0f%%", "%.3f"]) % (rng.random() * 10 ** rng.randint(0, 6))
-                )
+                if full:
+                    row.append("8" + longest(rng, LIMITS["cell"] - 1))
+                else:
+                    row.append(
+                        rng.choice(["$%.2f", "%.1f", "%d", "%.0f%%", "%.3f"]) % (rng.random() * 10 ** rng.randint(0, 6))
+                    )
             else:
-                row.append(unique(rng, 1, rng.choice([6, 20, 40]))[0])
+                row.append(longest(rng, LIMITS["cell"]) if full else unique(rng, 1, rng.choice([6, 20, 40]))[0])
         rows.append(row[:n])
     return {"columns": cols, "rows": rows}
