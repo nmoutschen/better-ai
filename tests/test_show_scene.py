@@ -446,3 +446,42 @@ class Problems(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DrawingLines(unittest.TestCase):
+    """Lines that belong to a drawing are not crossings: gridlines and axes behind the data, and a series' own dots."""
+
+    def test_gridline_behind_a_bar_is_not_a_crossing(self):
+        s = make(sc.Rect(110, 66, 200, 48), sc.Line(240, 56, 240, 280, stroke="line", role="grid"))
+        self.assertEqual(sc.problems(s), [])
+
+    def test_axis_line_behind_a_bar_is_not_a_crossing(self):
+        s = make(sc.Rect(110, 66, 200, 48), sc.Line(150, 20, 150, 280, role="axis"))
+        self.assertEqual(sc.problems(s), [])
+
+    def test_an_untagged_line_through_a_bar_still_crosses(self):
+        s = make(sc.Rect(110, 66, 200, 48), sc.Line(240, 20, 240, 280))
+        self.assertTrue(any("crosses" in p for p in sc.problems(s)))
+
+    def test_a_series_dot_at_its_own_point_is_not_a_crossing(self):
+        pts = [(20, 200), (120, 150), (220, 160), (320, 100)]
+        s = make(sc.Path(pts), *[sc.Circle(x, y, 5) for x, y in pts])
+        self.assertEqual(sc.problems(s), [])
+
+    def test_a_dot_off_the_path_is_still_crossed(self):
+        s = make(sc.Path([(20, 150), (380, 150)]), sc.Circle(200, 152, 8))
+        self.assertTrue(any("crosses" in p for p in sc.problems(s)))
+
+    def test_a_line_that_misses_a_circle_but_cuts_its_square_is_clean(self):
+        # passes about 25 units from the centre of an r=20 circle, through its bounding square's corner
+        s = make(sc.Line(150, 120, 230, 200), sc.Circle(210, 150, 20))
+        self.assertEqual(sc.problems(s), [])
+
+    def test_an_arrowhead_counts_in_the_frame_margin(self):
+        s = make(sc.Line(8, 50, 8, 200, arrow=True))
+        self.assertTrue(any("frame" in p for p in sc.problems(s)))
+
+    def test_markers_take_the_id_prefix(self):
+        svg = sc.to_svg(make(sc.Line(20, 50, 20, 200, arrow=True)), "x", prefix="c7")
+        self.assertIn('id="c7-sb-arrow-ink"', svg)
+        self.assertIn("url(#c7-sb-arrow-ink)", svg)
