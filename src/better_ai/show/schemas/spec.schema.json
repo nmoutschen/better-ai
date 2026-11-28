@@ -247,7 +247,7 @@
         "unit": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 12
+          "maxLength": 20
         },
         "groups": {
           "type": "array",
@@ -264,7 +264,7 @@
               "label": {
                 "type": "string",
                 "minLength": 1,
-                "maxLength": 16
+                "maxLength": 30
               },
               "values": {
                 "type": "array",
@@ -300,17 +300,17 @@
             "label": {
               "type": "string",
               "minLength": 1,
-              "maxLength": 10
+              "maxLength": 24
             },
             "low": {
               "type": "string",
               "minLength": 1,
-              "maxLength": 8
+              "maxLength": 12
             },
             "high": {
               "type": "string",
               "minLength": 1,
-              "maxLength": 8
+              "maxLength": 12
             }
           }
         },
@@ -326,17 +326,17 @@
             "label": {
               "type": "string",
               "minLength": 1,
-              "maxLength": 10
+              "maxLength": 24
             },
             "low": {
               "type": "string",
               "minLength": 1,
-              "maxLength": 8
+              "maxLength": 12
             },
             "high": {
               "type": "string",
               "minLength": 1,
-              "maxLength": 8
+              "maxLength": 12
             }
           }
         },
@@ -356,12 +356,12 @@
               "id": {
                 "type": "string",
                 "minLength": 1,
-                "maxLength": 24
+                "maxLength": 30
               },
               "label": {
                 "type": "string",
                 "minLength": 1,
-                "maxLength": 24
+                "maxLength": 30
               },
               "x": {
                 "type": "number",
@@ -383,22 +383,22 @@
             "top_left": {
               "type": "string",
               "minLength": 1,
-              "maxLength": 14
+              "maxLength": 18
             },
             "top_right": {
               "type": "string",
               "minLength": 1,
-              "maxLength": 14
+              "maxLength": 18
             },
             "bottom_left": {
               "type": "string",
               "minLength": 1,
-              "maxLength": 14
+              "maxLength": 18
             },
             "bottom_right": {
               "type": "string",
               "minLength": 1,
-              "maxLength": 14
+              "maxLength": 18
             }
           }
         }
@@ -416,7 +416,7 @@
         "unit": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 12
+          "maxLength": 20
         },
         "values": {
           "type": "array",
@@ -439,7 +439,7 @@
             "label": {
               "type": "string",
               "minLength": 1,
-              "maxLength": 16
+              "maxLength": 30
             }
           }
         }
@@ -465,12 +465,12 @@
             "label": {
               "type": "string",
               "minLength": 1,
-              "maxLength": 20
+              "maxLength": 30
             },
             "unit": {
               "type": "string",
               "minLength": 1,
-              "maxLength": 10
+              "maxLength": 20
             },
             "min": {
               "type": "number"
@@ -491,12 +491,12 @@
             "label": {
               "type": "string",
               "minLength": 1,
-              "maxLength": 20
+              "maxLength": 30
             },
             "unit": {
               "type": "string",
               "minLength": 1,
-              "maxLength": 10
+              "maxLength": 20
             },
             "min": {
               "type": "number"
@@ -522,12 +522,12 @@
               "id": {
                 "type": "string",
                 "minLength": 1,
-                "maxLength": 20
+                "maxLength": 30
               },
               "label": {
                 "type": "string",
                 "minLength": 1,
-                "maxLength": 20
+                "maxLength": 30
               },
               "x": {
                 "type": "number"
@@ -569,12 +569,12 @@
         "label": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 16
+          "maxLength": 30
         },
         "rest_label": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 16
+          "maxLength": 30
         },
         "mark": {
           "enum": [
