@@ -35,7 +35,6 @@
       "required": ["title", "panels"],
       "allOf": [{"$ref": "#/$defs/spec_fields"}],
       "properties": {
-        "question": {"type": ["string", "null"]},
         "type": {"const": "slides"},
         "at": {"anyOf": [{"$ref": "base.schema.json#/$defs/at"}, {"type": "null"}]},
         "by": {"anyOf": [{"$ref": "base.schema.json#/$defs/by"}, {"type": "null"}]}

@@ -201,9 +201,9 @@ def static_data(unit: Unit, run: cli.Run) -> dict:
     return data
 
 
-def heading(data) -> tuple[str, str]:
-    """The banner: the canvas's title, and the question to the user."""
-    return data.get("title"), data.get("question")
+def heading(data) -> tuple[object, object]:
+    """The banner: the canvas's title, and the question to the user, else what the canvas is for."""
+    return data.get("title"), page.banner.text(data.get("question")) or "Compare the versions side by side"
 
 
 SPEC = page.PageSpec(

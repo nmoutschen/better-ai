@@ -55,7 +55,13 @@ def examine(unit: Unit, now: datetime, cutoff: str) -> Examined:
     if old:
         # A spec in the old format is not an error for what it lacks, but the checks across its panels still apply to
         # it: they run on the spec with the fields it lacks filled in. A spec in the new format had them in check_text.
-        stamped = {**spec, "type": "slides", "at": "2000-01-01T00:00:00Z", "by": "old"}
+        # An old spec's `question` is its subtitle; one with neither lacks only what the old format did not need.
+        stamped = {k: v for k, v in spec.items() if k != "question"} | {
+            "type": "slides",
+            "at": "2000-01-01T00:00:00Z",
+            "by": "old",
+            "subtitle": deck.subtitle_of(spec) or "-",
+        }
         errors = [f"{f}: {m}" for f, m in dict.fromkeys(deck.spec_problems(stamped))]
         if errors:
             return Examined([f"{where}:1: {e}" for e in errors], None, [], [])
@@ -156,7 +162,7 @@ def revision(unit: Unit) -> str:
         return page.revision_of("missing")
 
 
-def heading(data) -> tuple[str, str]:
+def heading(data) -> tuple[object, object]:
     """The banner: the deck's title, and its subtitle."""
     return data.get("title"), data.get("subtitle")
 

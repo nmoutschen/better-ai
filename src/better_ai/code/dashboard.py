@@ -159,7 +159,7 @@ def load(unit: Unit) -> dict:
     }
 
 
-def heading(data) -> tuple[str, str]:
+def heading(data) -> tuple[object, object]:
     """The banner: the goal's first line, and the rest of the goal, else what the change builds against: the request,
     the design file or the architect folder."""
     lines = page.banner.text(data.get("goal")).splitlines()

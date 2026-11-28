@@ -137,7 +137,7 @@ def load(unit: Unit) -> dict:
     }
 
 
-def heading(data) -> tuple[str, str]:
+def heading(data) -> tuple[object, object]:
     """The banner: the idea's first sentence, and the rest of the idea, else the appetite."""
     head = data.get("head") if isinstance(data.get("head"), dict) else {}
     first, rest = page.banner.first_sentence(head.get("idea"))

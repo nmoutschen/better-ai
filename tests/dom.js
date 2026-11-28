@@ -158,7 +158,7 @@ function shellDocument() {
     return x;
   };
   doc.body.append(
-    make('header', { class: 'bar--stats' }, [make('div', { class: 'stats', id: 'status', text: 'Loading…' })]),
+    make('header', { class: 'bar' }, [make('div', { class: 'stats', id: 'status', text: 'Loading…' })]),
     make('p', { class: 'offline', id: 'offline' }),
     make('aside', { class: 'notes' }, [
       make('div', { class: 'notes-top' }, [make('div', { class: 'seg' }, [

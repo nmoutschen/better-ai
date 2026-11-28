@@ -111,7 +111,7 @@ class PageSpec:
     main: str
     load: Callable[[Unit], dict]
     skill: str = ""
-    heading: Callable[[Mapping[str, Any]], tuple[str, str]] | None = None
+    heading: Callable[[Mapping[str, Any]], tuple[object, object]] | None = None
     events: str | None = None
     assets: Mapping[str, str] = field(default_factory=dict)
     css: tuple[str, ...] = ()

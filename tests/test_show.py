@@ -164,14 +164,26 @@ class Commands(unittest.TestCase):
     def test_a_spec_from_before_at_and_by_is_the_old_format_and_still_works(self):
         unit = Path(self.cwd, UNIT)
         unit.mkdir(parents=True)
-        old = {k: v for k, v in SMALL.items() if k != "type"}  # from before `type` existed too
+        # from before `type` existed too, and before `subtitle` replaced `question`
+        old = {k: v for k, v in SMALL.items() if k not in ("type", "subtitle")} | {"question": "Why did it drop?"}
         (unit / "spec.json").write_text(json.dumps(old))
         done = better(self.cwd, "check", UNIT)
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
         self.assertIn("(format): written in the format before this change: kept as is, not converted", done.stdout)
-        self.assertIn("TITLE: The answer is yes.", done.stdout)
+        self.assertIn("TITLE: The answer is yes.\nSUBTITLE: Why did it drop?", done.stdout)
         self.assertEqual(better(self.cwd, "render", UNIT).returncode, 0)
-        self.assertIn("THE ANSWER IS YES.", better(self.cwd, "render", UNIT, "--format", "text").stdout)
+        self.assertIn(
+            '<p class="subtitle" id="subtitle" dir="auto" title="Why did it drop?">', (unit / "page.html").read_text()
+        )
+        text = better(self.cwd, "render", UNIT, "--format", "text")
+        self.assertEqual(text.returncode, 0, text.stdout + text.stderr)
+        self.assertIn("THE ANSWER IS YES.\nWhy did it drop?\n", text.stdout)
+        # an old spec with neither a question nor a subtitle still works, with a warning
+        (unit / "spec.json").write_text(json.dumps({k: v for k, v in old.items() if k != "question"}))
+        done = better(self.cwd, "check", UNIT)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertIn("warning: no 'subtitle'", done.stderr)
+        (unit / "spec.json").write_text(json.dumps(old))
         # and it can be changed: `set` with the type the spec says it has
         done = better(self.cwd, "set", UNIT, "slides", stdin=json.dumps({"type": "slides", "title": "A new answer."}))
         self.assertEqual(done.returncode, 0, done.stderr)

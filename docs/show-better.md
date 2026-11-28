@@ -2,7 +2,7 @@
 
 Introduces a dense document, such as a research paper, a strategy or a design doc, with a short story of visual slides you go through before you read it. Each slide shows one relation you would otherwise work out from the prose, every value is checked against the document, and you can ask about or correct any slide in the same page.
 
-![The live slides page: a strip of story parts from The question to Decision asked, slide 2 of 7 with a slope chart showing that workspaces of 26+ seats bring 18% of revenue but 52% of usage, and a conversation on the right where the reader asked about one label and the agent replied and marked it done](img/show-better-page.png)
+![The live slides page: a strip of story parts from the opening to Decision asked, slide 2 of 7 with a slope chart showing that workspaces of 26+ seats bring 18% of revenue but 52% of usage, and a conversation on the right where the reader asked about one label and the agent replied and marked it done](img/show-better-page.png)
 *You go through the story one slide at a time, click any label to comment, and the agent answers and changes the slide in place.*
 
 ## When to use it
@@ -29,7 +29,7 @@ Use something else nearby:
 
 In every introduction, it:
 
-- **Tells the document's argument as a story.** The opening slide asks your question and answers it, and the headlines read in order make the argument.
+- **Tells the document's argument as a story.** The opening slide gives the answer and, under it, what the deck is about, and the headlines read in order make the argument.
 - **Shows one relation per slide**, in a form chosen from more than twenty kinds, such as concept maps, actor lanes, forks, set diagrams and slope charts.
 - **Checks every value against the document**, and links each slide to the section to read.
 

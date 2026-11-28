@@ -348,9 +348,11 @@ function render(d) {
   const stat = (n, label, cls) => `<span class="stat${cls ? " " + cls : ""}"><b>${n}</b>${label}</span>`;
   const leftText = left / rate < 90 ? "<2 min" : `~${Math.round(left / rate / 60)} min`;
   const waitingN = waitingCount(d);
-  const phase = CLOSED_PAGE ? stat("Closed", `since ${new Date(now * 1000).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"})}`)
-    : b.status === "stopped" ? stat("Stopped", `after ${mins(now - start)}`, "done")
-    : b.status === "checking" ? stat("Checking", "last claims") : stat(mins(now - start).replace(" min", "m").replace("under 2m", "<2m"), "running");
+  // The run's time, with one word for where it stands: running, checking (its last claims), stopped, or ended (the page is closed).
+  const ran = mins(now - start).replace(" min", "m").replace("under 2m", "<2m");
+  const phase = CLOSED_PAGE ? stat(new Date(now * 1000).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"}), "ended")
+    : b.status === "stopped" ? stat(ran, "stopped", "done")
+    : b.status === "checking" ? stat(ran, "checking") : stat(ran, "running");
   const live = !CLOSED_PAGE && (b.status === "running" || !b.status);
   setHTML($("status"), `<span class="stat"><b>${answered}<span class="of"> / ${qs.length}</span></b>closed</span>`
     + (live ? stat(workers, workers === 1 ? "worker" : "workers") + (answered >= 3 && left ? stat(leftText, "left") : "") : "")

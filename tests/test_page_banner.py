@@ -124,6 +124,14 @@ class Headings(unittest.TestCase):
             data = {"name": "Uploads fail loudly", "goal": "Uploads fail loudly", "design": against}
             self.assertEqual(self.heading("code-better", data)["subtitle"], subtitle)
 
+    def test_a_board_whose_own_field_is_empty_still_gets_a_subtitle(self):
+        design = self.heading("design-better", {"title": "Pay screen", "question": ""})
+        self.assertEqual(design, {"title": "Pay screen", "subtitle": "Compare the versions side by side"})
+        architect = self.heading(
+            "architect-better", {"title": "Live dashboard", "summary": "", "request": "Show the tasks live"}
+        )
+        self.assertEqual(architect, {"title": "Live dashboard", "subtitle": "Show the tasks live"})
+
     def test_design_gives_the_title_and_the_question(self):
         self.assertEqual(
             self.heading("design-better", {"title": "Pay screen", "question": "Which one?"}),

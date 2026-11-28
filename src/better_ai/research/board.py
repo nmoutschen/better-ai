@@ -204,7 +204,7 @@ def conversation(unit: Unit) -> page.Conversation:
 # ---------- The page ----------
 
 
-def heading(data) -> tuple[str, str]:
+def heading(data) -> tuple[object, object]:
     """The banner: the board's title (else its topic), and its goal."""
     brief = data.get("brief") if isinstance(data.get("brief"), dict) else {}
     return page.banner.text(brief.get("title")) or page.banner.text(brief.get("topic")) or "Research board", brief.get(
