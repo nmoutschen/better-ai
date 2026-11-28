@@ -129,6 +129,52 @@ class Examples(unittest.TestCase):
                 self.assertEqual(spec.problems(record), [])
                 self.assertIn(json.dumps({"kind": name, "data": data}, ensure_ascii=False), docs.kinds_section())
 
+    def test_each_kinds_example_writes_its_text_as_placeholders(self):
+        """D19: a text value is a placeholder named by its field, unless it is an allowed word or a number."""
+        for name, module in registry.KINDS.items():
+            with self.subTest(name):
+                words = docs.allowed_words(module.SCHEMA)
+                for text in strings(docs.example(module)):
+                    if text not in words and not docs.NUMBER.match(text):
+                        self.assertRegex(text, r"^<[a-z_]+( \d+)?>$")
+
+    def test_placeholders_are_named_by_field_numbered_and_kept_consistent(self):
+        data = {
+            "options": ["Tool A", "Tool B"],
+            "uses": [{"id": "u0", "label": "Run time"}],
+            "rows": [{"label": "Cost", "tags": ["u0"], "mark": "yes", "value": "$8.17"}, [["x", "12%"]]],
+        }
+        self.assertEqual(
+            docs.placeholders(data, {"yes"}),
+            {
+                "options": ["<option 1>", "<option 2>"],
+                "uses": [{"id": "<id>", "label": "<label 1>"}],
+                "rows": [
+                    {"label": "<label 2>", "tags": ["<id>"], "mark": "yes", "value": "$8.17"},
+                    [["<cell>", "12%"]],
+                ],
+            },
+        )
+
+    def test_every_kind_says_what_its_highlight_names(self):
+        section = docs.kinds_section()
+        for name in registry.KINDS:
+            with self.subTest(name):
+                self.assertIn(name, docs.HIGHLIGHT)
+                self.assertIn(f"`highlight` names {docs.HIGHLIGHT[name]}", section)
+        self.assertIn("`value`, `compare` or `difference`", docs.HIGHLIGHT["figure"])
+
+
+def strings(value):
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, dict):
+        for child in value.values():
+            yield from strings(child)
+    elif isinstance(value, list):
+        for child in value:
+            yield from strings(child)
+
 
 class DataOnly(unittest.TestCase):
     def test_spec_md_says_how_set_replaces_a_field_and_what_comes_before_and_after(self):
@@ -193,6 +239,22 @@ class SkillText(unittest.TestCase):
 
 
 class OtherTexts(unittest.TestCase):
+    def test_the_interaction_principle_is_worded_as_its_finding(self):
+        text = " ".join(read(SKILL_MD).split())
+        self.assertIn("Interaction helps only when it reveals a view that a static panel cannot show.", text)
+
+    def test_no_other_doc_describes_show_better_as_panels_or_slides(self):
+        for name in ("write-better", "research-better", "design-better", "getting-started", "interview-me"):
+            text = read(ROOT / "docs" / f"{name}.md")
+            with self.subTest(name):
+                for line in text.splitlines():
+                    if "show-better" in line:
+                        self.assertNotRegex(line, r"visual panels|\bpanels?\b|\bslides?\b", line)
+        self.assertNotRegex(read(ROOT / "DESIGN.md"), r"\bslides?\b")
+
+    def test_the_slides_screenshot_is_gone(self):
+        self.assertFalse((ROOT / "docs" / "img" / "show-better-page.png").exists())
+
     def test_the_docs_describe_the_canvas_arrange_export_and_the_library(self):
         text = read(DOCS_MD)
         for word in ("canvas", "Arrange", "Export", "component library", "New box"):
