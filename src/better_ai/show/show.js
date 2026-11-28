@@ -49,9 +49,11 @@
     whole = true;
     return back;
   }
-  // Zoom by F about the screen point (px, py) in the view, within a quarter of the whole map and four times its size.
+  // Zoom by F about the screen point (px, py) in the view.
+  // Every zoom, by wheel, buttons or pinch, stays within a quarter of the whole map and four times its size.
+  function clampScale(s) { return Math.max(fitScale() / 4, Math.min(4, s)); }
   function zoomAt(f, px, py, animate) {
-    var min = fitScale() / 4, s = Math.max(min, Math.min(4, view.s * f));
+    var s = clampScale(view.s * f);
     f = s / view.s;
     view = { s: s, tx: px - (px - view.tx) * f, ty: py - (py - view.ty) * f };
     whole = false;
@@ -257,7 +259,7 @@
     var o = origin(), w = passage.offsetWidth || 0, h = passage.offsetHeight || 0;
     var left = o.x + view.tx + (c.x + c.w / 2) * view.s - w / 2, top = o.y + view.ty + (c.y + c.h) * view.s - h - PAD;
     passage.style.left = Math.max(PAD / 2, Math.min(left, innerWidth - w - PAD / 2)) + 'px';
-    passage.style.top = Math.max(PAD / 2, Math.min(top, innerHeight - h - PAD / 2)) + 'px';
+    passage.style.top = Math.max(o.y + PAD / 2, Math.min(top, innerHeight - h - PAD / 2)) + 'px';  // under the header
   }
   function hidePassage() {
     if (!passageOf) return;
@@ -274,7 +276,7 @@
   function count() { return Object.keys(pts).length; }
   function mid() {
     var k = Object.keys(pts), a = pts[k[0]], b = pts[k[1]];
-    return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)) };
+    return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) };
   }
   cv.addEventListener('pointerdown', function (e) {
     if (e.pointerType === 'mouse' && e.button) return;
@@ -284,7 +286,7 @@
     released = null;
     if (count() === 2) {
       if (drag && drag.rep) place(drag.rep.node, comps[drag.rep.id]);
-      var m = mid(); pinch = { x: m.x, y: m.y, d: m.d, s: view.s, tx: view.tx, ty: view.ty }; drag = null;
+      var m = mid(); pinch = { x: m.x, y: m.y, d: Math.max(1, m.d), s: view.s, tx: view.tx, ty: view.ty }; drag = null;
       return;
     }
     if (count() > 2) return;
@@ -294,7 +296,7 @@
   window.addEventListener('pointermove', function (e) {
     if (pts[e.pointerId]) pts[e.pointerId] = { x: e.clientX, y: e.clientY };
     if (pinch && count() === 2) {
-      var m = mid(), o = origin(), f = m.d / pinch.d, s = pinch.s * f;
+      var m = mid(), o = origin(), s = clampScale(pinch.s * m.d / pinch.d), f = s / pinch.s;
       var px = pinch.x - o.x, py = pinch.y - o.y;
       view = { s: s, tx: (m.x - o.x) - (px - pinch.tx) * f, ty: (m.y - o.y) - (py - pinch.ty) * f };
       whole = false;
@@ -307,6 +309,7 @@
     if (!drag.moved) return;
     if (drag.rep) {
       var c = comps[drag.rep.id];
+      lift(drag.rep.node);
       drag.rep.node.style.left = (c.x + dx / view.s) + 'px'; drag.rep.node.style.top = (c.y + dy / view.s) + 'px';
       return;
     }
@@ -320,16 +323,28 @@
     if (!d || !d.moved) return;
     // The click a browser fires where a drag ends, on what it ends over, is no click: it is known by its place.
     released = { x: e.clientX, y: e.clientY };
-    if (d.rep) {
-      var c = comps[d.rep.id];
-      c.x = Math.round(c.x + (e.clientX - d.x) / view.s); c.y = Math.round(c.y + (e.clientY - d.y) / view.s);
-      place(d.rep.node, c);
-      send('move', { component: c.id, x: c.x, y: c.y }, 'Move of ' + short(c.point));
-    }
+    if (!d.rep) return;
+    var c = comps[d.rep.id];
+    if (e.type === 'pointercancel') return place(d.rep.node, c);  // the browser took the pointer: no drop
+    drop(c.id, Math.round(c.x + (e.clientX - d.x) / view.s), Math.round(c.y + (e.clientY - d.y) / view.s));
+  }
+  // A component moved by the user: drawn above the others, and sent once; a refused move puts it back.
+  function lift(node) {
+    document.querySelectorAll('.rep.lifted').forEach(function (n) { if (n !== node) n.classList.remove('lifted'); });
+    node.classList.add('lifted');
+  }
+  function drop(id, x, y) {
+    var c = comps[id], node = rep(id), was = { x: c.x, y: c.y };
+    c.x = x; c.y = y;
+    place(node, c); lift(node);
+    send('move', { component: id, x: x, y: y }, 'Move of ' + short(c.point), null, function () {
+      c.x = was.x; c.y = was.y; place(node, c);
+    });
   }
   window.addEventListener('pointerup', end, true);
   window.addEventListener('pointercancel', end, true);
   cv.addEventListener('wheel', function (e) {
+    if (passage.contains(e.target) || form.contains(e.target)) return;  // they scroll themselves
     e.preventDefault();
     if (!e.deltaY) return;
     var o = origin();
@@ -353,7 +368,7 @@
     if (mode === 'arrange') {
       var del = t.closest('.del');
       if (del) return deleteBox(del.closest('.box').dataset.id);
-      if (placing) return startBox(e);
+      if (placing) return startBox(e.clientX, e.clientY, false);
       return;
     }
     if (!f) return;
@@ -371,6 +386,8 @@
   function shown(node) { for (var n = node; n && n.nodeType === 1; n = n.parentNode) if (n.hidden) return null; return node; }
   function escape(e) {
     if (popOpen()) { comments.close(); return; }
+    if (keyMove) { putBack(); return; }
+    if (placing) { placing = false; newBox.setAttribute('aria-pressed', 'false'); cv.classList.remove('placing'); return; }
     if (!form.hidden) { cancelBox(); return; }
     if (typing(e.target)) return;
     if (passageOf) { hidePassage(); return; }
@@ -387,12 +404,48 @@
       if (f && opened === f.dataset.id) { e.preventDefault(); showSource(f.dataset.id, v); }
       return;
     }
+    if (placing && e.key === 'Enter') {  // New box from the keyboard: at the centre of the view
+      e.preventDefault();
+      var o = origin(), d = dims();
+      return startBox(o.x + d.W / 2, o.y + d.H / 2, true);
+    }
+    if (t && t.closest && t.closest('.notes')) return;  // the conversation keeps its keys
+    var handle = mode === 'arrange' && t && t.closest && t.closest('.open') ? t.closest('.rep') : null;
+    if (handle && keyArrange(e, handle)) return;
     var step = { ArrowLeft: [PAN, 0], ArrowRight: [-PAN, 0], ArrowUp: [0, PAN], ArrowDown: [0, -PAN] }[e.key];
     if (!step) return;
     e.preventDefault();
     view.tx += step[0]; view.ty += step[1]; whole = false;
     apply(false);
   });
+
+  // Arrange from the keyboard: on a focused component, the arrows move it by 20 units (Shift: 100), Enter drops it
+  // (one move), Esc puts it back.
+  var keyMove = null;
+  function putBack() {
+    if (!keyMove) return;
+    var c = comps[keyMove.id]; if (c && rep(c.id)) place(rep(c.id), c);
+    keyMove = null;
+  }
+  function keyArrange(e, f) {
+    var id = f.dataset.id, c = comps[id], n = e.shiftKey ? 100 : 20;
+    var step = { ArrowLeft: [-n, 0], ArrowRight: [n, 0], ArrowUp: [0, -n], ArrowDown: [0, n] }[e.key];
+    if (step) {
+      e.preventDefault();
+      if (keyMove && keyMove.id !== id) putBack();
+      if (!keyMove) keyMove = { id: id, x: c.x, y: c.y };
+      keyMove.x += step[0]; keyMove.y += step[1];
+      place(f, { x: keyMove.x, y: keyMove.y, w: c.w, h: c.h }); lift(f);
+      return true;
+    }
+    if (e.key === 'Enter' && keyMove && keyMove.id === id) {
+      e.preventDefault();
+      var to = keyMove; keyMove = null;
+      drop(id, to.x, to.y);
+      return true;
+    }
+    return false;
+  }
 
   // ---------- The tool row ----------
   document.querySelectorAll('.tools [data-z]').forEach(function (b) {
@@ -410,11 +463,13 @@
     newBox.setAttribute('aria-pressed', String(placing));
     cv.classList.toggle('placing', placing);
   });
-  function startBox(e) {
-    var p = toCanvas(e.clientX, e.clientY), o = origin();
+  // A new box where the user clicked (its top-left corner), or centred there (from the keyboard).
+  function startBox(clientX, clientY, centred) {
+    var p = toCanvas(clientX, clientY), o = origin(), e = { clientX: clientX, clientY: clientY };
     placing = false; newBox.setAttribute('aria-pressed', 'false'); cv.classList.remove('placing');
     if (draft) draft.node.remove();
-    draft = { x: Math.round(p.x), y: Math.round(p.y), w: BOX.w, h: BOX.h, node: el('div', 'box draft') };
+    var x = centred ? p.x - BOX.w / 2 : p.x, y = centred ? p.y - BOX.h / 2 : p.y;
+    draft = { x: Math.round(x), y: Math.round(y), w: BOX.w, h: BOX.h, node: el('div', 'box draft') };
     place(draft.node, draft);
     world.append(draft.node);
     var d = dims();
@@ -435,10 +490,15 @@
     if (!draft) return;
     if (!text) { noteErr.textContent = 'Write what the box should show.'; noteErr.hidden = false; note.focus(); return; }
     var b = { id: 'b-' + Date.now().toString(36), x: draft.x, y: draft.y, w: draft.w, h: draft.h, note: text };
-    send('box', b, 'Box', function () { if (draft) draft.node.remove(); draft = null; form.hidden = true; note.value = ''; });
+    send('box', b, 'Box', function () { kept[b.id] = b; if (draft) draft.node.remove(); draft = null; form.hidden = true; note.value = ''; });
   });
   form.querySelector('.cancel').addEventListener('click', cancelBox);
-  function deleteBox(id) { var b = boxes[id]; if (b) send('delete', { to: id }, 'Deletion of box “' + short(b.box.note) + '”'); }
+  // The boxes this page sent and the server saved, and those it deleted: a refused send redraws from them (reset).
+  var kept = {}, gone = {};
+  function deleteBox(id) {
+    var b = boxes[id];
+    if (b) send('delete', { to: id }, 'Deletion of box “' + short(b.box.note) + '”', function () { delete kept[id]; gone[id] = true; });
+  }
 
   // ---------- Modes (served only): Read, Comment, Arrange ----------
   function setMode(m) {
@@ -446,6 +506,7 @@
     document.querySelectorAll('button[data-mode]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.mode === m)); });
     document.body.classList.toggle('commenting', m === 'comment');
     document.body.classList.toggle('arranging', m === 'arrange');
+    putBack();
     newBox.hidden = m !== 'arrange';
     if (m !== 'arrange') { placing = false; newBox.setAttribute('aria-pressed', 'false'); cv.classList.remove('placing'); if (!form.hidden) cancelBox(); }
     if (m !== 'comment' && popOpen()) comments.close();
@@ -552,7 +613,8 @@
     items = []; seq = 0;
     document.querySelectorAll('.pin').forEach(function (p) { p.remove(); });
     Object.keys(boxes).forEach(removeBox);
-    ((data && data.boxes) || []).forEach(drawBox);
+    ((data && data.boxes) || []).concat(Object.keys(kept).map(function (id) { return kept[id]; }))
+      .forEach(function (b) { if (!gone[b.id] && !boxes[b.id]) drawBox(b); });
   }
   function reveal(e) {
     var on = e.on || e;
