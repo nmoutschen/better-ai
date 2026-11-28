@@ -38,6 +38,7 @@ FRAME_MARGIN = 6  # shapes keep this far from the frame
 ASCENT, DESCENT = 0.8, 0.2  # the text box above and below the baseline, in text sizes
 TOUCH = 1.5  # an end this close to a box starts or ends at it
 INSET = 1.0  # a line must go this far into a box to cross it
+BACKGROUND = ("grid", "axis")  # roles of lines drawn behind the data: never crossings
 
 
 def _colour(name, what):
@@ -314,12 +315,15 @@ def _shape_svg(s):
     return f'<path d="{d}" fill="{_c(s.fill)}"{_stroke(s.stroke, s.width, s.dash)}{head}{x}/>'
 
 
-def to_svg(scene, label):
-    """One `<svg>` for the scene: viewBox = frame, role="img", aria-label = label."""
+def to_svg(scene, label, prefix=None):
+    """One `<svg>` for the scene: viewBox = frame, role="img", aria-label = label. `prefix`, such as the component's
+    id, starts every marker id, so that many scenes inlined in one page never share an id."""
     f = scene.frame
     heads = sorted({s.stroke for s in scene.shapes if isinstance(s, (Line, Path)) and s.arrow})
     defs = f"<defs>{''.join(_marker(c) for c in heads)}</defs>" if heads else ""
     body = "".join(_shape_svg(s) for s in scene.shapes)
+    if prefix:
+        defs, body = (part.replace("sb-arrow-", f"{prefix}-sb-arrow-") for part in (defs, body))
     return (
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{_n(f.x)} {_n(f.y)} {_n(f.w)} {_n(f.h)}" role="img" '
         f"aria-label={quoteattr(label)}>{defs}{body}</svg>"
@@ -327,6 +331,15 @@ def to_svg(scene, label):
 
 
 # ---------- geometry checks ----------
+
+
+def _distance(cx, cy, p, q):
+    """The distance from (cx, cy) to the segment p-q."""
+    (x1, y1), (x2, y2) = p, q
+    dx, dy = x2 - x1, y2 - y1
+    length = dx * dx + dy * dy
+    t = 0.0 if length == 0 else max(0.0, min(1.0, ((cx - x1) * dx + (cy - y1) * dy) / length))
+    return ((x1 + t * dx - cx) ** 2 + (y1 + t * dy - cy) ** 2) ** 0.5
 
 
 def _clip(p, q, box):
@@ -399,6 +412,12 @@ def problems(scene):
     f = scene.frame
     inner = Box(f.x + FRAME_MARGIN, f.y + FRAME_MARGIN, f.w - 2 * FRAME_MARGIN, f.h - 2 * FRAME_MARGIN)
     for shape, b in boxes:
+        if isinstance(shape, (Line, Path)) and shape.arrow:
+            # The arrowhead spreads half its size either side of the last point.
+            ex, ey = _points(shape)[-1]
+            h = ARROW / 2
+            x0, y0 = min(b.x, ex - h), min(b.y, ey - h)
+            b = Box(x0, y0, max(b.x + b.w, ex + h) - x0, max(b.y + b.h, ey + h) - y0)
         if b.x < inner.x or b.y < inner.y or b.x + b.w > inner.x + inner.w or b.y + b.h > inner.y + inner.h:
             out.append(f"{_describe(shape)} is closer than {FRAME_MARGIN} units to the frame or outside it")
 
@@ -416,9 +435,19 @@ def problems(scene):
         pts = _points(shape)
         ends = (pts[0], pts[-1])
         for other, b in boxes:
+            if shape.role in BACKGROUND:
+                break
             if other is shape or not isinstance(other, (Text, Rect, Circle, Mark)):
                 continue
             if any(_inside(e, b, TOUCH) for e in ends):
+                continue
+            if isinstance(other, (Circle, Mark)):
+                # A series' own dot sits on one of its points; otherwise test the real circle, not its square.
+                if any(_inside(p, b, TOUCH) for p in pts):
+                    continue
+                if any(_distance(other.cx, other.cy, p, q) < other.r - INSET for p, q in _segments(pts)):
+                    out.append(f"{_describe(shape)} crosses {_describe(other)}")
+                    break
                 continue
             core = _shrunk(b)
             if core.w <= 0 or core.h <= 0:
