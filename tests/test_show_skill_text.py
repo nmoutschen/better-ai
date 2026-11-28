@@ -219,8 +219,6 @@ class DocumentedCommands(unittest.TestCase):
                 with self.subTest(" ".join(words)):
                     self.assertNotRegex(" ".join(words), r"<|>|[A-Z]{3,}", "a placeholder left in the command")
                     done = call("show-better", *words, stdin=stdin.get(words[0]), cwd=root)
-                    if "canvas.standalone is T9's" in done.stderr:
-                        self.skipTest("the page render is T9's, not merged into this branch yet")
                     self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
 
 

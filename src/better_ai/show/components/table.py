@@ -143,7 +143,9 @@ def scene(data: dict, frame: Box, point: list[str]) -> Scene:
                 anchor=anchor,
                 fill="ink",
                 weight=400,
-                attrs={"data-value": row[j]},
+                attrs={
+                    "data-value": f"{row[0]}, {cols[j]['label']}: {row[j]}" if j else f"{cols[0]['label']}: {row[0]}"
+                },
             )
         y += h
         out.add(Line(M, y, w - M, y, stroke="line", width=1))

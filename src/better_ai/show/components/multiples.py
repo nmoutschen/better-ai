@@ -157,7 +157,10 @@ def _build(data, W, point, extra):
                 stroke="umber",
                 width=2.5,
                 role="value",
-                attrs={"data-label": sr["label"], "data-value": ", ".join(c.fmt(v) for v in sr["values"])},
+                attrs={
+                    "data-label": sr["label"],
+                    "data-value": f"{sr['label']}: " + ", ".join(c.fmt(v) for v in sr["values"]),
+                },
             )
         )
         for i in (0, len(pts) - 1):
@@ -167,7 +170,7 @@ def _build(data, W, point, extra):
                     3.5,
                     fill="umber",
                     role="value",
-                    attrs={"data-value": c.fmt(sr["values"][i]), "data-label": xs[i]},
+                    attrs={"data-value": f"{sr['label']}, {xs[i]}: {c.fmt(sr['values'][i])}", "data-label": xs[i]},
                 )
             )
     rows = (n + cols - 1) // cols

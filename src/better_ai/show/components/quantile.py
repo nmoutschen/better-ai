@@ -134,7 +134,7 @@ def scene(data, frame, point):
                     "umber" if late else "cream",
                     "umber",
                     1.5,
-                    attrs={"data-value": f"{fmt(v)} {unit}"},
+                    attrs={"data-value": f"outcome: {fmt(v)} {unit}"},
                 )
             )
         )
@@ -181,7 +181,8 @@ def text(data, width, markdown):
     values, unit, thr = sorted(data["values"]), data["unit"], data["threshold"]
     past = sum(v > thr["value"] for v in values)
     name = thr.get("label") or f"{fmt(thr['value'])} {unit}"
-    head = f"{past} of {len(values)} equally likely outcomes are past {name} ({unit})."
+    said = unit if not thr.get("label") else f"{fmt(thr['value'])} {unit}"
+    head = f"{past} of {len(values)} equally likely outcomes are past {name} ({said})."
     if markdown:
         return [head, "", "Outcomes, lowest first: " + ", ".join(fmt(v) for v in values) + "."]
     lines = [head, "Outcomes, lowest first:"]

@@ -5,7 +5,7 @@ from __future__ import annotations
 import random
 
 from .. import scene as sc
-from ._common import Problem, axis_fitting, fmt, is_num, name_list, nice_ticks, place_label, too_wide
+from ._common import Problem, axis_fitting, fmt, is_num, name_list, nice_ticks, place_label, text_wrap, too_wide
 from ._sample import settle, wide
 
 KIND = "scatter"
@@ -168,7 +168,7 @@ def text(data, width, markdown):
     lines = [f"{n} points: {yl} against {xl}."]
     for p in data["points"]:
         line = f"- {p['label']}: {xl[: xl.index(' (')]} {fmt(p['x'])}, {yl[: yl.index(' (')]} {fmt(p['y'])}"
-        lines.append(line if len(line) <= width else line[: width - 1] + "…")
+        lines += text_wrap(line, width, "  ")
     return lines
 
 

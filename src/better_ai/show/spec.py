@@ -185,7 +185,7 @@ def build_schema(kinds: dict | None = None) -> dict:
             "highlight": {"type": ["array", "null"], "items": {"$ref": "#/$defs/text"}},
             "fills": {"type": ["string", "null"], "description": "the id of a box the user drew, which it fills"},
             "detail": {"$ref": "#/$defs/detail"},
-            "data": {"type": "object"},
+            "data": {"description": "an object of the fields the kind gives; the kind's own schema checks it"},
             **{k: v for k, v in retired.items() if k != "panels"},
         },
     }

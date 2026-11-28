@@ -397,7 +397,7 @@ class Route(unittest.TestCase):
         words = [t for t in texts(s) if "4 hops" in t.text]
         self.assertEqual(len(words), 1)
         self.assertIn("the path of one comment", words[0].text)
-        self.assertEqual(words[0].attrs.get("data-value"), "4")
+        self.assertEqual(words[0].attrs.get("data-value"), "the path of one comment: 4 hops")
         self.assertGreater(words[0].x, keys[0].x2)
 
     def test_the_key_line_starts_at_the_margin_and_the_frame_holds_it(self):

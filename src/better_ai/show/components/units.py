@@ -6,7 +6,7 @@ import math
 import random
 
 from .. import scene as sc
-from ._common import Problem, name_list, too_wide
+from ._common import Problem, name_list, text_wrap, too_wide
 from ._sample import settle, wide
 
 KIND = "units"
@@ -110,7 +110,7 @@ def text(data, width, markdown):
     marks = [sign[counted]] * count + [sign[rest]] * (total - count)
     per = max(1, (width + 1) // 4)
     lines += [" ".join(marks[i : i + per]) for i in range(0, total, per)]
-    return [line if len(line) <= width else line[: width - 1] + "…" for line in lines]
+    return [part for line in lines for part in (text_wrap(line, width, "  ") or [""])]
 
 
 def sample(rng: random.Random):

@@ -112,7 +112,7 @@ class El {
   matches(sel) { return matchesSelector(this, sel); }
   closest(sel) { for (let n = this; n && n.nodeType === 1; n = n.parentNode) if (n.matches(sel)) return n; return null; }
   descendants() { return this.children.filter(c => c.nodeType === 1).flatMap(c => [c].concat(c.descendants())); }
-  querySelectorAll(sel) { return this.descendants().filter(n => sel.split(',').some(s => n.matches(s.trim()))); }
+  querySelectorAll(sel) { return this.descendants().filter(n => (sel.match(/(?:[^,"]|"[^"]*")+/g) || []).some(s => n.matches(s.trim()))); }
   querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
 }
 function matchesOne(n, part) {
@@ -132,7 +132,7 @@ function matchesOne(n, part) {
   return true;
 }
 function matchesSelector(n, sel) {
-  const parts = sel.trim().split(/\s+/);
+  const parts = sel.trim().match(/(?:[^\s"]|"[^"]*")+/g);  // a space or comma inside a quoted value is the value's
   if (!matchesOne(n, parts.pop())) return false;
   for (let p = n.parentNode; parts.length && p && p.nodeType === 1; p = p.parentNode) if (matchesOne(p, parts[parts.length - 1])) parts.pop();
   return !parts.length;

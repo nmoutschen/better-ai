@@ -152,7 +152,10 @@ def _build(data, W, point, ph_min):
                 stroke="terracotta" if hl else "umber",
                 width=3 if hl else 2,
                 role="point" if hl else "value",
-                attrs={"data-value": f"{c.fmt(it['before'])} to {c.fmt(it['after'])}", "data-label": it["label"]},
+                attrs={
+                    "data-value": f"{it['label']}: {c.fmt(it['before'])} to {c.fmt(it['after'])}",
+                    "data-label": it["label"],
+                },
             )
         )  # noqa: E501
         for lines, yy, yc, x, anchor, sign in (
