@@ -1,0 +1,176 @@
+{
+  "flow": "ask",
+  "design": ".architect/unified-cli",
+  "model": "ask.tla",
+  "properties": [
+    {
+      "invariant": "StatusShape",
+      "spec": [
+        "S48"
+      ],
+      "says": "Every decision in decisions.jsonl has the fields its status requires and none it rejects: waiting and answered keep default and deadline (nullable), defaulted has both non-null, answered has an answer, none but decided has a decision."
+    },
+    {
+      "invariant": "AnswerPointsToUserAnswer",
+      "spec": [
+        "S50"
+      ],
+      "says": "An answered decision's page answer points to an answer event in conversation.jsonl that the user wrote for that decision."
+    }
+  ],
+  "processes": [
+    {
+      "set": "{1}",
+      "role": "agent",
+      "flow_steps": [
+        "1",
+        "2",
+        "8",
+        "9",
+        "10",
+        "11"
+      ]
+    },
+    {
+      "set": "Users",
+      "role": "user",
+      "flow_steps": [
+        "3",
+        "4",
+        "5",
+        "6",
+        "7"
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "role": "agent",
+      "label": "AAdd",
+      "flow_step": "2",
+      "code": "better_ai.paths:append_line",
+      "args": {
+        "1": "decisions.jsonl"
+      }
+    },
+    {
+      "role": "agent",
+      "label": "WRead",
+      "flow_step": "9",
+      "code": "better_ai.paths:read_bytes",
+      "args": {
+        "1": "conversation.jsonl"
+      }
+    },
+    {
+      "role": "agent",
+      "label": "WSave",
+      "flow_step": "9",
+      "code": "better_ai.paths:write_state",
+      "args": {
+        "1": ".conversation-seen"
+      }
+    },
+    {
+      "role": "agent",
+      "label": "SRead",
+      "flow_step": "10",
+      "code": "better_ai.records:_locate"
+    },
+    {
+      "role": "agent",
+      "label": "SCheck",
+      "flow_step": "10",
+      "code": "better_ai.records:_check_set"
+    },
+    {
+      "role": "agent",
+      "label": "SStill",
+      "flow_step": "11",
+      "code": "better_ai.records:_still",
+      "args": {
+        "1": "decisions.jsonl"
+      }
+    },
+    {
+      "role": "agent",
+      "label": "SWrite",
+      "flow_step": "11",
+      "code": "better_ai.paths:write_atomic",
+      "args": {
+        "1": "decisions.jsonl"
+      }
+    },
+    {
+      "role": "user",
+      "label": "PRead",
+      "flow_step": "3",
+      "code": "better_ai.code.dashboard:load"
+    },
+    {
+      "role": "user",
+      "label": "UAnswer",
+      "flow_step": "7",
+      "code": "better_ai.paths:append_line",
+      "args": {
+        "1": "conversation.jsonl"
+      }
+    }
+  ],
+  "assumptions": [
+    {
+      "id": "A1",
+      "says": "`add` appends the decision atomically, and the coordinator is the only writer of decisions.jsonl in this flow; concurrent add/set on that file is the record flow's.",
+      "code": "better_ai.records:add"
+    },
+    {
+      "id": "A2",
+      "says": "The server appends each page event with one atomic O_APPEND write (S62), and conversation.jsonl is only ever appended to, so an event a pointer names stays.",
+      "code": "better_ai.page:Conversation.append"
+    },
+    {
+      "id": "A3",
+      "says": "Event ids the page makes (`o.id('a')`, from the time) are unique; the server does not check it, so the model names an event by its position.",
+      "code": "better_ai.page:Handler.do_POST"
+    },
+    {
+      "id": "A4",
+      "says": "One page read sees decisions.jsonl and conversation.jsonl as one snapshot; reading them apart only makes the page staler.",
+      "code": "better_ai.code.dashboard:load"
+    },
+    {
+      "id": "A5",
+      "says": "Whether the deadline has passed is the agent's call: `set` does not compare it with the clock, so the model lets the agent set defaulted at any time.",
+      "code": "better_ai.records:set_"
+    }
+  ],
+  "configs": [
+    {
+      "file": "as-built-one-tab.cfg",
+      "kind": "as-built",
+      "expect": "holds",
+      "property": null
+    },
+    {
+      "file": "as-built-two-tabs.cfg",
+      "kind": "as-built",
+      "expect": "holds",
+      "property": null
+    },
+    {
+      "file": "without-answer-check.cfg",
+      "kind": "without",
+      "expect": "violates",
+      "property": "AnswerPointsToUserAnswer",
+      "removes": "The decision-answer-event hook: the agent points D1 at the user's answer to D2, which x-points-to alone accepts."
+    },
+    {
+      "file": "without-status-check.cfg",
+      "kind": "without",
+      "expect": "violates",
+      "property": "StatusShape",
+      "removes": "The status rules of the decisions schema in set's validation: the agent sets defaulted on a decision whose default is null."
+    }
+  ],
+  "notes": "The agent is one process running three commands (add, wait, set) and the user's answer reaches the code as an HTTP POST to a running `serve`; the harness runs one better.pyz command per process and cannot send the POST, so replay.py gives the setup and the checks but no commands. No as-built configuration breaks a property, so no replay is needed. WRead's call runs twice per wait (Conversation.lines and .events), and PRead's and UAnswer's calls are reached through a PageSpec reference and an instance method, which a module-attribute gate does not intercept."
+}

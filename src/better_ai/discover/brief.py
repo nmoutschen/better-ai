@@ -335,8 +335,8 @@ def _rewritten(
         return [], None
 
     def write() -> None:
-        records._still(unit, relative, stat)
-        paths.write_atomic(unit, relative, records._encode("\n".join(pieces)))
+        with records._writing(unit, relative, stat):
+            paths.write_atomic(unit, relative, records._encode("\n".join(pieces)))
 
     return changed, write
 
