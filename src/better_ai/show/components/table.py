@@ -10,8 +10,9 @@ import random
 
 from ..problem import Problem
 from ..scene import Box, Line, Scene, text_width
-from ._common import name_list
-from .matrix import M, block_height, longest, outline, put_lines, unique, wrap
+from ._common import block_height, name_list, outline, put_lines, wrap
+from ._sample import longest, unique
+from .matrix import M
 
 KIND = "table"
 NAME = "Table"

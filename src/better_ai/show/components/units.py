@@ -6,7 +6,8 @@ import math
 import random
 
 from .. import scene as sc
-from ._common import Problem, name_list, settle, too_wide, wide
+from ._common import Problem, name_list, too_wide
+from ._sample import settle, wide
 
 KIND = "units"
 NAME = "Icon array"

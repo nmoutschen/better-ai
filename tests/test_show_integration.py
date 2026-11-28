@@ -176,8 +176,10 @@ class SharedHelpers(unittest.TestCase):
             self.assertEqual(where.get(name), ["_sample.py"], name)
 
     def test_no_kind_wraps_text_its_own_way(self):
+        """The text equivalent's lines are wrapped by characters in the shared module too (`_common.text_wrap`)."""
         for path in sorted(COMPONENTS.glob("*.py")):
-            self.assertFalse("import textwrap" in path.read_text(encoding="utf-8"), path.name)
+            if path.name != "_common.py":
+                self.assertFalse("import textwrap" in path.read_text(encoding="utf-8"), path.name)
 
 
 # ---------------------------------------------------------------- marks and the matrix filter

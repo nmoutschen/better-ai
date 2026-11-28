@@ -14,8 +14,8 @@ import random
 
 from ..problem import Problem
 from ..scene import Box, Circle, Line, Path, Scene, Text, text_width
-from ._common import name_list
-from ._fit import fit_text, too_wide
+from ._common import name_list, too_wide
+from ._sample import fit_text
 
 KIND = "timeline"
 NAME = "Timeline"

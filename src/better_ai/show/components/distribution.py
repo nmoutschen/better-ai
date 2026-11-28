@@ -5,7 +5,8 @@ from __future__ import annotations
 import random
 
 from .. import scene as sc
-from ._common import Problem, axis_fitting, fmt, is_num, name_list, percentile, settle, too_wide, wide
+from ._common import Problem, axis_fitting, fmt, is_num, name_list, percentile, too_wide
+from ._sample import settle, wide
 
 KIND = "distribution"
 NAME = "Strip and box"

@@ -10,8 +10,9 @@ import random
 
 from ..problem import Problem
 from ..scene import Box, Rect, Scene, text_width
-from ._common import name_list
-from .matrix import PITCH, M, block_height, longest, outline, put, put_lines, unique, wrap
+from ._common import PITCH, block_height, name_list, outline, put, put_lines, wrap
+from ._sample import longest, unique
+from .matrix import M
 
 KIND = "adjacency"
 NAME = "Adjacency matrix"

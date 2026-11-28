@@ -11,7 +11,8 @@ import random
 
 from .. import scene as sc
 from . import _series as c
-from ._common import name_list
+from ._common import name_list, wrap
+from ._sample import settle_draws
 
 KIND = "slope"
 NAME = "Slope chart"
@@ -105,8 +106,8 @@ def _columns(data, W):
     deltas = [it["after"] - it["before"] for it in items]
     left = [f"{it['label']}  {c.fmt(it['before'])}" for it in items]
     right = [f"{c.fmt(it['after'])}  {it['label']}  {c.signed(d)}" for it, d in zip(items, deltas, strict=True)]
-    lw_lines = [c.wrap(t, S, cap, 700) for t in left]
-    rw_lines = [c.wrap(t, S, cap, 700) for t in right]
+    lw_lines = [wrap(t, S, cap, 700) for t in left]
+    rw_lines = [wrap(t, S, cap, 700) for t in right]
     lw = max(c.width(line, S, 700) for ls in lw_lines for line in ls)
     rw = max(c.width(line, S, 700) for ls in rw_lines for line in ls)
     xa = max(c.PAD + lw + 12, c.PAD + c.width(data["from"], S, 700) / 2)
@@ -192,7 +193,7 @@ def text(data, width, markdown):
 
 
 def sample(rng: random.Random):
-    return c.settle(rng, _make, lambda data: check(data, "data"))
+    return settle_draws(rng, _make, lambda data: check(data, "data"))
 
 
 def _make(rng, easy):

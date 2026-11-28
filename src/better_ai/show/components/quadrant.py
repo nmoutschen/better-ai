@@ -6,7 +6,8 @@ import math
 import random
 
 from .. import scene as sc
-from ._common import Problem, fmt, name_list, place_label, settle, too_wide, wide
+from ._common import Problem, fmt, name_list, place_label, too_wide
+from ._sample import settle, wide
 
 KIND = "quadrant"
 NAME = "Quadrant"

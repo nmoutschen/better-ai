@@ -11,8 +11,9 @@ import random
 
 from ..problem import Problem
 from ..scene import Box, Line, Scene, Text, text_width
-from ._common import name_list
-from .matrix import M, block_height, longest, put_lines, words, wrap
+from ._common import block_height, name_list, put_lines, wrap
+from ._sample import longest, words
+from .matrix import M
 
 KIND = "figure"
 NAME = "Figure in a sentence"

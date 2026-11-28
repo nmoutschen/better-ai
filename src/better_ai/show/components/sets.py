@@ -10,8 +10,9 @@ import random
 
 from ..problem import Problem
 from ..scene import Box, Line, Mark, Scene, text_width
-from ._common import name_list
-from .matrix import M, block_height, outline, put_lines, unique, wrap
+from ._common import block_height, name_list, outline, put_lines, wrap
+from ._sample import unique
+from .matrix import M
 
 KIND = "sets"
 NAME = "Linear sets"

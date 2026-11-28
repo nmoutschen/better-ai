@@ -11,7 +11,8 @@ import random
 
 from .. import scene as sc
 from . import _series as c
-from ._common import name_list
+from ._common import name_list, wrap
+from ._sample import note_words, settle_draws
 
 KIND = "bars"
 NAME = "Segmented bars"
@@ -164,7 +165,7 @@ def _metrics(data, W):
     totals = [_total(it) for it in items]
     top = max([t for t in totals if t is not None] + [0]) or 1
     ticks = c.nice_ticks(0, top, 4)
-    lab = [c.wrap(it["label"], LS, 0.36 * W, 700) for it in items]
+    lab = [wrap(it["label"], LS, 0.36 * W, 700) for it in items]
     lw = max(c.width(line, LS, 700) for ls in lab for line in ls)
     texts = ["pending" if t is None else c.fmt(t) for t in totals]
     tw = max(c.width(t, TOT, 700) for t in texts)
@@ -212,7 +213,7 @@ def _build(data, W, point, gap):
     for i, it in enumerate(items):
         pitch = LS * c.LINE_H
         label_h = len(lab[i]) * pitch
-        note = c.wrap(it["note"], NS, note_w) if it.get("note") else []
+        note = wrap(it["note"], NS, note_w) if it.get("note") else []
         note_extra = 6 + len(note) * NS * c.LINE_H if note else 0
         off = max(0.0, (label_h - BAR_H) / 2)
         top = y + off
@@ -345,7 +346,7 @@ POOL = c.POOL
 
 
 def sample(rng: random.Random):
-    return c.settle(rng, _make, lambda data: check(data, "data"))
+    return settle_draws(rng, _make, lambda data: check(data, "data"))
 
 
 def _make(rng, easy):
@@ -365,7 +366,7 @@ def _make(rng, easy):
         else:
             it["value"] = 0 if rng.random() < 0.05 else c.number(rng, scale)
         if rng.random() < 0.5:
-            it["note"] = c.words(rng, LIMITS["note"], 12)
+            it["note"] = note_words(rng, c.POOL, LIMITS["note"], 12)
         items.append(it)
     data = {"unit": c.name(rng, LIMITS["label"]), "items": items}
     if segmented:

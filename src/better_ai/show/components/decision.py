@@ -11,8 +11,8 @@ import random
 
 from ..problem import Problem
 from ..scene import Box, Path, Rect, Scene, Text, text_width
-from ._common import name_list
-from ._fit import fit_text, too_wide
+from ._common import name_list, too_wide
+from ._sample import fit_text
 
 KIND = "decision"
 NAME = "Decision tree"

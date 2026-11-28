@@ -5,7 +5,8 @@ from __future__ import annotations
 import random
 
 from .. import scene as sc
-from ._common import Problem, axis_fitting, fmt, is_num, name_list, nice_ticks, place_label, settle, too_wide, wide
+from ._common import Problem, axis_fitting, fmt, is_num, name_list, nice_ticks, place_label, too_wide
+from ._sample import settle, wide
 
 KIND = "scatter"
 NAME = "Scatterplot"

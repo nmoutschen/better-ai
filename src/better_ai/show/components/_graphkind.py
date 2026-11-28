@@ -15,6 +15,7 @@ from functools import lru_cache
 from .. import graph as gr
 from .. import scene as sc
 from ..problem import Problem
+from . import _sample
 
 WIDE = ["W", "M", "WM", "MW", "WWM", "MMW", "WMWM"]
 BANK = (
@@ -139,40 +140,14 @@ def offset(lay: gr.Layout, scene: sc.Scene) -> tuple[float, float]:
 # ---------- samples ----------
 
 
-def words(rng: random.Random, low: int, high: int, cap: int, wide: bool | None = None) -> str:
-    """Random words, `low` to `high` of them, at most `cap` characters, never empty; about one text in four is made of
-    wide letters (W and M), the widest the font draws."""
-    if wide is None:
-        wide = rng.random() < 0.25
-    out = " ".join(rng.choice(WIDE if wide else BANK) for _ in range(rng.randint(low, high)))
-    return (out[:cap].rstrip() or "a")[:cap]
-
-
-def plain(rng: random.Random, cap: int) -> str:
-    """Ordinary words filling exactly `cap` characters."""
-    out = ""
-    while len(out) < cap:
-        out += rng.choice(BANK) + " "
-    return out[:cap].rstrip().ljust(cap, "e")
-
-
-def longest(rng: random.Random, cap: int) -> str:
-    """A text of exactly `cap` characters: runs of wide letters, or (one in three) ordinary words."""
-    if rng.random() < 0.33:
-        return plain(rng, cap)
-    if rng.random() < 0.5:
-        return ("WM" * cap)[:cap]
-    out = ""
-    while len(out) < cap:
-        out += rng.choice(WIDE) + " "
-    out = out[:cap]
-    return out[:-1] + "W" if out.endswith(" ") else out
-
-
 def label(rng: random.Random, cap: int, full: bool, taken=()) -> str:
     """A label of varied length (exactly `cap` wide characters when `full`), different from each in `taken`."""
     for _ in range(40):
-        out = longest(rng, cap) if full else words(rng, 1, 4, rng.choice([8, 16, 28, cap]))
+        out = (
+            _sample.longest(rng, cap, 0.33, BANK, WIDE)
+            if full
+            else _sample.words(rng, 1, 4, rng.choice([8, 16, 28, cap]), None, BANK, WIDE)
+        )
         if out not in taken:
             return out
     return f"{out[: cap - 3]} {len(taken)}"[:cap]
@@ -183,7 +158,14 @@ def labels(rng: random.Random, n: int, cap: int, full: bool, unique: bool = True
     for i in range(n):
         if unique:
             suffix = f" {i + 1}"
-            out.append((longest(rng, cap - len(suffix)) if full else label(rng, cap - len(suffix), False)) + suffix)
+            out.append(
+                (
+                    _sample.longest(rng, cap - len(suffix), 0.33, BANK, WIDE)
+                    if full
+                    else label(rng, cap - len(suffix), False)
+                )
+                + suffix
+            )
         else:
             out.append(label(rng, cap, full))
     return out

@@ -8,17 +8,17 @@ each mark carries `data-mark`, `data-option` and `data-row` (the filter's roles 
 can be taken for them).
 
 The scene may be wider and taller than the frame it is given (60 rows and 12 options need room): its own `frame` says
-how much. This module also holds the small drawing helpers the other table-like kinds use (`wrap`, `put`, `words`).
+how much.
 """
 
 from __future__ import annotations
 
 import random
-import textwrap
 
 from ..problem import Problem
 from ..scene import MARKS, Box, Line, Mark, Rect, Scene, Text, text_width
-from ._common import name_list
+from ._common import PITCH, block_height, name_list, outline, put, put_lines, text_wrap, wrap
+from ._sample import WIDE, longest, unique, words
 
 KIND = "matrix"
 NAME = "Comparison matrix"
@@ -38,7 +38,6 @@ LIMITS = {
 
 M = 8  # the margin kept inside the frame (the geometry check needs 6)
 CW = 112  # an option column
-PITCH = 5  # the gap added to a text size for the next line
 
 
 def _schema():
@@ -111,96 +110,6 @@ def _schema():
 
 
 SCHEMA = _schema()
-
-
-# ---------- drawing helpers, shared with sets, adjacency, table and figure ----------
-
-
-def wrap(text: str, size: float, width: float, weight: int = 400) -> list[str]:
-    """`text` in lines no wider than `width`, broken at spaces; a word wider than a line is broken inside, with a hyphen."""
-    lines, line = [], ""
-    for word in str(text).split():
-        while text_width(word, size, weight) > width and len(word) > 1:
-            fit = len(word) - 1
-            while fit > 1 and text_width(word[:fit] + "-", size, weight) > width:
-                fit -= 1
-            if line:
-                lines.append(line)
-                line = ""
-            lines.append(word[:fit] + "-")
-            word = word[fit:]
-        trial = f"{line} {word}".strip()
-        if line and text_width(trial, size, weight) > width:
-            lines.append(line)
-            line = word
-        else:
-            line = trial
-    if line:
-        lines.append(line)
-    return lines or [""]
-
-
-def put(scene, x, top, s, size, **kw):
-    """A text whose box starts at `top`; returns the next free `top` below it."""
-    scene.add(Text(x, top + 0.8 * size, s, size, **kw))
-    return top + size + PITCH
-
-
-def put_lines(scene, x, top, lines, size, **kw):
-    for line in lines:
-        top = put(scene, x, top, line, size, **kw)
-    return top
-
-
-def block_height(lines, size):
-    return len(lines) * (size + PITCH) - PITCH
-
-
-WIDE = ["WWWWWWWWWW", "MMMMMMMM", "WMWMWMWM", "WWW", "MWWWMW"]
-
-
-def words(rng: random.Random, low: int, high: int, cap: int, wide: bool | None = None) -> str:
-    """Random words, `low` to `high` of them, at most `cap` characters, never empty. About one text in four is made of
-    wide letters (W and M), the widest the font draws; `wide` forces it or forbids it."""
-    bank = (
-        "run model case judge page record source check cost time budget review trial option flow agent "
-        "unreadable internationalisation configuration reproducibility dependency"
-    ).split()
-    if wide is None:
-        wide = rng.random() < 0.25
-    out = " ".join(rng.choice(WIDE if wide else bank) for _ in range(rng.randint(low, high)))
-    return (out[:cap].rstrip() or "a")[:cap]
-
-
-def longest(rng: random.Random, cap: int) -> str:
-    """A text of exactly `cap` characters, in wide letters: one word, or words of different lengths."""
-    if rng.random() < 0.5:
-        return ("WM" * cap)[:cap]
-    out = ""
-    while len(out) < cap:
-        out += rng.choice(WIDE) + " "
-    out = out[:cap]
-    return out[:-1] + "W" if out.endswith(" ") else out
-
-
-def unique(rng: random.Random, n: int, cap: int, full: bool = False) -> list[str]:
-    """`n` different labels of varied length, each at most `cap` characters; `full` makes each as long as allowed."""
-    out: list[str] = []
-    while len(out) < n:
-        suffix = f" {len(out) + 1}"
-        if full:
-            w = longest(rng, cap - len(suffix)) + suffix
-        else:
-            w = words(rng, 1, 5 if rng.random() < 0.7 else 8, rng.choice([8, 14, 24, cap]))
-            w = w[: cap - len(suffix)].rstrip() + suffix
-        if w not in out:
-            out.append(w)
-    return out
-
-
-def outline(scene, box, width=2):
-    """The terracotta outline of the item a point names: the only terracotta a kind draws."""
-    scene.add(Rect(box.x, box.y, box.w, box.h, fill=None, stroke="terracotta", width=width))
 
 
 # ---------- check ----------
@@ -417,7 +326,7 @@ def text(data: dict, width: int, markdown: bool) -> list[str]:
                 for o, c in zip(options, row["cells"], strict=True)
             )
             first = f"- {row['label']}{tags}: " if markdown else f"{row['label']}{tags}: "
-            lines += textwrap.wrap(first + cells, max(width, 20), subsequent_indent="  ")
+            lines += text_wrap(first + cells, max(width, 20), "  ")
     return lines
 
 

@@ -1,8 +1,11 @@
-"""Helpers shared by the spread kinds (scatter, units, distribution, quantile, quadrant): numbers, ticks, labels."""
+"""The drawing helpers every kind shares: numbers, ticks and axes, labels beside marks, text wrapped to a width, text
+put by its top, the terracotta outline of what the point names, and the one rule that refuses text too wide for its
+place. The random text of samples is in `_sample.py`."""
 
 from __future__ import annotations
 
 import math
+import textwrap
 from decimal import Decimal
 
 from .. import scene as sc
@@ -135,39 +138,75 @@ def place_label(scene, cx, cy, r, text, size=15, weight=400, fill="ink", own=Non
     return None
 
 
-def too_wide(path, text, size, weight, room, what="text"):
-    """A Problem when `text` at this size is wider than `room` units, saying how much shorter it must be."""
+def too_wide(path, text, size, weight, room, what=None):
+    """A Problem when `text` at this size is wider than `room` units, saying how much shorter it must be: the one rule
+    for text that cannot wrap. `what` names the text in the reason, such as "the axis title"."""
     width = sc.text_width(text, size, weight)
     if width <= room:
         return None
     over = width - room
     fewer = math.ceil(over / (width / max(len(text), 1)))
+    name = f"{what} {text!r}" if what else repr(text)
     return Problem(
-        path, f"{what} {text!r} is {over:.0f} units too wide for its place", f"about {fewer} fewer characters"
+        path,
+        f"{name} is {width:.0f} units wide, {over:.0f} more than fits ({room:.0f})",
+        f"shorten it by about {fewer} characters, or use narrower letters",
     )
 
 
-FILLER = "Weekly active users digest of the enterprise onboarding flow and the service level target"
+# ---------- text in lines, put by its top ----------
+
+PITCH = 5  # the gap added to a text size for the next line
 
 
-def wide(rng, n, share=1.0):
-    """A text of n characters for samples at a limit: a run of the widest characters (W and M) of `share` of the length,
-    then ordinary words."""
-    k = round(n * share)
-    run = "".join(rng.choice("WM") for _ in range(k))
-    starts = [i for i in range(len(FILLER) - n + 1) if i == 0 or FILLER[i - 1] == " "]
-    start = rng.choice(starts)
-    text = (run + FILLER[start : start + n - k])[:n]
-    return text[:-1] + "x" if text.endswith(" ") else text
+def wrap(text: str, size: float, width: float, weight: int = 400) -> list[str]:
+    """`text` in lines no wider than `width`, broken at spaces; a word wider than a line is broken inside, with a hyphen."""
+    lines, line = [], ""
+    for word in str(text).split():
+        while sc.text_width(word, size, weight) > width and len(word) > 1:
+            fit = len(word) - 1
+            while fit > 1 and sc.text_width(word[:fit] + "-", size, weight) > width:
+                fit -= 1
+            if line:
+                lines.append(line)
+                line = ""
+            lines.append(word[:fit] + "-")
+            word = word[fit:]
+        trial = f"{line} {word}".strip()
+        if line and sc.text_width(trial, size, weight) > width:
+            lines.append(line)
+            line = word
+        else:
+            line = trial
+    if line:
+        lines.append(line)
+    return lines or [""]
 
 
-def settle(make, check):
-    """Data from `make(share)` with the widest text the check still accepts: all W and M runs first, then less."""
-    for share in (1.0, 0.7, 0.4, 0.2, 0.1, 0.0):
-        data = make(share)
-        if not check(data):
-            return data
-    return data
+def put(scene, x, top, s, size, **kw):
+    """A text whose box starts at `top`; returns the next free `top` below it."""
+    scene.add(sc.Text(x, top + 0.8 * size, s, size, **kw))
+    return top + size + PITCH
+
+
+def put_lines(scene, x, top, lines, size, **kw):
+    for line in lines:
+        top = put(scene, x, top, line, size, **kw)
+    return top
+
+
+def block_height(lines, size):
+    return len(lines) * (size + PITCH) - PITCH
+
+
+def text_wrap(text: str, width: int, indent: str = "") -> list[str]:
+    """A line of a kind's text equivalent in lines of at most `width` characters, the later ones indented."""
+    return textwrap.wrap(text, width, subsequent_indent=indent)
+
+
+def outline(scene, box, width=2):
+    """The terracotta outline of the item a point names: the only terracotta a kind draws."""
+    scene.add(sc.Rect(box.x, box.y, box.w, box.h, fill=None, stroke="terracotta", width=width))
 
 
 def name_list(values) -> list[str]:

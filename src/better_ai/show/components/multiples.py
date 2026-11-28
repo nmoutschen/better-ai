@@ -10,7 +10,8 @@ import random
 
 from .. import scene as sc
 from . import _series as c
-from ._common import name_list
+from ._common import name_list, wrap
+from ._sample import settle_draws
 
 KIND = "multiples"
 NAME = "Small multiples"
@@ -120,7 +121,7 @@ def _build(data, W, point, extra):
     pitch = TITLE * c.LINE_H
     lasts = [c.fmt(sr["values"][-1]) for sr in series]
     titles = [
-        c.wrap(sr["label"], TITLE, pw - 34 - c.width(v, TITLE, 700), 700) for sr, v in zip(series, lasts, strict=True)
+        wrap(sr["label"], TITLE, pw - 34 - c.width(v, TITLE, 700), 700) for sr, v in zip(series, lasts, strict=True)
     ]
     title_h = max(len(t) for t in titles) * pitch - (pitch - TITLE)
     plot_h = 90 + extra
@@ -189,7 +190,7 @@ def text(data, width, markdown):
 
 
 def sample(rng: random.Random):
-    return c.settle(rng, _make, lambda data: check(data, "data"))
+    return settle_draws(rng, _make, lambda data: check(data, "data"))
 
 
 def _make(rng, easy):
