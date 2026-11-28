@@ -141,7 +141,7 @@ def load(unit: Unit) -> dict:
         spec = seen.spec
         return {
             "title": spec["title"],
-            "question": spec.get("question"),
+            "subtitle": deck.subtitle_of(spec),
             "lang": spec.get("lang") or "en",
             "style": deck.style_css(spec),
             "slides": deck.slides_html(spec),
@@ -156,7 +156,14 @@ def revision(unit: Unit) -> str:
         return page.revision_of("missing")
 
 
+def heading(data) -> tuple[str, str]:
+    """The banner: the deck's title, and its subtitle."""
+    return data.get("title"), data.get("subtitle")
+
+
 PAGE_SPEC = page.PageSpec(
+    skill="show-better",
+    heading=heading,
     title="Slides",
     agent="agent",
     main="show/main.html",

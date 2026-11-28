@@ -33,7 +33,7 @@ from better_ai import page, resources  # noqa: E402
 SHOW = {
     "type": "slides",
     "title": "The answer is yes.",
-    "question": "Why?",
+    "subtitle": "Why?",
     "panels": [{"headline": "The slide states one clear point.", "source": "test", "kind": "text", "body": ["One."]}],
 }
 DESIGN = {"title": "Pay", "question": "Which?", "widths": ["1280x800"], "versions": [{"label": "A", "file": "a.html"}]}

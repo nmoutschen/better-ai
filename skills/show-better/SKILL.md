@@ -44,7 +44,7 @@ READ the whole document before planning. WRITE an extract, and WORK from it, not
 
 ### 3.1. Follow the six rules
 
-1. **TELL one story.** The opening slide asks the reader's question (`question`) and answers it (`title`). Each `part` is the next question that follows, in two to five words; each headline answers its part's question, so the headlines read in order make the argument. CARRY the document's case through every slide. WHEN the document has no case, MAKE one early panel the `overview` and SET `focus` on later slides, so each shows where it sits in the whole.
+1. **TELL one story.** The opening slide gives the answer (`title`) and, under it, what the deck is about in one line (`subtitle`); the page's banner shows both. Each `part` is the next question that follows, in two to five words; each headline answers its part's question, so the headlines read in order make the argument. CARRY the document's case through every slide. WHEN the document has no case, MAKE one early panel the `overview` and SET `focus` on later slides, so each shows where it sits in the whole.
 2. **EVERY slide earns its place.** CUT a slide that answers no question in the story, and any element that carries no information.
 3. **SHOW ideas, not text.** CHOOSE each visual for the mechanism, the comparison ("compared to what?") or several variables at once, with the evidence on the picture. A reader must see what it means at a glance. DO NOT set a list of sentences in boxes: that is text in a frame, so WRITE it as a sentence or cut it.
 4. **USE one vocabulary.** DRAW only with the shared marks, lines and colours (section 4.2), and NEVER give one a new meaning on one slide. WHEN nothing fits, SAY so in your hand-over (section 7) instead of inventing a mark.
@@ -62,7 +62,7 @@ KEEP the deck to about 5 to 12 panels. This range is a design choice. IF the doc
 | `compare` | Two things the document reports side by side, such as documented and observed, on one scale. Not a case the document rules out |
 | `statement` | One measured figure with what it is compared to, such as "40%, against 89% before". Not a figure without its comparison |
 
-The opening slide uses the same `title` layout, drawn from the top-level `question` (kicker), `title`, `summary` and `source`; it is not a panel.
+The opening slide uses the same `title` layout, drawn from the top-level `title`, `subtitle`, `summary` and `source`; it is not a panel.
 
 ### 3.3. Choose the kind by the relation
 
@@ -134,7 +134,7 @@ GIVE every slide one `source`: what its claim rests on, and the `section` where 
 
 ### 4.4. Check the wording
 
-CHECK the wording of the title, the question, the summary, every part, headline, label, detail and source. FOLLOW `/write-better` for this if available, THEN CONTINUE with section 5. With or without it, KEEP words the reader already knows: EXPLAIN or REPLACE research terms and metaphors. USE one term for one idea across slides. KEEP labels and relations to a few words. DO NOT leave a headline vaguer than its visual, such as "depends on several factors".
+CHECK the wording of the title, the subtitle, the summary, every part, headline, label, detail and source. FOLLOW `/write-better` for this if available, THEN CONTINUE with section 5. With or without it, KEEP words the reader already knows: EXPLAIN or REPLACE research terms and metaphors. USE one term for one idea across slides. KEEP labels and relations to a few words. DO NOT leave a headline vaguer than its visual, such as "depends on several factors".
 
 ### 4.5. Custom diagrams
 
@@ -150,7 +150,7 @@ USE the `svg` kind only when no other kind fits. KEEP one direction of flow, und
    1. IF the user's browser can reach this machine, SERVE the page: RUN `python3 <skill dir>/scripts/better.pyz serve .show/<slug> --open` in the background, GIVE the address it prints, whole, with its `#t=` part, and FOLLOW section 6.
    2. IF the user asks to share the slides, or their browser cannot reach this machine and you can publish a page, RUN `python3 <skill dir>/scripts/better.pyz render .show/<slug>` and PUBLISH that page: opened as a file, it shows the slides without the conversation. GIVE the link.
    3. IF the user reads in a terminal, RUN `python3 <skill dir>/scripts/better.pyz render .show/<slug> --format text`, or `--format md` for Markdown. USE `--ascii` when the output must survive plain-text files. IF the user reads with a screen reader or finds the diagrams hard to follow, RUN `render` with `--format text --screen-reader`.
-   4. IF you cannot run commands, SAY the spec was not written, THEN WRITE the slides in Markdown: the question and answer first, then each slide as a bold headline, its content as a table or list, and its source. USE a plain-text diagram only for a flow of at most four short steps, and CHECK each value against the document by hand.
+   4. IF you cannot run commands, SAY the spec was not written, THEN WRITE the slides in Markdown: the title and subtitle first, then each slide as a bold headline, its content as a table or list, and its source. USE a plain-text diagram only for a flow of at most four short steps, and CHECK each value against the document by hand.
 6. **Look at the result.** IF you can view the page or a screenshot, CHECK each slide: the headline matches the most prominent feature, labels do not overlap or get cut off, and highlights are visible. FOR text output, READ it as printed. DO NOT describe a page you have not rendered.
 
 The page also offers Export, which downloads the slides alone as a presentation. TELL the user about it WHEN they want to present the slides.

@@ -155,7 +155,7 @@ def spec_of(*panels, **top):
         "at": AT,
         "by": "agent",
         "title": "The answer.",
-        "question": "Why?",
+        "subtitle": "Why?",
         "panels": list(panels),
         **top,
     }
@@ -266,7 +266,7 @@ SHAPE_BREAKS = [
     ("no panels", edited(BASE, drop("panels")), "panels"),
     ("no panel at all", edited(BASE, put("panels", [])), "panels"),
     ("panels not a list", edited(BASE, put("panels", {"a": 1})), "panels"),
-    ("question not text", edited(BASE, put("question", 5)), "question"),
+    ("subtitle not text", edited(BASE, put("subtitle", 5)), "subtitle"),
     ("document without title", edited(BASE, put("document", {"address": "https://x.org"})), "document.title"),
     (
         "document address not a URL",
@@ -829,7 +829,7 @@ CRASH_1 = {
     "at": AT,
     "by": "agent",
     "title": "The answer.",
-    "question": "Why?",
+    "subtitle": "Why?",
     "panels": [
         {
             "headline": HEAD,
@@ -845,7 +845,7 @@ CRASH_2 = {
     "at": AT,
     "by": "agent",
     "title": "The answer.",
-    "question": "Why?",
+    "subtitle": "Why?",
     "panels": [
         {
             "headline": HEAD,
@@ -950,7 +950,6 @@ class WrongTypes(unittest.TestCase):
 
 # Optional fields: (kind of panel, path to the field in the panel, or "top" and a path in the spec).
 NULLABLE = [
-    ("top", ["question"]),
     ("top", ["summary"]),
     ("top", ["source"]),
     ("top", ["lang"]),

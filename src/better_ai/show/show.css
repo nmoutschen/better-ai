@@ -1,10 +1,5 @@
 /* What only show-better's page shows: the strip, the slides, the comment box and the exported presentation. The
    shared look of the bar, the conversation, the buttons and the toast is in page.css, loaded first. */
-.seg button.ico, .tool { display:inline-flex; align-items:center; gap:var(--space-control); padding:var(--space-control) var(--space-item);
-  font:var(--font-label); letter-spacing:.06em; text-transform:uppercase; }
-.seg button.ico svg, .tool svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linejoin:round; stroke-linecap:round; }
-.tool { border:1px solid var(--cream); background:transparent; color:var(--cream); cursor:pointer; }
-.tool:hover { background:var(--cream); color:var(--umber); }
 /* Opened as a file, the page is the copy to read or publish: no conversation and no Comment mode. */
 body.static .work { grid-template-columns:minmax(0, 1fr); }
 .stage .bad { margin:auto; max-width:46rem; padding:var(--space-section); border-left:4px solid var(--error); background:var(--linen); font:var(--font-message); }
@@ -77,6 +72,7 @@ text.has-detail:hover, text.has-detail.sel, .has-detail:hover > text { text-deco
 .slide .title { font:700 44px/1.15 var(--s-serif); color:var(--s-head); margin:0; max-width:40rem; letter-spacing:-.01em; }
 .t-title .title { font-size:36px; max-width:44rem; }
 .slide .title::after { width:160px; height:10px; margin:26px 0 22px; }
+.slide .subtitle { font:400 22px/1.4 var(--s-serif); color:var(--s-ink); margin:0 0 18px; max-width:42rem; }
 .summary, .t-title .body { font:400 18px/1.65 var(--s-serif); color:var(--s-ink); margin:0 0 18px; max-width:42rem; }
 .t-open .src, .t-title .src { border-top:0; padding-top:0; margin-top:4px; }
 .actions { margin:0 0 18px; padding:0; list-style:none; counter-reset:a; display:grid; grid-template-columns:1fr 1fr; gap:14px 36px; max-width:52rem; }

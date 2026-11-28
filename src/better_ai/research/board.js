@@ -323,7 +323,6 @@ document.addEventListener("submit", ev => {
 });
 document.addEventListener("click", ev => {
   const t = ev.target;
-  if (t.closest("#goal")) { $("goal").classList.toggle("open"); return; }
   if (pop.click(t)) return;
   const g = t.closest(".map .q"); if (g) return openPop("question", g.dataset.q, g);
   const a = t.closest("[data-a]"); if (a) return openPop("agent", a.dataset.a, a);
@@ -340,10 +339,8 @@ document.addEventListener("keydown", ev => {
 function render(d) {
   D = prepare(d);
   const b = d.brief || {}, qs = D.qs, now = d.now;
-  $("title").textContent = has(b.title) ? b.title : b.topic || "Research board";
-  $("title").title = b.topic || ""; document.title = `${$("title").textContent} · Research board`;
+  pageHeading(d.heading);
   $("briefbad").textContent = notValid(b); $("briefbad").hidden = !notValid(b);
-  $("goal").textContent = has(b.goal) ? b.goal : ""; $("goal").title = b.goal || ""; $("goal").hidden = !has(b.goal);
   const start = Math.min(now, ...[...d.questions, ...d.claims, ...d.sources].map(e => e._born));
   const answered = qs.filter(q => CLOSED.has(q.view)).length, workers = qs.filter(q => q.view === "in progress").length;
   const left = qs.filter(q => ["open", "in progress", "proposed"].includes(q.view)).length;
@@ -355,9 +352,8 @@ function render(d) {
     : b.status === "stopped" ? stat("Stopped", `after ${mins(now - start)}`, "done")
     : b.status === "checking" ? stat("Checking", "last claims") : stat(mins(now - start).replace(" min", "m").replace("under 2m", "<2m"), "running");
   const live = !CLOSED_PAGE && (b.status === "running" || !b.status);
-  setHTML($("status"), `<span class="stat"><b>${answered}<span class="of"> / ${qs.length}</span></b>questions closed
-      <span class="meter" aria-hidden="true"><i style="width:${qs.length ? (100 * answered / qs.length).toFixed(0) : 0}%"></i></span></span>`
-    + (live ? stat(workers, workers === 1 ? "worker on questions" : "workers on questions") + (answered >= 3 && left ? stat(leftText, "left at this pace") : "") : "")
+  setHTML($("status"), `<span class="stat"><b>${answered}<span class="of"> / ${qs.length}</span></b>closed</span>`
+    + (live ? stat(workers, workers === 1 ? "worker" : "workers") + (answered >= 3 && left ? stat(leftText, "left") : "") : "")
     + phase);
   const key = JSON.stringify(qs.map(q => [q.id, q.parent, q.view, q.label, q.searches, q.owner, q._errors && q._errors[0], OPEN && OPEN.id === q.id]).concat([b.short]));
   if (key !== LAYOUT) { LAYOUT = key; drawMap(D); if (FITTED) fit(); }

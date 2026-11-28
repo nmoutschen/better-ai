@@ -29,7 +29,7 @@ The page shows the opening slide, then one slide per panel. Slide N is panel N â
 {
   "type": "slides",
   "title": "<the answer to the reader's question, as a sentence>",
-  "question": "<the reader's question, shown above the title>",
+  "subtitle": "<what the deck is about, in one line, shown under the title on the banner and the opening slide>",
   "summary": "<one or two sentences that give the answer>",
   "source": "<where the content comes from; may contain [<text>](<https URL>) links>",
   "document": {"title": "<the document this introduces>", "address": "<its https URL>"},
@@ -87,7 +87,7 @@ Both sides of the same `bars`, `dots`, `slope`, `line` or `scatter` kind are dra
 
 ### `title`: kicker, title, body and actions
 
-A layout for the closing slide. The opening slide uses the same layout, drawn from the top-level `question`, `title`, `summary` and `source`.
+A layout for the closing slide. The opening slide uses the same layout, drawn from the top-level `title`, `subtitle`, `summary` and `source`.
 
 ```json
 {"template": "title", "part": "<kicker>", "headline": "<the answer, restated>", "body": "<a short paragraph>",
@@ -95,7 +95,7 @@ A layout for the closing slide. The opening slide uses the same layout, drawn fr
  "source": "<source>"}
 ```
 
-`part` is the kicker; without it, the kicker is the top-level `question`. Each action links to its panel's slide.
+`part` is the kicker; without it, the slide has no kicker. Each action links to its panel's slide.
 
 ## Details
 

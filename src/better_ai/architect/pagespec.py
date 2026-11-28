@@ -27,9 +27,16 @@ def revision(unit: Unit) -> str:
     return digest.hexdigest()
 
 
+def heading(data) -> tuple[str, str]:
+    """The banner: the design's title, and its summary."""
+    return data.get("title"), data.get("summary")
+
+
 SPEC = page.register(
     SKILL,
     page.PageSpec(
+        skill=SKILL.name,
+        heading=heading,
         title="Architecture design",
         agent="architect",
         main="architect/page.html",

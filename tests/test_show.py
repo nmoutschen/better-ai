@@ -41,7 +41,7 @@ AT = better.AFTER_CUTOFF
 SMALL = {
     "type": "slides",
     "title": "The answer is yes.",
-    "question": "Why?",
+    "subtitle": "Why?",
     "panels": [{"headline": "The slide states one clear point.", "source": "test", "kind": "text", "body": ["One."]}],
 }
 
@@ -262,7 +262,7 @@ class LivePage(unittest.TestCase):
 
     def test_data_is_the_slides_drawn_from_the_spec_and_rev_follows_the_spec(self):
         data = json.loads(self.get("/data")[1])
-        self.assertEqual((data["title"], data["question"], data["lang"]), ("The answer is yes.", "Why?", "en"))
+        self.assertEqual((data["title"], data["subtitle"], data["lang"]), ("The answer is yes.", "Why?", "en"))
         self.assertEqual(data["slides"].count('<section class="slide'), 2)  # the opening slide and the panel
         _, before = self.get("/rev")
         done = better(self.cwd, "set", UNIT, "slides", stdin=json.dumps({"title": "The answer is no."}))

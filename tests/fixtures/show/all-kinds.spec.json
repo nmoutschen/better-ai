@@ -3,7 +3,7 @@
  "at": "2026-11-21T10:00:00Z",
  "by": "agent",
  "title": "The answer.",
- "question": "Why?",
+ "subtitle": "Why?",
  "panels": [
   {
    "headline": "The slide states one clear point.",

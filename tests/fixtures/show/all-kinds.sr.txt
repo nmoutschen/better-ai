@@ -1,6 +1,6 @@
 Slide 1 of 27.
-Question: Why?
 The answer.
+Why?
 
 Slide 2 of 27: The slide states one clear point.
 1. Intro: why

@@ -137,9 +137,18 @@ def load(unit: Unit) -> dict:
     }
 
 
+def heading(data) -> tuple[str, str]:
+    """The banner: the idea's first sentence, and the rest of the idea, else the appetite."""
+    head = data.get("head") if isinstance(data.get("head"), dict) else {}
+    first, rest = page.banner.first_sentence(head.get("idea"))
+    return first or "Discovery", rest or head.get("appetite")
+
+
 SPEC = page.register(
     SKILL,
     page.PageSpec(
+        skill=SKILL.name,
+        heading=heading,
         title="Discovery",
         agent="coordinator",
         main="discover/page.html",

@@ -450,7 +450,7 @@ function liveDashboard(data) {
   const c = shared.context, env = {
     document: mixedDocument(doc), pageConversation: o => c.pageConversation(Object.assign({}, o, { served: false })),
     pageDecision: c.pageDecision, pageDecisionEvents: c.pageDecisionEvents, pageMarkdown: c.pageMarkdown, pageMarkdownText: c.pageMarkdownText,
-    pageTime: c.pageTime, pageEscape: c.pageEscape, pageAgents: c.pageAgents, pagePopup: c.pagePopup, pageShowErrors: () => {},
+    pageTime: c.pageTime, pageEscape: c.pageEscape, pageAgents: c.pageAgents, pagePopup: c.pagePopup, pageShowErrors: () => {}, pageHeading: () => {},
     pageFetch: () => new Promise(() => {}), setInterval: () => {}, addEventListener: () => {}, innerWidth: 1000, innerHeight: 800,
     getComputedStyle: stand(), CSS: { escape: s => s },
   };

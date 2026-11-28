@@ -68,10 +68,10 @@ A type style is one token that sets weight, size, line height and typeface toget
 | `--font-message-strong` | `700 var(--text-message)/1.4 var(--sans)` | tabs, a name or number that leads a row |
 | `--font-body` | `400 var(--text-body)/1.55 var(--sans)` | the board's body text and fields |
 | `--font-body-strong` | `700 var(--text-body)/1.3 var(--sans)` | a version's label, a strong line in a pop-up |
-| `--font-subtitle` | `400 var(--text-body)/1.4 var(--serif)` | the goal or question under the board's title |
+| `--font-subtitle` | `400 var(--text-body)/1.4 var(--serif)` | the sub-title under the board's title in the banner |
 | `--font-heading` | `700 var(--text-heading)/1.3 var(--serif)` | a card, pop-up or section heading |
 | `--font-title` | `700 var(--text-title)/1.2 var(--serif)` | the board's title |
-| `--font-figure` | `700 var(--text-title)/1.1 var(--sans)` | a figure in the stats header; its "/ total" in `--text-message` |
+| `--font-figure` | `700 var(--text-title)/1.1 var(--sans)` | a figure in the banner; its "/ total" in `--text-message` |
 | `--font-code` | `400 .9em/1.4 ui-monospace, SFMono-Regular, Menlo, monospace` | code in messages |
 
 The styles are built from these sizes:
@@ -146,16 +146,31 @@ From top to bottom, then left to right. Every board has all of them, in this ord
 
 Padding is `--space-edge` at the sides of the header, the view and the side column, and `--space-item` above the view's first row (tabs bring their own `--space-section`).
 
-### Headers
+### Banner
 
-| Header | Markup | Use when | Board |
-|---|---|---|---|
-| Stats header | `header.bar--stats`: the title (and a goal line under it) on the left, `.stats` on the right | the agent works on its own, and the user comes back to see how far it is and what waits for them | research, code, architect |
-| Question header | `header`: `.ttl` with the title and `p.question` under it on the left, `.controls` on the right | the page asks the user one question, and the user works the page with modes and views | canvas, show |
+Every board has the same banner, drawn by `page/banner.py`: the shell and show-better's rendered deck put it at the top.
 
-- In the stats header the title wraps to two lines at most, then cuts off with an ellipsis. The question header wraps its controls under the title on a narrow window.
-- In the question header, keep to the controls used on every visit. Put settings changed rarely in a menu, as the canvas's Display menu.
-- A board never has both: figures go in the stats header, a question goes in the question header.
+| Part | Markup | Holds |
+|---|---|---|
+| Mark | `svg.logo` | the skill's mark: a 7 × 7 grid of square cells (Key Frets), every stroke and every gap one cell wide; the same mark is the tab icon, cream on umber |
+| Skill name | `p.skill` | the skill's name, such as research-better, in small capitals |
+| Title | `h1#title` | the skill's `heading` title: what this board is about |
+| Sub-title | `p.subtitle#subtitle` | the skill's `heading` sub-title: one line that frames the title |
+| Figures and buttons | `.stats#status` | `.stat` figures, then the buttons, at the right edge |
+
+| Board | Title | Sub-title |
+|---|---|---|
+| architect | the design's title | its summary |
+| code | the goal's first line | the rest of the goal, else what the change builds against |
+| canvas | the canvas's title | the question to the user |
+| discover | the idea's first sentence | the rest of the idea, else the appetite |
+| research | the board's title | its goal |
+| show | the deck's title | its subtitle |
+
+- A skill gives only its `heading(data)`: the title and the sub-title. The server adds them to the page's data as `heading`, and `pageHeading` in page.js writes them into the banner and the tab's title.
+- Every part sits on one line, centred on the banner's height. The title and the sub-title cut off with an ellipsis, and each element's `title` attribute holds the whole text.
+- Every board has a title and a sub-title, so every banner has the same height.
+- Figures come first and buttons last. Keep to the controls used on every visit; put settings changed rarely in a menu, as the canvas's Display menu.
 
 ### View patterns
 
@@ -183,13 +198,13 @@ The side column holds the conversation, and above it a list of the agents at wor
 4. `ol.thread`: the items in time order. What waits for the user comes last, next to the message box.
 5. `.composer`: a panel for a decision when one is open (`.decide`), the `.unwatched` notice, the label "Message to …" naming the agent, the box, then `.send`: Send first, then the quiet buttons (Decide…, Copy all, Review again…), then the status line.
 
-- What waits for the user comes last in the thread. On a board with a stats header, a button figure there also counts it and goes to it.
+- What waits for the user comes last in the thread. A button figure in the banner may also count it and go to it.
 - A page opened as a file, with no agent, hides the side column and the view takes the whole width (show-better).
 
 ### Narrow windows
 
 - Under 900px, the work stops being a grid: the view comes first at 85% of the window height, the side column under it behind a 2px ink rule, and the page scrolls.
-- The stats header keeps one row and cuts the title. The question header puts its controls under the title.
+- The banner keeps one row: the title and the sub-title cut off, and its buttons show their icon only, named by their `aria-label`.
 - Boards are made for a desktop window. Phones are not tested.
 
 ## Components
@@ -201,14 +216,21 @@ All of these are in page.css. A board that needs one uses it; it does not restyl
 - Use for: the top edge of every page. Umber with the sayagata pattern (`.band`, `--saya`). On an article page, a terracotta band with the pattern sits under the title.
 - Name and role: decorative, no role.
 
-### Stats header
+### Figures
 
-- Use for: the board's title and the few figures that tell the user where the work stands.
-- Markup: `<header class="bar--stats"><div><h1>…</h1></div><div class="stats">` with a `.stat` per figure: `<b>` the figure, then its words. A total is `<span class="of"> / n</span>` inside `<b>`. A progress meter under a figure is `<span class="meter"><i style="width:…%"></i></span>`.
+- Use for: the few figures in the banner that tell the user where the work stands.
+- Markup: a `.stat` per figure in `.stats`: `<b>` the figure, then one word, such as "done", "closed" or "running". A total is `<span class="of"> / n</span>` inside `<b>`. No progress bars: the total says it.
 - A figure that takes the user somewhere, such as to what waits for them, is a `<button class="stat">` and is underlined. A plain figure is a `<span>` and is not.
 - States: default; hover and focus thicken the underline of a button figure.
-- The title wraps to two lines at most, then cuts off with an ellipsis.
-- Correct: "2 open questions" as a button that scrolls to the first one. Wrong: an underlined figure that does nothing when clicked.
+- Correct: "2 / 6 accepted". Wrong: "2 / 6 sections accepted", a sentence where a word would do.
+
+### Banner buttons
+
+- Use for: the board's modes, views and actions in the banner, such as Comment, Switch and Export.
+- Markup: `button.tool`, `button.morebtn` for a menu, or `.seg.cycle` for a setting with two options, which shows the current option as one button. Each holds an 18px icon and a `<span>` with its word, and has an `aria-label`.
+- Every banner button looks the same: cream outline, icon and word in small capitals, no fill. The word says which option is on.
+- States: hover fills cream; an open menu's button stays filled while the menu is open.
+- Under 900px a banner button shows its icon only.
 
 ### Section label
 
@@ -349,3 +371,4 @@ None. A conflict between a rule above and a page is listed here until the user d
 - 2026-11-20: spacing tokens named by role, in seven steps instead of eleven (the user's choice): 2px became 4, 6 became 8, 10 became 12, and 32 became 40.
 - 2026-11-20: type styles became tokens (`--font-*`): each sets weight, size, line height and typeface, and replaces the full shorthand written in each rule. Line heights of the same style were made equal (1.4, 1.45 and 1.5 became the style's one value), and weight 600, which the page never loaded, became 700.
 - 2026-11-21: pop-ups lost the 2px ink border for the n14n band (the user's decision): the outline read heavy against the Journal style. Details pop-ups now open with a header (what, title, full question) and labelled sections; the research board shows a question's claims open, not folded, and states its status as a phrase instead of a dot-joined line.
+- 2026-11-28: one banner for every board (the user's decision), replacing the stats header and the question header: the skill's mark (Key Frets, 7 × 7 cells, also the tab icon) and name, a one-line title and sub-title from each skill's `heading`, figures then buttons, all centred. Every board has a sub-title; show-better's `subtitle` replaced its `question`. Figure labels are one word and the progress meters are gone. Banner buttons have one outlined look: the canvas's two-option buttons are no longer filled.

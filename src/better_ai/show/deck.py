@@ -8,6 +8,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 
 from .. import resources, schema
+from ..page import banner
 from . import lib
 from .kinds import PANEL_CHECKS, _layers, check_map, evidence_key, evidence_used, text_of, visual_of
 from .lib import (
@@ -34,6 +35,15 @@ from .lib import (
 )
 
 # ---------- validation ----------
+
+
+def subtitle_of(spec) -> str:
+    """The deck's subtitle, shown under its title on the banner and the opening slide; a spec written before `subtitle`
+    replaced `question` shows its question there."""
+    for key in ("subtitle", "question"):
+        if isinstance(spec.get(key), str) and spec[key].strip():
+            return spec[key].strip()
+    return ""
 
 
 def without_nulls(value):
@@ -82,11 +92,13 @@ def inspect_spec(spec: dict) -> tuple[list[str], list[str], list[str]]:
             f"{len(panels)} panels: more than {LIMITS['panels']} is long for one introduction; split it or cut panels"
         )
     if spec.get("kicker"):
-        warnings.append("'kicker' is not shown: put the reader's question in 'question', the opening slide's kicker")
-    if not spec.get("question"):
-        warnings.append("no 'question': the opening slide asks the reader's question, and the title answers it")
+        warnings.append("'kicker' is not shown: put what the deck is about in 'subtitle', shown under the title")
+    if not subtitle_of(spec):
+        warnings.append("no 'subtitle': the banner and the opening slide show it under the title")
     digest.append(f"TITLE: {spec['title']}")
-    for key in ("question", "summary", "source"):
+    if subtitle_of(spec):
+        digest.append(f"SUBTITLE: {subtitle_of(spec)}")
+    for key in ("summary", "source"):
         if spec.get(key):
             digest.append(f"{key.upper()}: {spec[key]}")
     doc = spec.get("document")
@@ -303,7 +315,7 @@ def style_css(spec) -> str:
     return f".slide {{ {'; '.join(decls)}; }}" if decls else ""
 
 
-OPENING_PART = "The question"
+OPENING_PART = "Opening"
 
 
 def slug(text) -> str:
@@ -518,8 +530,8 @@ def slide_open(spec, total):
     return (
         f'<section class="slide t-title t-open" data-part="{esc(OPENING_PART)}" data-headline="{esc(spec["title"])}" '
         f'aria-roledescription="slide" aria-label="1 of {total}">'
-        + (f'<p class="kicker">{esc(spec["question"])}</p>' if spec.get("question") else "")
         + f'<h2 class="title">{esc(spec["title"])}</h2>'
+        + (f'<p class="subtitle">{esc(subtitle_of(spec))}</p>' if subtitle_of(spec) else "")
         + (f'<p class="summary">{rich(spec["summary"])}</p>' if spec.get("summary") else "")
         + (f'<p class="src">{src}</p>' if src else "")
         + "</section>"
@@ -539,7 +551,7 @@ def slide_panel(spec, p, i, total, ov):
     src = source_html(spec, p.get("source"))
     p = keyed(p)
     if t == "title":
-        kicker = p.get("part") or spec.get("question") or ""
+        kicker = p.get("part") or ""
         actions = "".join(
             f'<li><span>{esc(a["text"])}</span> <a href="#{a["panel"] + 1}" data-go="{a["panel"] + 1}">slide {a["panel"] + 1}</a></li>'
             for a in p.get("actions") or []
@@ -612,7 +624,8 @@ def render(spec: dict) -> str:
         "{{SHOW_JS}}": resources.read_text("show/show.js"),
         "{{LANG}}": esc(spec.get("lang", "en")),
         "{{TITLE}}": esc(spec["title"]),
-        "{{QUESTION}}": f'<p class="question">{esc(spec["question"])}</p>' if spec.get("question") else "",
+        "{{ICON}}": banner.icon_link("show-better"),
+        "{{BANNER}}": banner.html("show-better", spec["title"], subtitle_of(spec)),
         "{{MAIN}}": main,
     }
     # One pass, so a placeholder inside the content is not filled in.
@@ -672,7 +685,7 @@ def render_text(spec, width=72, ascii=False, markdown=False):
     out = []
     doc = spec.get("document") or {}
     if markdown:
-        out += ([f"*{spec['question']}*", ""] if spec.get("question") else []) + [f"# {spec['title']}", ""]
+        out += [f"# {spec['title']}", ""] + ([f"*{subtitle_of(spec)}*", ""] if subtitle_of(spec) else [])
         if spec.get("summary"):
             out += [spec["summary"], ""]
         if spec.get("source"):
@@ -681,9 +694,10 @@ def render_text(spec, width=72, ascii=False, markdown=False):
             name = f"[{doc['title']}]({doc['address']})" if doc.get("address") else doc["title"]
             out += [f"Introduces {name}{stop(doc['title'])}", ""]
     else:
-        if spec.get("question"):
-            out += twrap(spec["question"], W)
-        out += twrap(spec["title"].upper(), W) + [g["h"] * min(W, len(spec["title"]) + 4)]
+        out += twrap(spec["title"].upper(), W)
+        if subtitle_of(spec):
+            out += twrap(subtitle_of(spec), W)
+        out += [g["h"] * min(W, len(spec["title"]) + 4)]
         if spec.get("summary"):
             out += twrap(plain(spec["summary"]), W)
         if spec.get("source"):
@@ -848,9 +862,9 @@ def render_screen_reader(spec, width=72):
     ov = overview_of(spec)
     doc = spec.get("document") or {}
     out = twrap(f"Slide 1 of {total}.", W)
-    if spec.get("question"):
-        out += twrap(f"Question: {spec['question']}", W)
     out += twrap(spec["title"], W)
+    if subtitle_of(spec):
+        out += twrap(subtitle_of(spec), W)
     for key in ("summary", "source"):
         if spec.get(key):
             out += twrap(plain(spec[key]), W)

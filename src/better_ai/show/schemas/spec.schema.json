@@ -2,11 +2,11 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "spec.schema.json",
   "title": "a show-better presentation spec: .show/<slug>/spec.json",
-  "$comment": "The shape of the spec: types, required fields, allowed values, and what its parts say about each other, which the show_spec hook (show/checks.py) checks: the node an edge names, the set a region names, a lane step's actor, the cells of a matrix or table row, a tree's sums, a map's sections, an action's panel, the overview and the focus. the deck module keeps what only the drawing knows (a tree's depth, the number of units, a negative bar, an svg's elements), the readability warnings and the digest. A spec is a document a renderer draws, so it has `type`, `at` and `by`, and no `id`. A spec written before `at` and `by` were required meets `old_spec` and is kept as is.",
+  "$comment": "The shape of the spec: types, required fields, allowed values, and what its parts say about each other, which the show_spec hook (show/checks.py) checks: the node an edge names, the set a region names, a lane step's actor, the cells of a matrix or table row, a tree's sums, a map's sections, an action's panel, the overview and the focus. the deck module keeps what only the drawing knows (a tree's depth, the number of units, a negative bar, an svg's elements), the readability warnings and the digest. A spec is a document a renderer draws, so it has `type`, `at` and `by`, and no `id`. A spec written before `at` and `by` were required, or before `subtitle` replaced `question`, meets `old_spec` and is kept as is.",
   "x-files": ["spec.json"],
   "x-check": "show_spec",
   "type": "object",
-  "required": ["type", "at", "by", "title", "panels"],
+  "required": ["type", "at", "by", "title", "subtitle", "panels"],
   "allOf": [{"$ref": "#/$defs/spec_fields"}],
   "properties": {
     "type": {"const": "slides"},
@@ -20,7 +20,7 @@
       "type": "object",
       "properties": {
         "title": {"$ref": "#/$defs/text"},
-        "question": {"type": ["string", "null"]},
+        "subtitle": {"$ref": "#/$defs/text"},
         "summary": {"type": ["string", "null"]},
         "source": {"type": ["string", "null"]},
         "lang": {"type": ["string", "null"]},
@@ -30,11 +30,12 @@
       }
     },
     "old_spec": {
-      "description": "a spec from before `at` and `by` were required, or before `type` existed: kept as is, not converted",
+      "description": "a spec from before `at` and `by` were required, before `type` existed, or before `subtitle` replaced `question`: kept as is, not converted; its question shows as the subtitle",
       "type": "object",
       "required": ["title", "panels"],
       "allOf": [{"$ref": "#/$defs/spec_fields"}],
       "properties": {
+        "question": {"type": ["string", "null"]},
         "type": {"const": "slides"},
         "at": {"anyOf": [{"$ref": "base.schema.json#/$defs/at"}, {"type": "null"}]},
         "by": {"anyOf": [{"$ref": "base.schema.json#/$defs/by"}, {"type": "null"}]}

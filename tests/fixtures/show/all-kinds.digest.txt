@@ -1,5 +1,5 @@
 TITLE: The answer.
-QUESTION: Why?
+SUBTITLE: Why?
 
 [1] VISUAL MAP: The slide states one clear point.
     s1 Intro — why  [highlight]

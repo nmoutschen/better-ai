@@ -28,7 +28,7 @@ NOTE = {"id": "m-x", "text": "hi", "to": None, "on": {"slide": 1, "part": None}}
 SHOW = {
     "type": "slides",
     "title": "The answer is yes.",
-    "question": "Why?",
+    "subtitle": "Why?",
     "panels": [{"headline": "The slide states one clear point.", "source": "test", "kind": "text", "body": ["One."]}],
 }
 

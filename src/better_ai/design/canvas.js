@@ -76,9 +76,7 @@
 
   function boot(data) {
   var main = document.querySelector('main'), controls = document.getElementById('controls');
-  document.title = data.title;
-  document.getElementById('title').textContent = data.title;
-  if (data.question) { var goal = document.getElementById('goal'); goal.textContent = data.question; goal.hidden = false; }
+  pageHeading(data.heading);
   if (data.error) {
     var problem = document.getElementById('canvas-problem'); problem.textContent = data.error; problem.hidden = false;
     document.getElementById('status').textContent = '';

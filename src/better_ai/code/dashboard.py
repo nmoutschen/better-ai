@@ -144,6 +144,8 @@ def load(unit: Unit) -> dict:
     times += [line["at"] for a in agents for line in a["lines"] if isinstance(line.get("at"), str)]
     return {
         "name": title,
+        "goal": goal if isinstance(goal, str) else "",
+        "design": head[0].get("design") if head and isinstance(head[0].get("design"), dict) else {},
         "start": min(times) if times else None,
         "tasks": tasks,
         "requirements": {r["id"]: r["statement"] for r in spec if r.get("type") == "spec"},
@@ -157,7 +159,19 @@ def load(unit: Unit) -> dict:
     }
 
 
+def heading(data) -> tuple[str, str]:
+    """The banner: the goal's first line, and the rest of the goal, else what the change builds against: the request,
+    the design file or the architect folder."""
+    lines = page.banner.text(data.get("goal")).splitlines()
+    rest = " ".join(" ".join(lines[1:]).split())
+    design = data.get("design") if isinstance(data.get("design"), dict) else {}
+    against = design.get("text") or design.get("path") or design.get("folder")
+    return data.get("name") or "Change dashboard", rest or against
+
+
 SPEC = page.PageSpec(
+    skill="code-better",
+    heading=heading,
     title="Change dashboard",
     agent="coordinator",
     main="code/dashboard.html",

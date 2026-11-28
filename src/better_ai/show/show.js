@@ -142,12 +142,12 @@
   if (served) {
     var seg = el('div', 'seg cycle'); seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', 'Mode');
     seg.innerHTML =
-      '<button type="button" class="ico" data-mode="read" aria-pressed="true" title="Click a label or a mark to see its detail (C)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3l14 8-6 2-3 6z"/></svg><span>Read</span></button>' +
-      '<button type="button" class="ico" data-mode="comment" aria-pressed="false" title="Click any part of a slide to comment on it (C)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v12H9l-5 4z"/></svg><span>Comment</span></button>';
+      '<button type="button" class="ico" data-mode="read" aria-pressed="true" title="Click a label or a mark to see its detail (C)" aria-label="Read"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3l14 8-6 2-3 6z"/></svg><span>Read</span></button>' +
+      '<button type="button" class="ico" data-mode="comment" aria-pressed="false" title="Click any part of a slide to comment on it (C)" aria-label="Comment"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v12H9l-5 4z"/></svg><span>Comment</span></button>';
     controls.append(seg);
   }
   var exportButton = el('button', 'tool export');
-  exportButton.type = 'button'; exportButton.title = 'Download the slides alone as one presentation';
+  exportButton.type = 'button'; exportButton.title = 'Download the slides alone as one presentation'; exportButton.setAttribute('aria-label', 'Export');
   exportButton.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span>Export</span>';
   controls.append(exportButton);
   if (status) { status.className = 'controls'; status.replaceChildren.apply(status, controls.childNodes); }
@@ -325,10 +325,7 @@
   // Served: the slides come from the server, drawn from the unit's spec each time the page loads.
   function fill(data) {
     document.documentElement.lang = data.lang || 'en';
-    document.title = data.title || document.title;
-    var title = document.getElementById('title'), goal = document.getElementById('goal');
-    if (title) title.textContent = data.title || '';
-    if (goal && data.question) { goal.className = 'question'; goal.textContent = data.question; goal.hidden = false; }
+    pageHeading(data.heading);
     if (data.style) { var st = el('style'); st.textContent = data.style; document.head.append(st); }
     stage.innerHTML = data.slides;
   }

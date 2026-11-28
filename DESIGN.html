@@ -2,6 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>better-ai design language</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%22-0.5%20-0.5%208%208%22%20shape-rendering%3D%22crispEdges%22%3E%3Crect%20x%3D%22-0.5%22%20y%3D%22-0.5%22%20width%3D%228%22%20height%3D%228%22%20fill%3D%22%235C4033%22/%3E%3Cg%20fill%3D%22%23FFFCF7%22%3E%3Crect%20x%3D%220%22%20y%3D%220%22%20width%3D%223%22%20height%3D%221%22/%3E%3Crect%20x%3D%220%22%20y%3D%221%22%20width%3D%221%22%20height%3D%221%22/%3E%3Crect%20x%3D%222%22%20y%3D%221%22%20width%3D%221%22%20height%3D%221%22/%3E%3Crect%20x%3D%224%22%20y%3D%221%22%20width%3D%221%22%20height%3D%221%22/%3E%3Crect%20x%3D%226%22%20y%3D%221%22%20width%3D%221%22%20height%3D%221%22/%3E%3Crect%20x%3D%220%22%20y%3D%222%22%20width%3D%223%22%20height%3D%221%22/%3E%3Crect%20x%3D%224%22%20y%3D%222%22%20width%3D%223%22%20height%3D%221%22/%3E%3Crect%20x%3D%220%22%20y%3D%223%22%20width%3D%221%22%20height%3D%221%22/%3E%3Crect%20x%3D%222%22%20y%3D%223%22%20width%3D%221%22%20height%3D%221%22/%3E%3Crect%20x%3D%224%22%20y%3D%223%22%20width%3D%221%22%20height%3D%221%22/%3E%3Crect%20x%3D%226%22%20y%3D%223%22%20width%3D%221%22%20height%3D%221%22/%3E%3Crect%20x%3D%220%22%20y%3D%224%22%20width%3D%221%22%20height%3D%221%22/%3E%3Crect%20x%3D%222%22%20y%3D%224%22%20width%3D%221%22%20height%3D%221%22/%3E%3Crect%20x%3D%224%22%20y%3D%224%22%20width%3D%223%22%20height%3D%221%22/%3E%3Crect%20x%3D%220%22%20y%3D%225%22%20width%3D%221%22%20height%3D%221%22/%3E%3Crect%20x%3D%222%22%20y%3D%225%22%20width%3D%221%22%20height%3D%221%22/%3E%3Crect%20x%3D%224%22%20y%3D%225%22%20width%3D%221%22%20height%3D%221%22/%3E%3Crect%20x%3D%226%22%20y%3D%225%22%20width%3D%221%22%20height%3D%221%22/%3E%3Crect%20x%3D%224%22%20y%3D%226%22%20width%3D%223%22%20height%3D%221%22/%3E%3C/g%3E%3C/svg%3E">
 <link href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
 <!-- A copy of src/better_ai/page/page.css, so this page shows what the boards show and works as a single file.
      tests/test_design.py fails when it differs; paste page.css again between the style tags after changing it. -->
@@ -57,22 +58,23 @@ body { margin:0; height:100%; display:flex; flex-direction:column; overflow:hidd
   .notes { border-left:0; border-top:2px solid var(--ink); }
 }
 
-/* ---------- Top bar: the n14n umber block, with the question and the controls ---------- */
-header { flex:none; display:flex; flex-wrap:wrap; gap:var(--space-item) var(--space-wide); align-items:center; justify-content:space-between;
+/* ---------- The banner: the n14n umber block every page shares (page/banner.py). The skill's mark on the left, then
+   the skill's name, the title and the sub-title, one line each; the figures, then the buttons, on the right. All of
+   it is centred on one line, and the banner has the same height on every page. ---------- */
+header { flex:none; display:flex; align-items:center; gap:var(--space-section);
   padding:var(--space-item) var(--space-edge); background:var(--umber); color:var(--cream); }
 h1 { font:var(--font-title); color:var(--cream); margin:0; }
-
-/* The stats header: the page's title on the left, its figures on the right. The title wraps to two lines at most, then cuts off. */
-header.bar--stats { flex-wrap:nowrap; align-items:flex-end; }
-header.bar--stats > div { min-width:0; }
-header.bar--stats h1 { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; line-clamp:2; overflow:hidden; overflow-wrap:anywhere; }
-.stats { flex:none; display:flex; gap:var(--space-group); align-items:flex-end; margin:0; font-size:var(--text-small); }
+.bar .logo { flex:none; width:42px; height:42px; }
+.bar .ttl { flex:1; min-width:0; display:flex; flex-direction:column; gap:var(--space-tight); }
+.bar .ttl > * { margin:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.bar .skill { font:var(--font-label); letter-spacing:.08em; text-transform:uppercase; opacity:.8; }
+.bar .subtitle { font:var(--font-subtitle); opacity:.85; }
+.bar .subtitle:empty::before { content:"\a0"; }
+.bar > .stats, .bar > .controls { flex:none; margin-left:var(--space-group); }
+.stats { display:flex; gap:var(--space-group); align-items:center; margin:0; font-size:var(--text-small); }
 .stat { display:flex; flex-direction:column; align-items:flex-end; line-height:1.2; }
 .stat b { font:var(--font-figure); }
 .stat .of { font-size:var(--text-message); opacity:.8; }
-/* Progress under a figure: a cream outline that fills. */
-.meter { width:140px; height:8px; border:1px solid var(--cream); margin-top:var(--space-tight); display:flex; }
-.meter i { display:block; height:100%; background:var(--cream); }
 
 /* A section label: small uppercase sans, as "Agents" and "Conversation". */
 .section-h, .notes h2 { margin:0; font:var(--font-small-strong); letter-spacing:.1em; text-transform:uppercase; color:var(--ink); }
@@ -81,16 +83,21 @@ header.bar--stats h1 { display:-webkit-box; -webkit-box-orient:vertical; -webkit
 ul.legend { list-style:none; margin:0; padding:0; display:flex; flex-wrap:wrap; gap:var(--space-tight) var(--space-section); font-size:var(--text-small); color:var(--ink); }
 ul.legend li { display:inline-flex; align-items:center; gap:var(--space-control); }
 
-/* The question header: the title with the question under it, and the page's controls on the right. A two-option
-   setting is one button that shows the current option: both options share one cell, so it keeps the longer one's width;
-   the first option shows cream and the second umber, so the colour also tells which is on. */
-.question { font:var(--font-subtitle); margin:var(--space-tight) 0 0; max-width:65ch; }
+/* The banner's buttons: an icon and a word, outlined in cream, one look on every page. A two-option setting
+   (.seg.cycle) is one button that shows the current option: both options share one cell, so it keeps the longer one's
+   width. Below 900px a banner button shows its icon only; its aria-label names it. */
 .controls { display:flex; flex-wrap:wrap; gap:var(--space-control) var(--space-item); align-items:center; color:var(--cream); }
 .controls > .seg.cycle { display:inline-grid; }
-.controls > .seg.cycle button { grid-area:1 / 1; justify-content:center; border:0; }
+.controls > .seg.cycle button { grid-area:1 / 1; justify-content:center; border:0; background:transparent; color:var(--cream); }
 .controls > .seg.cycle button[aria-pressed="false"] { visibility:hidden; }
-.controls > .seg.cycle button:first-child[aria-pressed="true"] { background:var(--cream); color:var(--umber); }
-.controls > .seg.cycle button:last-child[aria-pressed="true"] { background:transparent; color:var(--cream); }
+.seg button.ico, .tool, .morebtn { display:inline-flex; align-items:center; gap:var(--space-control); padding:var(--space-control) var(--space-item);
+  font:var(--font-label); letter-spacing:.06em; text-transform:uppercase; }
+.seg button.ico svg, .tool svg, .morebtn svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linejoin:round; stroke-linecap:round; }
+.tool, .morebtn { border:1px solid var(--cream); background:transparent; color:var(--cream); cursor:pointer; }
+.tool:hover, .morebtn:hover { background:var(--cream); color:var(--umber); }
+@media (max-width:900px) {
+  .bar .controls > .seg.cycle button > span, .bar .controls > .tool > span, .bar .morebtn > span { display:none; }
+}
 
 /* Segmented controls: one of several options, the chosen one filled. */
 .seg { display:inline-flex; border:1px solid var(--cream); }
@@ -499,13 +506,10 @@ main.ref { min-height:0; overflow:auto; padding:0 20px 48px; }
 </style></head>
 <body>
 <div class="band"></div>
-<header class="bar--stats">
-  <div><h1>better-ai design language</h1></div>
-  <div class="stats">
-    <span class="stat"><b id="n-done"></b>messages answered<span class="meter" aria-hidden="true"><i id="meter-done"></i></span></span>
+<header class="bar"><svg class="logo" viewBox="0 0 7 7" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true"><rect x="0" y="0" width="3" height="1"/><rect x="0" y="1" width="1" height="1"/><rect x="2" y="1" width="1" height="1"/><rect x="4" y="1" width="1" height="1"/><rect x="6" y="1" width="1" height="1"/><rect x="0" y="2" width="3" height="1"/><rect x="4" y="2" width="3" height="1"/><rect x="0" y="3" width="1" height="1"/><rect x="2" y="3" width="1" height="1"/><rect x="4" y="3" width="1" height="1"/><rect x="6" y="3" width="1" height="1"/><rect x="0" y="4" width="1" height="1"/><rect x="2" y="4" width="1" height="1"/><rect x="4" y="4" width="3" height="1"/><rect x="0" y="5" width="1" height="1"/><rect x="2" y="5" width="1" height="1"/><rect x="4" y="5" width="1" height="1"/><rect x="6" y="5" width="1" height="1"/><rect x="4" y="6" width="3" height="1"/></svg><div class="ttl"><p class="skill">design-better</p><h1 id="title" dir="auto" title="better-ai design language">better-ai design language</h1><p class="subtitle" id="subtitle" dir="auto" title="One look for every board and the website">One look for every board and the website</p></div><div class="stats" id="status">
+    <span class="stat"><b id="n-done"></b>answered</span>
     <span class="stat"><b id="n-colours"></b>colours</span>
-  </div>
-</header>
+  </div></header>
 <div class="work">
 <main class="ref">
 
@@ -542,8 +546,8 @@ main.ref { min-height:0; overflow:auto; padding:0 20px 48px; }
     <h2 class="big" id="h-comp">Components</h2>
     <p class="lead">Rendered from page.css. The conversation on the right runs on page.js, as on every board: write a message, then try Reply.</p>
 
-    <h3>Stats header</h3>
-    <p class="lead flush">The bar at the top of this page: a figure with a meter, a plain figure, and a figure that is a button (it takes you to the question in the conversation).</p>
+    <h3>Banner</h3>
+    <p class="lead flush">The bar at the top of this page: the skill's mark and name, the title and the sub-title on the left, and the figures on the right, each with one word.</p>
 
     <h3>Section label and legend</h3>
     <div class="specimen">
@@ -655,7 +659,7 @@ main.ref { min-height:0; overflow:auto; padding:0 20px 48px; }
     <p class="lead">Every board has the same areas: band, header, view, side column. The page never scrolls; the parts marked ↕ scroll inside themselves. A new board picks one header and one view pattern.</p>
     <div class="wires">
       <figure>
-        <div class="wire" role="img" aria-label="Research board: stats header; a tool row with the legend and zoom buttons over a map; a side column with the agents at work, then the conversation.">
+        <div class="wire" role="img" aria-label="Research board: banner; a tool row with the legend and zoom buttons over a map; a side column with the agents at work, then the conversation.">
           <div class="b"></div>
           <div class="h"><div class="t">Agent-made local apps<small>Choose an approach for building agent apps</small></div><div class="r"><b>19 / 21 closed</b><b>1 for you</b></div></div>
           <div class="w">
@@ -663,10 +667,10 @@ main.ref { min-height:0; overflow:auto; padding:0 20px 48px; }
             <div class="n"><div class="lbl">Agents</div><div class="x"><span class="s">up to 20</span><br>w1 WebGen references</div><div class="lbl">Conversation</div><div class="x grow shade"><span class="s">thread</span><br>The question waiting for you comes last.</div><div class="x">Message to the coordinator<br><b>SEND</b></div></div>
           </div>
         </div>
-        <figcaption><b>Tool row and canvas</b>, research-better. Stats header. Up to twenty agents scroll in the side column, so the map keeps its height.</figcaption>
+        <figcaption><b>Tool row and canvas</b>, research-better. Up to twenty agents scroll in the side column, so the map keeps its height.</figcaption>
       </figure>
       <figure>
-        <div class="wire" role="img" aria-label="Code dashboard: stats header; agent cards that scroll, a task list fixed at the bottom; the conversation.">
+        <div class="wire" role="img" aria-label="Code dashboard: banner; agent cards that scroll, a task list fixed at the bottom; the conversation.">
           <div class="b"></div>
           <div class="h"><div class="t">Export invoices as CSV</div><div class="r"><b>1 / 7 done</b><b>1 question</b></div></div>
           <div class="w">
@@ -674,10 +678,10 @@ main.ref { min-height:0; overflow:auto; padding:0 20px 48px; }
             <div class="n"><div class="lbl">Conversation</div><div class="x grow shade"><span class="s">thread</span><br>The question waiting for you comes last.</div><div class="x">Message to the coordinator<br><b>SEND</b></div></div>
           </div>
         </div>
-        <figcaption><b>Cards and fixed list</b>, code-better. Stats header. The list stays in view under the cards.</figcaption>
+        <figcaption><b>Cards and fixed list</b>, code-better. The list stays in view under the cards.</figcaption>
       </figure>
       <figure>
-        <div class="wire" role="img" aria-label="Architect design page: stats header; tabs fixed at the top of the view over one section; the conversation.">
+        <div class="wire" role="img" aria-label="Architect design page: banner; tabs fixed at the top of the view over one section; the conversation.">
           <div class="b"></div>
           <div class="h"><div class="t">Design: Live dashboard</div><div class="r"><b>2 / 6 accepted</b><b>2 questions</b></div></div>
           <div class="w">
@@ -685,10 +689,10 @@ main.ref { min-height:0; overflow:auto; padding:0 20px 48px; }
             <div class="n"><div class="lbl">Conversation</div><div class="x grow shade"><span class="s">thread</span><br>The question waiting for you comes last.</div><div class="x">Message to the architect<br><b>SEND</b></div></div>
           </div>
         </div>
-        <figcaption><b>Tabs and sections</b>, architect-better. Stats header. The tabs stay at the top while the section scrolls.</figcaption>
+        <figcaption><b>Tabs and sections</b>, architect-better. The tabs stay at the top while the section scrolls.</figcaption>
       </figure>
       <figure>
-        <div class="wire" role="img" aria-label="Design canvas: question header with view controls; two versions side by side on a grey surround; the conversation with Decide.">
+        <div class="wire" role="img" aria-label="Design canvas: banner with view controls; two versions side by side on a grey surround; the conversation with Decide.">
           <div class="b"></div>
           <div class="h"><div class="t">Orders<small>Which layout shows late orders first?</small></div><div class="r"><span>Desktop</span><span>Comment</span></div></div>
           <div class="w">
@@ -696,10 +700,10 @@ main.ref { min-height:0; overflow:auto; padding:0 20px 48px; }
             <div class="n"><div class="lbl">Conversation</div><div class="x grow shade"><span class="s">thread</span><br>Comments on the versions</div><div class="x">Message to the agent<br><b>SEND</b>&nbsp; DECIDE&hellip;</div></div>
           </div>
         </div>
-        <figcaption><b>Versions side by side</b>, design-better. Question header. Each version scrolls inside its own frame.</figcaption>
+        <figcaption><b>Versions side by side</b>, design-better. Each version scrolls inside its own frame.</figcaption>
       </figure>
       <figure>
-        <div class="wire" role="img" aria-label="Show-better slides: question header; a route with Previous, the slide strip and Next; one slide centred; the conversation.">
+        <div class="wire" role="img" aria-label="Show-better slides: banner; a route with Previous, the slide strip and Next; one slide centred; the conversation.">
           <div class="b"></div>
           <div class="h"><div class="t">A page can send your click back<small>Can a page your agent built reach it?</small></div><div class="r"><span>Comment</span></div></div>
           <div class="w">
@@ -707,7 +711,7 @@ main.ref { min-height:0; overflow:auto; padding:0 20px 48px; }
             <div class="n"><div class="lbl">Conversation</div><div class="x grow shade"><span class="s">thread</span><br>The question waiting for you comes last.</div><div class="x">Message to the agent<br><b>SEND</b></div></div>
           </div>
         </div>
-        <figcaption><b>Strip and stage</b>, show-better. Question header. Opened as a file, the side column is hidden.</figcaption>
+        <figcaption><b>Strip and stage</b>, show-better. Opened as a file, the side column is hidden.</figcaption>
       </figure>
       <figure>
         <div class="wire stack tall" role="img" aria-label="A board under 900px wide: the view first, the side column under it, and the page scrolls.">
@@ -793,6 +797,19 @@ function pageFetch(url, init) {
     if (r.status !== 401) return r;
     throw pageStale();
   });
+}
+
+// The banner's title and sub-title, from the `heading` the server adds to every page's data. Each is one line in the
+// banner, cut with an ellipsis, so its title attribute holds the whole text. The tab shows the title.
+function pageHeading(heading) {
+  heading = heading || {};
+  [['title', heading.title], ['subtitle', heading.subtitle]].forEach(function (pair) {
+    var node = document.getElementById(pair[0]);
+    if (!node) return;
+    node.textContent = pair[1] || '';
+    node.title = pair[1] || '';
+  });
+  if (heading.title) document.title = heading.title;
 }
 
 function pagePollAgain(poll, delay) { if (!pageIsStale) setTimeout(poll, delay); }
@@ -2150,9 +2167,8 @@ conv.setLog([
 ]);
 conv.start && conv.start();
 document.getElementById("toast-ok").addEventListener("click", () => conv.flash("✓ Message sent to the agent", "ok"));
-// The meter: the user's messages the agent finished, out of all of them.
+// The user's messages the agent finished, out of all of them.
 const mine = ["m1", "m2"], done = 1;
 document.getElementById("n-done").innerHTML = `${done}<span class="of"> / ${mine.length}</span>`;
-document.getElementById("meter-done").style.width = `${100 * done / mine.length}%`;
 </script>
 </body></html>
