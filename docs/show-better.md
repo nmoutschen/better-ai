@@ -32,6 +32,9 @@ On every canvas, it:
 - **Draws every component from data, by code**, so labels never collide and every chart shows its scales and units.
 - **Checks every value against its source**, and opens the quoted passage when you click a value or a source line.
 
+![A canvas with two groups: a comparison matrix linked to a slope chart, and a review loop linked to segmented bars of findings per round](img/show-better-canvas.png)
+*A canvas from made-up data: each group answers one question, and each arrow is labelled with how two components relate.*
+
 ## Your workflow
 
 ![The show-better workflow: your steps on the top lane, the agent's on the bottom lane, in order](img/show-better-workflow.svg)
@@ -86,7 +89,7 @@ Every component has a text equivalent: a table of its values or an outline of it
 <summary><b>What you get</b></summary>
 
 - **A live page**, served on your machine. The canvas opens fitted to the window: groups as dashed outlines, each component captioned by its point, labelled arrows between them. Click a component, or press Enter on it, to open it in place; click a value or the source line to see the quoted passage. Esc or Show whole map goes back to the whole. Pan by dragging or with the arrow keys; zoom with the wheel, a pinch or the zoom buttons.
-- **Read, Comment and Arrange.** In Comment, click any part of a component to comment on it, or write a message in the column on the right. In Arrange, drag a component to move it, or use New box to place a rough box with a note on what you want shown there. The agent replies under your message, each item shows whether it is seen, being worked on or done, and you accept a done item or reply to send it back. A new version loads in place once you stop typing.
+- **Read, Comment and Arrange.** In Comment, click any part of a component to comment on it, or write a message in the column on the right. In Arrange, drag a component to move it, or use New box to place a rough box with a note on what you want shown there. Drag a box or its corner to move or resize it, or use the arrow keys, with Shift to resize. The agent replies under your message, each item shows whether it is seen, being worked on or done, and you accept a done item or reply to send it back. A new version loads in place once you stop typing.
 - **Export**, which downloads the canvas alone as one html file: read-only, with your moves, the sources inside it, no conversation, and it opens without a server.
 - **Text instead**, for a terminal or chat: plain text, Markdown, ASCII only, or sentences and value lists for a screen reader.
 - The spec the canvas was drawn from, `.show/<slug>/spec.json` (untracked in git until you commit or ignore it), and the content's answer stated in the chat.
