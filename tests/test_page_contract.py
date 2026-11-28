@@ -80,7 +80,7 @@ PAGES = {
     "show-better": (
         show_unit,
         {
-            "note": {**NOTE, "on": None},
+            "note": {**NOTE, "on": {"component": "c1"}},
             "comment": {**PINS, "on": {"component": "c1", "part": "drawing", "target": {}, "spot": {}}},
             "move": {"component": "c1", "x": 10, "y": 20},
             "box": {"id": "b-x", "x": 0, "y": 0, "w": 600, "h": 400, "note": "show cost against time here"},

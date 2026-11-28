@@ -69,11 +69,11 @@ class Events(unittest.TestCase):
             problems({**COMMENT, "on": {"slide": 1, "part": "p", "headline": "H", "target": {}, "spot": {}}})
         )
 
-    def test_a_note_is_on_a_component_or_on_null(self):
+    def test_a_note_is_on_a_component_or_on_none(self):
+        # The shared conversation schema holds `on` to an object, so a note written with no component open has none.
         note = user("note", id="m-1", text="hi", to=None)
         self.assertEqual(problems({**note, "on": {"component": "c2"}}), [])
-        self.assertEqual(problems({**note, "on": None}), [])
-        self.assertTrue(problems(note), "a note says where it was written")
+        self.assertEqual(problems(note), [])
         self.assertTrue(problems({**note, "on": {"slide": 1, "part": None}}))
         self.assertTrue(problems({**note, "on": {"component": "c2", "part": "x"}}))
 

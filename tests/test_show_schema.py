@@ -797,13 +797,9 @@ def note_problems(skill, events, event):
 class ComponentOnNotes(unittest.TestCase):
     ON = {"component": "c2"}
 
-    def test_a_show_note_needs_the_component_it_was_written_on(self):
-        problems = note_problems("show-better", "show-events.schema.json", note())
-        self.assertEqual([(f, m.split(" ")[0]) for f, m in problems], [("on", "required")])
-
-    def test_a_show_note_with_its_component_is_accepted(self):
+    def test_a_show_note_with_its_component_or_none_is_accepted(self):
         self.assertEqual(note_problems("show-better", "show-events.schema.json", note(on=self.ON)), [])
-        self.assertEqual(note_problems("show-better", "show-events.schema.json", note(on=None)), [])
+        self.assertEqual(note_problems("show-better", "show-events.schema.json", note()), [])
 
     def test_a_show_note_with_a_component_that_is_not_a_name_is_refused(self):
         fields = [f for f, _ in note_problems("show-better", "show-events.schema.json", note(on={"component": 2}))]

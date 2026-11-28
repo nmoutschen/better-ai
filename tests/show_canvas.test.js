@@ -44,6 +44,7 @@ function open({ data = DATA, served = true, routes = () => undefined, store = {}
   doc.listeners = {};
   doc.addEventListener = (type, fn) => (doc.listeners[type] = doc.listeners[type] || []).push(fn);
   doc.body.parentNode = doc;  // events bubble from the body to the document, as in a browser
+  doc.documentElement = { lang: '' };
   const create = doc.createElement;
   doc.createElement = tag => { const x = create(tag); made.push(x); return x; };
   const cv = doc.querySelector('.cv');
@@ -292,10 +293,10 @@ test('S39 a click on a part of a component in Comment mode sends a comment on {c
   assert.equal(pin.style.left, '50%');
 });
 
-test('S39 a note says which component is open, or null', async () => {
+test('S39 a note says which component is open, or nothing when none is', async () => {
   const p = open();
   await settle();
-  assert.deepEqual(JSON.parse(JSON.stringify(p.opts().noteParams())), { on: null });
+  assert.deepEqual(JSON.parse(JSON.stringify(p.opts().noteParams())), {});
   p.$('#r-c2 .open').click();
   assert.deepEqual(JSON.parse(JSON.stringify(p.opts().noteParams())), { on: { component: 'c2' } });
 });
@@ -441,7 +442,7 @@ test('S41 the exported file opens with no server: whole, open, Esc, wheel, pinch
   p.$('#r-c1 .open').click();
   assert.ok(p.rep('c1').classList.contains('sel'));
   p.fire(p.$('#r-c1 .body text[data-value="14"]'), 'click', p.screen(340, 400));
-  const passage = p.$('#r-c1 .passage');
+  const passage = p.$('.passage');
   assert.equal(passage.hidden, false);
   assert.match(text(passage), /Round 1 found 14 findings\./);
   p.key('Escape');  // the passage first
@@ -466,7 +467,7 @@ test('S41 the exported file opens with no server: whole, open, Esc, wheel, pinch
 test('S33 in an open component, a click or Enter on a value, or a click on the source line, shows the source passage in place', async () => {
   const p = open();
   await settle();
-  const passage = p.$('#r-c1 .passage');
+  const passage = p.$('.passage');
   // Closed, a click opens the component, and shows no passage.
   p.$('#r-c1 .open').click();
   assert.equal(passage.hidden, true);
@@ -480,8 +481,17 @@ test('S33 in an open component, a click or Enter on a value, or a click on the s
   assert.match(text(passage), /Review log, rounds 1 to 3/);
   assert.match(text(passage), /Results/);
   assert.equal(passage.querySelector('a').getAttribute('href'), 'https://example.org/review-log');
+  // It is the shared details pop-up: the band, a header with what it is and its title, labelled sections.
+  assert.ok(passage.classList.contains('qpop'));
+  assert.equal(passage.getAttribute('role'), 'dialog');
+  assert.equal(text(p.doc.getElementById(passage.getAttribute('aria-labelledby'))), 'Review log, rounds 1 to 3');
+  assert.equal(text(passage.querySelector('.hd .kind')), 'Source of 14');
+  assert.deepEqual(passage.querySelectorAll('.sec .section-h').map(text), ['Passage', 'Report']);
+  assert.equal(p.doc.activeElement, passage.querySelector('h3'));
+  fourteen.focus(); p.fire(fourteen, 'click', p.screen(500, 150));
   p.key('Escape');
   assert.equal(passage.hidden, true);
+  assert.equal(p.doc.activeElement, fourteen, 'focus back on the value');
   const ev = p.key('Enter', nine);
   assert.ok(ev.defaultPrevented);
   assert.equal(passage.hidden, false);
@@ -494,8 +504,8 @@ test('S33 in an open component, a click or Enter on a value, or a click on the s
   p.key('Escape'); p.key('Escape');
   p.$('#r-c2 .open').click();
   p.$('#r-c2 .src').click();
-  assert.equal(text(p.$('#r-c2 .passage')).includes('Review log, severity counts'), true);
-  assert.equal(p.$('#r-c2 .passage a'), null);
+  assert.equal(text(p.$('.passage')).includes('Review log, severity counts'), true);
+  assert.equal(p.$('.passage a'), null);
 });
 
 // ---------- S35: empty, pending, offline ----------

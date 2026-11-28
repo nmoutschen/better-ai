@@ -157,7 +157,7 @@ def revision(unit: Unit) -> str:
 
 
 PAGE_SPEC = page.PageSpec(
-    title="Slides",
+    title="Canvas",
     agent="agent",
     main="show/main.html",
     load=load,
@@ -167,5 +167,8 @@ PAGE_SPEC = page.PageSpec(
     css=("/show.css",),
     js=("/show.js",),
     capabilities=("pins", "accept"),
-    empty="Nothing yet. Switch to Comment and click any part of a slide to comment on it, or write to the agent below.",
+    methods=("move", "box"),
+    items=("note", "comment", "box"),
+    empty="Nothing yet. Switch to Comment and click any part of a component to comment on it, or write to the agent "
+    "below.",
 )
