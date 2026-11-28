@@ -86,8 +86,9 @@ body.arranging .box .del { display:inline-block; }
 /* In Arrange a box moves by a drag or the arrows, and resizes by its corner handle or Shift and the arrows. */
 body.arranging .box { cursor:move; }
 .box:focus-visible { outline:2px solid var(--ink); outline-offset:2px; }
-.box .grip { display:none; position:absolute; right:-1px; bottom:-1px; width:18px; height:18px; border-right:3px solid var(--umber);
-  border-bottom:3px solid var(--umber); cursor:nwse-resize; }
+.box .grip { display:none; position:absolute; right:-1px; bottom:-1px; width:calc(18px / var(--zoom, 1)); height:calc(18px / var(--zoom, 1));
+  border-right:calc(3px / var(--zoom, 1)) solid var(--umber);
+  border-bottom:calc(3px / var(--zoom, 1)) solid var(--umber); cursor:nwse-resize; }
 body.arranging .box:not(.draft) .grip { display:block; }
 .boxform { position:absolute; z-index:3; width:20rem; margin:0; box-shadow:var(--shadow); }
 .boxform[hidden] { display:none; }

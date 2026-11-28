@@ -36,6 +36,7 @@
   function apply(animate) {
     world.classList.toggle('anim', !!animate);
     world.style.transform = 'translate(' + view.tx + 'px, ' + view.ty + 'px) scale(' + view.s + ')';
+    world.style.setProperty('--zoom', String(view.s));  // what keeps a box's corner handle the same size on screen
     if (passageOf) placePassage();
   }
   // Fit the rectangle (x, y, w, h) into a room of rw x rh screen px, centred in the view.
@@ -237,7 +238,7 @@
       v.setAttribute('aria-label', v.getAttribute('data-value') + ': show its source');
     });
     var d = dims(), fitted = Math.min(d.W * OPEN / Math.max(1, c.w), d.H * OPEN / Math.max(1, c.h));
-    var readable = READABLE / smallestText(f);
+    var readable = Math.ceil(READABLE / smallestText(f) * 1e4) / 1e4;  // rounded up: never under READABLE px
     if (fitted >= readable || (c.w * readable <= d.W - 2 * PAD && c.h * readable <= d.H - 2 * PAD)) {
       fit(c.x, c.y, c.w, c.h, d.W * OPEN, d.H * OPEN, animate);
     } else {
