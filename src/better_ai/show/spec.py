@@ -12,6 +12,7 @@ problem is `<field path>: <reason>; <what is allowed>`.
 
 from __future__ import annotations
 
+import functools
 import json
 import math
 import re
@@ -174,7 +175,6 @@ def build_schema(kinds: dict | None = None) -> dict:
     component: dict[str, Any] = {
         "description": "one drawing: its kind, the point it makes, what it rests on, and its data. No markup, no position, no size.",
         "type": "object",
-        "additionalProperties": False,
         "required": ["id", "group", "kind", "point", "source", "data"],
         "properties": {
             "id": {"$ref": "#/$defs/id"},
@@ -208,11 +208,11 @@ def build_schema(kinds: dict | None = None) -> dict:
         "$comment": "Generated from the registry by better_ai.show.spec (PYTHONPATH=src python3 -c 'from better_ai.show import spec; spec.write_schema()'): do "
         "not edit it by hand. The shape of the spec; the show_spec hook (show/checks.py, show/spec.py) checks what the "
         "schema cannot say: the ids a group, a link or a box names, the retired kinds and fields, the limits, markup where "
-        "only text may be, and what the log holds. `format` is stamped by `create`.",
+        "only text may be, and what the log holds, and it names the field nearest to a misspelled one (the schema lists "
+        "no extra fields at the top level or in a component, so that the hook can say which). `format` is stamped by `create`.",
         "x-files": ["spec.json"],
         "x-check": "show_spec",
         "type": "object",
-        "additionalProperties": False,
         "required": ["type", "at", "by", "title"],
         "properties": {
             "type": {"const": "canvas"},
@@ -297,6 +297,26 @@ def closest(word: str, names: list[str]) -> str | None:
         if d <= 2 and d < len(word) and (best is None or d < best[0]):
             best = (d, name)
     return best[1] if best else None
+
+
+@functools.cache
+def _fields() -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """The fields a spec and a component may hold, from the schema."""
+    built = build_schema({})
+    return tuple(built["properties"]), tuple(built["$defs"]["component"]["properties"])
+
+
+def _unknown(at: str, held: dict, known: tuple[str, ...], add) -> None:
+    """A field the schema does not list: refused with the closest listed field, or the fields there are."""
+    for name in held:
+        if name not in known and name != "svg":  # a field named svg is refused as markup
+            near = closest(name, list(known)) if isinstance(name, str) else None
+            hint = f"did you mean {near!r}? " if near else ""
+            add(
+                f"{at}.{name}" if at else name,
+                "not allowed (the schema does not list it)",
+                f"{hint}the fields are {_listed(list(known))}",
+            )
 
 
 def _listed(names: list[str]) -> str:
@@ -409,6 +429,8 @@ def problems(record: dict, events: list | None = None) -> list[tuple[str, str]]:
     def add(field: str, reason: str, allowed: str | None = None) -> None:
         found.append((field, f"{reason}; {allowed}" if allowed else reason))
 
+    top, inside = _fields()
+    _unknown("", record, top, add)
     for name in registry.RETIRED_FIELDS:
         if record.get(name) is not None:
             add(name, f"{name!r} is retired", registry.RETIRED[name])
@@ -416,16 +438,18 @@ def problems(record: dict, events: list | None = None) -> list[tuple[str, str]]:
     groups = record.get("groups") if isinstance(record.get("groups"), list) else []
     ids = [c.get("id") for c in listed if isinstance(c, dict)]
     group_ids = [g.get("id") for g in groups if isinstance(g, dict)]
+    declared = list(dict.fromkeys(group_ids))
     boxes = live_boxes(events)
     filled: dict[str, str] = {}
     for i, c in enumerate(listed):
         if not isinstance(c, dict):
             continue
         at = f"components[{i}]"
+        _unknown(at, c, inside, add)
         if c.get("id") in ids[:i]:
-            add(f"{at}.id", f"duplicate {c['id']!r}", f"components: {_listed(ids)}")
+            add(f"{at}.id", f"duplicate {c['id']!r}", f"components: {_listed(list(dict.fromkeys(ids)))}")
         if c.get("group") not in group_ids:
-            add(f"{at}.group", *_no("group", c.get("group"), group_ids, "groups"))
+            add(f"{at}.group", *_no("group", c.get("group"), declared, "groups"))
         for name in registry.RETIRED_FIELDS:
             if c.get(name) is not None:
                 add(f"{at}.{name}", f"{name!r} is retired", registry.RETIRED[name])
@@ -469,13 +493,13 @@ def problems(record: dict, events: list | None = None) -> list[tuple[str, str]]:
         if not isinstance(g, dict):
             continue
         if g.get("id") in group_ids[:i]:
-            add(f"groups[{i}].id", f"duplicate {g['id']!r}", f"groups: {_listed(group_ids)}")
-        if listed and g.get("id") not in used:
-            add(f"groups[{i}]", f"no component uses group {g.get('id')!r}", f"components use {_listed(used)}")
+            add(f"groups[{i}].id", f"duplicate {g['id']!r}", f"groups: {_listed(declared)}")
+        if g.get("id") not in used:
+            add(f"groups[{i}]", f"no component uses group {g.get('id')!r}", f"groups: {_listed(declared)}")
     for i, link in enumerate(record.get("links") if isinstance(record.get("links"), list) else []):
         for end in ("from", "to"):
             if isinstance(link, dict) and link.get(end) not in ids:
-                add(f"links[{i}].{end}", *_no("component", link.get(end), ids, "components"))
+                add(f"links[{i}].{end}", *_no("component", link.get(end), list(dict.fromkeys(ids)), "components"))
     return found
 
 

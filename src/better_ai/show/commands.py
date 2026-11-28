@@ -47,9 +47,10 @@ def read_events(unit: Unit) -> list[dict]:
 
 def _found(head: dict) -> str:
     kind, number = head.get("type"), head.get("format")
+    format_ = f"format {number}" if number is not None else "no format"
     if kind == "canvas":
-        return f"format {number}" if number is not None else "no format"
-    return f"type {kind!r}, format {number if number is not None else 'none'}"
+        return format_
+    return f"{f'type {kind!r}' if kind is not None else 'no type'}, {format_}"
 
 
 @paths.unit_guard(SKILL_NAME)
@@ -62,11 +63,11 @@ def format_guard(unit: Unit) -> None:
         return
     if not isinstance(head, dict) or (head.get("type") == "canvas" and head.get("format") == spec.FORMAT):
         return
-    what = (
-        f"a canvas of format {head.get('format')}"
-        if head.get("type") == "canvas"
-        else "slides from an earlier show-better"
-    )
+    if head.get("type") == "canvas":
+        number = head.get("format")
+        what = f"a canvas of format {number}" if number is not None else "a canvas with no format"
+    else:
+        what = "slides from an earlier show-better"
     raise Refused(
         f"{unit.label}: this unit holds {what}, which this version cannot open. "
         f"Make a canvas: create {unit.kind.folder}/<new slug> --by <name>. "
@@ -84,6 +85,13 @@ def stamp_format(ctx: records.CreateContext) -> None:
     head = {k: record[k] for k in ("type", "at", "by")}
     record.clear()
     record.update({**head, "format": spec.FORMAT, **rest})
+
+
+@records.set_step(SKILL_NAME)
+def keep_format(ctx: records.SetContext) -> None:
+    """`format` is the command's: `set` may not remove or change it, which would lock the unit out of every verb."""
+    if "format" in ctx.unsets or ("format" in ctx.patch and ctx.patch["format"] != spec.FORMAT):
+        raise refusal(ctx.unit.label, "format is stamped by create and cannot be unset or changed", "leave format out")
 
 
 # ---------------------------------------------------------------- check

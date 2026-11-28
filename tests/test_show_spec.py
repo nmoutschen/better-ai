@@ -163,7 +163,8 @@ class UnitFormat(Cli):
                     done = self.better(*args, stdin=stdin)
                     self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
                     self.assertIn(self.LINE, done.stderr)
-                    self.assertIn("none", done.stderr.split(self.LINE)[1])  # the format it found
+                    self.assertIn("no format", done.stderr.split(self.LINE)[1])  # the format it found
+                    self.assertNotIn("None", done.stderr)
                     self.assertIn("format 1", done.stderr)  # the format it reads
 
     def test_a_canvas_of_another_format_is_refused_naming_both_S1(self):
@@ -172,6 +173,16 @@ class UnitFormat(Cli):
         self.assertEqual(done.returncode, 1)
         self.assertIn(".show/old: this unit holds a canvas of format 2, which this version cannot open", done.stderr)
         self.assertIn("this version reads format 1", done.stderr)
+
+    def test_a_canvas_with_no_format_says_so_and_never_none_S1(self):
+        self.old_unit({"type": "canvas", "at": "2026-11-01T00:00:00Z", "by": "x", "title": "T"})
+        done = self.better("check", ".show/old")
+        self.assertIn("this unit holds a canvas with no format, which this version cannot open", done.stderr)
+        self.assertIn("Found no format; this version reads format 1", done.stderr)
+        self.old_unit({"title": "T"})
+        done = self.better("check", ".show/old")
+        self.assertIn("Found no type, no format;", done.stderr)
+        self.assertNotIn("None", done.stderr)
 
     def test_a_canvas_of_format_1_is_not_refused_S1(self):
         with demo_kind():
@@ -261,7 +272,7 @@ class NoDrawingInTheSpec(unittest.TestCase):
         record["components"][0]["svg"] = "<svg></svg>"
         found = shape(record)
         self.assertEqual(len(found), 1, found)
-        self.assertTrue(found[0].startswith("components[0].svg: "), found)
+        self.assertTrue(found[0].startswith("components[0].svg: markup"), found)
 
     def test_svg_markup_inside_a_string_is_refused_naming_the_field_S2(self):
         for markup in ("<svg></svg>", "<path d=1>"):
@@ -281,11 +292,14 @@ class NoDrawingInTheSpec(unittest.TestCase):
     def test_a_width_on_a_component_and_on_its_data_is_refused_naming_the_field_S2(self):
         record = stamped()
         record["components"][0]["data"]["items"][0]["width"] = 40
+        found = shape(record)
+        self.assertEqual(len(found), 1, found)
+        self.assertTrue(found[0].startswith("components[0].data.items[0].width: not allowed"), found)
+        record = stamped()
         record["components"][1]["w"] = 300
         found = shape(record)
-        self.assertEqual(len(found), 2, found)
-        self.assertTrue(found[0].startswith("components[0].data.items[0].width: not allowed"), found)
-        self.assertTrue(found[1].startswith("components[1].w: not allowed"), found)
+        self.assertEqual(len(found), 1, found)
+        self.assertTrue(found[0].startswith("components[1].w: not allowed"), found)
 
     def test_x_and_y_that_the_schema_defines_as_data_are_allowed_S2(self):
         record = stamped()
@@ -366,17 +380,41 @@ class Components(unittest.TestCase):
         self.assertEqual(
             refused(record),
             [
-                "components[1].id: duplicate 'c1'; components: c1, c1",
+                "components[1].id: duplicate 'c1'; components: c1",
                 "components[1].group: no group 'g9'; did you mean 'g1'? groups: g1, g2, g3",
-                "groups[1]: no component uses group 'g2'; components use g1, g9",
-                "groups[2]: no component uses group 'g3'; components use g1, g9",
+                "groups[1]: no component uses group 'g2'; groups: g1, g2, g3",
+                "groups[2]: no component uses group 'g3'; groups: g1, g2, g3",
             ],
         )
+
+    def test_a_group_nobody_uses_is_refused_even_with_no_component_S28(self):
+        record = stamped(components=[], links=[])
+        self.assertEqual(
+            refused(record),
+            [
+                "groups[0]: no component uses group 'g1'; groups: g1, g2",
+                "groups[1]: no component uses group 'g2'; groups: g1, g2",
+            ],
+        )
+
+    def test_a_misspelled_field_names_the_closest_one_S3(self):
+        record = stamped()
+        record["components"][0]["pont"] = record["components"][0].pop("point")
+        record["titel"] = "x"
+        found = refused(record)
+        self.assertEqual(len(found), 2, found)
+        self.assertTrue(found[0].startswith("titel: not allowed (the schema does not list it); did you mean 'title'?"))
+        self.assertTrue(
+            found[1].startswith("components[0].pont: not allowed (the schema does not list it); did you mean 'point'?")
+        )
+        record = stamped()
+        record["zzzzzz"] = 1
+        self.assertIn("; the fields are type, at, by, format, title", refused(record)[0])
 
     def test_a_group_listed_twice_is_refused_S28(self):
         record = stamped()
         record["groups"].append({"id": "g1", "title": "Again"})
-        self.assertEqual(refused(record), ["groups[2].id: duplicate 'g1'; groups: g1, g2, g1"])
+        self.assertEqual(refused(record), ["groups[2].id: duplicate 'g1'; groups: g1, g2"])
 
     def test_the_kind_s_own_check_refuses_what_the_schema_cannot_say_S3(self):
         record = stamped()
@@ -412,9 +450,10 @@ class Limits(unittest.TestCase):
         self.assertIsInstance(show_demo_kind.LIMITS, dict)
 
     def test_a_sample_stays_within_the_limits_S26(self):
-        for seed in range(30):
-            data = show_demo_kind.sample(random.Random(seed))
-            self.assertEqual(spec.limit_problems("data", data, registry.limits_of(show_demo_kind)), [], seed)
+        for module in [show_demo_kind, *registry.KINDS.values()]:
+            for seed in range(30):
+                data = module.sample(random.Random(seed))
+                self.assertEqual(spec.limit_problems("data", data, registry.limits_of(module)), [], (module.KIND, seed))
 
     def test_too_many_items_a_long_label_a_long_note_and_a_long_point_are_refused_S26(self):
         record = stamped()
@@ -653,6 +692,21 @@ class CreateAndSet(Cli):
         self.assertEqual(done.returncode, 1)
         self.assertIn("components[0].kind: kind 'svg' is retired; write it as a sentence", done.stderr + done.stdout)
         self.assertEqual(Path(self.cwd, UNIT, "spec.json").read_text(), before)
+
+    def test_set_cannot_unset_or_change_the_format_S42(self):
+        with demo_kind():
+            self.create()
+            for args, stdin in (
+                (["--unset", "format"], ""),
+                ([], json.dumps({"format": 2})),
+                (["--unset", "format"], json.dumps({"title": "New."})),
+            ):
+                done = self.better("set", UNIT, "canvas", *args, stdin=stdin)
+                self.assertEqual(done.returncode, 1, args)
+                self.assertIn("format is stamped by create", done.stderr)
+            self.assertEqual(self.head()["format"], 1)
+            self.assertEqual(self.better("check", UNIT).returncode, 0)
+            self.assertEqual(self.better("set", UNIT, "canvas", stdin=json.dumps({"format": 1})).returncode, 0)
 
     def test_set_replaces_a_whole_field_and_keeps_format_S37(self):
         with demo_kind():

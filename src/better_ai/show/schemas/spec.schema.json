@@ -2,13 +2,12 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "spec.schema.json",
   "title": "a show-better canvas spec: .show/<slug>/spec.json",
-  "$comment": "Generated from the registry by better_ai.show.spec (PYTHONPATH=src python3 -c 'from better_ai.show import spec; spec.write_schema()'): do not edit it by hand. The shape of the spec; the show_spec hook (show/checks.py, show/spec.py) checks what the schema cannot say: the ids a group, a link or a box names, the retired kinds and fields, the limits, markup where only text may be, and what the log holds. `format` is stamped by `create`.",
+  "$comment": "Generated from the registry by better_ai.show.spec (PYTHONPATH=src python3 -c 'from better_ai.show import spec; spec.write_schema()'): do not edit it by hand. The shape of the spec; the show_spec hook (show/checks.py, show/spec.py) checks what the schema cannot say: the ids a group, a link or a box names, the retired kinds and fields, the limits, markup where only text may be, and what the log holds, and it names the field nearest to a misspelled one (the schema lists no extra fields at the top level or in a component, so that the hook can say which). `format` is stamped by `create`.",
   "x-files": [
     "spec.json"
   ],
   "x-check": "show_spec",
   "type": "object",
-  "additionalProperties": false,
   "required": [
     "type",
     "at",
@@ -81,7 +80,6 @@
     "component": {
       "description": "one drawing: its kind, the point it makes, what it rests on, and its data. No markup, no position, no size.",
       "type": "object",
-      "additionalProperties": false,
       "required": [
         "id",
         "group",

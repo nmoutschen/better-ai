@@ -4,7 +4,7 @@
     {"args": ["add", ".show/demo", "canvas", "--by", "smoke"], "stdin": "{}", "exit": 1},
     {"args": ["set", ".show/demo", "canvas"], "stdin": "{\"title\": \"The answer is no.\"}"},
     {"args": ["check", ".show/demo"], "stdout_matches": "TITLE: The answer is no\\."},
-    {"args": ["render", ".show/demo", "--format", "text"], "stdout_matches": "The answer is no\\."},
+    {"args": ["render", ".show/demo", "--format", "text"], "stdout_matches": "The answer is no\\.", "comment": "T9 restores the html step here: render .show/demo with stdout_matches 'wrote .*page\\.html', when canvas.standalone exists"},
     {"args": ["serve", ".show/demo", "--no-browser", "--once"], "serve": true}
   ],
   "worktree_steps": [
