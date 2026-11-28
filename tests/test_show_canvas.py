@@ -355,24 +355,30 @@ class Boxes(unittest.TestCase):
         self.assertTrue(all(f.w <= 700 and f.h < 500 for f in seen[-1:]), seen)
 
     def test_data_that_collides_only_in_a_small_box_is_refused_naming_the_box(self):
-        def cramped(data, frame, point):  # two labels on one spot below 250 units of width
+        def cramped(data, frame, point):  # two labels on one spot below 150 units of height
             out = sc.Scene(sc.Box(0, 0, frame.w, max(frame.h, 100)))
             out.add(sc.Text(20, 50, "first", 16))
-            out.add(sc.Text(20 if frame.w < 250 else 150, 50, "second", 16))
+            out.add(sc.Text(20 if frame.h < 150 else 150, 50, "second", 16))
             return out
 
         record = canvas_of([demo("b", "g", fills="b1")])
-        small = {**self.BOX, "w": 280, "h": 400}
+        small = {**self.BOX, "w": 400, "h": 250}
         with mock.patch.object(show_demo_kind, "scene", cramped), kinds():
             self.assertEqual(spec.problems(record, [self.BOX]), [])
             refused = spec.problems(record, [small])
             self.assertEqual(spec.problems(canvas_of([demo("b", "g")]), [small]), [])
             frame = canvas.frame_for(record["components"][0], show_demo_kind, spec.live_boxes([small]))
-        self.assertLess(frame.w, 250)
+        self.assertLess(frame.h, 150)
         (problem,) = refused
         self.assertEqual(problem[0], "components[0].data")
         self.assertIn("cannot be drawn in box 'b1' without a collision", problem[1])
         self.assertIn("a larger box, or less data", problem[1])
+
+    def test_a_frame_is_never_narrower_than_the_kind_prefers(self):
+        narrow = {**self.BOX, "w": 200, "h": 900}
+        component = demo("b", "g", fills="b1")
+        frame = canvas.frame_for(component, show_demo_kind, spec.live_boxes([narrow]))
+        self.assertGreaterEqual(frame.w, show_demo_kind.SIZE[0])
 
     def test_a_deleted_box_is_not_drawn_and_its_component_takes_its_computed_place(self):
         events = [self.BOX, {"type": "delete", "to": "b1"}]
@@ -490,6 +496,29 @@ class UserPath(unittest.TestCase):
             done.stdout,
             r"components\[0\]\.data: needs 300×\d+ units to draw, more than box 'b1' holds; "
             r"a larger box, or less data",
+        )
+        self.assertTrue(commands.load(unit)["errors"])
+
+    def test_a_box_narrower_than_the_kind_prefers_is_refused_by_check(self):
+        narrow = {
+            "type": "box",
+            "id": "b1",
+            "x": 1800,
+            "y": 200,
+            "w": 250,
+            "h": 900,
+            "note": "here",
+            "by": "user",
+            "at": AT,
+        }
+        unit = self.unit([demo("a", "g")], [narrow])
+        self.fill("a", "b1")
+        done = call(SKILL, "check", UNIT, cwd=self.cwd)
+        self.assertEqual(done.returncode, 1, done.stdout)
+        wide = show_demo_kind.SIZE[0] + 2 * canvas.CELL_EDGE
+        self.assertIn(
+            f"components[0].data: needs at least {wide} units wide; box 'b1' is narrower; a larger box, or less data",
+            done.stdout,
         )
         self.assertTrue(commands.load(unit)["errors"])
 
