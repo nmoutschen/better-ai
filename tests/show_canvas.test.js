@@ -567,3 +567,82 @@ test('a spec with errors shows them in the view, with the conversation', async (
   assert.match(text(p.$('.cv')), /components\[0\]\.source: required/);
   assert.ok(p.opts(), 'the conversation starts');
 });
+
+// ---------- S9 (page part): the matrix's use-case filter ----------
+
+// A matrix drawn as the matrix scene draws it (src/better_ai/show/components/matrix.py): chips with data-role="use" and
+// data-use (the first "all"), each row a transparent rect with data-role="row", data-row and data-tags (space-separated
+// use ids), each mark with data-mark, data-option and data-row, and a count per option with data-role="count".
+const ROWS = [['versions ci', 'yes', 'partly'], ['versions', 'yes', 'unknown'], ['ci', 'partly', 'yes']];
+const MATRIX_SVG = '<svg viewBox="0 0 600 400" role="img" aria-label="Lantern meets the most requirements.">' +
+  '<rect x="20" y="20" width="50" height="28" data-role="use" data-use="all"/><text x="45" y="39" data-role="use" data-use="all">All</text>' +
+  '<rect x="80" y="20" width="160" height="28" data-role="use" data-use="versions"/><text x="160" y="39" data-role="use" data-use="versions">Compare skill versions</text>' +
+  '<rect x="250" y="20" width="100" height="28" data-role="use" data-use="ci"/><text x="300" y="39" data-role="use" data-use="ci">Run in CI</text>' +
+  '<text x="300" y="80" data-role="option">Lantern</text><text x="300" y="96" data-role="count" data-option="0">2 yes, 1 partly</text>' +
+  '<text x="450" y="80" data-role="option">Quill</text><text x="450" y="96" data-role="count" data-option="1">1 yes, 1 partly</text>' +
+  ROWS.map((r, i) => '<rect x="20" y="' + (110 + i * 40) + '" width="560" height="40" data-role="row" data-row="' + i + '" data-tags="' + r[0] + '"/>' +
+    '<text x="24" y="' + (130 + i * 40) + '" data-role="row-label" data-row="' + i + '">Requirement ' + (i + 1) + '</text>' +
+    '<g data-mark="' + r[1] + '" data-value="' + r[1] + '" data-option="0" data-row="' + i + '"><circle cx="300" cy="130" r="11"/></g>' +
+    '<g data-mark="' + r[2] + '" data-value="' + r[2] + '" data-option="1" data-row="' + i + '"><circle cx="450" cy="130" r="11"/></g>').join('') +
+  '</svg>';
+function withMatrix() {
+  const data = copy(DATA);
+  data.components.push({ id: 'm1', kind: 'matrix', name: 'Comparison matrix, for choosing between options',
+    point: 'Lantern meets the most requirements.', x: 1360, y: 600, w: 600, h: 600, moved: false, svg: MATRIX_SVG,
+    text: '', source: { text: 'Made-up data', section: null, quote: null, url: null }, links: [] });
+  return data;
+}
+const counts = p => p.$$('#r-m1 [data-role="count"]').map(text);
+const dimmed = p => [0, 1, 2].filter(i => p.$$('#r-m1 [data-row="' + i + '"]').every(n => n.classList.contains('dim')));
+
+for (const served of [true, false]) {
+  test('S9 a use chip dims the rows without that use and recounts each option over the rows in view (' + (served ? 'served' : 'export') + ')', async () => {
+    const p = open({ data: withMatrix(), served });
+    await settle();
+    const chips = p.$$('#r-m1 .usebtn');
+    assert.deepEqual(chips.map(b => [b.tagName, p.name(b)]), [['BUTTON', 'All'], ['BUTTON', 'Compare skill versions'], ['BUTTON', 'Run in CI']]);
+    assert.deepEqual(chips.map(b => b.getAttribute('aria-pressed')), ['true', 'false', 'false']);
+    const before = p.view();
+    chips[1].click();  // Enter on the native button is the same click
+    assert.deepEqual(dimmed(p), [2], 'the CI-only row is dimmed');
+    assert.deepEqual(counts(p), ['2 yes, 0 partly', '0 yes, 1 partly']);
+    assert.deepEqual(chips.map(b => b.getAttribute('aria-pressed')), ['false', 'true', 'false']);
+    assert.ok(p.$('#r-m1 rect[data-use="versions"]').classList.contains('on'), 'the chip shows as pressed');
+    assert.ok(!p.$('#r-m1 rect[data-use="all"]').classList.contains('on'));
+    assert.ok(!p.rep('m1').classList.contains('sel'), 'a chip does not open the component');
+    close(p.view().s, before.s, 'nor zoom');
+    // A click on the drawn chip itself, in the open component, does the same, and shows no source passage.
+    p.$('#r-m1 .open').click();
+    p.fire(p.$('#r-m1 text[data-use="ci"]'), 'click', p.screen(1660, 640));
+    assert.deepEqual(dimmed(p), [1]);
+    assert.deepEqual(counts(p), ['1 yes, 1 partly', '1 yes, 1 partly']);
+    assert.equal(p.$('.passage').hidden, true);
+    chips[0].click();
+    assert.deepEqual(dimmed(p), []);
+    assert.deepEqual(counts(p), ['2 yes, 1 partly', '1 yes, 1 partly']);
+    if (!served) assert.deepEqual(p.calls, [], 'no request in the export');
+  });
+}
+
+test('S9 a press on a chip starts no pan or move, and a release over a chip still ends a pan', async () => {
+  const p = open({ data: withMatrix() });
+  await settle();
+  const chip = p.$$('#r-m1 .usebtn')[1], start = p.view();
+  p.fire(chip, 'pointerdown', { clientX: 200, clientY: 200 });
+  p.fire(chip, 'pointermove', { clientX: 260, clientY: 230 });
+  close(p.view().tx, start.tx, 'no pan from a chip');
+  p.fire(chip, 'pointerup', { clientX: 260, clientY: 230 });
+  p.$('[data-mode="arrange"]').click();
+  p.fire(chip, 'pointerdown', { clientX: 200, clientY: 200 });
+  for (let i = 1; i <= 5; i++) p.fire(chip, 'pointermove', { clientX: 200 + i * 10, clientY: 200 });
+  p.fire(chip, 'pointerup', { clientX: 250, clientY: 200 });
+  await settle();
+  assert.deepEqual(p.sent(), [], 'no move from a chip');
+  p.$('[data-mode="read"]').click();
+  p.fire(p.cv, 'pointerdown', { clientX: 100, clientY: 100 });
+  p.fire(p.cv, 'pointermove', { clientX: 140, clientY: 100 });
+  chip.addEventListener('pointerup', e => e.stopPropagation());
+  p.fire(chip, 'pointerup', { clientX: 140, clientY: 100 });
+  p.fire(p.$('#note'), 'pointermove', { clientX: 400, clientY: 300, buttons: 1 });
+  close(p.view().tx, start.tx + 40, 'the pan ended at the release');
+});
