@@ -332,8 +332,9 @@ class Mocks(unittest.TestCase):
     def test_decision_answers_sit_beside_their_questions(self):
         nodes, edges, kw = decision()
         lay = gr.layout(nodes, edges, **kw)
-        xs = {lay.nodes[f"q{i}"].x for i in range(3)} | {lay.nodes["rest"].x}
-        self.assertEqual(len(xs), 1)  # the questions in one column
+        middles = {lay.nodes[f"q{i}"].x + lay.nodes[f"q{i}"].w / 2 for i in range(3)}
+        middles.add(lay.nodes["rest"].x + lay.nodes["rest"].w / 2)
+        self.assertEqual(len(middles), 1)  # the questions in one column
         for i in range(3):
             q, a = lay.nodes[f"q{i}"], lay.nodes[f"a{i}"]
             yes = lay.routes[2 * i]
@@ -361,8 +362,8 @@ class Mocks(unittest.TestCase):
             self.assertEqual(r.points[0][0], s.x + s.w)  # leaves the far side
             self.assertEqual(r.points[-1][0], t.x + t.w)  # enters the far side
             self.assertGreater(max(p[0] for p in r.points), right)  # in its own channel beyond the nodes
-        xs = {b.x for b in lay.nodes.values()}
-        self.assertEqual(len(xs), 1)  # one column
+        middles = {b.x + b.w / 2 for b in lay.nodes.values()}
+        self.assertEqual(len(middles), 1)  # one column
 
     def test_point_items_are_terracotta(self):
         nodes, edges, kw = nodelink()
@@ -484,8 +485,16 @@ class Ordering(unittest.TestCase):
 
 
 def OVERLAP_CASE():  # noqa: N802 - a fixed graph, found by a search with the overlap pass removed
-    rng = random.Random("overlap-case")
-    return random_graph(rng)
+    nodes = [N("n0", "Component"), N("n1", "some iii WWWWWWWW with draws left", note="places left"),
+             N("n2", "Component"), N("n3", "a WWWW WWWW")]  # fmt: skip
+    edges = [
+        E("n1", "n3"), E("n1", "n2"), E("n0", "n2", "read read value checks"),
+        E("n0", "n1", "a places with in is", point=True), E("n3", "n2", "reads none none value is a the is with"),
+        E("n1", "n2", style="sand"), E("n3", "n1"), E("n1", "n3", side=True), E("n3", "n0", beside=True),
+        E("n2", "n1", "checks value with of draws W", point=True), E("n0", "n3"), E("n3", "n1"),
+        E("n3", "n2", "checks"),
+    ]  # fmt: skip
+    return nodes, edges, {"direction": "right"}
 
 
 class Cycles(unittest.TestCase):
