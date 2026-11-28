@@ -12,6 +12,7 @@ const { read, between } = require('./harness');
 const { makeDocument, text } = require('./dom');
 
 const DATA = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'show-canvas', 'page-data.json'), 'utf8'));
+const C1 = DATA.components[0];
 const copy = x => JSON.parse(JSON.stringify(x));
 const W = 1000, H = 800;  // the canvas view's size in every test
 const settle = async () => { for (let i = 0; i < 6; i++) await new Promise(resolve => setImmediate(resolve)); };
@@ -114,8 +115,8 @@ function open({ data = DATA, served = true, routes = () => undefined, store = {}
 }
 
 const close = (a, b, msg) => assert.ok(Math.abs(a - b) < 1e-6, `${msg}: ${a} is not ${b}`);
-const fitted = { s: Math.min((W - 48) / 2000, (H - 48) / 1500) };
-fitted.tx = (W - 2000 * fitted.s) / 2; fitted.ty = (H - 1500 * fitted.s) / 2;
+const fitted = { s: Math.min((W - 48) / DATA.size.w, (H - 48) / DATA.size.h) };
+fitted.tx = (W - DATA.size.w * fitted.s) / 2; fitted.ty = (H - DATA.size.h * fitted.s) / 2;
 function assertWhole(p, msg) {
   const v = p.view();
   close(v.s, fitted.s, msg + ' scale'); close(v.tx, fitted.tx, msg + ' x'); close(v.ty, fitted.ty, msg + ' y');
@@ -128,8 +129,8 @@ test('S11 the page opens on the whole canvas fitted to the view', async () => {
   await settle();
   assertWhole(p, 'on open');
   assert.equal(p.$$('.rep').length, 4);
-  assert.equal(p.rep('c1').style.left, '40px');
-  assert.equal(p.rep('c1').style.width, '600px');
+  assert.equal(p.rep('c1').style.left, C1.x + 'px');
+  assert.equal(p.rep('c1').style.width, C1.w + 'px');
 });
 
 test('S11 a click on a component opens it in place, neighbours at the edges; Esc returns to the whole and focus to it', async () => {
@@ -295,8 +296,8 @@ test('S39 a click on a part of a component in Comment mode sends a comment on {c
   const p = open();
   await settle();
   p.$('[data-mode="comment"]').click();
-  const value = p.$('#r-c1 .body text[data-value="14"]');
-  p.fire(value, 'click', p.screen(340, 400));  // the middle of c1
+  const value = p.$('#r-c1 .body text[data-value="Round 1: 14"]');
+  p.fire(value, 'click', p.screen(C1.x + C1.w / 2, C1.y + C1.h / 2));  // the middle of c1
   assert.ok(!p.rep('c1').classList.contains('sel'), 'commenting does not open the component');
   const pop = p.$('.pop');
   assert.equal(pop.hidden, false);
@@ -310,7 +311,7 @@ test('S39 a click on a part of a component in Comment mode sends a comment on {c
   assert.deepEqual(Object.keys(on).sort(), ['component', 'part', 'spot', 'target']);
   assert.equal(on.component, 'c1');
   assert.equal(on.part, 'drawing');
-  assert.equal(on.target.value, '14');
+  assert.equal(on.target.value, 'Round 1: 14');
   assert.equal(on.target.text, '14');
   assert.deepEqual(on.spot, { fx: 0.5, fy: 0.5 });
   assert.equal(comment.params.text, 'show this by severity');
@@ -348,7 +349,7 @@ test('S14 a drag in Arrange sends one move event on drop, in canvas units, and n
   const moves = p.sent();
   assert.equal(moves.length, 1);
   assert.equal(moves[0].method, 'move');
-  const x = Math.round(40 + 100 / v.s), y = Math.round(100 + 40 / v.s);
+  const x = Math.round(C1.x + 100 / v.s), y = Math.round(C1.y + 40 / v.s);
   assert.deepEqual(moves[0].params, { component: 'c1', x, y });
   assert.equal(p.rep('c1').style.left, x + 'px');
   assert.equal(p.rep('c1').style.top, y + 'px');
@@ -421,8 +422,8 @@ test('S40 a new version keeps the pan and zoom and the mode, and waits while a f
   p.$('.boxform textarea').value = 'half a note';
   assert.equal(p.opts().busy(), true, 'the box note holds text');
   p.$('.boxform textarea').value = '';
-  p.$('#r-c1 .body text[data-value="14"]');
-  p.fire(p.$('#r-c1 .body text[data-value="14"]'), 'click', p.screen(340, 400));
+  p.$('#r-c1 .body text[data-value="Round 1: 14"]');
+  p.fire(p.$('#r-c1 .body text[data-value="Round 1: 14"]'), 'click', p.screen(C1.x + C1.w / 2, C1.y + C1.h / 2));
   assert.equal(p.opts().busy(), true, 'a comment box is open');
   p.$('.pop .cancel').click();
   assert.equal(p.opts().busy(), false);
@@ -474,10 +475,10 @@ test('S41 the exported file opens with no server: whole, open, Esc, wheel, pinch
   assertWhole(p, 'on open');
   p.$('#r-c1 .open').click();
   assert.ok(p.rep('c1').classList.contains('sel'));
-  p.fire(p.$('#r-c1 .body text[data-value="14"]'), 'click', p.screen(340, 400));
+  p.fire(p.$('#r-c1 .body text[data-value="Round 1: 14"]'), 'click', p.screen(C1.x + C1.w / 2, C1.y + C1.h / 2));
   const passage = p.$('.passage');
   assert.equal(passage.hidden, false);
-  assert.match(text(passage), /Round 1 found 14 findings\./);
+  assert.match(text(passage), /Round 1 found 14 findings, round 3 found 6\./);
   p.key('Escape');  // the passage first
   assert.equal(passage.hidden, true);
   p.key('Escape');
@@ -504,10 +505,11 @@ test('S33 in an open component, a click or Enter on a value, or a click on the s
   // Closed, a click opens the component, and shows no passage.
   p.$('#r-c1 .open').click();
   assert.equal(passage.hidden, true);
-  const fourteen = p.$('#r-c1 .body text[data-value="14"]'), nine = p.$('#r-c1 .body text[data-value="9"]');
+  const fourteen = p.$('#r-c1 .body text[data-value="Round 1: 14"]'), nine = p.$('#r-c1 .body text[data-value="Round 2: 9"]');
   assert.equal(fourteen.getAttribute('tabindex'), '0', 'values take the keyboard once open');
   assert.equal(fourteen.getAttribute('role'), 'button');
-  p.fire(fourteen, 'click', p.screen(500, 150));
+  fourteen.setAttribute('data-source', 'Round 1 found 14 findings.');  // no kind writes a passage of its own yet
+  p.fire(fourteen, 'click', p.screen(C1.x + 460, C1.y + 50));
   assert.equal(passage.hidden, false);
   assert.match(text(passage), /14/);
   assert.match(text(passage), /Round 1 found 14 findings\./, 'the value\'s own passage');
@@ -518,10 +520,10 @@ test('S33 in an open component, a click or Enter on a value, or a click on the s
   assert.ok(passage.classList.contains('qpop'));
   assert.equal(passage.getAttribute('role'), 'dialog');
   assert.equal(text(p.doc.getElementById(passage.getAttribute('aria-labelledby'))), 'Review log, rounds 1 to 3');
-  assert.equal(text(passage.querySelector('.hd .kind')), 'Source of 14');
+  assert.equal(text(passage.querySelector('.hd .kind')), 'Source of Round 1: 14');
   assert.deepEqual(passage.querySelectorAll('.sec .section-h').map(text), ['Passage', 'Report']);
   assert.equal(p.doc.activeElement, passage.querySelector('h3'));
-  fourteen.focus(); p.fire(fourteen, 'click', p.screen(500, 150));
+  fourteen.focus(); p.fire(fourteen, 'click', p.screen(C1.x + 460, C1.y + 50));
   p.key('Escape');
   assert.equal(passage.hidden, true);
   assert.equal(p.doc.activeElement, fourteen, 'focus back on the value');
@@ -719,8 +721,8 @@ test('N3 a refused move puts the component back, and a refused send keeps the bo
   p.fire(handle, 'pointerup', { clientX: 300, clientY: 240 });
   await settle();
   assert.equal(p.sent()[1].method, 'move');
-  assert.equal(p.rep('c1').style.left, '40px', 'back where it was');
-  assert.equal(p.rep('c1').style.top, '100px');
+  assert.equal(p.rep('c1').style.left, C1.x + 'px', 'back where it was');
+  assert.equal(p.rep('c1').style.top, C1.y + 'px');
   assert.ok(p.$$('.box').find(b => b.dataset.id === saved), 'the saved box is still drawn');
   assert.ok(p.$$('.box').find(b => b.dataset.id === 'b1'), 'and the box from the page data');
   // A box the server refuses is not drawn.
@@ -741,11 +743,11 @@ test('N4 pointercancel during an Arrange drag puts the component back and sends 
   p.$('[data-mode="arrange"]').click();
   const handle = p.$('#r-c1 .open');
   drag(p, handle, [200, 200], [300, 260]);
-  assert.notEqual(p.rep('c1').style.left, '40px');
+  assert.notEqual(p.rep('c1').style.left, C1.x + 'px');
   p.fire(handle, 'pointercancel', { clientX: 300, clientY: 260 });
   await settle();
-  assert.equal(p.rep('c1').style.left, '40px');
-  assert.equal(p.rep('c1').style.top, '100px');
+  assert.equal(p.rep('c1').style.left, C1.x + 'px');
+  assert.equal(p.rep('c1').style.top, C1.y + 'px');
   assert.deepEqual(p.sent(), []);
 });
 
@@ -764,7 +766,7 @@ test('N5 pinch zoom is held to the same limits as the wheel and the buttons', as
 test('N6 a pan that ends over a component does not open it', async () => {
   const p = open();
   await settle();
-  const over = p.screen(340, 400), handle = p.$('#r-c1 .open');
+  const over = p.screen(C1.x + C1.w / 2, C1.y + C1.h / 2), handle = p.$('#r-c1 .open');
   p.fire(p.cv, 'pointerdown', { clientX: over.clientX - 60, clientY: over.clientY });
   p.fire(p.cv, 'pointermove', { clientX: over.clientX, clientY: over.clientY });
   p.fire(handle, 'pointerup', over);
@@ -799,16 +801,16 @@ test('N8 in Arrange, the arrow keys move the focused component by 20 units (Shif
   p.key('ArrowRight', handle);
   p.key('ArrowDown', handle, { shiftKey: true });
   close(p.view().tx, at.tx, 'the canvas does not pan');
-  assert.equal(p.rep('c1').style.left, '80px');
-  assert.equal(p.rep('c1').style.top, '200px');
+  assert.equal(p.rep('c1').style.left, (C1.x + 40) + 'px');
+  assert.equal(p.rep('c1').style.top, (C1.y + 100) + 'px');
   assert.deepEqual(p.sent(), [], 'nothing before the drop');
   assert.ok(p.key('Enter', handle).defaultPrevented);
   await settle();
-  assert.deepEqual(p.sent().map(m => [m.method, m.params]), [['move', { component: 'c1', x: 80, y: 200 }]]);
+  assert.deepEqual(p.sent().map(m => [m.method, m.params]), [['move', { component: 'c1', x: C1.x + 40, y: C1.y + 100 }]]);
   // Esc puts back a move not dropped.
   p.key('ArrowLeft', handle);
   p.key('Escape', handle);
-  assert.equal(p.rep('c1').style.left, '80px');
+  assert.equal(p.rep('c1').style.left, (C1.x + 40) + 'px');
   await settle();
   assert.equal(p.sent().length, 1);
 });
@@ -864,20 +866,22 @@ test('N8 New box from the keyboard: Enter places the box at the centre of the vi
 // ---------- D24: boxes that fit a kind, resized and moved in Arrange ----------
 
 const boxNode = (p, id) => p.$$('.box').find(b => b.dataset.id === id);
+const B1 = DATA.boxes[0];  // b1, as the page data places it
+const px = n => n + 'px';
 
 test('D24 in Arrange a drag on a box moves it and sends one box_change on drop, in canvas units', async () => {
   const p = open();
   await settle();
   p.$('[data-mode="arrange"]').click();
-  const v = p.view(), b = boxNode(p, 'b1'), from = p.screen(1500, 300);
+  const v = p.view(), b = boxNode(p, 'b1'), from = p.screen(B1.x + 140, B1.y + 200);
   drag(p, b, [from.clientX, from.clientY], [from.clientX + 100, from.clientY + 40], 20);
   assert.deepEqual(p.sent(), [], 'nothing is sent during the drag');
   close(p.view().tx, v.tx, 'the canvas does not pan while a box moves');
   p.fire(b, 'pointerup', { clientX: from.clientX + 100, clientY: from.clientY + 40 });
   await settle();
-  const x = Math.round(1360 + 100 / v.s), y = Math.round(100 + 40 / v.s);
-  assert.deepEqual(p.sent().map(m => [m.method, m.params]), [['box_change', { to: 'b1', x, y, w: 600, h: 400 }]]);
-  assert.deepEqual([b.style.left, b.style.top, b.style.width, b.style.height], [x + 'px', y + 'px', '600px', '400px']);
+  const x = Math.round(B1.x + 100 / v.s), y = Math.round(B1.y + 40 / v.s);
+  assert.deepEqual(p.sent().map(m => [m.method, m.params]), [['box_change', { to: 'b1', x, y, w: B1.w, h: B1.h }]]);
+  assert.deepEqual([b.style.left, b.style.top, b.style.width, b.style.height], [px(x), px(y), px(B1.w), px(B1.h)]);
 });
 
 test('D24 in Arrange a box resizes by its corner handle, and sends one box_change on drop', async () => {
@@ -886,14 +890,14 @@ test('D24 in Arrange a box resizes by its corner handle, and sends one box_chang
   p.$('[data-mode="arrange"]').click();
   const v = p.view(), b = boxNode(p, 'b1'), grip = b.querySelector('.grip');
   assert.ok(grip, 'the box has a corner handle');
-  const from = p.screen(1960, 500);
+  const from = p.screen(B1.x + B1.w, B1.y + B1.h);
   drag(p, grip, [from.clientX, from.clientY], [from.clientX + 120, from.clientY + 200], 20);
   assert.deepEqual(p.sent(), [], 'nothing is sent while resizing');
   p.fire(grip, 'pointerup', { clientX: from.clientX + 120, clientY: from.clientY + 200 });
   await settle();
-  const w = Math.round(600 + 120 / v.s), h = Math.round(400 + 200 / v.s);
-  assert.deepEqual(p.sent().map(m => [m.method, m.params]), [['box_change', { to: 'b1', x: 1360, y: 100, w, h }]]);
-  assert.deepEqual([b.style.left, b.style.top, b.style.width, b.style.height], ['1360px', '100px', w + 'px', h + 'px']);
+  const w = Math.round(B1.w + 120 / v.s), h = Math.round(B1.h + 200 / v.s);
+  assert.deepEqual(p.sent().map(m => [m.method, m.params]), [['box_change', { to: 'b1', x: B1.x, y: B1.y, w, h }]]);
+  assert.deepEqual([b.style.left, b.style.top, b.style.width, b.style.height], [px(B1.x), px(B1.y), px(w), px(h)]);
 });
 
 test('D24 a focused box moves with the arrows (Alt: 100) and resizes with Shift and the arrows; Enter drops, Esc puts back', async () => {
@@ -908,15 +912,15 @@ test('D24 a focused box moves with the arrows (Alt: 100) and resizes with Shift 
   p.key('ArrowRight', b, { shiftKey: true });
   p.key('ArrowDown', b, { shiftKey: true, altKey: true });
   close(p.view().tx, at.tx, 'the canvas does not pan'); close(p.view().ty, at.ty, 'nor in y');
-  assert.deepEqual([b.style.left, b.style.top, b.style.width, b.style.height], ['1380px', '200px', '620px', '500px']);
+  assert.deepEqual([b.style.left, b.style.top, b.style.width, b.style.height], [px(B1.x + 20), px(B1.y + 100), px(B1.w + 20), px(B1.h + 100)]);
   assert.deepEqual(p.sent(), [], 'nothing before the drop');
   assert.ok(p.key('Enter', b).defaultPrevented);
   await settle();
-  assert.deepEqual(p.sent().map(m => [m.method, m.params]), [['box_change', { to: 'b1', x: 1380, y: 200, w: 620, h: 500 }]]);
+  assert.deepEqual(p.sent().map(m => [m.method, m.params]), [['box_change', { to: 'b1', x: B1.x + 20, y: B1.y + 100, w: B1.w + 20, h: B1.h + 100 }]]);
   p.key('ArrowLeft', b);
   p.key('ArrowUp', b, { shiftKey: true });
   p.key('Escape', b);
-  assert.deepEqual([b.style.left, b.style.top, b.style.width, b.style.height], ['1380px', '200px', '620px', '500px'], 'put back');
+  assert.deepEqual([b.style.left, b.style.top, b.style.width, b.style.height], [px(B1.x + 20), px(B1.y + 100), px(B1.w + 20), px(B1.h + 100)], 'put back');
   await settle();
   assert.equal(p.sent().length, 1);
 });
@@ -939,26 +943,26 @@ test('D24 a refused box_change puts the box back', async () => {
   const p = open({ routes: refuse('box_change') });
   await settle();
   p.$('[data-mode="arrange"]').click();
-  const b = boxNode(p, 'b1'), from = p.screen(1500, 300);
+  const b = boxNode(p, 'b1'), from = p.screen(B1.x + 140, B1.y + 200);
   drag(p, b, [from.clientX, from.clientY], [from.clientX + 100, from.clientY + 40]);
   p.fire(b, 'pointerup', { clientX: from.clientX + 100, clientY: from.clientY + 40 });
   await settle();
   assert.equal(p.sent()[0].method, 'box_change');
   const again = boxNode(p, 'b1');  // the page redraws its boxes from what the server holds
-  assert.deepEqual([again.style.left, again.style.top, again.style.width], ['1360px', '100px', '600px']);
+  assert.deepEqual([again.style.left, again.style.top, again.style.width], [px(B1.x), px(B1.y), px(B1.w)]);
 });
 
 test('D24 outside Arrange a drag on a box pans, and a box takes no focus', async () => {
   const p = open();
   await settle();
-  const b = boxNode(p, 'b1'), at = p.view(), from = p.screen(1500, 300);
+  const b = boxNode(p, 'b1'), at = p.view(), from = p.screen(B1.x + 140, B1.y + 200);
   assert.notEqual(b.getAttribute('tabindex'), '0');
   drag(p, b, [from.clientX, from.clientY], [from.clientX + 50, from.clientY]);
   p.fire(b, 'pointerup', { clientX: from.clientX + 50, clientY: from.clientY });
   await settle();
   close(p.view().tx, at.tx + 50, 'the canvas panned');
   assert.deepEqual(p.sent(), []);
-  assert.equal(b.style.left, '1360px');
+  assert.equal(b.style.left, px(B1.x));
 });
 
 test('D24 a box drawn with New box and then moved is sent as a box, then a box_change naming it', async () => {
@@ -1006,7 +1010,7 @@ test('a component that fits the window opens fitted, as before', async () => {
   const p = open();
   await settle();
   p.$('#r-c1 .open').click();
-  close(p.view().s, Math.min(W * 0.8 / 600, H * 0.8 / 600), 'fitted at 80% of the view');
+  close(p.view().s, Math.min(W * 0.8 / C1.w, H * 0.8 / C1.h), 'fitted at 80% of the view');
 });
 
 // ---------- Focus order in a component ----------
@@ -1037,7 +1041,7 @@ test('a comment on a value names the component\'s point and the value in its thr
   const p = open();
   await settle();
   p.$('[data-mode="comment"]').click();
-  p.fire(p.$('#r-c1 .body text[data-value="14"]'), 'click', p.screen(340, 400));
+  p.fire(p.$('#r-c1 .body text[data-value="Round 1: 14"]'), 'click', p.screen(C1.x + C1.w / 2, C1.y + C1.h / 2));
   p.$('.pop textarea').value = 'why 14?';
   p.$('.pop .ok').click();
   await settle();
@@ -1052,7 +1056,7 @@ test('a comment on a value names the component\'s point and the value in its thr
   const crumb = row().querySelector('.crumb');
   assert.ok(crumb, 'the message has its crumb');
   assert.equal(text(crumb.querySelector('.path')), DATA.components[0].point);
-  assert.equal(text(crumb.querySelector('.el')), '“14”');
+  assert.equal(text(crumb.querySelector('.el')), '“Round 1: 14”');
 });
 
 // ---------- At 800px nothing is clipped and the page never scrolls sideways ----------

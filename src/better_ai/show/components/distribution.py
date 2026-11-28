@@ -5,7 +5,7 @@ from __future__ import annotations
 import random
 
 from .. import scene as sc
-from ._common import Problem, axis_fitting, fmt, is_num, name_list, percentile, too_wide
+from ._common import Problem, axis_fitting, fmt, is_num, name_list, percentile, text_wrap, too_wide
 from ._sample import settle, wide
 
 KIND = "distribution"
@@ -74,6 +74,10 @@ def check(data, where):
 
 def _stat_line(g, med, unit):
     return f"n = {len(g['values'])}, median {fmt(round(med, 4))} {unit}"
+
+
+def _values(g):
+    return ", ".join(fmt(v) for v in sorted(g["values"]))
 
 
 def _stats(values):
@@ -181,11 +185,14 @@ def text(data, width, markdown):
             "| Group | n | Median | Middle half |",
             "| --- | ---: | ---: | --- |",
         ]
-        return lines + [f"| {a} | {n} | {m} | {lo} to {hi} |" for a, n, m, lo, hi in rows]
+        lines += [f"| {a} | {n} | {m} | {lo} to {hi} |" for a, n, m, lo, hi in rows]
+        lines += ["", "Values, lowest first:"]
+        return lines + [f"- {g['label']}: {_values(g)}" for g in data["groups"]]
     lines = [f"Values in {unit}, per group."]
-    for a, n, m, lo, hi in rows:
+    for (a, n, m, lo, hi), g in zip(rows, data["groups"], strict=True):
         line = f"- {a}: n = {n}, median {m}, middle half {lo} to {hi}"
-        lines.append(line if len(line) <= width else line[: width - 1] + "…")
+        lines += text_wrap(line, width, "  ")
+        lines += text_wrap(f"  values, lowest first: {_values(g)}", width, "    ")
     return lines
 
 

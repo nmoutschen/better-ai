@@ -660,11 +660,24 @@ def page_data(spec: dict, events: list[dict]) -> dict:
 MARK = re.compile(r"\{\{([A-Z_]+)\}\}")
 
 
+def _about(event, ids: set) -> bool:
+    """Whether a log line draws or deletes one of the boxes with these ids."""
+    if not isinstance(event, dict):
+        return False
+    return (event.get("type") == "box" and event.get("id") in ids) or (
+        event.get("type") == "delete" and event.get("to") in ids
+    )
+
+
 def standalone(spec: dict, events: list[dict]) -> str:
     """The canvas alone as one html file with its styles, script and data inline, read-only: show/page.html with its
     marks filled in one pass, so a value that holds a mark is not filled again. A mark the template has and this does
-    not fill is left empty."""
+    not fill is left empty. A box no component fills is a note to the agent: it is left out, and its room with it."""
     data = page_data(spec, events)
+    empty = {b["id"] for b in data["boxes"]}
+    if empty:
+        kept = [e for e in events if not _about(e, empty)]
+        data = page_data(spec, kept)
     values = {
         "LANG": html.escape(str(data["lang"])),
         "TITLE": html.escape(str(data["title"])),

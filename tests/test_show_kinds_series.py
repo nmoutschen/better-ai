@@ -279,7 +279,9 @@ class Bars(unittest.TestCase):
             self.assertIn(v, names)
         for total in ("14", "9", "6"):
             self.assertIn(total, names)
-        rects = [sh for sh in s.shapes if isinstance(sh, sc.Rect) and sh.attrs.get("data-value") == "6"]
+        rects = [
+            sh for sh in s.shapes if isinstance(sh, sc.Rect) and sh.attrs.get("data-value") == "Round 1, moderate: 6"
+        ]
         self.assertTrue(rects)
         end = max(r.x + r.w for r in rects)
         total_text = [t for t in texts(s) if t.text == "14"][0]
@@ -296,12 +298,16 @@ class Bars(unittest.TestCase):
         for note in ("mostly missing error states", "labels and keyboard order", "running now"):
             self.assertIn(note, names)
         note = [t for t in texts(s) if t.text == "labels and keyboard order"][0]
-        bar = [sh for sh in s.shapes if isinstance(sh, sc.Rect) and sh.attrs.get("data-value") == "4"][0]
+        bar = [
+            sh for sh in s.shapes if isinstance(sh, sc.Rect) and sh.attrs.get("data-value") == "Round 2, moderate: 4"
+        ][0]
         self.assertGreater(note.y - 13 * 0.8, bar.y + bar.h - 1)
 
     def test_a_pending_item_is_a_short_dashed_bar_marked_pending_never_zero(self):
         s = self.draw()
-        pending = [sh for sh in s.shapes if isinstance(sh, sc.Rect) and sh.attrs.get("data-value") == "pending"]
+        pending = [
+            sh for sh in s.shapes if isinstance(sh, sc.Rect) and sh.attrs.get("data-value") == "Round 4: pending"
+        ]
         self.assertEqual(len(pending), 1)
         self.assertTrue(pending[0].dash)
         self.assertGreater(pending[0].w, 10)
@@ -442,7 +448,7 @@ class Slope(unittest.TestCase):
         s = self.mod.scene(EXAMPLES["slope"], frame_of(self.mod), ["research"])
         lines = [sh for sh in s.shapes if isinstance(sh, sc.Line) and sh.stroke == "terracotta"]
         self.assertEqual(len(lines), 1)
-        self.assertEqual(lines[0].attrs["data-value"], "62 to 55")
+        self.assertEqual(lines[0].attrs["data-value"], "research-better: 62 to 55")
 
     def test_close_values_do_not_make_labels_collide(self):
         items = [{"label": f"item {i}", "before": 50 + i * 0.3, "after": 50 - i * 0.3} for i in range(10)]

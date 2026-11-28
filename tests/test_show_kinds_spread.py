@@ -508,7 +508,7 @@ class Quantile(unittest.TestCase):
         self.assertEqual(len(dots), 20)
         filled = [d for d in dots if d.fill == "umber"]
         self.assertEqual(len(filled), 4)
-        self.assertTrue(all(float(d.attrs["data-value"].split()[0]) > 18 for d in filled))
+        self.assertTrue(all(float(d.attrs["data-value"].split()[1]) > 18 for d in filled))
 
     def test_dots_never_overlap(self):
         for data in [QUANT, *samples("quantile", 60, seed=5)]:
@@ -531,8 +531,8 @@ class Quantile(unittest.TestCase):
         scene = build("quantile", QUANT)
         line_x = next(s.x1 for s in scene.shapes if isinstance(s, sc.Line) and "data-threshold" in s.attrs)
         dots = self.dots()
-        left = max(d.cx for d in dots if float(d.attrs["data-value"].split()[0]) <= 18)
-        right = min(d.cx for d in dots if float(d.attrs["data-value"].split()[0]) > 18)
+        left = max(d.cx for d in dots if float(d.attrs["data-value"].split()[1]) <= 18)
+        right = min(d.cx for d in dots if float(d.attrs["data-value"].split()[1]) > 18)
         self.assertTrue(left < line_x < right)
 
     def test_check_refuses_values_that_cannot_be_placed_without_overlap(self):

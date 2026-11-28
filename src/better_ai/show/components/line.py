@@ -251,14 +251,22 @@ def _build(data, W, point, plot_h):
                 stroke=colour,
                 width=3.5 if hl[k] else 2.5,
                 role="point" if hl[k] else "value",
-                attrs={"data-label": sr["label"], "data-value": ", ".join(c.fmt(v) for v in sr["values"])},
+                attrs={
+                    "data-label": sr["label"],
+                    "data-value": f"{sr['label']}: " + ", ".join(c.fmt(v) for v in sr["values"]),
+                },
             )
         )  # noqa: E501
         if single:
             for (px, py), v, xl in zip(pts, sr["values"], xs, strict=True):
                 s.add(
                     sc.Circle(
-                        px, py, R, fill="umber", role="value", attrs={"data-value": c.fmt(v), "data-label": str(xl)}
+                        px,
+                        py,
+                        R,
+                        fill="umber",
+                        role="value",
+                        attrs={"data-value": f"{sr['label']}, {xl}: {c.fmt(v)}", "data-label": str(xl)},
                     )
                 )
                 dots.append(sc.Box(px - R, py - R, 2 * R, 2 * R))

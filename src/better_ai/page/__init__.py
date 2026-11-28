@@ -950,7 +950,7 @@ def static_page(spec: PageSpec, data: Mapping[str, Any]) -> str:
     )
 
 
-# show-better has its own `render`: it checks a slide spec and prints text as well as a page.
+# show-better has its own `render`: it checks a canvas spec and prints text as well as a page.
 @cli.verb(
     "render",
     help="write the unit's page as one static file, with its data in it, so it opens without a server",

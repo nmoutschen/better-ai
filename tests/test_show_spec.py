@@ -546,9 +546,6 @@ class Registry(unittest.TestCase):
 
     def test_the_library_lists_the_23_kinds_S6(self):
         self.assertEqual(len(spec.EXPECTED_KINDS), 23)
-        if set(registry.KINDS) != set(spec.EXPECTED_KINDS):
-            missing = sorted(set(spec.EXPECTED_KINDS) - set(registry.KINDS))
-            self.skipTest(f"the kinds arrive with T4 to T8; missing now: {', '.join(missing)}")
         self.assertEqual(set(registry.KINDS), set(spec.EXPECTED_KINDS))
 
     def test_no_retired_name_is_a_live_kind_S4(self):

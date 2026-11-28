@@ -13,7 +13,7 @@ from dataclasses import dataclass
 class UnitKind:
     """One kind of unit a skill works in: a folder of records with one head file that names its kind."""
 
-    kind: str  # "change", "audit", "board", "design", "canvas", "slides": what `check` and messages call the unit
+    kind: str  # "change", "audit", "board", "design", "canvas": what `check` and messages call the unit
     folder: str  # where units of this kind live, from the repository top level: ".code", ".code/audit"
     head: str  # the head file: "code.json"
     head_type: str  # the `type` of the head record: "code"

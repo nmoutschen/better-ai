@@ -86,7 +86,7 @@ def scene(data: dict, frame: Box, point: list[str]) -> Scene:
             700,
             fill="heading",
             role="value",
-            attrs={"data-value": data["value"]},
+            attrs={"data-value": f"{data['label']}: {data['value']}"},
         )
     )
     y += big + 10
@@ -109,7 +109,7 @@ def scene(data: dict, frame: Box, point: list[str]) -> Scene:
                 700,
                 fill="muted",
                 role="compare",
-                attrs={"data-value": cmp["value"]},
+                attrs={"data-value": f"{cmp['label']}: {cmp['value']}"},
             )
         )
         vw = text_width(cmp["value"], small, 700)
@@ -137,7 +137,7 @@ def scene(data: dict, frame: Box, point: list[str]) -> Scene:
                     700,
                     fill="ink",
                     role="difference",
-                    attrs={"data-value": data["difference"]},
+                    attrs={"data-value": f"difference, {data['label']}: {data['difference']}"},
                 )
             )
             if "difference" in named:

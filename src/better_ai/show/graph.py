@@ -93,6 +93,8 @@ class Route:
     point: bool
     style: str = "ink"
     arrow: bool = True
+    src: str | None = None  # the edge's ends, for the value a reader can open
+    dst: str | None = None
 
     @property
     def loop(self):
@@ -871,7 +873,17 @@ def layout(nodes, edges, direction="down", lanes=None):
                 label_box = box(c + LABEL_OFF, lo + (room - cv) / 2, cu, cv)
         points = [pt(*p) for p in simplify(pts)]
         routes.append(
-            Route(points, e.label or None, label_box if e.label else None, kind[k], e.point, e.style, e.arrow)
+            Route(
+                points,
+                e.label or None,
+                label_box if e.label else None,
+                kind[k],
+                e.point,
+                e.style,
+                e.arrow,
+                e.src,
+                e.dst,
+            )
         )
 
     lanes_out = []
@@ -918,8 +930,14 @@ def draw(lay, frame=None):
 
     for r in lay.routes:
         pts = [(x + dx, y + dy) for x, y in r.points]
+        named = lay.specs
+        if r.src in named and r.dst in named:
+            middle = f" {r.label} " if r.label else " to "
+            value = {"data-value": f"{named[r.src].label}{middle}{named[r.dst].label}"}
+        else:
+            value = {}
         s.add(sc.Path(pts, stroke="terracotta" if r.point else r.style, width=3 if r.point else 1.5, arrow=r.arrow,
-                      role="loop" if r.loop else None))  # fmt: skip
+                      role="loop" if r.loop else None, attrs=value))  # fmt: skip
         if r.label_box is not None:
             b = r.label_box
             s.add(sc.Text(b.x + dx, b.y + dy + sc.ASCENT * EDGE_SIZE, r.label, EDGE_SIZE, fill="muted"))
@@ -928,7 +946,7 @@ def draw(lay, frame=None):
         n = lay.specs[nid]
         x, y = b.x + dx, b.y + dy
         s.add(sc.Rect(x, y, b.w, b.h, fill="cream", stroke="terracotta" if n.point else "sand",
-                      width=2 if n.point else 1))  # fmt: skip
+                      width=2 if n.point else 1, attrs={"data-value": n.label}))  # fmt: skip
         cx, cy = x + b.w / 2, y + b.h / 2
         anchor = "middle"
         if n.badge:

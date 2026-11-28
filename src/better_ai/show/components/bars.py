@@ -235,7 +235,7 @@ def _build(data, W, point, gap):
                     width=1.5,
                     dash="5 4",
                     role="value",
-                    attrs={"data-value": "pending"},
+                    attrs={"data-value": f"{it['label']}: pending"},
                 )
             )
             end = x0 + pw
@@ -254,7 +254,7 @@ def _build(data, W, point, gap):
                         fill=FILLS[k],
                         stroke="sand",
                         role="value",
-                        attrs={"data-value": c.fmt(v), "data-category": cats[k]},
+                        attrs={"data-value": f"{it['label']}, {cats[k]}: {c.fmt(v)}", "data-category": cats[k]},
                     )
                 )
                 c.add_text(s, x + w / 2, mid + VS * 0.3, c.fmt(v), VS, weight=700, fill=ON[FILLS[k]], anchor="middle")
@@ -265,7 +265,14 @@ def _build(data, W, point, gap):
             if w > 0:
                 s.add(
                     sc.Rect(
-                        x0, top, w, BAR_H, fill="umber", stroke="sand", role="value", attrs={"data-value": c.fmt(total)}
+                        x0,
+                        top,
+                        w,
+                        BAR_H,
+                        fill="umber",
+                        stroke="sand",
+                        role="value",
+                        attrs={"data-value": f"{it['label']}: {c.fmt(total)}"},
                     )
                 )
             end = x0 + w
@@ -279,7 +286,7 @@ def _build(data, W, point, gap):
             weight=700,
             fill="heading" if total is not None else "muted",
             role="value",
-            attrs={"data-value": c.fmt(total) if total is not None else "pending"},
+            attrs={"data-value": f"{it['label']}: {c.fmt(total) if total is not None else 'pending'}"},
         )
         trect = (tx - 5, mid - TOT * 0.5 - 3, c.width(texts[i], TOT, 700) + 10, TOT + 6)
         if c.ref(it, point):

@@ -126,7 +126,7 @@
           "$ref": "#/$defs/detail"
         },
         "data": {
-          "type": "object"
+          "description": "an object of the fields the kind gives; the kind's own schema checks it"
         },
         "template": {
           "description": "retired: a component has no template; use kind to choose how it is drawn"

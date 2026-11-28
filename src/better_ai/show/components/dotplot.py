@@ -104,7 +104,16 @@ def _build(data, W, point, gap):
             )
         cx = x0 + it["value"] / top * L
         s.add(sc.Line(x0, cy, cx, cy, stroke="sand", width=1.5))
-        s.add(sc.Circle(cx, cy, R, fill="umber", role="value", attrs={"data-value": c.fmt(it["value"])}))
+        s.add(
+            sc.Circle(
+                cx,
+                cy,
+                R,
+                fill="umber",
+                role="value",
+                attrs={"data-value": f"{it['label']}: {c.fmt(it['value'])} {data['unit']}"},
+            )
+        )
         if hl:
             s.add(sc.Circle(cx, cy, RING, fill=None, stroke="terracotta", width=2, role="point"))
         c.add_text(s, cx + RING + 6, cy + VS * 0.35, c.fmt(it["value"]), VS, weight=700, fill="heading")

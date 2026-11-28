@@ -6,7 +6,7 @@ import math
 import random
 
 from .. import scene as sc
-from ._common import Problem, fmt, name_list, place_label, too_wide
+from ._common import Problem, fmt, name_list, place_label, text_wrap, too_wide
 from ._sample import settle, wide
 
 KIND = "quadrant"
@@ -269,7 +269,7 @@ def text(data, width, markdown):
     lines = [head]
     for a, b, c, d in rows:
         line = f"- {a}: {xa['label']} {b}, {ya['label']} {c} ({d})"
-        lines.append(line if len(line) <= width else line[: width - 1] + "…")
+        lines += text_wrap(line, width, "  ")
     return lines
 
 

@@ -474,7 +474,7 @@ class Table(unittest.TestCase):
         self.assertEqual(by["120"].anchor, "end")
         self.assertEqual(by["$0.84"].anchor, "end")
         self.assertEqual(by["Cost per run"].anchor, "end")
-        self.assertEqual(by["$0.84"].attrs["data-value"], "$0.84")
+        self.assertEqual(by["$0.84"].attrs["data-value"], "Opus, Cost per run: $0.84")
 
     def test_the_highlighted_cell_is_outlined(self):
         mod = load("table")
@@ -504,7 +504,7 @@ class Figure(unittest.TestCase):
         self.assertGreater(t["39%"].size, t["last month"].size)
         self.assertIn("+8 points", t)
         self.assertIn("chose the canvas this month", t)
-        self.assertEqual(t["47%"].attrs["data-value"], "47%")
+        self.assertEqual(t["47%"].attrs["data-value"], "chose the canvas this month: 47%")
 
     def test_a_figure_alone_has_no_comparison(self):
         mod = load("figure")

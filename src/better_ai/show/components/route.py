@@ -124,7 +124,7 @@ def scene(data: dict, frame, point: list[str]):
             700,
             fill="heading",
             role="value",
-            attrs={"data-value": str(hops)},
+            attrs={"data-value": key},
         )
     )
     out.frame = sc.Box(0, 0, out.frame.w, lay.h + KEY_GAP + KEY_SIZE + gk.gr.MARGIN)
@@ -138,6 +138,8 @@ def text(data: dict, width: int, markdown: bool) -> list[str]:
     for link in data["links"]:
         said = f" ({link['label']})" if link.get("label") else ""
         lines.append(f"{bullet}{label[link['from']]} to {label[link['to']]}{said}")
+    linked = {x for link in data["links"] for x in (link["from"], link["to"])}
+    lines += [f"{bullet}{n['label']} (no links)" for n in data["nodes"] if n["id"] not in linked]
     ids = data["path"]["nodes"]
     hops = len(ids) - 1
     name = data["path"].get("label") or "The path"
