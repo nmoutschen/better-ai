@@ -470,7 +470,7 @@ class Limits(unittest.TestCase):
     """S26: the limits of the table, enforced for every kind."""
 
     def test_the_defaults_are_the_ones_the_requirement_names_S26(self):
-        self.assertEqual(registry.LIMITS, {"items": 30, "label": 40, "point": 120, "note": 12})
+        self.assertEqual(registry.LIMITS, {"items": 30, "label": 40, "point": 120, "note": 12, "link_label": 60})
         self.assertEqual(registry.limits_of(SimpleNamespace(LIMITS={"rows": 60, "options": 12}))["rows"], 60)
         self.assertEqual(registry.limits_of(SimpleNamespace(LIMITS={}))["items"], 30)
 
@@ -612,10 +612,7 @@ class LogEvents(unittest.TestCase):
         events = [self.box("b3"), self.box("b4"), {"type": "delete", "to": "b4"}]
         self.assertEqual(
             refused(record, events),
-            [
-                "components[0].fills: no box 'b9'; live boxes: b3",
-                "components[1].fills: no box 'b4'; live boxes: b3",
-            ],
+            ["components[0].fills: no box 'b9'; live boxes: b3"],  # b4 was deleted: c2 takes its computed place (S31)
         )
 
     def test_fills_with_no_box_at_all_says_so_S19(self):
@@ -629,7 +626,12 @@ class LogEvents(unittest.TestCase):
         record["components"][1]["fills"] = "b3"
         self.assertEqual(
             refused(record, [self.box("b3"), self.box("b5")]),
-            ["components[1].fills: box 'b3' is filled by 'c1' already; live boxes: b3, b5"],
+            [
+                # a 300-wide box is narrower than the demo drawing and its cell: refused, never shrunk (D8, D21)
+                "components[0].data: needs at least 342 units wide; box 'b3' is narrower; a larger box, or less data",
+                "components[1].data: needs at least 342 units wide; box 'b3' is narrower; a larger box, or less data",
+                "components[1].fills: box 'b3' is filled by 'c1' already; live boxes: b3, b5",
+            ],
         )
 
 

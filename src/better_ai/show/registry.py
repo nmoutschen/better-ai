@@ -70,8 +70,8 @@ RETIRED: dict[str, str] = {name: _advice(name) for name in REPLACED_BY}
 
 # The limits every kind has, unless its module says otherwise. A number is a count of items for a list, a count of words
 # for a `note`, and a count of characters for any other text. A name that is a field of a kind's data (`rows`, `options`)
-# sets the limit of the list or text of that name.
-LIMITS: dict[str, int] = {"items": 30, "label": 40, "point": 120, "note": 12}
+# sets the limit of the list or text of that name. `link_label` is the limit of a link's label, in characters.
+LIMITS: dict[str, int] = {"items": 30, "label": 40, "point": 120, "note": 12, "link_label": 60}
 WORDS = ("note",)  # the fields whose limit counts words
 
 

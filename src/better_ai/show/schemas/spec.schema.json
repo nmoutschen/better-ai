@@ -2296,7 +2296,9 @@
           "$ref": "#/$defs/id"
         },
         "label": {
-          "$ref": "#/$defs/text"
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
         }
       }
     },

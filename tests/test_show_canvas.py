@@ -6,7 +6,6 @@ The kinds are throwaway ones put into the registry for the test: `tests/show_dem
 `tests/show_tall_kind.py`, whose scene returns a frame taller than its preferred size."""
 
 import json
-import math
 import random
 import re
 import shutil
@@ -34,6 +33,7 @@ from better_ai.show import canvas, commands, registry, spec  # noqa: E402
 from better_ai.show import scene as sc  # noqa: E402
 
 KINDS = {"demo": show_demo_kind, "tall": show_tall_kind}
+AT = "2026-11-28T10:00:00Z"
 LABEL_SIZE = 14  # the size the page writes a link's label in (font-message)
 
 
@@ -355,24 +355,30 @@ class Boxes(unittest.TestCase):
         self.assertTrue(all(f.w <= 700 and f.h < 500 for f in seen[-1:]), seen)
 
     def test_data_that_collides_only_in_a_small_box_is_refused_naming_the_box(self):
-        def cramped(data, frame, point):  # two labels on one spot below 250 units of width
+        def cramped(data, frame, point):  # two labels on one spot below 150 units of height
             out = sc.Scene(sc.Box(0, 0, frame.w, max(frame.h, 100)))
             out.add(sc.Text(20, 50, "first", 16))
-            out.add(sc.Text(20 if frame.w < 250 else 150, 50, "second", 16))
+            out.add(sc.Text(20 if frame.h < 150 else 150, 50, "second", 16))
             return out
 
         record = canvas_of([demo("b", "g", fills="b1")])
-        small = {**self.BOX, "w": 280, "h": 400}
+        small = {**self.BOX, "w": 400, "h": 250}
         with mock.patch.object(show_demo_kind, "scene", cramped), kinds():
             self.assertEqual(spec.problems(record, [self.BOX]), [])
             refused = spec.problems(record, [small])
             self.assertEqual(spec.problems(canvas_of([demo("b", "g")]), [small]), [])
             frame = canvas.frame_for(record["components"][0], show_demo_kind, spec.live_boxes([small]))
-        self.assertLess(frame.w, 250)
+        self.assertLess(frame.h, 150)
         (problem,) = refused
         self.assertEqual(problem[0], "components[0].data")
         self.assertIn("cannot be drawn in box 'b1' without a collision", problem[1])
         self.assertIn("a larger box, or less data", problem[1])
+
+    def test_a_frame_is_never_narrower_than_the_kind_prefers(self):
+        narrow = {**self.BOX, "w": 200, "h": 900}
+        component = demo("b", "g", fills="b1")
+        frame = canvas.frame_for(component, show_demo_kind, spec.live_boxes([narrow]))
+        self.assertGreaterEqual(frame.w, show_demo_kind.SIZE[0])
 
     def test_a_deleted_box_is_not_drawn_and_its_component_takes_its_computed_place(self):
         events = [self.BOX, {"type": "delete", "to": "b1"}]
@@ -409,6 +415,144 @@ class Links(unittest.TestCase):
             for p, q in zip(path, path[1:], strict=False):
                 self.assertTrue(p[0] == q[0] or p[1] == q[1], f"not square: {p} {q}")
         self.assertEqual(sc.problems(whole_scene(data)), [])
+
+
+class UserPath(unittest.TestCase):
+    """S31 and S18 through the path the user goes through: create, the log the page writes, check, and `/data`."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.cwd = repository(tmp.name)
+        for p in (kinds(), mock.patch.dict("os.environ", {"BETTER_AI_SKILL": SKILL})):
+            p.__enter__()
+            self.addCleanup(p.__exit__, None, None, None)
+        self.folder = Path(self.cwd, UNIT)
+
+    def unit(self, components, log):
+        record = {k: v for k, v in canvas_of(components).items() if k not in ("type", "at", "by", "format")}
+        done = call(SKILL, "create", UNIT, "--by", "t", stdin=json.dumps(record), cwd=self.cwd)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        (self.folder / "conversation.jsonl").write_text("".join(json.dumps(e) + "\n" for e in log), encoding="utf-8")
+        return paths.resolve_unit(str(self.folder), cli.load(resources.build_info({"BETTER_AI_SKILL": SKILL})))
+
+    def fill(self, cid, box):
+        path = self.folder / "spec.json"
+        head = json.loads(path.read_text())
+        for c in head["components"]:
+            if c["id"] == cid:
+                c["fills"] = box
+        path.write_text(json.dumps(head), encoding="utf-8")
+
+    def test_a_component_whose_box_was_deleted_takes_its_computed_place_through_check_and_data(self):
+        box = {
+            "type": "box",
+            "id": "e4",
+            "x": 1800,
+            "y": 200,
+            "w": 700,
+            "h": 500,
+            "note": "here",
+            "by": "user",
+            "at": AT,
+        }
+        unit = self.unit([demo("a", "g"), demo("c3", "g")], [box])
+        self.fill("c3", "e4")
+        with (self.folder / "conversation.jsonl").open("a", encoding="utf-8") as log:
+            log.write(json.dumps({"type": "delete", "to": "e4", "by": "user", "at": AT}) + "\n")
+        done = call(SKILL, "check", UNIT, cwd=self.cwd)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertIn("box e4 was deleted; 'c3' takes its computed place", done.stdout)
+        data = commands.load(unit)
+        self.assertIsNone(data.get("errors"), data.get("errors"))
+        computed = placed(canvas_of([demo("a", "g"), demo("c3", "g")]))
+        c3 = next(c for c in data["components"] if c["id"] == "c3")
+        self.assertEqual((c3["x"], c3["y"]), next((c["x"], c["y"]) for c in computed["components"] if c["id"] == "c3"))
+
+    def test_a_fills_naming_a_box_never_drawn_is_still_refused(self):
+        self.unit([demo("a", "g")], [])
+        self.fill("a", "zz")
+        done = call(SKILL, "check", UNIT, cwd=self.cwd)
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("components[0].fills: no box 'zz'", done.stdout)
+
+    def test_a_component_too_large_for_the_box_it_fills_is_refused_not_shrunk(self):
+        # wide enough for the kind (D21), too short for its drawing
+        small = {
+            "type": "box",
+            "id": "b1",
+            "x": 1800,
+            "y": 200,
+            "w": 400,
+            "h": 150,
+            "note": "here",
+            "by": "user",
+            "at": AT,
+        }
+        unit = self.unit([demo("a", "g")], [small])
+        self.fill("a", "b1")
+        done = call(SKILL, "check", UNIT, cwd=self.cwd)
+        self.assertEqual(done.returncode, 1, done.stdout)
+        self.assertRegex(
+            done.stdout,
+            r"components\[0\]\.data: needs 358×\d+ units to draw, more than box 'b1' holds; "
+            r"a larger box, or less data",
+        )
+        self.assertTrue(commands.load(unit)["errors"])
+
+    def test_a_box_narrower_than_the_kind_prefers_is_refused_by_check(self):
+        narrow = {
+            "type": "box",
+            "id": "b1",
+            "x": 1800,
+            "y": 200,
+            "w": 250,
+            "h": 900,
+            "note": "here",
+            "by": "user",
+            "at": AT,
+        }
+        unit = self.unit([demo("a", "g")], [narrow])
+        self.fill("a", "b1")
+        done = call(SKILL, "check", UNIT, cwd=self.cwd)
+        self.assertEqual(done.returncode, 1, done.stdout)
+        wide = show_demo_kind.SIZE[0] + 2 * canvas.CELL_EDGE
+        self.assertIn(
+            f"components[0].data: needs at least {wide} units wide; box 'b1' is narrower; a larger box, or less data",
+            done.stdout,
+        )
+        self.assertTrue(commands.load(unit)["errors"])
+
+
+class Limits(unittest.TestCase):
+    def test_a_link_label_is_at_most_60_characters(self):
+        record = canvas_of([demo("a", "g"), demo("b", "g")], links=[{"from": "a", "to": "b", "label": "x" * 61}])
+        with kinds():
+            found = [f"{f}: {m}" for f, m in spec.problems(record, [])]
+            self.assertEqual(registry.LIMITS["link_label"], 60)
+            self.assertEqual(spec.build_schema()["$defs"]["link"]["properties"]["label"]["maxLength"], 60)
+        self.assertIn("links[0].label: 61 characters; at most 60", found)
+        ok = canvas_of([demo("a", "g"), demo("b", "g")], links=[{"from": "a", "to": "b", "label": "x" * 60}])
+        with kinds():
+            self.assertEqual(spec.problems(ok, []), [])
+
+    def test_a_group_whose_components_are_all_placed_by_the_user_keeps_its_outline_and_title(self):
+        record = canvas_of([demo("a", "g1"), demo("b", "g2")])
+        data = placed(record, [{"type": "move", "component": "b", "x": 3000, "y": 100}])
+        groups = {g["id"]: g for g in data["groups"]}
+        self.assertEqual(list(groups), ["g1", "g2"])
+        self.assertEqual(groups["g2"]["title"], "Group g2")
+        self.assertFalse(overlap(rect(groups["g2"]), rect(groups["g1"])))
+
+    def test_moves_and_boxes_are_kept_at_the_frame_margin(self):
+        events = [
+            {"type": "move", "component": "a", "x": 0, "y": 20},
+            {"type": "box", "id": "b1", "x": -5, "y": 3, "w": 300, "h": 200, "note": "n"},
+        ]
+        data = placed(canvas_of([demo("a", "g"), demo("b", "g")]), events)
+        a = next(c for c in data["components"] if c["id"] == "a")
+        self.assertEqual((a["x"], a["y"]), (12, 20))
+        self.assertEqual((data["boxes"][0]["x"], data["boxes"][0]["y"]), (12, 12))
 
 
 # ---------------------------------------------------------------- random canvases
@@ -461,7 +605,7 @@ def random_canvas(seed, modules=(show_demo_kind, show_tall_kind)):
 
     def free_spot(w, h):
         for _ in range(200):
-            x, y = rng.randint(40, 4000), rng.randint(40, 3000)
+            x, y = rng.randint(12, 4000), rng.randint(12, 3000)
             spot = sc.Box(x, y, w, h)
             if not any(overlap(spot, other, 100) for other in fixed):
                 fixed.append(spot)
@@ -470,23 +614,19 @@ def random_canvas(seed, modules=(show_demo_kind, show_tall_kind)):
 
     filled = set()
     for b in range(rng.choice((0, 0, 1, 2, 3))):
-        # A box a component fills is at least that component's cell, so its drawing has the room the check asks for.
-        free = [c for c in components if c["id"] not in filled]
-        chosen = rng.choice(free) if free and rng.random() < 0.4 else None
-        if chosen is not None:
-            cw, ch = sizes[chosen["id"]]
-            w, h = math.ceil(cw * rng.uniform(1, 1.4)), math.ceil(ch * rng.uniform(1, 1.4))
-        else:
-            w, h = rng.randint(200, 900), rng.randint(200, 700)
+        # Boxes of any size: a component that fills one too small for its drawing is refused by check.
+        w, h = rng.randint(200, 900), rng.randint(200, 700)
         spot = free_spot(w, h)
         if spot is None:
             continue
         events.append({"type": "box", "id": f"b{b}", "x": spot[0], "y": spot[1], "w": w, "h": h, "note": "here"})
-        if chosen is not None:
+        free = [c for c in components if c["id"] not in filled]
+        if free and rng.random() < 0.5:
+            chosen = rng.choice(free)
             chosen["fills"] = f"b{b}"
             filled.add(chosen["id"])
-        elif rng.random() < 0.4:
-            events.append({"type": "delete", "to": f"b{b}"})
+        if rng.random() < 0.3:
+            events.append({"type": "delete", "to": f"b{b}"})  # a filled box too: its component goes back (S31)
     for c in rng.sample(components, rng.choice((0, 0, 1, 2, 3)) if len(components) >= 3 else 0):
         if c["id"] in filled:
             continue
@@ -519,10 +659,26 @@ class RandomCanvases(unittest.TestCase):
                 self.check(record, events)
 
     def check(self, record, events):
-        with kinds():
-            self.assertEqual(spec.problems(record, events), [])
-            data = canvas.page_data(record, events)
+        """Every case ends in a refusal of a component too large for the box it fills, or in a clean canvas whose
+        drawings are all at scale 1 or more."""
         boxes = spec.live_boxes(events)
+        with kinds():
+            refused = spec.problems(record, events)
+            if refused:
+                for field, message in refused:
+                    index = int(re.match(r"components\[(\d+)\]\.data$", field)[1])
+                    self.assertIn(record["components"][index].get("fills"), boxes, (field, message))
+                    self.assertIn("a larger box, or less data", message)
+                return
+            data = canvas.page_data(record, events)
+            for c in data["components"]:
+                component = next(x for x in record["components"] if x["id"] == c["id"])
+                module = registry.KINDS[component["kind"]]
+                vw, vh = (float(v) for v in re.search(r'viewBox="\S+ \S+ (\S+) (\S+)"', c["svg"]).groups())
+                inner = c["w"] - 2 * canvas.CELL_EDGE
+                body = c["h"] - canvas._chrome(inner, component, module, None)
+                self.assertLessEqual(vw, inner + 0.5, f"{c['id']} drawn below scale 1 across")
+                self.assertLessEqual(vh, body + 0.5, f"{c['id']} drawn below scale 1 down")
         by_id = {c["id"]: c for c in record["components"]}
         filling = {c["id"] for c in record["components"] if c.get("fills") in boxes}
         computed = [c for c in data["components"] if not c["moved"] and c["id"] not in filling]
