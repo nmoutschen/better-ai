@@ -17,6 +17,7 @@ The page data is the shape of interfaces.md; `standalone` writes it into the pag
 
 from __future__ import annotations
 
+import functools
 import heapq
 import html
 import json
@@ -94,6 +95,7 @@ class Placed:
 # ---------------------------------------------------------------- text and cell sizes
 
 
+@functools.lru_cache(maxsize=4096)
 def _width(text: str, part: tuple) -> float:
     size, weight, font, _, spacing, _ = part
     return sc.text_width(text, size, weight, font) + spacing * len(text)

@@ -8,6 +8,8 @@ The kinds are throwaway ones put into the registry for the test: `tests/show_dem
 import json
 import random
 import re
+import shutil
+import subprocess
 import sys
 import tempfile
 import threading
@@ -22,6 +24,7 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent / "src"))
 import show_demo_kind  # noqa: E402
 import show_tall_kind  # noqa: E402
+import sweep  # noqa: E402
 from better import call  # noqa: E402
 from test_show_spec import SKILL, UNIT, repository, stamped  # noqa: E402
 
@@ -350,6 +353,26 @@ class Boxes(unittest.TestCase):
         self.assertTrue(seen)
         self.assertTrue(all(f.w <= 700 and f.h < 500 for f in seen[-1:]), seen)
 
+    def test_data_that_collides_only_in_a_small_box_is_refused_naming_the_box(self):
+        def cramped(data, frame, point):  # two labels on one spot below 250 units of width
+            out = sc.Scene(sc.Box(0, 0, frame.w, max(frame.h, 100)))
+            out.add(sc.Text(20, 50, "first", 16))
+            out.add(sc.Text(20 if frame.w < 250 else 150, 50, "second", 16))
+            return out
+
+        record = canvas_of([demo("b", "g", fills="b1")])
+        small = {**self.BOX, "w": 280, "h": 400}
+        with mock.patch.object(show_demo_kind, "scene", cramped), kinds():
+            self.assertEqual(spec.problems(record, [self.BOX]), [])
+            refused = spec.problems(record, [small])
+            self.assertEqual(spec.problems(canvas_of([demo("b", "g")]), [small]), [])
+            frame = canvas.frame_for(record["components"][0], show_demo_kind, spec.live_boxes([small]))
+        self.assertLess(frame.w, 250)
+        (problem,) = refused
+        self.assertEqual(problem[0], "components[0].data")
+        self.assertIn("cannot be drawn in box 'b1' without a collision", problem[1])
+        self.assertIn("a larger box, or less data", problem[1])
+
     def test_a_deleted_box_is_not_drawn_and_its_component_takes_its_computed_place(self):
         events = [self.BOX, {"type": "delete", "to": "b1"}]
         data = placed(self.record(fills=None), events)
@@ -402,7 +425,10 @@ def words(rng, most):
     return out
 
 
-def random_canvas(seed):
+REAL = [module for name, module in sorted(registry.KINDS.items()) if name not in KINDS]
+
+
+def random_canvas(seed, modules=(show_demo_kind, show_tall_kind)):
     """A valid canvas and log: up to 12 components in up to 4 groups, up to 10 links, some moves and boxes. Moved
     components and boxes are kept apart from each other, as a person drops them in free space."""
     rng = random.Random(seed)
@@ -412,7 +438,7 @@ def random_canvas(seed):
     components = []
     for i in range(count):
         group = f"g{i}" if i < group_count else f"g{rng.randrange(group_count)}"
-        module = rng.choice((show_demo_kind, show_tall_kind))
+        module = rng.choice(modules)
         components.append(
             {
                 "id": f"c{i}",
@@ -471,10 +497,20 @@ class RandomCanvases(unittest.TestCase):
     """200 random canvases (fixed seeds): no overlap of computed placements, every link ending in an arrowhead at its
     target, no link through a component, and the scene checks clean on the whole canvas."""
 
+    # 200 canvases as 20 seeds of 10: a pull request runs every seed at least once (D13), BETTER_AI_SWEEP=full all 200.
+    CASES = [(seed, n) for seed in range(20) for n in range(10)]
+
     def test_random_canvases_place_and_route_cleanly(self):
-        for seed in range(200):
-            record, events = random_canvas(seed)
-            with self.subTest(seed=seed):
+        for seed, n in sweep.cases(self.CASES, key=lambda c: c[0]):
+            record, events = random_canvas(seed * 10 + n)
+            with self.subTest(seed=seed * 10 + n):
+                self.check(record, events)
+
+    def test_random_canvases_of_the_library_kinds_place_and_route_cleanly(self):
+        self.assertGreaterEqual(len(REAL), 10, [m.KIND for m in REAL])
+        for seed, n in sweep.cases(self.CASES, key=lambda c: c[0]):
+            record, events = random_canvas(seed * 10 + n, REAL)
+            with self.subTest(seed=seed * 10 + n):
                 self.check(record, events)
 
     def check(self, record, events):
@@ -571,7 +607,6 @@ class Standalone(unittest.TestCase):
             html = canvas.standalone(stamped(title="{{DATA}} and {{CSS}}"), [])
         self.assertIn("<title>{{DATA}} and {{CSS}}</title>", html)
 
-    @unittest.skipUnless("{{DATA}}" in bundled_template(), "T10's page.html (on sbc/t10) carries {{DATA}}")
     def test_the_bundled_template_has_every_mark_the_file_fills(self):
         template = bundled_template()
         for mark in ("LANG", "TITLE", "CSS", "MAIN", "DATA", "SHOW_JS"):
@@ -579,6 +614,32 @@ class Standalone(unittest.TestCase):
         with kinds():
             html = canvas.standalone(stamped(), [])
             self.assertEqual(data_in(html), canvas.page_data(stamped(), []))
+
+
+class ExportedFile(unittest.TestCase):
+    """S21: the file `standalone` writes opens from disk in the page harness: show.js reads the inline data, fits the
+    whole canvas, opens a component in place, and makes no request."""
+
+    @unittest.skipUnless(shutil.which("node"), "node is not installed")
+    def test_the_file_opens_with_no_server(self):
+        record = canvas_of(
+            [demo("a", "g1"), tall("b", "g2"), demo("c", "g2")],
+            links=[{"from": "a", "to": "b", "label": "leads to"}],
+        )
+        events = [
+            {"type": "move", "component": "c", "x": 2400, "y": 200},
+            {"type": "box", "id": "b1", "x": 2400, "y": 1200, "w": 500, "h": 400, "note": "show cost here"},
+        ]
+        with kinds():
+            text = canvas.standalone(record, events)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp, "deck.html")
+            path.write_text(text, encoding="utf-8")
+            done = subprocess.run(
+                ["node", str(HERE / "render-show-export.js"), str(path)], capture_output=True, text=True, timeout=60
+            )
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertIn("3 components drawn from the file", done.stdout)
 
 
 class Export(unittest.TestCase):
@@ -638,8 +699,7 @@ class Export(unittest.TestCase):
             moved = canvas.page_data(record, commands.read_events(self.unit))
         c1 = next(c for c in moved["components"] if c["id"] == "c1")
         self.assertEqual((c1["x"], c1["y"]), (2600, 300))
-        if "{{DATA}}" in bundled_template():  # T10's template carries the data: the move is in the file
-            self.assertEqual(data_in(body), moved)
+        self.assertEqual(data_in(body), moved)  # the move is in the file
 
     def test_export_of_a_spec_with_errors_is_refused_with_them(self):
         head = json.loads((self.folder / "spec.json").read_text())
