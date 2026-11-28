@@ -1,0 +1,200 @@
+"""Slope chart, for change between two states.
+
+One line per item from its value in the first state to its value in the second, the name and value at both ends, the
+change on the right label, and the metric with its unit named at the top. Labels that would touch are moved apart and
+joined to their line's end by a short leader.
+"""
+
+from __future__ import annotations
+
+import random
+
+from .. import scene as sc
+from . import _common as c
+from .bars import MIN_W, POOL
+
+KIND = "slope"
+NAME = "Slope chart"
+TASK = "change between two states"
+SIZE = (600, 560)
+LIMITS = {"items": 10, "label": 40}
+
+_NAME = {"type": "string", "minLength": 1, "maxLength": LIMITS["label"]}
+SCHEMA = {
+    "type": "object",
+    "additionalProperties": False,
+    "required": ["metric", "unit", "from", "to", "items"],
+    "properties": {
+        "metric": _NAME,
+        "unit": {"type": "string", "minLength": 1, "maxLength": 20},
+        "from": {"type": "string", "minLength": 1, "maxLength": 20},
+        "to": {"type": "string", "minLength": 1, "maxLength": 20},
+        "items": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": LIMITS["items"],
+            "items": {
+                "type": "object",
+                "additionalProperties": False,
+                "required": ["label", "before", "after"],
+                "properties": {
+                    "id": _NAME,
+                    "label": _NAME,
+                    "before": {"type": "number"},
+                    "after": {"type": "number"},
+                },
+            },
+        },
+    },
+}
+SIZE_LABEL = 14
+GAP = 8
+
+
+def check(data, where):
+    out = []
+    items = data.get("items") or []
+    c.unique_names(out, where, "items", items)
+    for i, it in enumerate(items):
+        for key in ("before", "after"):
+            c.need_finite(out, f"{where}.items[{i}].{key}", it.get(key))
+    if data.get("from") == data.get("to"):
+        out.append(c.Problem(f"{where}.to", "names the same state as from", "two different states"))
+    return out
+
+
+def _dodge(centres, heights, lo, hi):
+    """Block centres moved apart to keep GAP between blocks, in order, inside [lo, hi] when they fit there."""
+    order = sorted(range(len(centres)), key=lambda i: centres[i])
+    pos = {}
+    prev = None
+    for i in order:
+        p = max(centres[i], lo + heights[i] / 2)
+        if prev is not None:
+            p = max(p, pos[prev] + (heights[prev] + heights[i]) / 2 + GAP)
+        pos[i], prev = p, i
+    nxt = None
+    for i in reversed(order):
+        p = min(pos[i], hi - heights[i] / 2)
+        if nxt is not None:
+            p = min(p, pos[nxt] - (heights[nxt] + heights[i]) / 2 - GAP)
+        pos[i], nxt = p, i
+    return [pos[i] for i in range(len(centres))]
+
+
+def _build(data, W, point, ph_min):
+    items = data["items"]
+    S = SIZE_LABEL
+    s = sc.Scene(sc.Box(0, 0, W, 10))
+    pitch = S * c.LINE_H
+    deltas = [it["after"] - it["before"] for it in items]
+    cap = 0.34 * W
+    left = [f"{it['label']}  {c.fmt(it['before'])}" for it in items]
+    right = [f"{c.fmt(it['after'])}  {it['label']}  {c.signed(d)}" for it, d in zip(items, deltas, strict=True)]
+    lw_lines = [c.wrap(t, S, cap, 700 if c.ref(it, point) else 400) for t, it in zip(left, items, strict=True)]
+    rw_lines = [c.wrap(t, S, cap, 700 if c.ref(it, point) else 400) for t, it in zip(right, items, strict=True)]
+    lw = max(c.width(line, S, 700) for ls in lw_lines for line in ls)
+    rw = max(c.width(line, S, 700) for ls in rw_lines for line in ls)
+    xa, xb = c.PAD + lw + 12, W - c.PAD - rw - 12
+
+    y = c.PAD
+    c.add_text(
+        s,
+        (xa + xb) / 2,
+        y + 13 * 0.8,
+        f"{data['metric']} ({data['unit']})",
+        13,
+        fill="muted",
+        anchor="middle",
+        role="axis-unit",
+    )
+    y += 13 + 14
+    c.add_text(s, xa, y + S * 0.8, data["from"], S, weight=700, anchor="middle", fill="heading")
+    c.add_text(s, xb, y + S * 0.8, data["to"], S, weight=700, anchor="middle", fill="heading")
+    top = y + S + 14
+    lh = [len(ls) * pitch - (pitch - S) for ls in lw_lines]
+    rh = [len(ls) * pitch - (pitch - S) for ls in rw_lines]
+    need = max(sum(lh), sum(rh)) + GAP * (len(items) + 1)
+    ph = max(ph_min, need, 200)
+    bot = top + ph
+    vals = [v for it in items for v in (it["before"], it["after"])]
+    lo, hi = min(vals), max(vals)
+    span = (hi - lo) or 1
+    Y = lambda v: bot - (v - lo) / span * (bot - top) if hi != lo else (top + bot) / 2  # noqa: E731
+    s.add(sc.Line(xa, top - 6, xa, bot + 6, stroke="line", width=1, role="axis"))
+    s.add(sc.Line(xb, top - 6, xb, bot + 6, stroke="line", width=1, role="axis"))
+    ly = _dodge([Y(it["before"]) for it in items], lh, top, bot)
+    ry = _dodge([Y(it["after"]) for it in items], rh, top, bot)
+    for i, it in enumerate(items):
+        hl = c.ref(it, point)
+        ya, yb = Y(it["before"]), Y(it["after"])
+        s.add(
+            sc.Line(
+                xa,
+                ya,
+                xb,
+                yb,
+                stroke="terracotta" if hl else "umber",
+                width=3 if hl else 2,
+                role="point" if hl else "value",
+                attrs={"data-value": f"{c.fmt(it['before'])} to {c.fmt(it['after'])}", "data-label": it["label"]},
+            )
+        )  # noqa: E501
+        for lines, yy, yc, x, anchor, sign in (
+            (lw_lines[i], ya, ly[i], xa - 10, "end", -1),
+            (rw_lines[i], yb, ry[i], xb + 10, "start", 1),
+        ):
+            h = len(lines) * pitch - (pitch - S)
+            if abs(yc - yy) > 1:
+                s.add(sc.Line(xa + sign * 2 if sign < 0 else xb + 2, yy, x + sign * 1, yc, stroke="sand", width=1))
+            for j, line in enumerate(lines):
+                c.add_text(
+                    s,
+                    x,
+                    yc - h / 2 + j * pitch + S * 0.8,
+                    line,
+                    S,
+                    anchor=anchor,
+                    weight=700 if hl else 400,
+                    fill="heading" if hl else "ink",
+                )
+    return s, bot + 6 + c.PAD
+
+
+def scene(data, frame, point):
+    W = max(frame.w, MIN_W)
+    fh = frame.h * W / frame.w
+    s, h = _build(data, W, point, 0)
+    if h < fh:
+        s, h = _build(data, W, point, fh - h + 200)
+    return c.place(s, frame, W, h)
+
+
+def text(data, width, markdown):
+    rows = []
+    for it in sorted(data["items"], key=lambda it: -(it["after"] - it["before"])):
+        rows.append([it["label"], c.fmt(it["before"]), c.fmt(it["after"]), c.signed(it["after"] - it["before"])])
+    head = ["Item", data["from"], data["to"], "Change"]
+    return [
+        f"{data['metric']} ({data['unit']}), {data['from']} to {data['to']}; largest change first."
+    ] + c.table_lines(head, rows, markdown)
+
+
+def sample(rng: random.Random):
+    n = rng.randint(1, LIMITS["items"])
+    base = rng.choice([1, 10, 100, 5000])
+    items = []
+    for i in range(n):
+        a = round(rng.uniform(-0.3, 1) * base, rng.choice([0, 1]))
+        b = round(a + rng.uniform(-0.4, 0.4) * base, rng.choice([0, 1])) if rng.random() < 0.9 else a
+        it = {"label": c.rng_label(rng, 3, 30, POOL) + f" {i + 1}", "before": a, "after": b}
+        if rng.random() < 0.3:
+            it["id"] = f"item{i + 1}"
+        items.append(it)
+    return {
+        "metric": c.rng_label(rng, 3, 30, POOL),
+        "unit": c.rng_label(rng, 1, 12, POOL),
+        "from": rng.choice(["Before", "v1", "2024", "Start"]),
+        "to": rng.choice(["After", "v2", "2025", "End"]),
+        "items": items,
+    }
