@@ -41,6 +41,7 @@ def user(kind, **fields):
 
 MOVE = user("move", component="c1", x=250, y=184)
 BOX = user("box", id="b-1", x=1400, y=1000, w=600, h=400, note="show cost against time here")
+BOX_CHANGE = user("box_change", to="b-1", x=1300, y=900, w=1000, h=840)
 ON = {
     "component": "c1",
     "part": "drawing",
@@ -69,6 +70,15 @@ class Events(unittest.TestCase):
         self.assertTrue(problems({**BOX, "w": 0}), "no width")
         self.assertTrue(problems({**BOX, "colour": "red"}), "an extra field")
 
+    def test_a_box_change_holds_the_box_and_its_new_place_and_size_and_nothing_else(self):
+        self.assertEqual(problems(BOX_CHANGE), [])
+        for field in ("to", "x", "y", "w", "h"):
+            with self.subTest(field):
+                self.assertTrue(problems({k: v for k, v in BOX_CHANGE.items() if k != field}), field)
+        self.assertTrue(problems({**BOX_CHANGE, "w": 0}), "no width")
+        self.assertTrue(problems({**BOX_CHANGE, "note": "x"}), "a change carries no note")
+        self.assertTrue(problems({**BOX_CHANGE, "to": ""}))
+
     def test_a_comment_is_on_a_component_part_target_and_spot(self):
         self.assertEqual(problems(COMMENT), [])
         for field in ON:
@@ -87,9 +97,11 @@ class Events(unittest.TestCase):
         self.assertTrue(problems({**note, "on": {"slide": 1, "part": None}}))
         self.assertTrue(problems({**note, "on": {"component": "c2", "part": "x"}}))
 
-    def test_the_page_sends_moves_and_boxes_and_tracks_boxes(self):
+    def test_the_page_sends_moves_boxes_and_box_changes_and_tracks_boxes(self):
         spec = page.spec_of(package.SKILL)
-        self.assertEqual(set(spec.sendable()), {"note", "comment", "delete", "accept", "reopen", "move", "box"})
+        self.assertEqual(
+            set(spec.sendable()), {"note", "comment", "delete", "accept", "reopen", "move", "box", "box_change"}
+        )
         self.assertEqual(set(spec.tracked()), {"note", "comment", "box"})
 
 
@@ -111,6 +123,16 @@ class Pending(unittest.TestCase):
             {"type": "status", "at": AT, "by": "agent", "to": "b-1", "status": "done", "read": 0},
         ]
         self.assertEqual(self.listed(replied), [])
+
+    def test_a_box_change_is_not_listed_and_leaves_its_box_listed(self):
+        self.assertEqual(self.listed([BOX, BOX_CHANGE]), ["b-1"])
+        replied = [
+            BOX,
+            {"type": "reply", "at": AT, "by": "agent", "id": "r1", "to": "b-1", "text": "Filled."},
+            {"type": "status", "at": AT, "by": "agent", "to": "b-1", "status": "done", "read": 0},
+            BOX_CHANGE,
+        ]
+        self.assertEqual(self.listed(replied), [], "moving a filled box asks nothing of the agent")
 
     def test_a_deleted_box_is_not_listed(self):
         self.assertEqual(self.listed([BOX, user("delete", to="b-1")]), [])

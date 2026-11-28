@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "show-events.schema.json",
   "title": "what the show-better canvas adds to conversation.jsonl: its own events, and what a comment's and a note's `on` hold",
-  "$comment": "A line must meet this schema and conversation.schema.json. `type` lists every event this page's log may hold; the page's own events, move and box, are described here in full. Places and sizes are canvas units: the layout's own coordinates, origin at the canvas's top left.",
+  "$comment": "A line must meet this schema and conversation.schema.json. `type` lists every event this page's log may hold; the page's own events, move, box and box_change, are described here in full. Places and sizes are canvas units: the layout's own coordinates, origin at the canvas's top left.",
   "x-files": [
     "conversation.jsonl"
   ],
@@ -15,6 +15,7 @@
         "note",
         "move",
         "box",
+        "box_change",
         "delete",
         "accept",
         "reopen",
@@ -103,6 +104,21 @@
       },
       "then": {
         "$ref": "#/$defs/box"
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "const": "box_change"
+          }
+        }
+      },
+      "then": {
+        "$ref": "#/$defs/box_change"
       }
     }
   ],
@@ -226,6 +242,49 @@
         "note": {
           "type": "string",
           "minLength": 1
+        }
+      }
+    },
+    "box_change": {
+      "description": "the user moved or resized a box in Arrange: its new top-left corner and size, sent once, on drop. The latest of each box wins; no reply is needed",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "at",
+        "by",
+        "to",
+        "x",
+        "y",
+        "w",
+        "h"
+      ],
+      "properties": {
+        "type": {
+          "const": "box_change"
+        },
+        "at": {
+          "$ref": "base.schema.json#/$defs/at"
+        },
+        "by": {
+          "const": "user"
+        },
+        "to": {
+          "$ref": "base.schema.json#/$defs/id"
+        },
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "w": {
+          "type": "number",
+          "minimum": 1
+        },
+        "h": {
+          "type": "number",
+          "minimum": 1
         }
       }
     }

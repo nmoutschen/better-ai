@@ -962,12 +962,24 @@ test('S21 Answer is the one filled button on a row; the check, Reply and Reopen 
 test('S22 the head names the state, who started the thread, its first sentence and Open or Fold; each action names the sentence', () => {
   const p = panel(EVERY_STATE);
   p.filter('all');
-  assert.equal(p.label(p.rowOf('m1').querySelector('.thead')), 'Your turn. You: Can we merge this into the board start. Open the thread');
-  assert.equal(p.label(p.rowOf('m3').querySelector('.thead')), 'Agent’s turn, seen. You: Q3 exactly once delivery semantics are hard to achieve. Open the thread');
-  assert.equal(p.label(p.rowOf('m2').querySelector('.thead')), 'Agent’s turn, not seen. You: How about AG-UI. Open the thread');
-  assert.equal(p.label(p.rowOf('m5').querySelector('.thead')), "Done. You: What's next. Open the thread");
-  p.rowOf('m5').querySelector('.thead').click();
-  assert.match(p.label(p.rowOf('m5').querySelector('.thead')), /Fold the thread$/);
+  // The head's name is its own text (no aria-label), so what it shows is what a screen reader and voice control call it
+  // (axe label-content-name-mismatch); words it cannot show, such as the first sentence of an open thread and the
+  // action, are visually hidden text inside it.
+  const head = id => p.rowOf(id).querySelector('.thead');
+  const shown = n => n.nodeType === 3 ? n.textContent : n.classList.contains('sr') ? ' ' : n.children.map(shown).join('');
+  const named = (id, words) => {
+    assert.equal(head(id).getAttribute('aria-label'), null, id + ' has no aria-label');
+    const name = text(head(id)), visible = shown(head(id)).replace(/\s+/g, ' ').trim();
+    assert.ok(name.replace(/\s+/g, '').includes(visible.replace(/\s+/g, '')), id + ': "' + visible + '" is not in "' + name + '"');
+    for (const w of words) assert.ok(name.includes(w), id + ': "' + w + '" is not in "' + name + '"');
+  };
+  named('m1', ['Your turn', 'You: Can we merge this into the board start?', 'Open the thread']);
+  named('m3', ['Agent’s turn', 'Seen', 'You: Q3 exactly once delivery semantics are hard to achieve.', 'Open the thread']);
+  named('m2', ['Agent’s turn', 'Not seen', 'You: How about AG-UI?', 'Open the thread']);
+  named('m5', ['Done', "You: What's next?", 'Open the thread']);
+  head('m5').click();
+  named('m5', ['Done', "You: What's next?", 'Fold the thread']);
+  assert.ok(text(head('m5')).endsWith('Fold the thread'));
   const names = li => actions(li).map(p.label);
   assert.deepEqual(names(p.rowOf('m1')), ['Close: Can we merge this into the board start?', 'Answer: Can we merge this into the board start?']);
   assert.deepEqual(names(p.rowOf('m2')), ['Close: How about AG-UI?', 'Reply: How about AG-UI?']);
@@ -1144,4 +1156,11 @@ test('a row keeps its buttons on one line: the count keeps a readable width, the
   assert.match(css, /\.tleft \{[^}]*flex:1 1 9rem/);
   assert.match(css, /\.tacts \{[^}]*flex:none/);
   assert.match(css, /\.tleft \{[^}]*min-width:0[^}]*flex-wrap:wrap/);
+});
+
+test('the shared page files name no slides or decks: show-better is a canvas now', () => {
+  for (const [dir, file] of [['page', 'page.js'], ['page', 'page.css']]) {
+    const found = read(dir, file).split('\n').map((line, i) => [i + 1, line]).filter(([, line]) => /\bslides?\b|\bdecks?\b/i.test(line));
+    assert.deepEqual(found, [], file);
+  }
 });

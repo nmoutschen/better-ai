@@ -7,14 +7,13 @@
 .tool:hover { background:var(--cream); color:var(--umber); }
 /* Opened as a file, the page is the canvas alone: no conversation and no modes. */
 body.static .work { grid-template-columns:minmax(0, 1fr); }
-.sr { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
 
 /* ---------- The view: the tool row, then the canvas on the surround ---------- */
 main.view { min-height:0; overflow:hidden; display:flex; flex-direction:column; padding:0; background:var(--surround); }
-.tools { flex:none; display:flex; gap:var(--space-edge); align-items:center; justify-content:space-between;
+.tools { flex:none; display:flex; flex-wrap:wrap; gap:var(--space-control) var(--space-edge); align-items:center; justify-content:space-between;
   padding:var(--space-control) var(--space-edge); background:var(--cream); border-bottom:1px solid var(--line); }
 .tools .hint { margin:0; font:var(--font-small); color:var(--muted); }
-.zoombar { display:flex; gap:var(--space-control); }
+.zoombar { display:flex; flex-wrap:wrap; gap:var(--space-control); margin-left:auto; }
 .zoombar .btn { min-width:36px; }
 .zoombar .newbox[aria-pressed="true"] { background:var(--umber); color:var(--cream); }
 .cv { position:relative; flex:1; min-height:0; overflow:hidden; cursor:grab; touch-action:none; }
@@ -69,9 +68,6 @@ body.commenting .rep .usebtn { pointer-events:none; }
 .rep rect[data-role="filter-use"] { stroke:var(--sand); stroke-width:1; }
 .rep rect[data-role="filter-use"].on { stroke:var(--ink); stroke-width:2; }
 .rep .dim { opacity:.25; }
-/* A component whose data is not ready: its point, and a dashed frame marked pending. */
-.rep.pending .body { align-items:center; justify-content:center; border:1px dashed var(--sand); }
-.rep .pend { font:var(--font-label); letter-spacing:.08em; text-transform:uppercase; color:var(--ink); }
 
 /* The source passage: the shared details pop-up, placed over the open component. */
 .qpop.passage { width:min(28rem, calc(100vw - 24px)); }
@@ -87,6 +83,13 @@ body.commenting .rep .usebtn { pointer-events:none; }
 .box .bnote { margin:0; font:var(--font-body); color:var(--heading); }
 .box .del { display:none; align-self:flex-start; }
 body.arranging .box .del { display:inline-block; }
+/* In Arrange a box moves by a drag or the arrows, and resizes by its corner handle or Shift and the arrows. */
+body.arranging .box { cursor:move; }
+.box:focus-visible { outline:2px solid var(--ink); outline-offset:2px; }
+.box .grip { display:none; position:absolute; right:-1px; bottom:-1px; width:calc(18px / var(--zoom, 1)); height:calc(18px / var(--zoom, 1));
+  border-right:calc(3px / var(--zoom, 1)) solid var(--umber);
+  border-bottom:calc(3px / var(--zoom, 1)) solid var(--umber); cursor:nwse-resize; }
+body.arranging .box:not(.draft) .grip { display:block; }
 .boxform { position:absolute; z-index:3; width:20rem; margin:0; box-shadow:var(--shadow); }
 .boxform[hidden] { display:none; }
 .boxform .err { margin:0; font:var(--font-small-strong); color:var(--error); }
@@ -100,6 +103,13 @@ body.arranging .box .del { display:inline-block; }
 @media (prefers-reduced-motion: reduce) { .pin { animation:none !important; } }
 .msg .n { display:inline-flex; width:24px; height:24px; border-radius:50%; background:var(--terracotta); color:var(--heading);
   font:var(--font-small-strong); align-items:center; justify-content:center; }
+
+/* Narrow windows (page.css stacks the conversation under the view): the header's controls go under the title, and the
+   view's one column may be narrower than its content, so nothing widens the page past the window. */
+@media (max-width:900px) {
+  header.bar--stats { flex-wrap:wrap; }
+  .work { grid-template-columns:minmax(0, 1fr); }
+}
 
 @media print {
   body { height:auto; overflow:visible; display:block; }

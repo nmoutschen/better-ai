@@ -187,7 +187,7 @@ function pageCommentPosition(x, y, pop) {
 // o.readOnly     a copy of the page to read: no actions
 // o.stream       read the log from the server's /events (default true); otherwise the page calls setLog
 // o.afterSend()  called once the server saved an action
-// o.noteParams() what a message carries besides its words, such as the current slide; the page's events schema must allow it
+// o.noteParams() what a message carries besides its words, such as the open component; the page's events schema must allow it
 // o.sendMode()   a function to run instead of sending a message when the Send button is pressed, or null
 // o.busy()       the page has something open the user would lose on a reload
 // o.beforeReload()  keep the page's place before a new render loads
@@ -426,7 +426,6 @@ function pageConversation(o) {
     var plainHead = !actions && forceOpen;
     var head = plainHead ? el('div', 'thead plain') : keyed(el('button', 'thead'), 'toggle:' + k), top = el('span', 'ttop'), chips = el('span', 'tchips');
     if (!plainHead) { head.type = 'button'; head.setAttribute('aria-expanded', String(open)); }
-    var said = t.state === 'you' ? 'Your turn' : t.state === 'done' ? 'Done' : 'Agent’s turn, ' + STEP_WORDS[t.step].toLowerCase();
     if (t.state !== 'done') chips.append(stateChip(t));
     if (t.state === 'you') chips.append(el('span', 'tage', aged('Waiting', t.since)));
     else chips.append(progress(t));
@@ -437,11 +436,13 @@ function pageConversation(o) {
       fold.innerHTML = '<svg width="16" height="13.86" viewBox="0 0 16 13.86"><polygon points="' +
         (open ? '0,13.86 8,0 16,13.86' : '0,0 16,0 8,13.86') + '" fill="currentColor"/></svg>';
       top.append(fold);
-      head.setAttribute('aria-label', said + '. ' + whoOf(t.root) + ': ' + first.replace(/[.?!…]$/, '') + '. ' + (open ? 'Fold the thread' : 'Open the thread'));
       head.addEventListener('click', function () { expanded[k] = !open; focusAfter = 'toggle:' + k; renderThread(); });
     }
     head.append(top);
-    if (!open) { var g = el('span', 'tgist'); g.append(el('span', 'twho', whoOf(t.root) + ': '), first); head.append(g); }
+    // The head's name is its own text (no aria-label), so what it shows is what it is called: the state chips, who
+    // and the first sentence (visually hidden in an open thread, which shows the messages instead), then the action.
+    var g = el('span', open ? 'sr' : 'tgist'); g.append(el('span', 'twho', whoOf(t.root) + ': '), first); head.append(g);
+    if (!plainHead) head.append(el('span', 'sr', ' ' + (open ? 'Fold the thread' : 'Open the thread')));
     li.append(head);
     if (open) {
       var b = el('div', 'tbody');
@@ -608,7 +609,7 @@ function pageConversation(o) {
     send('note', noteEvent({ text: note, to: null }), 'Message', function () { noteBox.value = ''; });
   }
   // Every note the page sends, from the message box or from a row, the same way: with its id and the page's own fields
-  // (o.noteParams), which the page's events schema may require, such as the slide a deck's message is on.
+  // (o.noteParams), which the page's events schema may require, such as the canvas component a message is on.
   function noteEvent(fields) {
     return Object.assign({ id: 'm-' + Date.now().toString(36) }, fields, o.noteParams ? o.noteParams() : {});
   }

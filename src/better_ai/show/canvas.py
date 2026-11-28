@@ -208,6 +208,35 @@ def narrow(module, box: dict) -> float | None:
     return needed if _number(box.get("w")) and box["w"] < needed else None
 
 
+def box_min() -> dict:
+    """The smallest box every registered kind's documented example fits (D24): the widest frame any example needs (at
+    least the kind's preferred width) plus the cell's edges; and the tallest frame any example needs at that width, plus
+    the cell's kind label, a one-line point and a one-line source. The page draws a new box at least this size."""
+    return dict(_box_min(tuple(sorted((name, id(m)) for name, m in registry.KINDS.items()))))
+
+
+@functools.cache
+def _box_min(key: tuple) -> tuple:
+    from . import docs  # docs reads the kinds through spec, which imports this module
+
+    kinds = [registry.KINDS[name] for name, _ in key]
+    if not kinds:
+        return (("w", 0), ("h", 0))
+    examples = [(m, docs.example(m)) for m in kinds]
+    inner = max(max(float(m.SIZE[0]), m.scene(data, sc.Box(0, 0, *m.SIZE), []).frame.w) for m, data in examples)
+    one_line = {"point": "x", "source": "x"}
+    h = 0.0
+    for m, data in examples:
+        tall = float(m.SIZE[1])
+        for _ in range(4):  # a drawing given more height may ask for more: draw again at what it asked
+            drawn = m.scene(data, sc.Box(0, 0, inner, tall), []).frame
+            if drawn.h <= tall + 0.5:
+                break
+            tall = drawn.h
+        h = max(h, tall + _chrome(inner, one_line, m, None))
+    return (("w", math.ceil(inner + 2 * CELL_EDGE)), ("h", math.ceil(h)))
+
+
 def _cells(record: dict, events: list | None) -> tuple[list[Cell], dict[str, dict]]:
     """Each component as a cell, sized from its scene's frame, at the place the user gave it if any; and the live boxes
     no component fills."""
@@ -637,6 +666,8 @@ def page_data(spec: dict, events: list[dict]) -> dict:
         "components": components,
         "links": drawn,
         "boxes": placed.boxes,
+        "box_min": box_min(),
+        "keep_in": KEEP_IN,
         "errors": None,
     }
 

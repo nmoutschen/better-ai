@@ -241,10 +241,22 @@ test('S13 each component is a native button named by its point, and lists its li
     assert.equal(b.getAttribute('type'), 'button');
     assert.equal(b.getAttribute('aria-label'), c.point, c.id);
   }
-  const said = id => p.doc.getElementById(p.$('#r-' + id + ' .open').getAttribute('aria-describedby'));
-  assert.equal(text(said('c1')), 'Leads to: Severe findings fell fastest, explains.');
-  assert.equal(text(said('c2')), 'Leads to: Round 4 is running now, leads to.');
-  assert.equal(p.$('#r-c3 .open').getAttribute('aria-describedby'), null, 'no links, nothing to list');
+  const said = id => p.$('#r-' + id + ' .open').getAttribute('aria-describedby').split(' ').map(x => text(p.doc.getElementById(x)));
+  assert.ok(said('c1').includes('Leads to: Severe findings fell fastest, explains.'));
+  assert.ok(said('c2').includes('Leads to: Round 4 is running now, leads to.'));
+  assert.ok(!said('c3').some(x => x.startsWith('Leads to')), 'no links, nothing to list');
+});
+
+test('S13 a closed component describes itself with its text equivalent, for assistive technology', async () => {
+  for (const served of [true, false]) {
+    const p = open({ served });
+    await settle();
+    for (const c of DATA.components) {
+      const ids = (p.$('#r-' + c.id + ' .open').getAttribute('aria-describedby') || '').split(' ').filter(Boolean);
+      const texts = ids.map(x => p.doc.getElementById(x)).filter(Boolean).map(text);
+      assert.ok(texts.includes(c.text.replace(/\s+/g, ' ').trim()), c.id + ': ' + JSON.stringify(texts));
+    }
+  }
 });
 
 test('S34 the header holds Read, Comment, Arrange and Export, the tool row Zoom out, Zoom in and Show whole map, all native buttons', async () => {
@@ -256,7 +268,26 @@ test('S34 the header holds Read, Comment, Arrange and Export, the tool row Zoom 
   const tools = p.$$('.tools button').filter(b => !b.hidden).map(p.name);
   assert.deepEqual(tools, ['Zoom out', 'Zoom in', 'Show whole map']);
   assert.equal(p.$('[data-mode="read"]').getAttribute('aria-pressed'), 'true');
-  assert.equal(text(p.$('.tools .hint')), 'Press Esc to see them all again.');
+});
+
+test('the Esc hint shows only while a component is open, never in the first view or the export', async () => {
+  const p = open();
+  await settle();
+  const hint = p.$('.tools .hint');
+  assert.equal(text(hint), 'Press Esc to see them all again.');
+  assert.equal(hint.hidden, true, 'not in the first view');
+  p.$('#r-c1 .open').click();
+  assert.equal(hint.hidden, false, 'shown while c1 is open');
+  p.key('Escape');
+  assert.equal(hint.hidden, true, 'gone once the whole shows again');
+  p.$('#r-c2 .open').click();
+  p.$$('.tools button').find(b => p.name(b) === 'Show whole map').click();
+  assert.equal(hint.hidden, true, 'gone after Show whole map');
+  const q = open({ served: false });
+  await settle();
+  assert.equal(q.$('.tools .hint').hidden, true, 'not in the export');
+  q.$('#r-c1 .open').click();
+  assert.equal(q.$('.tools .hint').hidden, true, 'not in the export, even open');
 });
 
 // ---------- S39: comments ----------
@@ -346,7 +377,9 @@ test('S15 New box places a box where the user clicks, with a note, and sends it;
   const [box] = p.sent();
   assert.equal(box.method, 'box');
   assert.match(box.params.id, /^b-/);
-  assert.deepEqual(Object.assign({}, box.params, { id: 'x' }), { id: 'x', x: 1400, y: 1000, w: 600, h: 400, note: 'show cost against time here' });
+  const least = DATA.box_min;  // D24: at least the smallest box every kind fits, centred where the user clicked
+  assert.deepEqual(Object.assign({}, box.params, { id: 'x' }),
+    { id: 'x', x: Math.round(1400 - least.w / 2), y: Math.round(1000 - least.h / 2), w: least.w, h: least.h, note: 'show cost against time here' });
   assert.equal(form.hidden, true);
   const drawn = p.$$('.box').find(b => b.dataset.id === box.params.id);
   assert.ok(drawn, 'the box is drawn');
@@ -510,7 +543,7 @@ test('S33 in an open component, a click or Enter on a value, or a click on the s
   assert.equal(p.$('.passage a'), null);
 });
 
-// ---------- S35: empty, pending, offline ----------
+// ---------- S35: empty and offline ----------
 
 test('S35 with no component yet the view says the agent is preparing the canvas', async () => {
   const empty = Object.assign(copy(DATA), { components: [], links: [], boxes: [], groups: [] });
@@ -523,18 +556,6 @@ test('S35 with no component yet the view says the agent is preparing the canvas'
   const q = open();
   await settle();
   assert.equal(q.$('.cvstate').hidden, true);
-});
-
-test('S35 a component whose data is not ready shows its point and a dashed frame marked pending', async () => {
-  const data = copy(DATA);
-  data.components[2].svg = null;
-  const p = open({ data });
-  await settle();
-  const r = p.rep('c3');
-  assert.ok(r.classList.contains('pending'));
-  assert.equal(text(r.querySelector('.point')), 'Rounds repeat until no severe finding is left.');
-  assert.equal(text(r.querySelector('.body')), 'Pending');
-  assert.equal(r.querySelector('.body svg'), null);
 });
 
 test('S35 when the server stops answering, the shared offline notice shows and the canvas stays readable', async () => {
@@ -837,6 +858,279 @@ test('N8 New box from the keyboard: Enter places the box at the centre of the vi
   const v = p.view(), cx = (W / 2 - v.tx) / v.s, cy = (H / 2 - v.ty) / v.s;
   const [box] = p.sent();
   assert.equal(box.method, 'box');
-  assert.equal(box.params.x, Math.round(cx - 300));
-  assert.equal(box.params.y, Math.round(cy - 200));
+  assert.equal(box.params.x, Math.round(cx - DATA.box_min.w / 2));
+  assert.equal(box.params.y, Math.round(cy - DATA.box_min.h / 2));
+  assert.deepEqual([box.params.w, box.params.h], [DATA.box_min.w, DATA.box_min.h]);
+});
+
+// ---------- D24: boxes that fit a kind, resized and moved in Arrange ----------
+
+const boxNode = (p, id) => p.$$('.box').find(b => b.dataset.id === id);
+const B1 = DATA.boxes[0];  // b1, as the page data places it
+const px = n => n + 'px';
+
+test('D24 in Arrange a drag on a box moves it and sends one box_change on drop, in canvas units', async () => {
+  const p = open();
+  await settle();
+  p.$('[data-mode="arrange"]').click();
+  const v = p.view(), b = boxNode(p, 'b1'), from = p.screen(B1.x + 140, B1.y + 200);
+  drag(p, b, [from.clientX, from.clientY], [from.clientX + 100, from.clientY + 40], 20);
+  assert.deepEqual(p.sent(), [], 'nothing is sent during the drag');
+  close(p.view().tx, v.tx, 'the canvas does not pan while a box moves');
+  p.fire(b, 'pointerup', { clientX: from.clientX + 100, clientY: from.clientY + 40 });
+  await settle();
+  const x = Math.round(B1.x + 100 / v.s), y = Math.round(B1.y + 40 / v.s);
+  assert.deepEqual(p.sent().map(m => [m.method, m.params]), [['box_change', { to: 'b1', x, y, w: B1.w, h: B1.h }]]);
+  assert.deepEqual([b.style.left, b.style.top, b.style.width, b.style.height], [px(x), px(y), px(B1.w), px(B1.h)]);
+});
+
+test('D24 in Arrange a box resizes by its corner handle, and sends one box_change on drop', async () => {
+  const p = open();
+  await settle();
+  p.$('[data-mode="arrange"]').click();
+  const v = p.view(), b = boxNode(p, 'b1'), grip = b.querySelector('.grip');
+  assert.ok(grip, 'the box has a corner handle');
+  const from = p.screen(B1.x + B1.w, B1.y + B1.h);
+  drag(p, grip, [from.clientX, from.clientY], [from.clientX + 120, from.clientY + 200], 20);
+  assert.deepEqual(p.sent(), [], 'nothing is sent while resizing');
+  p.fire(grip, 'pointerup', { clientX: from.clientX + 120, clientY: from.clientY + 200 });
+  await settle();
+  const w = Math.round(B1.w + 120 / v.s), h = Math.round(B1.h + 200 / v.s);
+  assert.deepEqual(p.sent().map(m => [m.method, m.params]), [['box_change', { to: 'b1', x: B1.x, y: B1.y, w, h }]]);
+  assert.deepEqual([b.style.left, b.style.top, b.style.width, b.style.height], [px(B1.x), px(B1.y), px(w), px(h)]);
+});
+
+test('D24 a focused box moves with the arrows (Alt: 100) and resizes with Shift and the arrows; Enter drops, Esc puts back', async () => {
+  const p = open();
+  await settle();
+  p.$('[data-mode="arrange"]').click();
+  const b = boxNode(p, 'b1'), at = p.view();
+  assert.equal(b.getAttribute('tabindex'), '0', 'a box takes focus in Arrange');
+  b.focus();
+  assert.ok(p.key('ArrowRight', b).defaultPrevented);
+  p.key('ArrowDown', b, { altKey: true });
+  p.key('ArrowRight', b, { shiftKey: true });
+  p.key('ArrowDown', b, { shiftKey: true, altKey: true });
+  close(p.view().tx, at.tx, 'the canvas does not pan'); close(p.view().ty, at.ty, 'nor in y');
+  assert.deepEqual([b.style.left, b.style.top, b.style.width, b.style.height], [px(B1.x + 20), px(B1.y + 100), px(B1.w + 20), px(B1.h + 100)]);
+  assert.deepEqual(p.sent(), [], 'nothing before the drop');
+  assert.ok(p.key('Enter', b).defaultPrevented);
+  await settle();
+  assert.deepEqual(p.sent().map(m => [m.method, m.params]), [['box_change', { to: 'b1', x: B1.x + 20, y: B1.y + 100, w: B1.w + 20, h: B1.h + 100 }]]);
+  p.key('ArrowLeft', b);
+  p.key('ArrowUp', b, { shiftKey: true });
+  p.key('Escape', b);
+  assert.deepEqual([b.style.left, b.style.top, b.style.width, b.style.height], [px(B1.x + 20), px(B1.y + 100), px(B1.w + 20), px(B1.h + 100)], 'put back');
+  await settle();
+  assert.equal(p.sent().length, 1);
+});
+
+test('D24 a box is never resized below a usable size', async () => {
+  const p = open();
+  await settle();
+  p.$('[data-mode="arrange"]').click();
+  const b = boxNode(p, 'b1');
+  b.focus();
+  for (let i = 0; i < 10; i++) p.key('ArrowLeft', b, { shiftKey: true, altKey: true });
+  assert.ok(parseFloat(b.style.width) > 0 && parseFloat(b.style.height) > 0);
+  p.key('Enter', b);
+  await settle();
+  const [{ params }] = p.sent();
+  assert.ok(params.w >= 1 && params.h >= 1, JSON.stringify(params));
+});
+
+test('D24 a refused box_change puts the box back', async () => {
+  const p = open({ routes: refuse('box_change') });
+  await settle();
+  p.$('[data-mode="arrange"]').click();
+  const b = boxNode(p, 'b1'), from = p.screen(B1.x + 140, B1.y + 200);
+  drag(p, b, [from.clientX, from.clientY], [from.clientX + 100, from.clientY + 40]);
+  p.fire(b, 'pointerup', { clientX: from.clientX + 100, clientY: from.clientY + 40 });
+  await settle();
+  assert.equal(p.sent()[0].method, 'box_change');
+  const again = boxNode(p, 'b1');  // the page redraws its boxes from what the server holds
+  assert.deepEqual([again.style.left, again.style.top, again.style.width], [px(B1.x), px(B1.y), px(B1.w)]);
+});
+
+test('D24 outside Arrange a drag on a box pans, and a box takes no focus', async () => {
+  const p = open();
+  await settle();
+  const b = boxNode(p, 'b1'), at = p.view(), from = p.screen(B1.x + 140, B1.y + 200);
+  assert.notEqual(b.getAttribute('tabindex'), '0');
+  drag(p, b, [from.clientX, from.clientY], [from.clientX + 50, from.clientY]);
+  p.fire(b, 'pointerup', { clientX: from.clientX + 50, clientY: from.clientY });
+  await settle();
+  close(p.view().tx, at.tx + 50, 'the canvas panned');
+  assert.deepEqual(p.sent(), []);
+  assert.equal(b.style.left, px(B1.x));
+});
+
+test('D24 a box drawn with New box and then moved is sent as a box, then a box_change naming it', async () => {
+  const p = open();
+  await settle();
+  p.$('[data-mode="arrange"]').click();
+  p.$('.tools .newbox').click();
+  p.fire(p.$('.world'), 'click', p.screen(1000, 1200));
+  p.$('.boxform textarea').value = 'cost against time';
+  p.fire(p.$('.boxform'), 'submit');
+  await settle();
+  const [made] = p.sent(), b = boxNode(p, made.params.id);
+  assert.ok(b, 'drawn');
+  b.focus();
+  p.key('ArrowRight', b);
+  p.key('Enter', b);
+  await settle();
+  assert.deepEqual(p.sent()[1], Object.assign({}, p.sent()[1], { method: 'box_change' }));
+  assert.deepEqual(p.sent()[1].params, { to: made.params.id, x: made.params.x + 20, y: made.params.y, w: made.params.w, h: made.params.h });
+});
+
+// ---------- A component taller than the window opens at a readable scale ----------
+
+const TALL = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'show-canvas', 'tall-matrix.json'), 'utf8'));
+
+for (const served of [true, false]) {
+  test('a component taller than the window opens with its smallest text at 12px or more, top-aligned, and pans (' + (served ? 'served' : 'export') + ')', async () => {
+    const p = open({ data: TALL, served });
+    await settle();
+    const c = TALL.components[0];
+    p.$('#r-m1 .open').click();
+    const v = p.view(), sizes = [...c.svg.matchAll(/font-size="([\d.]+)"/g)].map(m => +m[1]);
+    assert.ok(sizes.length, 'the fixture has text');
+    assert.ok(Math.min(...sizes) * v.s >= 12 - 1e-9, 'the smallest text is ' + Math.min(...sizes) * v.s + 'px');
+    const top = v.ty + c.y * v.s, left = v.tx + c.x * v.s, right = left + c.w * v.s;
+    assert.ok(top >= 0 && top <= 48, 'its top is at the top of the view: ' + top);
+    assert.ok(left >= 0 && right <= W, 'its width is in view');
+    assert.ok(top + c.h * v.s > H, 'the rest is below');
+    p.key('ArrowDown', p.doc.body);
+    assert.ok(p.view().ty < v.ty, 'the reader pans down to it');
+  });
+}
+
+test('a component that fits the window opens fitted, as before', async () => {
+  const p = open();
+  await settle();
+  p.$('#r-c1 .open').click();
+  close(p.view().s, Math.min(W * 0.8 / C1.w, H * 0.8 / C1.h), 'fitted at 80% of the view');
+});
+
+// ---------- Focus order in a component ----------
+
+const focusables = f => f.querySelectorAll('*').filter(n => (n.tagName === 'BUTTON' && !n.hidden) ||
+  (n.getAttribute('tabindex') !== null && +n.getAttribute('tabindex') >= 0));
+
+test('focus order: a component\'s open button comes before its Source; in an open matrix the filter buttons come before its cells', async () => {
+  const p = open({ data: withMatrix() });
+  await settle();
+  for (const id of ['c1', 'm1']) {
+    const order = focusables(p.rep(id));
+    assert.ok(order.indexOf(p.$('#r-' + id + ' .open')) >= 0);
+    assert.ok(order.indexOf(p.$('#r-' + id + ' .open')) < order.indexOf(p.$('#r-' + id + ' .src')), id);
+  }
+  p.$('#r-m1 .open').click();
+  const inM = focusables(p.rep('m1'));
+  const firstCell = inM.findIndex(n => n.getAttribute('data-value') !== null);
+  const chips = p.$$('#r-m1 .usebtn').map(b => inM.indexOf(b));
+  assert.ok(firstCell >= 0, 'the cells take focus once open');
+  assert.equal(chips.length, 3);
+  assert.ok(Math.max(...chips) < firstCell, 'chips ' + chips + ' before the first cell ' + firstCell);
+});
+
+// ---------- A comment's thread names the component's point ----------
+
+test('a comment on a value names the component\'s point and the value in its thread', async () => {
+  const p = open();
+  await settle();
+  p.$('[data-mode="comment"]').click();
+  p.fire(p.$('#r-c1 .body text[data-value="Round 1: 14"]'), 'click', p.screen(C1.x + C1.w / 2, C1.y + C1.h / 2));
+  p.$('.pop textarea').value = 'why 14?';
+  p.$('.pop .ok').click();
+  await settle();
+  // The comment as the server keeps it, read back from the log by the page on its next load.
+  const [sent] = p.sent();
+  const logged = Object.assign({ type: 'comment', at: '2026-11-28T10:00:00Z', by: 'user' }, sent.params);
+  const q = open({ routes: url => (url.startsWith('/events?after=0') ? reply({ events: [logged], total: 1 }) : undefined) });
+  await settle();
+  const row = () => q.$$('#thread li').find(li => /why 14\?/.test(text(li)));
+  assert.ok(row(), 'the comment is in the thread');
+  if (!row().querySelector('.tbody')) row().querySelector('.thead').click();
+  const crumb = row().querySelector('.crumb');
+  assert.ok(crumb, 'the message has its crumb');
+  assert.equal(text(crumb.querySelector('.path')), DATA.components[0].point);
+  assert.equal(text(crumb.querySelector('.el')), '“Round 1: 14”');
+});
+
+// ---------- At 800px nothing is clipped and the page never scrolls sideways ----------
+
+test('at 800px the header and the tool row wrap, and the view column cannot widen the page', () => {
+  const css = read('show', 'show.css');
+  const narrow = css.match(/@media \(max-width:\s*900px\)\s*\{([\s\S]*?)\n\}/);
+  assert.ok(narrow, 'show.css has a rule for narrow windows');
+  assert.match(narrow[1], /\.work\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)/, 'the one column may shrink below its content');
+  assert.match(narrow[1], /header\.bar--stats\s*\{[^}]*flex-wrap:\s*wrap/, 'the controls go under the title');
+  assert.match(css, /\n\.tools\s*\{[^}]*flex-wrap:\s*wrap/, 'the tool row wraps');
+  assert.match(css, /\n\.zoombar\s*\{[^}]*flex-wrap:\s*wrap/, 'and its buttons');
+});
+
+// ---------- Round 2: what the page sends at the canvas's top-left edge is what /data keeps (keep_in) ----------
+
+test('a New box near the canvas origin, dragged far past it, is sent and drawn at keep_in or further in', async () => {
+  const p = open();
+  await settle();
+  const keep = DATA.keep_in;
+  assert.equal(keep, 12);
+  p.$('[data-mode="arrange"]').click();
+  p.$('.tools .newbox').click();
+  p.fire(p.$('.world'), 'click', p.screen(30, 30));
+  p.$('.boxform textarea').value = 'near the origin';
+  p.fire(p.$('.boxform'), 'submit');
+  await settle();
+  const [made] = p.sent();
+  assert.ok(made.params.x >= keep && made.params.y >= keep, JSON.stringify(made.params));
+  const b = boxNode(p, made.params.id);
+  assert.deepEqual([b.style.left, b.style.top], [px(made.params.x), px(made.params.y)], 'drawn where it is sent');
+  const from = p.screen(made.params.x + 100, made.params.y + 100);
+  drag(p, b, [from.clientX, from.clientY], [from.clientX - 2000, from.clientY - 2000]);
+  p.fire(b, 'pointerup', { clientX: from.clientX - 2000, clientY: from.clientY - 2000 });
+  await settle();
+  const moved = p.sent()[1].params;
+  assert.deepEqual([moved.x, moved.y], [keep, keep]);
+  assert.deepEqual([b.style.left, b.style.top], [px(keep), px(keep)], 'drawn where it is kept');
+  b.focus();
+  p.key('ArrowLeft', b, { altKey: true });
+  p.key('ArrowUp', b);
+  assert.deepEqual([b.style.left, b.style.top], [px(keep), px(keep)], 'the arrows stop at keep_in');
+});
+
+test('a component dragged or moved by the arrows past the canvas origin is sent and drawn at keep_in or further in', async () => {
+  const p = open();
+  await settle();
+  const keep = DATA.keep_in;
+  p.$('[data-mode="arrange"]').click();
+  const handle = p.$('#r-c1 .open'), from = p.screen(C1.x + 50, C1.y + 50);
+  drag(p, handle, [from.clientX, from.clientY], [from.clientX - 2000, from.clientY - 2000]);
+  p.fire(handle, 'pointerup', { clientX: from.clientX - 2000, clientY: from.clientY - 2000 });
+  await settle();
+  assert.deepEqual(p.sent()[0].params, { component: 'c1', x: keep, y: keep });
+  assert.deepEqual([p.rep('c1').style.left, p.rep('c1').style.top], [px(keep), px(keep)]);
+  handle.focus();
+  p.key('ArrowLeft', handle, { shiftKey: true });
+  p.key('ArrowUp', handle);
+  p.key('Enter', handle);
+  await settle();
+  assert.deepEqual(p.sent()[1].params, { component: 'c1', x: keep, y: keep });
+});
+
+// ---------- Round 2: a short, wide component that fits opens fitted, nothing cut ----------
+
+const EXAMPLE = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'show-canvas', 'example-matrix.json'), 'utf8'));
+
+test('the matrix kind\'s documented example, short and wide, opens fitted with nothing cut', async () => {
+  const p = open({ data: EXAMPLE });
+  await settle();
+  const c = EXAMPLE.components[0];
+  p.$('#r-m1 .open').click();
+  const v = p.view();
+  close(v.s, Math.min(W * 0.8 / c.w, H * 0.8 / c.h), 'fitted at 80% of the view');
+  const left = v.tx + c.x * v.s, top = v.ty + c.y * v.s;
+  assert.ok(left >= 0 && top >= 0 && left + c.w * v.s <= W && top + c.h * v.s <= H, 'the whole component is in view');
 });

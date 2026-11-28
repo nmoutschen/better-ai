@@ -223,7 +223,7 @@ PAGE_SPEC = page.PageSpec(
     js=("/show.js",),
     capabilities=("pins", "accept"),
     downloads={"/export": export},
-    methods=("move", "box"),
+    methods=("move", "box", "box_change"),
     items=("note", "comment", "box"),
     empty="Nothing yet. Switch to Comment and click any part of a component to comment on it, or write to the agent "
     "below.",

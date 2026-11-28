@@ -182,5 +182,10 @@
    "note": "show cost against time here"
   }
  ],
+ "box_min": {
+  "w": 962,
+  "h": 1022
+ },
+ "keep_in": 12,
  "errors": null
 }

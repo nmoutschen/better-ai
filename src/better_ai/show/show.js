@@ -11,11 +11,14 @@
   if (!served) document.body.classList.add('static');
   var PAD = 24;          // the margin around the whole map, in screen px
   var OPEN = 0.8;        // an open component fills this much of the view, so its neighbours show at the edges
+  var READABLE = 12;     // an open component's smallest text is at least this many px, unless it fits the view whole
   var STEP = 1.25, WHEEL = 1.1, PAN = 80, DRAG = 4;
-  var BOX = { w: 600, h: 400 };  // a new box's size, in canvas units
+  var BOX = { w: 600, h: 400 };  // a new box's size, in canvas units, when the page data gives no box_min
+  var LEAST = { w: 120, h: 80 };  // no box is resized below this, in canvas units
   var KEY = 'show-view:' + location.pathname;
 
   var cv = document.querySelector('.cv'), world = document.querySelector('.world'), stateLine = document.querySelector('.cvstate');
+  var hintLine = document.querySelector('.tools .hint');
   var newBox = document.querySelector('.tools .newbox'), form = document.querySelector('.boxform');
   var note = form.querySelector('textarea'), noteErr = form.querySelector('.err');
   var pop = served ? document.querySelector('.pop') : null;
@@ -33,6 +36,7 @@
   function apply(animate) {
     world.classList.toggle('anim', !!animate);
     world.style.transform = 'translate(' + view.tx + 'px, ' + view.ty + 'px) scale(' + view.s + ')';
+    world.style.setProperty('--zoom', String(view.s));  // what keeps a box's corner handle the same size on screen
     if (passageOf) placePassage();
   }
   // Fit the rectangle (x, y, w, h) into a room of rw x rh screen px, centred in the view.
@@ -59,6 +63,9 @@
     whole = false;
     apply(animate);
   }
+  // A place the user gives a component or a box, kept the page data's keep_in from the canvas's top and left, as the
+  // server keeps it: what the page draws and sends is what a reload draws.
+  function keep(v) { return Math.max((data && data.keep_in) || 0, v); }
   function toCanvas(clientX, clientY) {
     var o = origin();
     return { x: (clientX - o.x - view.tx) / view.s, y: (clientY - o.y - view.ty) / view.s };
@@ -81,19 +88,26 @@
   }
   function rep(id) { return document.getElementById('r-' + id); }
   function values(f) { return f.querySelectorAll('[data-value]'); }
+  // In focus order: the component's own button (closed), its filter buttons, if any, its values (open), then Source.
+  // Closed, the button is described by the component's text equivalent and the links it leads to.
   function figure(c) {
-    var f = el('figure', 'rep' + (c.svg ? '' : ' pending')), body = el('div', 'body');
+    var f = el('figure', 'rep'), body = el('div', 'body');
     f.id = 'r-' + c.id; f.dataset.id = c.id; f.setAttribute('tabindex', '-1'); f.setAttribute('aria-label', c.point);
     place(f, c);
-    if (c.svg) body.innerHTML = c.svg; else body.append(el('span', 'pend', 'Pending'));
+    body.innerHTML = c.svg || '';
+    var open = el('button', 'open'); open.type = 'button'; open.setAttribute('aria-label', c.point);
+    f.append(open);
+    filters(f, body);
     var src = el('button', 'src', 'Source: ' + sourceLine(c)); src.type = 'button';
     f.append(el('p', 'kind', c.name || ''), el('figcaption', 'point', c.point), body, src);
-    var open = el('button', 'open'); open.type = 'button'; open.setAttribute('aria-label', c.point);
-    var said = linksText(c);
-    if (said) { var sr = el('p', 'sr', said); sr.id = 'l-' + c.id; f.append(sr); open.setAttribute('aria-describedby', sr.id); }
-    f.append(open);
+    var described = [];
+    [['t-', String(c.text || '').replace(/\s+/g, ' ').trim()], ['l-', linksText(c)]].forEach(function (d) {
+      if (!d[1]) return;
+      var sr = el('p', 'sr', d[1]); sr.id = d[0] + c.id; f.append(sr); described.push(sr.id);
+    });
+    if (described.length) open.setAttribute('aria-describedby', described.join(' '));
     values(f).forEach(function (v) { v.setAttribute('tabindex', '-1'); });
-    filters(f);
+    if (chipsOf(f).length) setUse(f, chipsOf(f)[0].getAttribute('data-use'));
     return f;
   }
 
@@ -103,17 +117,17 @@
   function chipsOf(f, use) {
     return Array.prototype.filter.call(f.querySelectorAll('[data-role="filter-use"]'), function (n) { return use == null || n.getAttribute('data-use') === use; });
   }
-  function filters(f) {
+  // The buttons go into F before the drawing (BODY, not yet in F), so they come before its values in focus order.
+  function filters(f, body) {
     var seen = [];
-    chipsOf(f).forEach(function (n) {
+    chipsOf(body).forEach(function (n) {
       var use = n.getAttribute('data-use');
       if (seen.indexOf(use) >= 0) return;
       seen.push(use);
-      var label = chipsOf(f, use).map(function (x) { return x.textContent.trim(); }).filter(Boolean)[0] || use;
+      var label = chipsOf(body, use).map(function (x) { return x.textContent.trim(); }).filter(Boolean)[0] || use;
       var b = el('button', 'usebtn'); b.type = 'button'; b.dataset.use = use; b.setAttribute('aria-label', label);
       f.append(b);
     });
-    if (seen.length) setUse(f, seen[0]);
   }
   // Each chip's button over its drawn chip, in the component's own units (the world's scale taken out).
   function placeChips(f) {
@@ -160,12 +174,18 @@
     });
     return out + '</svg>';
   }
+  // A box: its note, Delete box, and in Arrange a corner handle; it takes focus in Arrange, where the arrows move it.
   function drawBox(b) {
     var node = el('div', 'box'); node.dataset.id = b.id; place(node, b);
+    node.setAttribute('role', 'group'); node.setAttribute('aria-label', 'Box: ' + b.note);
     node.append(el('p', 'bkind', 'Box for the agent'), el('p', 'bnote', b.note));
     var del = el('button', 'btn btn--quiet btn--sm del', 'Delete box'); del.type = 'button';
     del.setAttribute('aria-label', 'Delete box: ' + b.note);
-    node.append(del);
+    var keys = el('p', 'sr', 'Arrows move the box, Shift and the arrows resize it, Alt moves by 100, Enter drops it.');
+    keys.id = 'k-' + b.id; node.setAttribute('aria-describedby', keys.id);
+    var grip = el('span', 'grip'); grip.setAttribute('aria-hidden', 'true');
+    node.append(del, keys, grip);
+    if (mode === 'arrange') node.setAttribute('tabindex', '0');
     world.append(node);
     boxes[b.id] = { box: b, node: node };
   }
@@ -196,6 +216,20 @@
   }
 
   // ---------- Read: open a component in place, and a value's source passage ----------
+  // The smallest text of a component's drawing, in canvas units: a drawing is drawn at its own size in its cell (its
+  // cell is sized from its frame), so 1 unit of its viewBox is 1 canvas unit.
+  function smallestText(f) {
+    var least = Infinity;
+    f.querySelectorAll('.body [font-size]').forEach(function (n) {
+      var size = parseFloat(n.getAttribute('font-size'));
+      if (size > 0 && size < least) least = size;
+    });
+    return least;
+  }
+  // Open in place: fitted with its neighbours at the edges, unless at that scale its smallest text would be under
+  // READABLE px and the component, read at READABLE px, is taller than the view. Then it opens at that scale, its top
+  // at the top of the view, centred across (or at the left when wider), and the reader pans down to the rest. A wide,
+  // short component opens fitted: nothing of it is cut.
   function openComponent(id, animate) {
     var c = comps[id], f = rep(id); if (!c || !f) return;
     var wasFocused = document.activeElement === f.querySelector('.open');
@@ -207,11 +241,21 @@
       v.setAttribute('tabindex', '0'); v.setAttribute('role', 'button');
       v.setAttribute('aria-label', v.getAttribute('data-value') + ': show its source');
     });
-    var d = dims();
-    fit(c.x, c.y, c.w, c.h, d.W * OPEN, d.H * OPEN, animate);
+    var d = dims(), fitted = Math.min(d.W * OPEN / Math.max(1, c.w), d.H * OPEN / Math.max(1, c.h));
+    var readable = Math.ceil(READABLE / smallestText(f) * 1e4) / 1e4;  // rounded up: never under READABLE px
+    if (fitted >= readable || c.h * readable <= d.H - 2 * PAD) {
+      fit(c.x, c.y, c.w, c.h, d.W * OPEN, d.H * OPEN, animate);
+    } else {
+      var w = c.w * readable;
+      view = { s: readable, tx: (w <= d.W - 2 * PAD ? (d.W - w) / 2 : PAD) - c.x * readable, ty: PAD - c.y * readable };
+      apply(animate);
+    }
     whole = false;
+    hint(true);
     if (wasFocused) f.focus();
   }
+  // The Esc hint: only while a component is open, and only on the served page.
+  function hint(on) { if (hintLine) hintLine.hidden = !(on && served); }
   function closeComponent() {
     if (!opened) return;
     var f = rep(opened);
@@ -222,6 +266,7 @@
       values(f).forEach(function (v) { v.setAttribute('tabindex', '-1'); v.removeAttribute('role'); v.removeAttribute('aria-label'); });
     }
     opened = null;
+    hint(false);
   }
   function section(label, nodes) {
     var sec = el('div', 'sec');
@@ -292,7 +337,10 @@
     }
     if (count() > 2) return;
     var f = mode === 'arrange' && e.target.closest ? e.target.closest('.rep') : null;
-    drag = { x: e.clientX, y: e.clientY, tx: view.tx, ty: view.ty, moved: false, rep: f ? { id: f.dataset.id, node: f } : null };
+    var bx = mode === 'arrange' && !f && e.target.closest && !e.target.closest('.del') ? e.target.closest('.box') : null;
+    if (bx && !boxes[bx.dataset.id]) bx = null;  // the draft of a new box stays put
+    drag = { x: e.clientX, y: e.clientY, tx: view.tx, ty: view.ty, moved: false, rep: f ? { id: f.dataset.id, node: f } : null,
+      box: bx ? { id: bx.dataset.id, node: bx, resize: !!e.target.closest('.grip') } : null };
   });
   window.addEventListener('pointermove', function (e) {
     if (pts[e.pointerId]) pts[e.pointerId] = { x: e.clientX, y: e.clientY };
@@ -311,12 +359,19 @@
     if (drag.rep) {
       var c = comps[drag.rep.id];
       lift(drag.rep.node);
-      drag.rep.node.style.left = (c.x + dx / view.s) + 'px'; drag.rep.node.style.top = (c.y + dy / view.s) + 'px';
+      drag.rep.node.style.left = keep(c.x + dx / view.s) + 'px'; drag.rep.node.style.top = keep(c.y + dy / view.s) + 'px';
       return;
     }
+    if (drag.box) return place(drag.box.node, boxAfter(drag.box, dx, dy));
     view.tx = drag.tx + dx; view.ty = drag.ty + dy; whole = false;
     apply(false);
   });
+  // Where a box goes when the pointer has moved by (dx, dy) screen px: moved, or resized by its corner handle.
+  function boxAfter(held, dx, dy) {
+    var b = boxes[held.id].box;
+    if (held.resize) return { x: b.x, y: b.y, w: Math.max(LEAST.w, Math.round(b.w + dx / view.s)), h: Math.max(LEAST.h, Math.round(b.h + dy / view.s)) };
+    return { x: keep(Math.round(b.x + dx / view.s)), y: keep(Math.round(b.y + dy / view.s)), w: b.w, h: b.h };
+  }
   function end(e) {
     if (e && e.pointerId != null) delete pts[e.pointerId];
     if (pinch) { if (count() < 2) pinch = null; drag = null; return; }
@@ -324,10 +379,15 @@
     if (!d || !d.moved) return;
     // The click a browser fires where a drag ends, on what it ends over, is no click: it is known by its place.
     released = { x: e.clientX, y: e.clientY };
+    if (d.box) {
+      if (!boxes[d.box.id]) return;
+      if (e.type === 'pointercancel') return place(d.box.node, boxes[d.box.id].box);
+      return dropBox(d.box.id, boxAfter(d.box, e.clientX - d.x, e.clientY - d.y));
+    }
     if (!d.rep) return;
     var c = comps[d.rep.id];
     if (e.type === 'pointercancel') return place(d.rep.node, c);  // the browser took the pointer: no drop
-    drop(c.id, Math.round(c.x + (e.clientX - d.x) / view.s), Math.round(c.y + (e.clientY - d.y) / view.s));
+    drop(c.id, keep(Math.round(c.x + (e.clientX - d.x) / view.s)), keep(Math.round(c.y + (e.clientY - d.y) / view.s)));
   }
   // A component moved by the user: drawn above the others, and sent once; a refused move puts it back.
   function lift(node) {
@@ -341,6 +401,19 @@
     place(node, c); lift(node);
     send('move', { component: id, x: x, y: y }, 'Move of ' + short(c.point), null, function () {
       c.x = was.x; c.y = was.y; place(node, c);
+    });
+  }
+  // A box moved or resized by the user (D24): sent once, as its new place and size; a refused change puts it back.
+  function dropBox(id, r) {
+    var held = boxes[id]; if (!held) return;
+    var b = held.box, was = { x: b.x, y: b.y, w: b.w, h: b.h };
+    if (keyBox && keyBox.id === id) keyBox = null;
+    held.box = Object.assign({}, b, r);
+    place(held.node, held.box);
+    send('box_change', { to: id, x: r.x, y: r.y, w: r.w, h: r.h }, 'Change of box “' + short(b.note) + '”', function () {
+      changed[id] = { x: r.x, y: r.y, w: r.w, h: r.h };
+    }, function () {
+      if (boxes[id]) { boxes[id].box = Object.assign({}, boxes[id].box, was); place(boxes[id].node, boxes[id].box); }
     });
   }
   window.addEventListener('pointerup', end, true);
@@ -370,7 +443,7 @@
     if (mode === 'arrange') {
       var del = t.closest('.del');
       if (del) return deleteBox(del.closest('.box').dataset.id);
-      if (placing) return startBox(e.clientX, e.clientY, false);
+      if (placing) return startBox(e.clientX, e.clientY);
       return;
     }
     if (!f) return;
@@ -389,6 +462,7 @@
   function escape(e) {
     if (popOpen()) { comments.close(); return; }
     if (keyMove) { putBack(); return; }
+    if (keyBox) { putBoxBack(); return; }
     if (placing) { placing = false; newBox.setAttribute('aria-pressed', 'false'); cv.classList.remove('placing'); return; }
     if (!form.hidden) { cancelBox(); return; }
     if (typing(e.target)) return;
@@ -399,6 +473,9 @@
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape') return escape(e);
     var t = e.target;
+    // A focused box in Arrange: before the check for Alt, which its keys use.
+    if (mode === 'arrange' && t && t.classList && t.classList.contains('box') && boxes[t.dataset.id] && !e.metaKey && !e.ctrlKey &&
+        keyArrangeBox(e, t.dataset.id)) return;
     if (typing(t) || popOpen() || e.metaKey || e.ctrlKey || e.altKey) return;
     var v = t && t.closest ? t.closest('[data-value]') : null;
     if (v && (e.key === 'Enter' || e.key === ' ')) {
@@ -409,7 +486,7 @@
     if (placing && e.key === 'Enter') {  // New box from the keyboard: at the centre of the view
       e.preventDefault();
       var o = origin(), d = dims();
-      return startBox(o.x + d.W / 2, o.y + d.H / 2, true);
+      return startBox(o.x + d.W / 2, o.y + d.H / 2);
     }
     if (t && t.closest && t.closest('.notes')) return;  // the conversation keeps its keys
     var handle = mode === 'arrange' && t && t.closest && t.closest('.open') ? t.closest('.rep') : null;
@@ -436,7 +513,7 @@
       e.preventDefault();
       if (keyMove && keyMove.id !== id) putBack();
       if (!keyMove) keyMove = { id: id, x: c.x, y: c.y };
-      keyMove.x += step[0]; keyMove.y += step[1];
+      keyMove.x = keep(keyMove.x + step[0]); keyMove.y = keep(keyMove.y + step[1]);
       place(f, { x: keyMove.x, y: keyMove.y, w: c.w, h: c.h }); lift(f);
       return true;
     }
@@ -444,6 +521,35 @@
       e.preventDefault();
       var to = keyMove; keyMove = null;
       drop(id, to.x, to.y);
+      return true;
+    }
+    return false;
+  }
+
+  // Arrange a box from the keyboard (D24): on a focused box, the arrows move it by 20 units, Shift and the arrows resize
+  // it, Alt makes the step 100; Enter drops it (one box_change), Esc puts it back.
+  var keyBox = null;
+  function putBoxBack() {
+    if (!keyBox) return;
+    var held = boxes[keyBox.id]; if (held) place(held.node, held.box);
+    keyBox = null;
+  }
+  function keyArrangeBox(e, id) {
+    var b = boxes[id].box, n = e.altKey ? 100 : 20;
+    var step = { ArrowLeft: [-n, 0], ArrowRight: [n, 0], ArrowUp: [0, -n], ArrowDown: [0, n] }[e.key];
+    if (step) {
+      e.preventDefault();
+      if (keyBox && keyBox.id !== id) putBoxBack();
+      if (!keyBox) keyBox = { id: id, x: b.x, y: b.y, w: b.w, h: b.h };
+      if (e.shiftKey) { keyBox.w = Math.max(LEAST.w, keyBox.w + step[0]); keyBox.h = Math.max(LEAST.h, keyBox.h + step[1]); }
+      else { keyBox.x = keep(keyBox.x + step[0]); keyBox.y = keep(keyBox.y + step[1]); }
+      place(boxes[id].node, keyBox);
+      return true;
+    }
+    if (e.key === 'Enter' && keyBox && keyBox.id === id) {
+      e.preventDefault();
+      var to = keyBox; keyBox = null;
+      dropBox(id, { x: to.x, y: to.y, w: to.w, h: to.h });
       return true;
     }
     return false;
@@ -465,13 +571,14 @@
     newBox.setAttribute('aria-pressed', String(placing));
     cv.classList.toggle('placing', placing);
   });
-  // A new box where the user clicked (its top-left corner), or centred there (from the keyboard).
-  function startBox(clientX, clientY, centred) {
+  // A new box centred where the user clicked, or at the centre of the view (from the keyboard), at least the smallest
+  // box every kind fits (D24).
+  function startBox(clientX, clientY) {
     var p = toCanvas(clientX, clientY), o = origin(), e = { clientX: clientX, clientY: clientY };
     placing = false; newBox.setAttribute('aria-pressed', 'false'); cv.classList.remove('placing');
     if (draft) draft.node.remove();
-    var x = centred ? p.x - BOX.w / 2 : p.x, y = centred ? p.y - BOX.h / 2 : p.y;
-    draft = { x: Math.round(x), y: Math.round(y), w: BOX.w, h: BOX.h, node: el('div', 'box draft') };
+    var least = (data && data.box_min) || {}, w = Math.max(BOX.w, least.w || 0), h = Math.max(BOX.h, least.h || 0);
+    draft = { x: keep(Math.round(p.x - w / 2)), y: keep(Math.round(p.y - h / 2)), w: w, h: h, node: el('div', 'box draft') };
     place(draft.node, draft);
     world.append(draft.node);
     var d = dims();
@@ -496,7 +603,7 @@
   });
   form.querySelector('.cancel').addEventListener('click', cancelBox);
   // The boxes this page sent and the server saved, and those it deleted: a refused send redraws from them (reset).
-  var kept = {}, gone = {};
+  var kept = {}, gone = {}, changed = {};
   function deleteBox(id) {
     var b = boxes[id];
     if (b) send('delete', { to: id }, 'Deletion of box “' + short(b.box.note) + '”', function () { delete kept[id]; gone[id] = true; });
@@ -508,7 +615,10 @@
     document.querySelectorAll('button[data-mode]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.mode === m)); });
     document.body.classList.toggle('commenting', m === 'comment');
     document.body.classList.toggle('arranging', m === 'arrange');
-    putBack();
+    putBack(); putBoxBack();
+    Object.keys(boxes).forEach(function (id) {
+      if (m === 'arrange') boxes[id].node.setAttribute('tabindex', '0'); else boxes[id].node.removeAttribute('tabindex');
+    });
     newBox.hidden = m !== 'arrange';
     if (m !== 'arrange') { placing = false; newBox.setAttribute('aria-pressed', 'false'); cv.classList.remove('placing'); if (!form.hidden) cancelBox(); }
     if (m !== 'comment' && popOpen()) comments.close();
@@ -616,7 +726,7 @@
     document.querySelectorAll('.pin').forEach(function (p) { p.remove(); });
     Object.keys(boxes).forEach(removeBox);
     ((data && data.boxes) || []).concat(Object.keys(kept).map(function (id) { return kept[id]; }))
-      .forEach(function (b) { if (!gone[b.id] && !boxes[b.id]) drawBox(b); });
+      .forEach(function (b) { if (!gone[b.id] && !boxes[b.id]) drawBox(Object.assign({}, b, changed[b.id] || {})); });
   }
   function reveal(e) {
     var on = e.on || e;
