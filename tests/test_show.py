@@ -252,7 +252,7 @@ class LivePage(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertIn('<link href="/show.css" rel="stylesheet">', shell)
         self.assertIn('<script src="/show.js"></script>', shell)
-        self.assertIn('<div class="stage"></div>', shell)  # the slides come from /data
+        self.assertIn('<div class="world"></div>', shell)  # the canvas comes from /data
         for path in ("/show.js", "/show.css", "/page.js", "/page.css"):
             self.assertEqual(self.get(path)[0], 200, path)
         for path in ("/spec.json", "/page.html", "/../spec.json", "/show.html"):
@@ -278,11 +278,11 @@ class LivePage(unittest.TestCase):
         self.assertTrue(data["errors"])
         self.assertNotIn("slides", data)
 
-    def test_what_the_slides_schema_forbids_is_refused(self):
-        comment = {"id": "c1", "n": 1, "text": "which source?", "on": {"slide": 2, "part": "headline"}}
-        refused = self.send("comment", {**comment, "on": {"part": "headline"}})
+    def test_what_the_canvas_schema_forbids_is_refused(self):
+        comment = {"id": "c1", "n": 1, "text": "which source?", "on": {"part": "drawing", "target": {}, "spot": {}}}
+        refused = self.send("comment", comment)
         self.assertEqual(refused["error"]["code"], -32602)
-        self.assertIn("slide", refused["error"]["message"])
+        self.assertIn("component", refused["error"]["message"])
         self.assertEqual(self.send("answer", {"id": "a1", "text": "x"})["error"]["code"], -32601)  # no decisions here
         self.assertFalse((self.unit / "conversation.jsonl").exists())  # nothing refused was written
 
@@ -310,10 +310,10 @@ class OnceAndRegistry(unittest.TestCase):
             self.assertEqual(server.wait(timeout=10), 0)
             self.assertFalse((unit / ".server").exists())
 
-    def test_the_page_is_registered_with_bundled_files_and_the_events_of_pins_and_accept(self):
+    def test_the_page_is_registered_with_bundled_files_and_its_events(self):
         spec = page.spec_of(package.SKILL)
-        self.assertEqual(set(spec.sendable()), {"note", "comment", "delete", "accept", "reopen"})
-        self.assertEqual(set(spec.tracked()), {"note", "comment"})
+        self.assertEqual(set(spec.sendable()), {"note", "comment", "delete", "accept", "reopen", "move", "box"})
+        self.assertEqual(set(spec.tracked()), {"note", "comment", "box"})
         for name in ("show/main.html", "show/show.js", "show/show.css", "show/page.html"):
             self.assertTrue(resources.exists(name), name)
 

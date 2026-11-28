@@ -65,8 +65,9 @@ const KINDS = {
     approve: user('approve', 'ap1', { option: 'A', label: 'Build A', carries: [], text: 'Go.' }),
   },
   show: {
-    note: Object.assign(NOTE('m1'), { on: { slide: 1, part: null } }),
-    comment: user('comment', 'c1', { n: 1, text: 'Unclear.', on: { slide: 1, part: '', headline: 'H', target: {}, spot: { fx: 0.5, fy: 0.5 } } }),
+    note: Object.assign(NOTE('m1'), { on: null }),
+    comment: user('comment', 'c1', { n: 1, text: 'Unclear.', on: { component: 'c1', part: 'drawing', target: {}, spot: { fx: 0.5, fy: 0.5 } } }),
+    box: user('box', 'b1', { x: 0, y: 0, w: 600, h: 400, note: 'show cost against time here' }),
   },
   architect: {
     note: NOTE('m1'),

@@ -794,33 +794,25 @@ def note_problems(skill, events, event):
     )
 
 
-class SlideOnNotes(unittest.TestCase):
-    ON = {"slide": 2, "part": "Does it arrive?"}
+class ComponentOnNotes(unittest.TestCase):
+    ON = {"component": "c2"}
 
-    def test_a_show_note_needs_the_slide_it_was_written_on(self):
+    def test_a_show_note_needs_the_component_it_was_written_on(self):
         problems = note_problems("show-better", "show-events.schema.json", note())
         self.assertEqual([(f, m.split(" ")[0]) for f, m in problems], [("on", "required")])
 
-    def test_a_show_note_with_its_slide_is_accepted(self):
+    def test_a_show_note_with_its_component_is_accepted(self):
         self.assertEqual(note_problems("show-better", "show-events.schema.json", note(on=self.ON)), [])
-        self.assertEqual(
-            note_problems("show-better", "show-events.schema.json", note(on={"slide": 1, "part": None})), []
-        )
+        self.assertEqual(note_problems("show-better", "show-events.schema.json", note(on=None)), [])
 
-    def test_a_show_note_with_a_slide_that_is_not_a_number_is_refused(self):
-        fields = [
-            f for f, _ in note_problems("show-better", "show-events.schema.json", note(on={"slide": "2", "part": "p"}))
-        ]
-        self.assertIn("on.slide", fields)
+    def test_a_show_note_with_a_component_that_is_not_a_name_is_refused(self):
+        fields = [f for f, _ in note_problems("show-better", "show-events.schema.json", note(on={"component": 2}))]
+        self.assertIn("on.component", fields)
 
     def test_a_canvas_note_with_on_is_refused(self):
         fields = [f for f, _ in note_problems("design-better", "canvas-events.schema.json", note(on=self.ON))]
         self.assertIn("on", fields)
         self.assertEqual(note_problems("design-better", "canvas-events.schema.json", note()), [])
-
-    def test_the_slide_page_sends_the_slide_with_each_note(self):
-        source = (SHOW_SRC / "show.js").read_text(encoding="utf-8")
-        self.assertRegex(source, r"noteParams:\s*function \(\) \{ return \{ on: \{ slide: cur \+ 1, part: [^}]*null")
 
 
 # Wrongly typed values that once made the hook raise a TypeError.

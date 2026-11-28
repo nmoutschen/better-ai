@@ -80,8 +80,10 @@ PAGES = {
     "show-better": (
         show_unit,
         {
-            "note": {**NOTE, "on": {"slide": 1, "part": None}},
-            "comment": {**PINS, "on": {"slide": 1, "part": "headline", "headline": "H", "target": {}, "spot": {}}},
+            "note": {**NOTE, "on": None},
+            "comment": {**PINS, "on": {"component": "c1", "part": "drawing", "target": {}, "spot": {}}},
+            "move": {"component": "c1", "x": 10, "y": 20},
+            "box": {"id": "b-x", "x": 0, "y": 0, "w": 600, "h": 400, "note": "show cost against time here"},
             "delete": {"to": "c1-x"},
             "accept": {"to": "c1-x"},
             "reopen": {"to": "c1-x", "text": "still wrong"},
