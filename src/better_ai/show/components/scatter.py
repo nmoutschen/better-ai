@@ -146,7 +146,7 @@ def scene(data, frame, point):
     marked = []
     for p in sorted(pts, key=lambda q: _named(q, names)):
         hot = _named(p, names)
-        attrs = {"data-value": f"{p['label']}: {fmt(p['x'])}, {fmt(p['y'])}"}
+        attrs = {"data-value": f"{p['label']}: {data['x']['label']} {fmt(p['x'])}, {data['y']['label']} {fmt(p['y'])}"}
         if hot:
             c = s.add(sc.Circle(X(p["x"]), Y(p["y"]), R_POINT, "umber", "terracotta", 3, role="point", attrs=attrs))
             marked.append((c, p))

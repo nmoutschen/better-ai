@@ -185,7 +185,9 @@ def scene(data, frame, point):
         nx, ny = nudged(it["x"]), nudged(it["y"])
         cx, ex = clear(X(nx), X(SPLIT), right - left - 2 * PAD)
         cy, ey = clear(Y(ny), Y(SPLIT), bot - top - 2 * PAD)
-        attrs = {"data-value": f"{it['label']}: {fmt(it['x'])}, {fmt(it['y'])}"}
+        attrs = {
+            "data-value": f"{it['label']}: {data['x']['label']} {fmt(it['x'])}, {data['y']['label']} {fmt(it['y'])}"
+        }
         moves = [(n, abs(b - a) + e) for n, a, b, e in (("x", it["x"], nx, ex), ("y", it["y"], ny, ey)) if a != b or e]
         if moves:
             most = max(NUDGE, math.ceil(max(m for _, m in moves) * 1000) / 1000)
