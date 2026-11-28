@@ -22,9 +22,6 @@ SIZE = (560, 560)
 LIMITS = {"steps": 12, "label": 40, "note": 6}
 
 STOP = "~stop"  # the id of the stop box inside the layout; a step cannot take it
-NUMBER_R = 14  # the radius of a step's number disc
-NUMBER_X = 28  # the disc's centre from the box's left side
-NUMBER_ROOM = 56  # the label keeps this far from each side of the box, so that it is centred beside the disc
 
 
 def _schema():
@@ -59,16 +56,9 @@ def _schema():
 SCHEMA = _schema()
 
 
-def _room(step: dict) -> float:
-    widest = max(
-        sc.text_width(step["label"], gk.gr.LABEL_SIZE, 700), sc.text_width(step.get("note") or "", gk.gr.NOTE_SIZE)
-    )
-    return widest + 2 * NUMBER_ROOM
-
-
 def _build(data: dict):
     steps = data["steps"]
-    nodes = [gk.gr.Node(s["id"], s["label"], s.get("note"), w=_room(s)) for s in steps]
+    nodes = [gk.gr.Node(s["id"], s["label"], s.get("note"), badge=str(i + 1)) for i, s in enumerate(steps)]
     edges = [gk.gr.Edge(a["id"], b["id"]) for a, b in zip(steps, steps[1:], strict=False)]
     if "loop" in data:
         loop = data["loop"]
@@ -123,13 +113,6 @@ def scene(data: dict, frame, point: list[str]):
         for r in out.shapes:
             if isinstance(r, sc.Rect) and (r.x, r.y, r.w, r.h) == (b.x + dx, b.y + dy, b.w, b.h):
                 r.fill = "linen"
-    for i, step in enumerate(data["steps"]):
-        b = lay.nodes[step["id"]]
-        cx, cy = b.x + dx + NUMBER_X, b.y + dy + b.h / 2
-        out.add(sc.Circle(cx, cy, NUMBER_R, fill="ink"))
-        out.add(
-            sc.Text(cx, cy + (sc.ASCENT - 0.5) * 15, str(i + 1), 15, 700, fill="cream", anchor="middle", role="number")
-        )
     return out
 
 

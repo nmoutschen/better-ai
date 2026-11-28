@@ -473,7 +473,7 @@ class Flow(unittest.TestCase):
         s = draw("flow", FLOW)
         discs = [x for x in s.shapes if isinstance(x, sc.Circle)]
         self.assertEqual(len(discs), 4)
-        numbers = [t.text for t in texts(s) if t.role == "number"]
+        numbers = [t.text for t in texts(s) if t.fill == "cream"]
         self.assertEqual(numbers, ["1", "2", "3", "4"])
 
     def test_steps_run_forward_in_order(self):
