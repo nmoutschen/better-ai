@@ -6,6 +6,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -191,6 +192,17 @@ def load(unit: Unit) -> dict:
     return canvas.page_data(seen.spec, read_events(unit))
 
 
+def export(unit: Unit) -> tuple[str, bytes]:
+    """What `/export` answers: the file `render` writes, named after the unit; a spec that fails its checks is refused
+    with its errors."""
+    info = resources.build_info()
+    seen = examine(unit, datetime.now(timezone.utc), info.cutoff)
+    if seen.errors:
+        raise Refused(f"{unit.label}: the canvas has errors, so it cannot be exported: " + "; ".join(seen.errors))
+    name = re.sub(r"[^A-Za-z0-9._-]", "-", unit.path.name) or "canvas"
+    return f"{name}.html", canvas.standalone(seen.spec, read_events(unit)).encode("utf-8")
+
+
 def revision(unit: Unit) -> str:
     """The page reloads when the spec changes."""
     try:
@@ -210,5 +222,6 @@ PAGE_SPEC = page.PageSpec(
     css=("/show.css",),
     js=("/show.js",),
     capabilities=("pins", "accept"),
+    downloads={"/export": export},
     empty="Nothing yet. Switch to Comment and click any part of a slide to comment on it, or write to the agent below.",
 )

@@ -584,6 +584,9 @@ def digest(record: dict, events: list | None = None) -> list[str]:
     log = [f"move for {c!r} matches no component; ignored" for c in latest_moves(events) if c not in names]
     taken = {c.get("fills") for c in listed}
     log += [f'box {i} "{b.get("note", "")}": empty' for i, b in live_boxes(events).items() if i not in taken]
+    from . import canvas  # the placement reads this module: imported here, when the digest needs it
+
+    log += canvas.overlaps(record, events)
     if log:
         blocks.append(log)
     return [line for n, block in enumerate(blocks) for line in ([""] if n else []) + block]
