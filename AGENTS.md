@@ -22,6 +22,8 @@ Run what CI runs, and merge `origin/main` first if it moved:
   `node --check`, `node --test tests/*.test.js`)
 - when skill text changes: `vale skills`
 - when `evals/` changes: the jobs in `.github/workflows/evals.yml`
+- when a model in `tests/formal/` changes: regenerate its fixture (`tests/formal/thread_states.py` or
+  `tests/formal/orderings.py`) and run the `formal` job's tests with TLC; see [docs/testing.md](docs/testing.md)
 
 Run Python tools with `uv run --frozen`, so that no run rewrites a `uv.lock`. Before you commit, check `git status`
 for lockfile changes you did not intend.

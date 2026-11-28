@@ -7,27 +7,25 @@ import hashlib
 import json
 import os
 import sys
-import threading
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import NamedTuple
 
-from .. import cli, page, paths, resources, schema
-from ..paths import Unit, refusal
-from . import deck
+from .. import cli, page, paths, records, resources, schema
+from ..paths import Refused, Unit, refusal
+from . import canvas, reading, spec
 
 HEAD = "spec.json"
 PAGE = "page.html"
-SLIDES_LOCK = threading.Lock()  # the drawing keeps one list of cut labels: one spec is drawn at a time
+SKILL_NAME = "show-better"
 
 
 class Examined(NamedTuple):
     """A unit's spec, checked: the problems as `<file>:<line>: <field>: <reason>` lines, and (when there are none) the
-    spec without its nulls, the warnings and the digest."""
+    spec without its nulls and the digest."""
 
     errors: list[str]
     spec: dict | None
-    warnings: list[str]
     digest: list[str]
 
 
@@ -36,43 +34,97 @@ def _shown(unit: Unit) -> Path:
     return Path(shown if not shown.startswith("..") else unit.path) / HEAD
 
 
+def read_events(unit: Unit) -> list[dict]:
+    """The lines of the unit's conversation.jsonl that are objects; none when there is no log."""
+    try:
+        return spec.events_of(paths.read_bytes(unit, "conversation.jsonl").decode("utf-8"))
+    except (OSError, UnicodeDecodeError, Refused):
+        return []
+
+
+# ---------------------------------------------------------------- the format of the unit, checked first
+
+
+def _found(head: dict) -> str:
+    kind, number = head.get("type"), head.get("format")
+    format_ = f"format {number}" if number is not None else "no format"
+    if kind == "canvas":
+        return format_
+    return f"{f'type {kind!r}' if kind is not None else 'no type'}, {format_}"
+
+
+@paths.unit_guard(SKILL_NAME)
+def format_guard(unit: Unit) -> None:
+    """Every verb on a unit begins here: a spec that is not a canvas of format 1 is refused, before any schema or log
+    check, with how to make a canvas. A spec that cannot be read is the schema check's to report."""
+    try:
+        head = json.loads(paths.read_bytes(unit, HEAD))
+    except (OSError, ValueError, RecursionError, Refused):
+        return
+    if not isinstance(head, dict) or (head.get("type") == "canvas" and head.get("format") == spec.FORMAT):
+        return
+    if head.get("type") == "canvas":
+        number = head.get("format")
+        what = f"a canvas of format {number}" if number is not None else "a canvas with no format"
+    else:
+        what = "slides from an earlier show-better"
+    raise Refused(
+        f"{unit.label}: this unit holds {what}, which this version cannot open. "
+        f"Make a canvas: create {unit.kind.folder}/<new slug> --by <name>. "
+        f"Found {_found(head)}; this version reads format {spec.FORMAT}."
+    )
+
+
+@records.create_step(SKILL_NAME)
+def stamp_format(ctx: records.CreateContext) -> None:
+    """`create` writes the format after `type`, `at` and `by`: the agent does not type it."""
+    record = ctx.record
+    if record is None:
+        return
+    rest = {k: v for k, v in record.items() if k not in ("type", "at", "by", "format")}
+    head = {k: record[k] for k in ("type", "at", "by")}
+    record.clear()
+    record.update({**head, "format": spec.FORMAT, **rest})
+
+
+@records.set_step(SKILL_NAME)
+def keep_format(ctx: records.SetContext) -> None:
+    """`format` is the command's: `set` may not remove or change it, which would lock the unit out of every verb."""
+    if "format" in ctx.unsets or ("format" in ctx.patch and ctx.patch["format"] != spec.FORMAT):
+        raise refusal(ctx.unit.label, "format is stamped by create and cannot be unset or changed", "leave format out")
+
+
+# ---------------------------------------------------------------- check
+
+
 def examine(unit: Unit, now: datetime, cutoff: str) -> Examined:
-    """Read `spec.json` and check it: its schema (a spec from before `at` and `by` is the old format, kept as is), and
-    what the drawing knows. Whatever the file holds, the answer is lines; an exception of our own code is a bug, not a
-    line."""
+    """Read `spec.json` and check it: its schema and what the spec says about itself and the log. Whatever the file
+    holds, the answer is lines; an exception of our own code is a bug, not a line."""
     where = _shown(unit)
     try:
         text = paths.read_bytes(unit, HEAD).decode("utf-8")
     except FileNotFoundError:
         raise refusal(unit.label, f"it has no {HEAD}", f"create it: create {unit.label} --by <name>") from None
     except UnicodeDecodeError:
-        return Examined([f"{where}:1: (record): is not UTF-8 text"], None, [], [])
-    old: list[schema.Error] = []
-    found = schema.check_text(where, text, schema.docs_for("show"), {}, now=now, cutoff=cutoff, notices=old)
+        return Examined([f"{where}:1: (record): is not UTF-8 text"], None, [])
+    found = schema.check_text(where, text, schema.docs_for("show"), {}, now=now, cutoff=cutoff)
     if found:
-        return Examined([str(e) for e in found], None, [], [])
-    spec = deck.without_nulls(json.loads(text))
-    if old:
-        # A spec in the old format is not an error for what it lacks, but the checks across its panels still apply to
-        # it: they run on the spec with the fields it lacks filled in. A spec in the new format had them in check_text.
-        stamped = {**spec, "type": "slides", "at": "2000-01-01T00:00:00Z", "by": "old"}
-        errors = [f"{f}: {m}" for f, m in dict.fromkeys(deck.spec_problems(stamped))]
-        if errors:
-            return Examined([f"{where}:1: {e}" for e in errors], None, [], [])
-    errors, warnings, digest = deck.inspect(spec)
-    return Examined([f"{where}:1: {e}" for e in errors], None if errors else spec, warnings, digest)
+        return Examined([str(e) for e in found], None, [])
+    record = spec.without_nulls(json.loads(text))
+    try:
+        return Examined([], record, spec.digest(record, read_events(unit)))
+    except RecursionError:
+        return Examined([f"{where}:1: (record): is nested too deeply to check"], None, [])
 
 
 def _report(run: cli.Run, seen: Examined) -> None:
     for line in seen.errors:
         run.out(line)
-    for warning in seen.warnings:
-        run.err(f"warning: {warning}")
 
 
-@cli.check_step("show-better")
+@cli.check_step(SKILL_NAME)
 def check_step(unit: Unit, run: cli.Run) -> int:
-    """The digest of every value the slides show, the warnings, and what only the drawing knows."""
+    """The digest of every value the canvas shows, its source, and what only the log knows."""
     seen = examine(unit, run.now(), run.info.cutoff)
     _report(run, seen)
     if seen.digest:
@@ -84,13 +136,12 @@ def check_step(unit: Unit, run: cli.Run) -> int:
 
 
 def _render_arguments(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument("unit", help="the slides, such as .show/my-slides")
+    parser.add_argument("unit", help="the canvas, such as .show/my-canvas")
     parser.add_argument(
         "--format",
         choices=("html", "text", "md"),
         default="html",
-        help="html: write the page into the unit; text: plain text for a terminal; md: Markdown with text diagrams in "
-        "code blocks",
+        help="html: write the page into the unit; text: plain text for a terminal; md: Markdown",
     )
     parser.add_argument("--width", type=int, default=72, help="text width in characters (text and md)")
     parser.add_argument("--ascii", action="store_true", help="use only ASCII characters (text and md)")
@@ -103,9 +154,9 @@ def _render_arguments(parser: argparse.ArgumentParser) -> None:
 
 @cli.verb(
     "render",
-    help="check the spec, then write the page into the unit (html) or print the slides as text (text, md)",
+    help="check the spec, then write the page into the unit (html) or print the canvas as text (text, md)",
     arguments=_render_arguments,
-    skills=("show-better",),
+    skills=(SKILL_NAME,),
 )
 def render(args: argparse.Namespace, run: cli.Run) -> int:
     unit = paths.resolve_unit(args.unit, run.skill)
@@ -115,15 +166,15 @@ def render(args: argparse.Namespace, run: cli.Run) -> int:
     _report(run, seen)
     if seen.errors:
         return cli.EXIT_REFUSED
-    spec = seen.spec
+    record = seen.spec
     if args.format == "html":
-        paths.write_atomic(unit, PAGE, page.with_old_note(unit, deck.render(spec)).encode("utf-8"))
+        paths.write_atomic(unit, PAGE, canvas.standalone(record, read_events(unit)).encode("utf-8"))
         run.out(f"wrote {unit.path.resolve() / PAGE}")
         return cli.EXIT_DONE
     if args.screen_reader:
-        text = deck.render_screen_reader(spec, args.width)
+        text = reading.render_screen_reader(record, args.width)
     else:
-        text = deck.render_text(spec, args.width, args.ascii, args.format == "md")
+        text = reading.render_text(record, args.width, args.ascii, args.format == "md")
     (run.stdout or sys.stdout).write(text)
     return cli.EXIT_DONE
 
@@ -132,20 +183,12 @@ def render(args: argparse.Namespace, run: cli.Run) -> int:
 
 
 def load(unit: Unit) -> dict:
-    """What `/data` serves: the slides drawn from the unit's spec, or the spec's errors."""
+    """What `/data` serves: the canvas placed and drawn from the unit's spec and log, or the spec's errors."""
     info = resources.build_info()
-    with SLIDES_LOCK:
-        seen = examine(unit, datetime.now(timezone.utc), info.cutoff)
-        if seen.errors:
-            return {"errors": seen.errors}
-        spec = seen.spec
-        return {
-            "title": spec["title"],
-            "question": spec.get("question"),
-            "lang": spec.get("lang") or "en",
-            "style": deck.style_css(spec),
-            "slides": deck.slides_html(spec),
-        }
+    seen = examine(unit, datetime.now(timezone.utc), info.cutoff)
+    if seen.errors:
+        return {"errors": seen.errors}
+    return canvas.page_data(seen.spec, read_events(unit))
 
 
 def revision(unit: Unit) -> str:

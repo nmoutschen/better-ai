@@ -1,0 +1,199 @@
+{
+  "flow": "record",
+  "design": ".architect/unified-cli",
+  "model": "record.tla",
+  "properties": [
+    {
+      "invariant": "UniqueIds",
+      "spec": [
+        "S1",
+        "S11"
+      ],
+      "says": "No two records in a JSONL file have the same id."
+    },
+    {
+      "invariant": "NoLostRecord",
+      "spec": [
+        "S11"
+      ],
+      "says": "A record `add` reported as written (exit 0) is still in the file."
+    },
+    {
+      "invariant": "NoLostEdit",
+      "spec": [
+        "S11"
+      ],
+      "says": "An edit `set` reported as written (exit 0) is still in the file."
+    }
+  ],
+  "processes": [
+    {
+      "set": "Adders",
+      "role": "adder",
+      "flow_steps": [
+        "1a",
+        "1b",
+        "1c",
+        "1d"
+      ]
+    },
+    {
+      "set": "Setters",
+      "role": "setter",
+      "flow_steps": []
+    }
+  ],
+  "steps": [
+    {
+      "role": "adder",
+      "label": "ALock",
+      "flow_step": null,
+      "code": "better_ai.paths:lock_unit"
+    },
+    {
+      "role": "adder",
+      "label": "ARead",
+      "flow_step": "1b",
+      "code": "better_ai.records:_read",
+      "args": {
+        "1": "decisions.jsonl"
+      }
+    },
+    {
+      "role": "adder",
+      "label": "ACheck",
+      "flow_step": "1c",
+      "code": "better_ai.records:_still",
+      "args": {
+        "1": "decisions.jsonl"
+      }
+    },
+    {
+      "role": "adder",
+      "label": "AAppend",
+      "flow_step": "1c",
+      "code": "better_ai.paths:append_line",
+      "args": {
+        "1": "decisions.jsonl"
+      }
+    },
+    {
+      "role": "adder",
+      "label": "AUnlock",
+      "flow_step": null,
+      "code": null
+    },
+    {
+      "role": "setter",
+      "label": "SLock",
+      "flow_step": null,
+      "code": "better_ai.paths:lock_unit"
+    },
+    {
+      "role": "setter",
+      "label": "SRead",
+      "flow_step": null,
+      "code": "better_ai.records:_read",
+      "args": {
+        "1": "decisions.jsonl"
+      }
+    },
+    {
+      "role": "setter",
+      "label": "SCheck",
+      "flow_step": null,
+      "code": "better_ai.records:_still",
+      "args": {
+        "1": "decisions.jsonl"
+      }
+    },
+    {
+      "role": "setter",
+      "label": "SReplace",
+      "flow_step": null,
+      "code": "better_ai.paths:write_atomic",
+      "args": {
+        "1": "decisions.jsonl"
+      }
+    },
+    {
+      "role": "setter",
+      "label": "SUnlock",
+      "flow_step": null,
+      "code": null
+    }
+  ],
+  "assumptions": [
+    {
+      "id": "A1",
+      "says": "A read returns a consistent snapshot of the file.",
+      "code": "better_ai.records:_read"
+    },
+    {
+      "id": "A2",
+      "says": "One O_APPEND write of a line is atomic, and os.replace is atomic.",
+      "code": "better_ai.paths:append_line"
+    },
+    {
+      "id": "A3",
+      "says": "Every write changes the file's (size, mtime_ns); on a filesystem with coarse mtime this may not hold.",
+      "code": "better_ai.records:_stat"
+    },
+    {
+      "id": "A4",
+      "says": "flock on the unit's folder excludes every other add or set of the unit while held, on a local filesystem; Windows has no flock, and there the code runs as UseLock = FALSE.",
+      "code": "better_ai.paths:lock_unit"
+    }
+  ],
+  "configs": [
+    {
+      "file": "as-built-two-adds.cfg",
+      "kind": "as-built",
+      "expect": "holds",
+      "property": null,
+      "replay": true
+    },
+    {
+      "file": "as-built-add-and-set.cfg",
+      "kind": "as-built",
+      "expect": "holds",
+      "property": null,
+      "replay": true
+    },
+    {
+      "file": "as-built-two-sets.cfg",
+      "kind": "as-built",
+      "expect": "holds",
+      "property": null,
+      "replay": true
+    },
+    {
+      "file": "without-lock-two-adds.cfg",
+      "kind": "without",
+      "expect": "violates",
+      "property": "UniqueIds",
+      "safeguard": "The unit's write lock: another writer can land between the check that the file is unchanged and the write."
+    },
+    {
+      "file": "without-lock-add-and-set.cfg",
+      "kind": "without",
+      "expect": "violates",
+      "property": "NoLostRecord",
+      "safeguard": "The unit's write lock: another writer can land between the check that the file is unchanged and the write."
+    },
+    {
+      "file": "without-lock-two-sets.cfg",
+      "kind": "without",
+      "expect": "violates",
+      "property": "NoLostEdit",
+      "safeguard": "The unit's write lock: another writer can land between the check that the file is unchanged and the write."
+    },
+    {
+      "file": "as-built-larger.cfg",
+      "kind": "as-built",
+      "expect": "holds",
+      "property": null
+    }
+  ],
+  "notes": "`set` has no step in the design's record flow; the ask flow's steps 10-11 (set D<n> answered, rewrite the line) are its use."
+}

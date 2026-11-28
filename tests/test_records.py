@@ -13,6 +13,7 @@ import unittest
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
 HERE = Path(__file__).resolve().parent
@@ -1073,6 +1074,36 @@ class Concurrency(Repo):
         for path in (board / "questions").iterdir():
             self.assertEqual(json.loads(path.read_text())["id"], path.stem)
         self.assertFalse([p for p in (board / "questions").iterdir() if p.name.endswith(".tmp")])
+
+    def test_parallel_adds_to_one_jsonl_file_never_share_an_id_or_lose_a_line(self):
+        # tests/formal/record: each add checks the file is unchanged and appends under the unit's write lock.
+        unit = self.code_change()
+
+        def one(index):
+            stdin = json.dumps({**DECISION, "decision": f"by-{index}"})
+            return run("code-better", "add", str(unit), "decision", "--by", "c", stdin=stdin, cwd=self.repo)
+
+        with ThreadPoolExecutor(max_workers=12) as pool:
+            results = list(pool.map(one, range(12)))
+        self.assertEqual({r.returncode for r in results} - {0, 4}, set(), [r.stderr for r in results])
+        lines = [json.loads(line) for line in (unit / "decisions.jsonl").read_text().splitlines()]
+        ids = [r["id"] for r in lines]
+        self.assertEqual(len(ids), len(set(ids)), ids)
+        written = {r.get("decision") for r in lines}
+        for index, result in enumerate(results):
+            if result.returncode == 0:
+                self.assertIn(f"by-{index}", written)
+
+    def test_an_add_while_another_writer_holds_the_lock_waits_then_is_busy(self):
+        unit = self.code_change()
+        target = unit / "decisions.jsonl"
+        held = SimpleNamespace(path=unit)  # lock_unit reads only the unit's folder
+        with mock.patch.object(paths, "LOCK_WAIT", 0.2), paths.lock_unit(held):
+            done = call("code-better", "add", unit, "decision", "--by", "c", stdin=DECISION)
+        self.assertEqual(done[0], 4, done)
+        self.assertIn("busy:", done[2])
+        self.assertFalse(target.exists())
+        self.assertEqual(call("code-better", "add", unit, "decision", "--by", "c", stdin=DECISION)[0], 0)
 
 
 class Examples(Repo):
