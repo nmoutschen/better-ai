@@ -26,6 +26,7 @@ sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "tests"))
 
 import sweep  # noqa: E402
+
 from better_ai import schema  # noqa: E402
 from better_ai.show import registry, spec  # noqa: E402
 from better_ai.show import scene as sc  # noqa: E402
@@ -537,30 +538,67 @@ class Timeline(unittest.TestCase):
         self.assertTrue(any("12 days" in line and "2026-11-16" in line and "2026-11-28" in line for line in lines))
 
 
-class Wide(unittest.TestCase):
-    def test_widest_labels_draw_cleanly(self):
-        wm = ("WM" * 20)[:40]
+class Labels(unittest.TestCase):
+    def test_plausible_labels_draw_cleanly(self):
         cases = {
             "tree": {
-                "root": wm,
-                "unit": "u" * 20,
-                "branches": [{"label": wm, "leaves": [wm] * 3, "more": 99999}] * 3,
+                "root": "Everything the library holds",
+                "unit": "components",
+                "branches": [
+                    {"label": "Numbers over time and by group", "leaves": ["Segmented bars with a pending round"] * 3}
+                ]
+                * 3,
             },
             "structure": {
-                "sections": [{"label": wm + str(i)[:0], "share": 3} for i in range(1)]
-                + [{"label": f"{i}" + wm[1:], "share": 3} for i in range(1, 10)],
-                "relations": [{"from": "1" + wm[1:], "to": "9" + wm[1:], "label": wm}],
+                "sections": [
+                    {"label": "Introduction and the research question", "share": 10},
+                    {"label": "Method", "share": 30},
+                    {"label": "Results", "share": 60},
+                ],
+                "relations": [
+                    {
+                        "from": "Introduction and the research question",
+                        "to": "Results",
+                        "label": "raises the question it answers",
+                    }
+                ],
             },
-            "decision": {"questions": [{"label": wm, "yes": wm}] * 5, "otherwise": wm},
+            "decision": {
+                "questions": [
+                    {"label": "Does the reader need exact values?", "yes": "Table with the values"},
+                    {"label": "Do the values change over time?", "yes": "Line"},
+                ],
+                "otherwise": "Bars or dots",
+            },
             "timeline": {
-                "events": [{"date": f"2026-11-{d:02d}", "label": wm} for d in (1, 2, 3, 20, 28)],
-                "interval": {"from": "2026-11-02", "to": "2026-11-20"},
+                "events": [
+                    {"date": "2026-11-13", "label": "Component research finished"},
+                    {"date": "2026-11-14", "label": "Canvas chosen as the structure"},
+                    {"date": "2026-11-28", "label": "Library built"},
+                ],
+                "interval": {"from": "2026-11-13", "to": "2026-11-28"},
             },
         }
         for kind, data in cases.items():
             with self.subTest(kind=kind):
+                self.assertEqual(schema.validate_instance(data, load(kind).SCHEMA, {}), [])
                 self.assertEqual(reasons(kind, data), [])
                 self.assertEqual(sc.problems(draw(kind, data)), [])
+
+    def test_a_run_of_wide_letters_is_refused_with_how_much_shorter(self):
+        wm = "WM" * 20
+        cases = {
+            "tree": ({"root": "R", "branches": [{"label": wm, "leaves": []}]}, "branches[0].label"),
+            "structure": ({"sections": [{"label": wm, "share": 1}]}, "sections[0].label"),
+            "decision": ({"questions": [{"label": wm, "yes": "A"}], "otherwise": "B"}, "questions[0].label"),
+            "timeline": ({"events": [{"date": "2026-11-13", "label": wm}]}, "events[0].label"),
+        }
+        for kind, (data, path) in cases.items():
+            with self.subTest(kind=kind):
+                found = reasons(kind, data)
+                self.assertTrue(
+                    any(r.startswith(path) and "units wide" in r and "shorten it by about" in r for r in found), found
+                )
 
 
 if __name__ == "__main__":

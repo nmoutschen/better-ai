@@ -20,7 +20,7 @@ TASK = "a long document"
 SIZE = (560, 640)
 LIMITS = {"items": 30, "label": 40, "sections": 30, "relations": 30, "relation": 30}
 
-SECTION_MAX, RELATION_MAX = 400, 260  # the widest section name (18 bold) and relation label (15) that fit
+SECTION_MAX, RELATION_MAX = 480, 280  # the widest section name (18 bold) and relation label (15) that fit
 
 
 def _schema():

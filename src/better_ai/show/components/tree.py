@@ -60,7 +60,7 @@ def _schema():
 SCHEMA = _schema()
 
 
-ROOT_MAX, LABEL_MAX = 440, 330  # the widest root (19 bold) and branch or leaf (15) that a column holds
+ROOT_MAX, LABEL_MAX = 520, 380  # the widest root (19 bold) and branch or leaf (15) that a column holds
 
 
 def check(data: dict, where: str = "data") -> list[Problem]:
