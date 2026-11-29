@@ -30,6 +30,34 @@ The exhaustive tests, such as every wrong value in every field or every ordering
 their cases by default: about one in ten, plus at least one case of every class the test tells apart.
 `BETTER_AI_SWEEP=full` runs every case, as the scheduled CI run does on Mondays and Thursdays.
 
+## Fuzz tests
+
+Some code takes inputs that vary more than a few hand-written fixtures can cover, such as a drawing laid out from any
+design. A fuzz test generates many valid inputs from a fixed seed, with the standard library's `random.Random(seed)`,
+and checks one property that must hold for all of them. The cases are the same on every run.
+
+| Module | Inputs | Property | Cases |
+| --- | --- | --- | --- |
+| `test_architect_fuzz.py` | random designs: a Containers view and a logic flow (`tests/architect_fuzz.py`) | the logic flow draws clear: no line crosses another or runs through a node, a connector or a label, and no label overlaps another or a node | 1,000 |
+| | the same designs | in every grouping of the Containers view, no two boxes overlap, no line runs through a box it does not join, no two lines run along one another, and a group's outline holds its own boxes and no other | 1,000 |
+| | the same designs, and the same with one to three random changes | a random design passes `validate` and the checks of a change folder; a changed design passes and draws, or gives errors | 1,000 each |
+| | architect-better's, code-better's and research-better's example records, with random changes | the validators give errors that name a field, never a traceback or "could not be checked" | 40 per example |
+| `test_page_fuzz.py` | random conversation logs: up to 40 events of the user, the agent and a worker, on several threads, among lines the reader leaves out | Python `page.threads` and page.js `pageThreads` give the same threads, each in a defined state; a thread the user closed stays closed until the user acts in it; a status whose `read` misses the user's latest event changes nothing | 3,000 |
+| `test_show_fuzz.py` | random data for every show-better kind, random canvases, damaged specs | a valid spec draws without a scene problem or a cut text; a canvas places its components apart; a damaged spec gives errors | per kind |
+
+The thread model checks every log of one thread up to 4 actions after it starts. The page-state fuzz test covers longer
+logs with several threads, which the model's bound leaves out.
+
+Like the exhaustive tests, a pull request runs about one in ten of the cases, and `BETTER_AI_SWEEP=full` runs them all.
+
+A failing case prints its seed. The module's docstring says which function makes the case again, such as
+`architect_fuzz.design(seed)` or `test_page_fuzz.random_log(seed)`.
+
+When a full sweep finds cases that fail, open an issue for them and list their seeds in the module's `KNOWN`, with the
+issue's number. A known case must keep failing, so the test fails once the bug is fixed, as a reminder to take the
+seeds out of `KNOWN`. The fix then adds a named regression test for one of the cases, as the test for #174 in
+`test_logic_flows.py` does.
+
 ## Formal verification
 
 Some parts of the code must stay correct under every ordering of events:

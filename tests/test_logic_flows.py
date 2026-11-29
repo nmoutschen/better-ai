@@ -72,6 +72,50 @@ def overlap(r, s):
     return r[0] < s[0] + s[2] and s[0] < r[0] + r[2] and r[1] < s[1] + s[3] and s[1] < r[1] + r[3]
 
 
+def unclear(flow, shape):
+    """Where a logic flow's drawing is not clear: a line that crosses another, runs through a node it does not join, a
+    connector or a label; a label over a node, a connector or another label. Empty when the drawing is clear."""
+    found = []
+    lines = {ident: segments(points) for ident, points in shape["routes"].items()}
+    for ident, loop in {**shape["loops"], **shape["jumps"]}.items():
+        lines[ident] = [s for points in loop["paths"] for s in segments(points)]
+    idents = list(lines)
+    for i, a in enumerate(idents):
+        for b in idents[i + 1 :]:
+            if any(cross(s, t) for s in lines[a] for t in lines[b]):
+                found.append(f"line {a} crosses line {b}")
+    edges = {e["id"]: e for e in flow["edges"]}
+    for ident, parts in lines.items():
+        ends = {edges[ident]["from"], edges[ident]["to"]}
+        for node, box in shape["boxes"].items():
+            if node not in ends and any(through(s, box) for s in parts):
+                found.append(f"line {ident} runs through node {node}")
+    labels = list(shape["label_boxes"].items())
+    for ident, rect in labels:
+        for node, box in shape["boxes"].items():
+            if overlap(rect, box):
+                found.append(f"label {ident} is over node {node}")
+    for i, (a, r) in enumerate(labels):
+        for b, s in labels[i + 1 :]:
+            if overlap(r, s):
+                found.append(f"label {a} is over label {b}")
+    # A connector's circle and an edge's label are in the way of every other edge too.
+    circles = [
+        (ident, (cx - 9, cy - 9, 18, 18))
+        for ident, loop in {**shape["loops"], **shape["jumps"]}.items()
+        for cx, cy in loop.get("circles", [])
+    ]
+    for ident, rect in labels:
+        for other, circle in circles:
+            if other != ident and overlap(rect, circle):
+                found.append(f"label {ident} is over the connector of {other}")
+    for ident, parts in lines.items():
+        for other, rect in [*circles, *labels]:
+            if other != ident and any(through(s, rect) for s in parts):
+                found.append(f"line {ident} runs through the label or connector of {other}")
+    return found
+
+
 def run_page_js(expression, data):
     result = subprocess.run(
         [
@@ -283,47 +327,7 @@ class LogicFlowDrawing(unittest.TestCase):
         self.assert_drawn_clear(flow, diagram.logic_layout(flow, self.layout))
 
     def assert_drawn_clear(self, flow, shape):
-        """No line crosses another, a node it does not join, a connector or a label; no label overlaps a node or
-        another label."""
-        lines = {ident: segments(points) for ident, points in shape["routes"].items()}
-        for ident, loop in {**shape["loops"], **shape["jumps"]}.items():
-            lines[ident] = [s for points in loop["paths"] for s in segments(points)]
-        idents = list(lines)
-        for i, a in enumerate(idents):
-            for b in idents[i + 1 :]:
-                for s in lines[a]:
-                    for t in lines[b]:
-                        self.assertFalse(cross(s, t), (a, b, s, t))
-        edges = {e["id"]: e for e in flow["edges"]}
-        for ident, parts in lines.items():
-            ends = {edges[ident]["from"], edges[ident]["to"]}
-            for node, box in shape["boxes"].items():
-                if node in ends:
-                    continue
-                for s in parts:
-                    self.assertFalse(through(s, box), (ident, node, s))
-        labels = list(shape["label_boxes"].items())
-        for ident, rect in labels:
-            for node, box in shape["boxes"].items():
-                self.assertFalse(overlap(rect, box), (ident, node))
-        for i, (a, r) in enumerate(labels):
-            for b, s in labels[i + 1 :]:
-                self.assertFalse(overlap(r, s), (a, b))
-        # A connector's circle and an edge's label are in the way of every other edge too.
-        circles = [
-            (ident, (cx - 9, cy - 9, 18, 18))
-            for ident, loop in {**shape["loops"], **shape["jumps"]}.items()
-            for cx, cy in loop.get("circles", [])
-        ]
-        for ident, rect in labels:
-            for other, circle in circles:
-                self.assertFalse(other != ident and overlap(rect, circle), (ident, other))
-        for ident, parts in lines.items():
-            for other, rect in [*circles, *labels]:
-                if other == ident:
-                    continue
-                for s in parts:
-                    self.assertFalse(through(s, rect), (ident, other, s))
+        self.assertEqual(unclear(flow, shape), [])
 
     def test_two_loops_on_one_node_are_drawn_apart(self):
         self.flow["edges"].append({"id": "e-ping", "from": "wait", "to": "wait", "label": "heartbeat"})
