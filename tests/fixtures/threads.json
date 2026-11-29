@@ -2363,5 +2363,80 @@
     "closedByUser": true
    }
   ]
+ },
+ {
+  "name": "an id such as __proto__ names a thread as any other string does",
+  "log": [
+   {
+    "type": "comment",
+    "id": "__proto__",
+    "text": "x",
+    "on": {},
+    "by": "user",
+    "at": "2026-11-29T10:00:00Z"
+   },
+   {
+    "type": "accept",
+    "to": "__proto__",
+    "by": "user",
+    "at": "2026-11-29T10:00:01Z"
+   }
+  ],
+  "threads": [
+   {
+    "id": "__proto__",
+    "state": "done",
+    "step": "new",
+    "closedByUser": true
+   }
+  ]
+ },
+ {
+  "name": "an empty id names a thread: a note to an event that joined it joins it too",
+  "log": [
+   {
+    "type": "comment",
+    "id": "c1",
+    "text": "x",
+    "on": {},
+    "by": "user",
+    "at": "2026-11-29T10:00:00Z"
+   },
+   {
+    "type": "other",
+    "id": "",
+    "by": "user",
+    "at": "2026-11-29T10:00:01Z"
+   },
+   {
+    "type": "other",
+    "id": "y",
+    "to": "",
+    "by": "user",
+    "at": "2026-11-29T10:00:02Z"
+   },
+   {
+    "type": "note",
+    "id": "n",
+    "to": "y",
+    "text": "t",
+    "by": "user",
+    "at": "2026-11-29T10:00:03Z"
+   }
+  ],
+  "threads": [
+   {
+    "id": "c1",
+    "state": "agent",
+    "step": "new",
+    "closedByUser": false
+   },
+   {
+    "id": "",
+    "state": "agent",
+    "step": "new",
+    "closedByUser": false
+   }
+  ]
  }
 ]

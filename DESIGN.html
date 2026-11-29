@@ -1487,10 +1487,11 @@ function pageTime(at) {
 // own: pageDecisionEvents keeps each event's in `_i`.
 var PAGE_CONTROL = ['status', 'accept', 'accepted', 'reopen', 'delete'];
 function pageThreads(log, itemKinds) {
-  var threads = [], byId = {}, home = {}, agentRead = -1, marked = [];  // marked: the threads an agent status names
+  // byId and home have no prototype, so that an id such as "__proto__" names a thread as any other string does.
+  var threads = [], byId = Object.create(null), home = Object.create(null), agentRead = -1, marked = [];  // marked: the threads an agent status names
   // Only a string names a thread, as in Python's fold: an object key would turn a list such as ["c1"] into "c1".
   function isId(v) { return typeof v === 'string'; }
-  function threadOf(id) { return isId(id) ? byId[home[id] || id] : undefined; }
+  function threadOf(id) { return isId(id) ? byId[id in home ? home[id] : id] : undefined; }
   function start(e, i, state) {
     var t = { id: e.id == null ? null : e.id, root: e, messages: [e], state: state, step: 'new', closedByUser: false,
       deleted: false, edited: false, since: e.at, userAt: e.by === 'user' ? i : -1, last: e.at };
