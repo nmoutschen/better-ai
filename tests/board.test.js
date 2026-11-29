@@ -303,3 +303,16 @@ test('every figure in the banner has a one-word label, in each state of the run,
     assert.doesNotMatch(status.innerHTML, /meter/);
   }
 });
+
+test('two fingers pinch the map: spreading them zooms in about their middle, moving them together pans', () => {
+  const { pinchStep } = loadBoard('{pinchStep}');
+  const at = (ax, ay, bx, by) => [{ x: ax, y: ay }, { x: bx, y: by }];
+  const spread = pinchStep(at(100, 100, 200, 100), at(50, 100, 250, 100));
+  assert.equal(spread.f, 0.5);
+  assert.deepEqual([spread.cx, spread.cy, spread.dx, spread.dy], [150, 100, 0, 0]);
+  const moved = pinchStep(at(100, 100, 200, 100), at(130, 120, 230, 120));
+  assert.equal(moved.f, 1);
+  assert.deepEqual([moved.dx, moved.dy], [30, 20]);
+  const joined = pinchStep(at(100, 100, 100, 100), at(100, 100, 100, 100));
+  assert.ok(Number.isFinite(joined.f) && joined.f > 0);
+});

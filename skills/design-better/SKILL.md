@@ -1,6 +1,6 @@
 ---
 name: design-better
-description: Helps an AI agent design and audit an interface or page, such as a web page, an app screen or a rendered report, so that the people who use it can do what they came for, and create, apply and audit the design language behind it. Agrees the audience and their tasks with the user, shows rough directions before anything is built, hands a design to code-better to build, and accepts the result only once a reviewer has walked each task in the built interface. Use show-better to introduce a document with visual panels, and write-better for the words in the interface.
+description: Helps an AI agent design and audit an interface or page, such as a web page, an app screen or a rendered report, so that the people who use it can do what they came for, and create, apply and audit the design language behind it. Agrees the audience and their tasks with the user, shows rough directions before anything is built, hands a design to code-better to build, and accepts the result only once a reviewer has walked each task in the built interface. Use show-better to show content where a visual beats prose, and write-better for the words in the interface.
 argument-hint: "[INTERFACE OR TASK]"
 metadata:
   kind: procedural

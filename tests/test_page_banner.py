@@ -10,9 +10,9 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "src"))
 
-from better_ai import architect, code, design, discover, page, research, show  # noqa: E402
+from better_ai import architect, code, design, discover, page, research, schema, show  # noqa: E402
 from better_ai.page import banner  # noqa: E402
-from better_ai.show import deck  # noqa: E402
+from better_ai.show import canvas  # noqa: E402
 
 assert architect and code and design and discover and research and show  # each registers its page
 
@@ -173,34 +173,33 @@ class Headings(unittest.TestCase):
 
 class ShowSubtitle(unittest.TestCase):
     SPEC = {
-        "type": "slides",
+        "type": "canvas",
+        "at": "2026-11-28T12:00:00Z",
+        "by": "agent",
+        "format": 1,
         "title": "The answer is yes.",
         "subtitle": "Why conversion dropped",
-        "panels": [
-            {"headline": "The slide states one clear point.", "source": "test", "kind": "text", "body": ["One."]}
-        ],
+        "groups": [],
+        "components": [],
+        "links": [],
     }
 
-    def test_the_rendered_deck_has_the_shared_banner_and_the_subtitle_under_the_title(self):
-        text = deck.render(self.SPEC)
+    def test_the_exported_canvas_has_the_shared_banner_and_tab_icon(self):
+        text = canvas.standalone(self.SPEC, [])
         self.assertIn(banner.html("show-better", "The answer is yes.", "Why conversion dropped"), text)
         self.assertIn(banner.icon_link("show-better"), text)
-        self.assertIn(
-            '<h2 class="title">The answer is yes.</h2><p class="subtitle">Why conversion dropped</p>',
-            deck.slides_html(self.SPEC),
-        )
-        self.assertNotIn('class="kicker"', deck.slides_html(self.SPEC))
 
-    def test_an_old_spec_shows_its_question_as_the_subtitle(self):
-        old = {k: v for k, v in self.SPEC.items() if k != "subtitle"} | {"question": "Why?"}
-        self.assertEqual(deck.subtitle_of(old), "Why?")
-        self.assertIn('<p class="subtitle">Why?</p>', deck.slides_html(old))
+    def test_a_canvas_needs_a_subtitle(self):
+        docs = schema.docs_for("show")
 
-    def test_a_new_spec_needs_a_subtitle(self):
-        spec = {**self.SPEC, "at": "2026-11-28T12:00:00Z", "by": "agent"}
-        self.assertNotIn("subtitle", [field for field, _ in deck.spec_problems(spec)])
-        without = {k: v for k, v in spec.items() if k != "subtitle"}
-        self.assertIn("subtitle", [field for field, _ in deck.spec_problems(without)])
+        def check(record):
+            context = schema.Context(Path.cwd(), "spec.json", {})
+            found = schema.validate_instance(record, docs["spec.schema.json"], docs, context)
+            return [f"{p.field}: {p.message}" for p in found]
+
+        self.assertEqual(check(self.SPEC), [])
+        without = {k: v for k, v in self.SPEC.items() if k != "subtitle"}
+        self.assertEqual(check(without), ["subtitle: required"])
 
 
 if __name__ == "__main__":

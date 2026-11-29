@@ -1,7 +1,4 @@
 {
   "title": "The answer is yes.",
-  "subtitle": "Why?",
-  "panels": [
-    {"headline": "The slide states one clear point.", "source": "test", "kind": "text", "body": ["One."]}
-  ]
+  "subtitle": "Why?"
 }

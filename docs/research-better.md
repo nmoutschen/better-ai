@@ -15,7 +15,7 @@ Researches a topic from sources instead of the model's training data, and writes
 Use something else nearby:
 
 - To shape a product idea into a brief, use [`/discover-better`](discover-better.md).
-- To introduce the finished report with visual panels, use [`/show-better`](show-better.md).
+- To show the finished report's structure and values as a canvas of components, use [`/show-better`](show-better.md).
 
 ## What you can do with it
 
@@ -101,7 +101,7 @@ Without a live view, it posts one line in the chat each time a question closes.
 The board fills one window and updates as the agents write:
 
 - **The figures** at the top: questions closed, workers busy, time left at the current pace, decisions waiting for you, and how long it has run.
-- **The map:** each first question is a slice, named at the edge; each ring out is a question raised one step further. A dot's colour and outline show its state, and the key explains each one. Scroll, use the buttons or double-click to zoom; drag to move; Fit brings the whole map back.
+- **The map:** each first question is a slice, named at the edge; each ring out is a question raised one step further. A dot's colour and outline show its state, and the key explains each one. Scroll, pinch with two fingers, use the buttons or double-click to zoom; drag to move; Fit brings the whole map back.
 - **Pop-ups:** click a question for its short answer, its evidence and the full question with its claims; click an agent for its latest searches. You can ask about either from the pop-up.
 - **The agents** at work, each with its question. An agent that keeps searching without finding anything new says so in red.
 - **The conversation** with the coordinating agent: write to it, reply to any message, and see each message move from seen to answered. Messages on both sides show Markdown, such as lists, tables and code. When you change the scope, the coordinator writes the change to the board, and workers apply it before their next write, not only at their next question. Each worker posts a short message when it closes a question, with its one-line answer, and the coordinator posts what it changed each time it reviews the board, such as questions it opened or merged and claims it corrected after verification. Questions and answers on the board have short titles and one-line answers written for a quick read. A band at the top lists any record in the board's files that does not fit its schema; the records it names show as not valid.
