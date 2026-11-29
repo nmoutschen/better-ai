@@ -13,15 +13,17 @@ Rules for every agent and person who changes this repository. To write or change
 
 ## Before you push
 
-Run what CI runs, and merge `origin/main` first if it moved:
+Run what CI runs, and merge `origin/main` first if it moved. The `changes` job in `.github/workflows/ci.yml` lists
+the files each job reads; on a pull request, a job runs only when those files change, and the `ci` job passes only
+when every job that ran passed:
 
 - `uvx ruff check .` and `uvx ruff format --check .`
 - `python3 tools/build.py --check` (rebuild with `python3 tools/build.py` after any change to `src/` or after a merge)
 - `python3 -I tools/smoke.py` and `python3 tests/run.py`
-- when page files change: the `pages` job in `.github/workflows/scripts.yml` (stylelint, html-validate,
+- when page files change: the `pages` job in `.github/workflows/ci.yml` (stylelint, html-validate,
   `node --check`, `node --test tests/*.test.js`)
-- when skill text changes: `vale skills`
-- when `evals/` changes: the jobs in `.github/workflows/evals.yml`
+- when skill text changes: `vale skills` and the `evals` job, whose coverage check reads the skills' rules
+- when `evals/` changes: the `evals` job in `.github/workflows/ci.yml`
 - when a model in `tests/formal/` changes: regenerate its fixture (`tests/formal/thread_states.py` or
   `tests/formal/orderings.py`) and run the `formal` job's tests with TLC; see [docs/testing.md](docs/testing.md)
 

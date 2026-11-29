@@ -547,10 +547,10 @@ class TestWorkflow(unittest.TestCase):
     """The shell line CI runs for the JavaScript syntax step must fail on a bad file."""
 
     def step_line(self):
-        for line in (ROOT / ".github" / "workflows" / "scripts.yml").read_text().splitlines():
+        for line in (ROOT / ".github" / "workflows" / "ci.yml").read_text().splitlines():
             if "node --check" in line:
                 return line.split("run:", 1)[1].strip()
-        self.fail("no node --check step in scripts.yml")
+        self.fail("no node --check step in ci.yml")
 
     def run_step(self, files):
         if not shutil.which("node"):
@@ -571,12 +571,23 @@ class TestWorkflow(unittest.TestCase):
         self.assertIn("SyntaxError", result.stderr)
 
     def test_the_workflows_pin_actions_by_sha_and_have_read_only_permissions(self):
-        for name in ["scripts.yml", "base-build.yml"]:
+        for name in ["ci.yml", "base-build.yml"]:
             text = (ROOT / ".github" / "workflows" / name).read_text()
             self.assertIn("permissions:\n  contents: read", text)
             for line in text.splitlines():
-                if "uses: actions/checkout" in line or "uses: actions/setup-python" in line:
+                if "uses:" in line:
                     self.assertRegex(line, r"@[0-9a-f]{40}\b")
+
+    def test_the_required_ci_job_needs_every_other_job(self):
+        # The ci job is the one required check, so a job it does not need could fail without blocking a merge.
+        lines = (ROOT / ".github" / "workflows" / "ci.yml").read_text().splitlines()
+        jobs = [
+            line.strip().rstrip(":")
+            for line in lines[lines.index("jobs:") + 1 :]
+            if line[:2] == "  " and line[2:3].isalnum() and line.endswith(":")
+        ]
+        needs = next(line for line in lines[lines.index("  ci:") :] if line.strip().startswith("needs:"))
+        self.assertEqual(needs.split(":", 1)[1].strip(" []").split(", "), [job for job in jobs if job != "ci"])
 
 
 class TestCompareAndPullRequestData(BuildTestCase):
