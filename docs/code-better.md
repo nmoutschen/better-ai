@@ -2,15 +2,8 @@
 
 Writes, checks, reviews and audits code so it builds what you need, and leaves you able to understand and maintain it.
 
-```markdown
-### Late orders first
-
-- Given: 142 orders, of which #4821 is 2 days late and #4830 is 1 day late
-- When: support opens the orders page
-- Then: #4821 and #4830 appear above the list, under "Late now"
-- Source: user
-```
-*A scenario from the requirements it agrees with you before writing code. It checks the finished code against each one.*
+![The live dashboard: figures for tasks done, open questions and how long the change has run; a timeline with one row per task in three tables, working, pending and merged, each lane showing its builds as sand bars whose thickness follows how much the branch changed, its verifies in terracotta, failed rounds marked R1, R2, and merges; and a conversation with the coordinator on the right](img/code-better-dashboard.png)
+*The live dashboard for a large change: each task's builds and checks over time, and a conversation with the coordinator.*
 
 ## When to use it
 
@@ -52,6 +45,16 @@ In every change, it:
 
 1. **Start it** with the task, or with a ticket or design to build from.
 2. **Check the scenarios.** For anything beyond a small fix, it shows the requirements as Given/When/Then scenarios with real data, with its questions next to the scenarios they affect. Correct or confirm them: this is where your time matters most.
+
+   ```markdown
+   ### Late orders first
+
+   - Given: 142 orders, of which #4821 is 2 days late and #4830 is 1 day late
+   - When: support opens the orders page
+   - Then: #4821 and #4830 appear above the list, under "Late now"
+   - Source: user
+   ```
+
 3. **Let it build.** It writes the code, runs the checks and gets a separate review without you. For a large change, follow it on the dashboard and answer its questions there or in the chat.
 4. **Read the report**: what changed, the decisions and assumptions it made, each check and its result, and what it listed instead of changing.
 5. **Accept it**, or reject it with [`/do-better`](do-better.md).
@@ -92,9 +95,7 @@ When the work splits into several tasks that each need their own review, such as
 <details>
 <summary><b>The live dashboard</b></summary>
 
-When it coordinates several agents, it opens a dashboard in your browser, if it can run a command in the background. The dashboard updates as the agents work:
-
-![The live dashboard: figures for tasks done, open questions and how long the change has run; a timeline with one row per task in three tables, working, pending and merged, each lane showing its builds as sand bars whose thickness follows how much the branch changed, its verifies in terracotta, failed rounds marked R1, R2, and merges; and a conversation with the coordinator on the right](img/code-better-dashboard.png)
+When it coordinates several agents, it opens a dashboard in your browser, if it can run a command in the background. The dashboard, shown at the top of this page, updates as the agents work:
 
 - **The figures** at the top: tasks done (merged into the coordinator's branch), open questions, and how long the change has run. Click the open questions to jump to the first one.
 - **The timeline**, one row per task, in three tables: Working (an agent has started on it), Pending (not started yet) and Merged. Each row shows the task's mode, its title and its status: building, verifying, waiting on another task, waiting on you, or quiet when its branch and its builder have shown no change for 30 minutes. Its lane shows each build as a sand bar that grows thicker when more lines of its branch change in five minutes (read from git, not from what the agent reports), a dotted line where nothing changed, each verify in terracotta, a fix by the coordinator in umber, a red line marked R1, R2… where a verifier failed a round, and a green line where the task was merged. Hover or focus a round's mark to read why it failed. Choose 1 h, 2 h, 6 h or All at the top right to change how much time the timeline shows.
