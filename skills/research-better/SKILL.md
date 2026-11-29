@@ -101,42 +101,19 @@ WRITE for each question what evidence would answer it, in its `done_when` field,
 
 ### 5. Research loop
 
-IF the harness has sub-agents, the research loop is the workers' job (step 6). OTHERWISE, RUN it yourself.
+IF the harness has sub-agents, the research loop is the workers' job (step 6). OTHERWISE, READ [agents/worker.md](agents/worker.md): it is MANDATORY. RUN its Loop, Adding questions and Rules yourself, as the only worker, with the changes in steps 5.1 to 5.3.
 
 #### 5.1. Take a question
 
-RE-READ the board. TAKE the open, unowned question with the highest priority. PREFER questions that sources raised over questions from your own expectations. IF other agents work on the board, DO NOT take a challenge question about an answer you wrote, because an agent tends to dismiss evidence against its own answer. SET yourself as its `owner` and its `status` to `in progress` with `set`, then RE-READ it. IF another agent owns it, TAKE another question.
-
-WRITE queries from the question and from terms found in sources, not from the answer you expect. CHECK the `search` records in the agents' logs and DO NOT repeat a logged query.
-
-FOR a challenge question, SEARCH for critiques of the method, failed replications, negative or unpublished results (such as trial registers, theses and conference abstracts), and the conditions where the claim does not hold. WRITE these as queries about the method and the conditions, not as the claim with "not" added.
-
-FOR a chain question, READ the reference list of the source (backward), and FIND the works that cite it (forward) with a citation index, such as OpenAlex or Semantic Scholar, or with a search for the title. RECORD each relevant new source. IF the round added a relevant source, ADD a chain question for it. A round that adds no relevant source ends the chain.
+TAKE questions at or above the stop level, highest priority first. PREFER questions that sources raised over questions from your own expectations. WRITE queries from the question and from terms found in sources, not from the answer you expect.
 
 #### 5.2. Record as you go
 
-After each search or page read, ADD to the board before the next step:
-
-- The query, as a `search` record in your log (`add <board> search --for <your agent name>`).
-- New sources, each a `source` record, with `author`, `date`, `title`, `publisher`, `url`, `category`, how you read it (`read`), and `trust` with its `trust_reason`. SET `category` and `trust` by the rules in the board format, answering its trust checks one at a time. COPY the author, date, title, and publisher from the page itself, not from memory or the search result. LIST in `ids` the DOI, arXiv ID, PMID or ISBN the page gives. CHECK the board for the URL first. MARK a source that cites, copies, or summarizes another source as a repeat of it in `repeats`: the two are not independent.
-- New claims, each a `claim` record with its `source`, a verbatim `quote` and `status` `unchecked`. That a source does not report something is not a claim, because no quote can show it: GIVE it in the question's summary or add it as a `gap` record in your log. PREFER primary sources, such as the study, the dataset, or the official documentation, over pages that summarize them.
-- New terms, and new questions (step 5.3).
-
-WHEN the question's `done_when` holds, STOP searching it, even if more searches are possible. SET its status and GIVE its summary: two or three sentences that answer the question from the evidence, including where sources disagree or evidence is thin. WHEN sources give different sizes for the same effect, REPORT the size from a preregistered replication or a multi-lab study, not the original's. IF only the original study reports a size, SAY that a repeat may find it smaller: repeats often find effects about half as large. ALSO GIVE its `gist`: the answer in one plain sentence of at most 20 words, for a person glancing at the board.
+ADD each query, source, claim and question to the board after each search or page read, before the next step, as step 4 of the worker's Loop says. WHEN the question's `done_when` holds, STOP searching it, even if more searches are possible.
 
 #### 5.3. Add questions
 
-The research grows from questions that sources raise during the run, not from the first questions. ADD a question whenever a source opens a line of inquiry within the TOPIC and MEANING, and RUN the three checks below each time you close a question, before you take the next one.
-
-EACH new question RECORDS a `title` of at most six plain words that a person can read at a glance, its `origin` (the source or question that raised it), its `kind`, its `stakes` (which conclusion for the GOAL its answer could change), its `done_when`, and a priority set from its own stakes, not from the priority of the question or source that raised it. IF you cannot name a conclusion it could change, SET its priority to low. DO NOT add a question that an open or answered question already covers. A `frontier`, `chain`, `conflict` or `gap` question also names the question it was raised after in `raised_in`, and a `frontier` question its `lens`. DO NOT add a question to check details of a source you already have: read the source now, or record a gap.
-
-IF other agents work on the board, ADD each new question with the status `proposed`. The coordinator admits it (step 6.2). TO CHECK what other questions cover, READ only their titles, statuses and `done_when` fields, not their summaries, gists or claims: agents that read each other's conclusions while they search keep wrong first answers more often. TREAT this as a guide, not a rule.
-
-1. **Frontier**: CHECK each lens: newer work that cites or updates what you found; the origin of a term, method or claim; another field that studies the same thing under other terms; other regions, languages or populations; critics and rival explanations. IF a source you read points to a lens, ADD a question for it, kind `frontier`, with the lens in `lens`. OTHERWISE, LIST the lens in `empty_lenses` of a `frontier` line in your log. DO NOT add a lens question from your own expectations.
-2. **Challenge**: IF you set a high-priority question to answered, and it is not of kind `challenge`, ADD a question that asks what evidence would contradict the answer, kind `challenge`, with the answered question as origin.
-3. **Chain**: FOR each primary source your answer depends on whose references and citing works no chain question covers, ADD a question to check them, kind `chain`, with the source as origin.
-
-LOG each check you ran as a `frontier`, `challenge` or `chain` line in your log, with the closed question in `after`.
+ADD a question whenever a source opens a line of inquiry within the TOPIC and MEANING, in the fields of the worker's Adding questions, and RUN its three checks each time you close a question. With no coordinator, ADD each new question with the status `open`, not `proposed`.
 
 #### 5.4. Question statuses
 
