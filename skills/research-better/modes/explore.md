@@ -27,7 +27,7 @@ APPLY the stop rules of step 5.5 to the questions within the depth. DO NOT stop 
 
 ## 4. Add the topics the sources raise (steps 5.3 and 6.2)
 
-WHEN a source you read raises a topic outside the TOPIC, such as a method, a debate, a related problem or a field it relies on, ADD a question about it, kind `frontier`, with `topic` in `lens`, the source in `origin` and the question you were working on in `raised_in`. This replaces "within the TOPIC and MEANING" in step 5.3. The three checks still run.
+WHEN a source you read raises a topic outside the TOPIC, such as a method, a debate, a related problem or a field it relies on, ADD a question about it, kind `frontier`, with `topic` in `lens`, the source in `origin` and the question you were working on in `raised_in`. This replaces "within the TOPIC and MEANING" in step 5.3 and in the worker's Adding questions. The three checks still run.
 
 ADD such a question only when a source you read names the topic. DO NOT add a topic from your own expectations, from what a field usually covers, or from the search results' text. IF you expect a topic that no source raised, it stays off the board.
 
