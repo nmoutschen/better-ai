@@ -45,7 +45,10 @@ def run(
 ) -> Result:
     """TLC on `module`.tla with `config` in FOLDER; with DUMP, every reachable state is written there."""
     with tempfile.TemporaryDirectory() as meta:
-        command = [JAVA, "-XX:+UseParallelGC", "-cp", JAR, "tlc2.TLC", "-workers", "auto", "-metadir", meta]
+        # TLC writes the standard modules (Naturals.tla, ...) to java.io.tmpdir before it parses them; runs at once that
+        # share /tmp can read one another's half-written file, so each run has its own.
+        command = [JAVA, "-XX:+UseParallelGC", f"-Djava.io.tmpdir={meta}", "-cp", JAR, "tlc2.TLC"]
+        command += ["-workers", "auto", "-metadir", meta]
         command += ["-deadlock"] if deadlock else []
         command += ["-dump", *(["dot,actionlabels"] if dot else []), str(dump)] if dump else []
         command += ["-config", config, f"{module}.tla"]
