@@ -106,6 +106,7 @@ function pageViewport(o) {
     if (e.type === 'pointercancel') return d.grab.back();  // the browser took the pointer: no drop
     d.grab.end(e, e.clientX - d.x, e.clientY - d.y);
   }
+  el.addEventListener('selectstart', function (e) { if (drag || pinch) e.preventDefault(); });  // a drag pans, it selects no text
   window.addEventListener('pointerup', end, true);
   window.addEventListener('pointercancel', end, true);
   window.addEventListener('click', function (e) {
