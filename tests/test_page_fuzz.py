@@ -41,34 +41,6 @@ KINDS = ("comment",)
 STATES = {"you", "agent", "done"}
 STEPS = {"new", "seen", "working"}
 STATUSES = ("asked", "done", "seen", "working")
-# Logs that fold differently in Python and page.js today, found by a full sweep (#192: an event of a type neither fold
-# knows, with a list in `to`). Each must keep differing, so that the entry is removed with the fix.
-KNOWN = (
-    76,
-    231,
-    303,
-    339,
-    658,
-    770,
-    857,
-    1113,
-    1160,
-    1205,
-    1389,
-    1414,
-    1441,
-    1577,
-    2139,
-    2151,
-    2176,
-    2296,
-    2315,
-    2369,
-    2428,
-    2520,
-    2791,
-    2931,
-)
 DOCS = schema.docs_for("architect")
 CONVERSATION = DOCS["conversation.schema.json"]
 
@@ -271,10 +243,7 @@ class Threads(unittest.TestCase):
         logs = [random_log(seed) for seed in SEEDS]
         for seed, log, got in zip(SEEDS, logs, js_threads(logs), strict=True):
             with self.subTest(seed=seed):
-                if seed in KNOWN:
-                    self.assertNotEqual(got, view(page.threads(log, KINDS)), "fixed: remove it from KNOWN (#192)")
-                else:
-                    self.assertEqual(got, view(page.threads(log, KINDS)))
+                self.assertEqual(got, view(page.threads(log, KINDS)))
 
 
 if __name__ == "__main__":

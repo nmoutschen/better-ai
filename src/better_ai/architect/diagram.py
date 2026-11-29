@@ -339,7 +339,16 @@ def place_bands(slots, heights, groups, chains, x, above=None):
         return y - (VGAP if column and column[-1] in heights else 0)
 
     positions, bands = {}, []
-    free = [slot for slot in slots if all(membership.get(item) is None for item in slot)]
+    # A group's outline spans every column from its leftmost box to its rightmost one, so a column between them is
+    # stacked below the groups with the rest of the ungrouped boxes, never centred where an outline would hold it (#190).
+    spans = [(min(x[n] for n in under(g)), max(x[n] for n in under(g))) for g in groups if under(g)]
+
+    def free_column(slot):
+        if any(membership.get(item) is not None for item in slot):
+            return False
+        return not any(low <= x[item] <= high for item in slot for low, high in spans)
+
+    free = [slot for slot in slots if free_column(slot)]
     held = [slot for slot in slots if slot not in free]
 
     def place_group(group, top, seen=()):
@@ -425,20 +434,40 @@ def route_edges(edges, chains, incoming, outgoing, labels, x, y, heights, total)
     # Every vertical segment in a gap is a lane: (key, top, bottom, side). Forward runs and the lane a return edge
     # leaves its source by take tracks from the gap's left side; the lane a return edge enters its target by takes
     # them from the right side. Two lanes share a track only when their spans keep apart, so no two edges read as one.
+    # A lane runs in from the gap's left at `enter` and out to its right at `leave` (None where it does not). Where one
+    # lane enters at the height another leaves, the first takes a track left of the second, or their two horizontal
+    # pieces lie on one line between the tracks (#191). Every left-side track is left of every right-side one.
     lanes = {}
     for gap, runs in gaps.items():
         up = sorted((run for run in runs if run[2] < run[1]), key=lambda run: run[2])
         down = sorted((run for run in runs if run[2] > run[1]), key=lambda run: -run[2])
         for run in up + down:
-            lanes.setdefault(gap, []).append((run, min(run[1], run[2]), max(run[1], run[2]), 1))
+            lanes.setdefault(gap, []).append((run, min(run[1], run[2]), max(run[1], run[2]), 1, run[1], run[2]))
     for ident, source, target, start, end, lower in returns:
-        lanes.setdefault(x[source] + COLW, []).append(((ident, "out"), start, lower, 1))
-        lanes.setdefault(x[target] - GAP, []).append(((ident, "in"), end, lower, -1))
+        lanes.setdefault(x[source] + COLW, []).append(((ident, "out"), start, lower, 1, start, None))
+        lanes.setdefault(x[target] - GAP, []).append(((ident, "in"), end, lower, -1, None, None))
     tracks = {}
     for gap, entries in lanes.items():
+        left_of = {
+            entry[0]: [
+                other[0]
+                for other in entries
+                if other is not entry and other[3] == 1 and entry[5] is not None and abs(other[4] - entry[5]) < 1
+            ]
+            for entry in entries
+            if entry[3] == 1
+        }
+        # Lay a lane after the lanes that must be left of it, keeping the order above where it can.
+        pending, ordered, placed = list(entries), [], set()
+        while pending:
+            ready = next((e for e in pending if all(k in placed for k in left_of.get(e[0], []))), pending[0])
+            pending.remove(ready)
+            ordered.append(ready)
+            placed.add(ready[0])
         taken, chosen = {}, {}
-        for key, top, bottom, side in entries:
-            index = 0
+        for key, top, bottom, side, _, _ in ordered:
+            lefts = [chosen[k][1] for k in left_of.get(key, []) if k in chosen]
+            index = max(lefts) + 1 if lefts else 0
             while any(top < b + 8 and t < bottom + 8 for t, b in taken.get((side, index), [])):
                 index += 1
             taken.setdefault((side, index), []).append((top, bottom))

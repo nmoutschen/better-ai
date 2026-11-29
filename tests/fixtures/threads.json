@@ -2321,5 +2321,47 @@
     "closedByUser": false
    }
   ]
+ },
+ {
+  "name": "only a string names a thread: an event of an unknown type whose to is a list starts its own thread (#192)",
+  "log": [
+   {
+    "type": "comment",
+    "id": "c1",
+    "text": "x",
+    "on": {},
+    "by": "user",
+    "at": "2026-11-29T10:00:00Z"
+   },
+   {
+    "type": "other",
+    "id": "z1",
+    "to": [
+     "c1"
+    ],
+    "by": "user",
+    "at": "2026-11-29T10:00:01Z"
+   },
+   {
+    "type": "accept",
+    "to": "z1",
+    "by": "user",
+    "at": "2026-11-29T10:00:02Z"
+   }
+  ],
+  "threads": [
+   {
+    "id": "c1",
+    "state": "agent",
+    "step": "new",
+    "closedByUser": false
+   },
+   {
+    "id": "z1",
+    "state": "done",
+    "step": "new",
+    "closedByUser": true
+   }
+  ]
  }
 ]

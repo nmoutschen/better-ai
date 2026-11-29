@@ -1488,11 +1488,13 @@ function pageTime(at) {
 var PAGE_CONTROL = ['status', 'accept', 'accepted', 'reopen', 'delete'];
 function pageThreads(log, itemKinds) {
   var threads = [], byId = {}, home = {}, agentRead = -1, marked = [];  // marked: the threads an agent status names
-  function threadOf(id) { return byId[home[id] || id]; }
+  // Only a string names a thread, as in Python's fold: an object key would turn a list such as ["c1"] into "c1".
+  function isId(v) { return typeof v === 'string'; }
+  function threadOf(id) { return isId(id) ? byId[home[id] || id] : undefined; }
   function start(e, i, state) {
     var t = { id: e.id == null ? null : e.id, root: e, messages: [e], state: state, step: 'new', closedByUser: false,
       deleted: false, edited: false, since: e.at, userAt: e.by === 'user' ? i : -1, last: e.at };
-    if (e.id != null) byId[e.id] = t;
+    if (isId(e.id)) byId[e.id] = t;
     threads.push(t);
     return t;
   }
@@ -1505,10 +1507,10 @@ function pageThreads(log, itemKinds) {
     if (e.type !== 'decision' || e.x == null) n++;
     if (!e.type) return;  // a line the log could not read keeps its place, and is no event
     var user = e.by === 'user', item = user && itemKinds.indexOf(e.type) >= 0;
-    var target = e.type === 'answer' ? e.decision : e.to, t = target != null ? threadOf(target) : null;
+    var target = e.type === 'answer' ? e.decision : e.to, t = threadOf(target) || null;
     // A status on a thread that holds nothing of the user's, such as the agent's own report, is no sign of reading.
     if (!user && typeof e.read === 'number' && !(e.type === 'status' && t && t.userAt < 0)) agentRead = Math.max(agentRead, e.read);
-    if (!t && item && e.id != null && byId[e.id] && byId[e.id].root.type === e.type) {
+    if (!t && item && isId(e.id) && byId[e.id] && byId[e.id].root.type === e.type) {
       // The user's item sent again, such as an edited or restored comment: the same thread, in its state.
       t = byId[e.id];
       if (e.type === 'comment') { t.root = e; t.messages[0] = e; t.deleted = false; t.edited = true; }
@@ -1524,10 +1526,10 @@ function pageThreads(log, itemKinds) {
         // A decision you answered is closed at once (D14); one the agent decided or that defaulted stays open, done.
         if (e.type === 'decision' && pageDecisionStatus(e.x || {}) === 'answered') t.closedByUser = true;
         // Later answers to the same decision join this thread, when the decision is not in the log.
-        if (e.type === 'answer' && target != null && !byId[target]) home[target] = t.id;
+        if (e.type === 'answer' && isId(target) && !byId[target]) home[target] = t.id;
       }
     } else {
-      if (e.id != null) home[e.id] = t.id;
+      if (isId(e.id)) home[e.id] = t.id;
       if (e.type === 'status') marked.push(t);
       var fresh = typeof e.read !== 'number' || e.read >= t.userAt;
       if (user && (item || e.type === 'note' || e.type === 'answer' || e.type === 'reopen')) {
