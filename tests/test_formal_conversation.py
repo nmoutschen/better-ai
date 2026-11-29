@@ -43,7 +43,9 @@ TLC_TIMEOUT = 3600
 def run_tlc(config, module):
     with tempfile.TemporaryDirectory() as meta:
         proc = subprocess.run(
-            [JAVA, "-cp", TLA2TOOLS, "tlc2.TLC", "-deadlock", "-workers", "auto", "-metadir", meta]
+            # its own java.io.tmpdir, where TLC writes the standard modules: see tests/formal/tlc.py
+            [JAVA, f"-Djava.io.tmpdir={meta}", "-cp", TLA2TOOLS, "tlc2.TLC", "-deadlock", "-workers", "auto"]
+            + ["-metadir", meta]
             + ["-config", f"{config}.cfg", f"{module}.tla"],
             cwd=MODELS,
             capture_output=True,

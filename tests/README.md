@@ -22,6 +22,10 @@ BETTER_AI_SWEEP=full python3 tests/run.py
 
 A test picks its cases with `sweep.cases(items, key=...)` from `tests/sweep.py`; `key` gives an item's class.
 
+The fuzz tests (`test_*_fuzz.py`) generate their inputs from fixed seeds and take their samples the same way. A failing
+case prints its seed, and the cases a full sweep finds failing are listed in the module's `KNOWN` with their issue:
+[docs/testing.md](../docs/testing.md#fuzz-tests).
+
 The shared command in `src/better_ai/` is run from source by `tests/better.py`: `run(skill, *args, stdin=None, cwd=None,
 env=None)` starts it with `python -I`, `src/` on `sys.path` and `BETTER_AI_SKILL` set. Run single modules without `-I`
 (`python3 -m unittest tests.test_core`), since `-I` keeps the working directory off `sys.path`.
