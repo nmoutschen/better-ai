@@ -151,8 +151,8 @@ const vp = pageViewport({
     svg.classList.toggle("close", v.s / FIT_S > 1.6);
     svg.style.setProperty("--z", 1 / v.s);  // map units per screen px: names keep the same size on screen at any zoom
   },
-  fit: () => fit(),
-  skip: ev => !!ev.target.closest(".q"),
+  fit: () => { userMoved(); fit(); },
+  skip: ev => ev.type !== "wheel" && !!ev.target.closest(".q"),  // a press on a question is its own; the wheel zooms
   moved: () => userMoved(),
 });
 function setView() { vp.set(vp.view()); }

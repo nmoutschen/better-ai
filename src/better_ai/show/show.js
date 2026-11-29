@@ -12,7 +12,7 @@
   var PAD = 24;          // the margin around the whole map, in screen px
   var OPEN = 0.8;        // an open component fills this much of the view, so its neighbours show at the edges
   var READABLE = 12;     // an open component's smallest text is at least this many px, unless it fits the view whole
-  var STEP = 1.25, WHEEL = 1.1, PAN = 80, DRAG = 4;
+  var STEP = 1.25, WHEEL = 1.1, PAN = 80;
   var BOX = { w: 600, h: 400 };  // a new box's size, in canvas units, when the page data gives no box_min
   var LEAST = { w: 120, h: 80 };  // no box is resized below this, in canvas units
   var KEY = 'show-view:' + location.pathname;

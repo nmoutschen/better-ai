@@ -440,8 +440,8 @@ function start(data) {
       const pane = target.closest('.pane')?.getBoundingClientRect();
       if (pane && (rect.right < pane.left || rect.left > pane.right || rect.bottom < pane.top || rect.top > pane.bottom)) continue;
       const pin = commentLayer.placePin(fig, event);
-      pin.style.left = (rect.right - region.left) + 'px';
-      pin.style.top = (rect.top - region.top) + 'px';
+      pin.style.left = (Math.min(rect.right, pane ? pane.right : rect.right) - region.left) + 'px';  // inside the pane
+      pin.style.top = (Math.max(rect.top, pane ? pane.top : rect.top) - region.top) + 'px';
     }
   }
 

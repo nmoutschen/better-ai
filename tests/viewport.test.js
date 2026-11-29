@@ -213,6 +213,11 @@ test('the board map zooms and pans through the shared viewport: viewBox, limits,
   assert.ok(!svg.classList.contains('close'));
   buttons[2].click();
   assert.deepEqual(box(), [-16, 0, 400, 200], 'Fit');
+  // Over a question's dot or name, the wheel still zooms; only a press there is the question's own.
+  const q = doc.createElement('g'); q.className = 'q'; content.append(q);
+  fire(q, 'wheel', { deltaY: -100, clientX: 400, clientY: 200 });
+  close(box()[2], 400 / 1.15, 'the wheel over a question zooms');
+  buttons[2].click();
   // A drag far to the left stops with the middle of the view over the rightmost dot.
   fire(svg, 'pointerdown', { clientX: 400, clientY: 200 });
   fire(svg, 'pointermove', { clientX: -4000, clientY: 200 });
