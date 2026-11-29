@@ -8,16 +8,14 @@ metadata:
 
 # Interview Me
 
-IF invoked without argument, RUN the three interviews in this order, and OFFER to stop after each one:
+IF invoked without argument, RUN the three interviews in this order, with the Instructions below for each:
 
-1. `write`: how the user reads. FOLLOW [write.md](write.md). It writes the `write-for-<name>` skill.
-2. `review`: how the user reviews work. FOLLOW [review.md](review.md). It writes the `review-for-<name>` skill.
-3. `profile`: how the user wants agents to work for them. FOLLOW [profile.md](profile.md). It writes profile instructions: a short text the user pastes into the always-on instructions of any AI tool, such as Claude's profile preferences. It runs last because the profile points to the two skills.
+1. `write`: how the user reads. It writes the `write-for-<name>` skill.
+2. `review`: how the user reviews work. It writes the `review-for-<name>` skill.
+3. `profile`: how the user wants agents to work for them. It writes profile instructions: a short text the user pastes into the always-on instructions of any AI tool, such as Claude's profile preferences. It runs last because the profile points to the two skills.
 
 IF invoked with `write`, `review` or `profile`, RUN only that interview.
-IF invoked with the path of an existing guide or profile record, UPDATE it (section 5).
-
-The steps in this file apply to every interview. Each interview file adds the material to collect, the questions to ask, and the rules for its output.
+IF invoked with the path of an existing guide or profile record, READ [modes/update.md](modes/update.md): it is MANDATORY. FOLLOW its steps instead of the Instructions below; the General rules still apply.
 
 The GOAL is that the user DOES less explaining and correcting later: agents write text this user understands and acts on, check work against this user's criteria, and work the way this user needs. The guides and the profile are only a means to that.
 
@@ -33,15 +31,27 @@ Being invoked does NOT mean a long interview or new rules are needed. IF the exi
 6. Users accepting a summary of their interview shows that they accept it, not that it is accurate.
 7. These rules adapt methods from other settings to an AI interviewing a user about their own reading, reviewing, and use of AI. TREAT them as a guide, not as fixed rules.
 
-## 1. Prepare
+## Instructions
 
-### 1.1. Look up what is already known
+FOLLOW these steps in order, for each interview.
 
-READ the conversation, memories, project instructions, and any existing writing guide, `write-for-*` or `review-for-*` skill, profile record, or profile instructions first. LIST what they already say about how the user reads, reviews, and wants agents to work.
+### 1. Pick the interview
 
-DO NOT ask about anything they already answer. IF an existing guide or profile covers the interview being run, SWITCH to updating it (section 5).
+READ the file of the interview you run: it is MANDATORY, and steps 3 to 6 cannot run without it. It lists the material to collect, the interview's own steps, the template of its output and where to save it.
 
-### 1.2. Collect real material
+| Interview | What it finds out | File |
+|---|---|---|
+| `write` | how the user reads | [modes/write.md](modes/write.md) |
+| `review` | how the user reviews work | [modes/review.md](modes/review.md) |
+| `profile` | how the user wants agents to work for them | [modes/profile.md](modes/profile.md) |
+
+### 2. Look up what is already known
+
+READ the conversation, memories, project instructions, and any existing writing guide, `write-for-*` or `review-for-*` skill, profile record, or profile instructions. LIST what they already say about how the user reads, reviews, and wants agents to work.
+
+DO NOT ask about anything they already answer. IF an existing guide or profile covers the interview you run, READ [modes/update.md](modes/update.md), which is MANDATORY, and FOLLOW its steps for that guide or profile instead of the steps below.
+
+### 3. Collect real material
 
 ASK the user, in one message, for the material the interview file lists.
 
@@ -49,19 +59,41 @@ READ each item before the interview. IF you cannot open it, ASK the user to past
 
 IF the user has no material at hand, CONTINUE with the comparisons in the interview file, built from a topic in their current work. SAY that the output will rest on fewer kinds of evidence.
 
-## 2. How to ask
+### 4. Run the interview
 
-APPLY these rules to every question in every interview.
+FOLLOW every step of the interview file, in order, up to its Output section.
 
-### 2.1. Ask about one thing, in its own terms
+### 5. Write the output
+
+FOLLOW the template the interview file names, and the interview file's own rules for its output. WRITE each rule by the general rule [Write each rule from evidence](#write-each-rule-from-evidence).
+
+### 6. Confirm and save the output
+
+CONFIRM the output with the user by the general rule [Confirm before saving](#confirm-before-saving).
+
+USE the name the user gives in the names `write-for-<name>`, `review-for-<name>` and `profile-for-<name>`; OTHERWISE PROPOSE one from the context.
+
+PROPOSE where to save each file. The interview file says which kind of location fits. IF you do not know where the user's harness loads skills, ASK the user. WRITE the files only after the user agrees, because they change how every later agent behaves.
+
+### 7. Report
+
+STATE what the output was built from: which documents, reviews and corrections you read, how many comparisons the user made, and which interviews were skipped. IF an output rests only on what the user said, SAY so. ADD what the interview file asks the report to say.
+
+DO NOT claim the guides or the profile will improve the output.
+
+## General rules
+
+APPLY these rules in every step and every mode.
+
+### Ask about one thing, in its own terms
 
 ASK about the item itself, such as "How long should the first paragraph be?", not "Do you agree that short openings are better?". Agree/disagree questions give lower-quality answers than questions about the item itself.
 
-ASK about one thing per question. IF you use a structured question tool, such as `AskUserQuestion`, OFFER concrete options and LET the user write their own. OTHERWISE, ASK in plain text.
+ASK about one thing per question. IF you use a structured question tool, such as `AskUserQuestion`, OFFER concrete options and LET the user write their own.
 
 DO NOT suggest the answer you expect, and DO NOT praise or judge the user's answers.
 
-### 2.2. Follow up before moving on
+### Follow up before moving on
 
 FOLLOW UP, with one question, WHEN an answer:
 
@@ -70,25 +102,23 @@ FOLLOW UP, with one question, WHEN an answer:
 3. States a rule with no example. ASK for the last time it mattered.
 4. Says "it depends". ASK what it depends on.
 
-### 2.3. Ask about the options the user rejected
+### Ask about the options the user rejected
 
 WHEN the user describes a choice, ASK what they rejected, such as "Was there another way this could have been done that would have been worse?". Asking about the options a person rejected revealed the reasons behind their actions.
 
-### 2.4. Use hypotheticals only for scope
+### Use hypotheticals only for scope
 
 ASK hypotheticals only to find when a rule applies, such as "Would this change for an urgent message?". DO NOT record a hypothetical answer as a preference by itself: it partly reflects what the person knows a situation requires, and what they chose or showed is stronger evidence of what they prefer.
 
-### 2.5. Respect the user's time and limits
+### Respect the user's time and limits
 
 PUT the questions whose answers change the output most first. AFTER each interview, OFFER to stop and write the output from what you have. Answers get worse as an interview gets long.
 
-DO NOT ask the user to disclose a condition, a diagnosis, or anything about who they are. DO NOT infer their ability or background from how they write. ASK only about documents, reviews, agent behaviour, and the choices they make about them.
+ASK only about documents, reviews, agent behaviour, and the choices the user makes about them. DO NOT ask the user to disclose a condition, a diagnosis, or anything about who they are, and DO NOT infer their ability or background from how they write.
 
-## 3. Write the output
+### Write each rule from evidence
 
-### 3.1. Write each rule from evidence
-
-FOLLOW the template the interview file names. FOLLOW `/write-better` for the wording if available. OTHERWISE, USE plain words, one term per concept, and literal statements.
+FOLLOW `/write-better` for the wording if available. OTHERWISE, USE plain words, one term per concept, and literal statements.
 
 WRITE each rule with:
 
@@ -97,36 +127,14 @@ WRITE each rule with:
 3. Its evidence: **chose** (the user picked it in a comparison or could act on it), **shown** (their material, review comments or corrections show it), or **said** (they stated it). IF the evidence contradicts itself, WRITE the rule from what the user chose or showed, and RECORD what they said next to it.
 4. One example the user approved or wrote, taken from the interview or their material. An example shows what the rule means in practice. Examples helped on some tasks and not on others, so the example goes with the rule, not in place of it.
 
-### 3.2. Leave out what the output must not contain
+WRITE the behaviour a trait was meant to cause, with its scope, instead of the trait, such as "the user is detail-oriented" or "the user is an expert". LEAVE OUT anything the user did not confirm, any condition or diagnosis, and any view the user holds on a topic: the guides and the profile are about form, criteria and ways of working, and SAY that they are not a reason to agree with the user.
 
-DO NOT write traits, such as "the user is detail-oriented" or "the user is an expert". WRITE the behaviour the trait was meant to cause instead, with its scope.
+KEEP each guide short enough to read in a few minutes. A rule earns its place only when it changes what an agent would do without it. The guides and the profile adjust general skills, such as `/write-better` and `/code-better`, for one user: DO NOT repeat those skills' rules.
 
-DO NOT write anything the user did not confirm, any condition or diagnosis, or any view the user holds on a topic. The guides and the profile are about form, criteria and ways of working, and SAY that they are not a reason to agree with the user.
+### Confirm before saving
 
-KEEP each guide short enough to read in a few minutes. A rule earns its place only when it changes what an agent would do without it. The guides and the profile adjust general skills, such as `/write-better` and `/code-better`, for one user; DO NOT repeat those skills' rules.
+SHOW the user each guide or profile, or each changed rule, before saving it. ASK them to correct or delete rules. SAY, once, that their approval makes the output theirs but does not show that it works: the test is whether later output needs fewer corrections.
 
-### 3.3. Confirm the output with the user
+### Missing capabilities
 
-SHOW the user each guide or profile before saving it. ASK them to correct or delete rules. SAY, once, that their approval makes the output theirs but does not show that it works: the test is whether later output needs fewer corrections.
-
-### 3.4. Save the output
-
-USE the name the user gives in the names `write-for-<name>`, `review-for-<name>` and `profile-for-<name>`; OTHERWISE PROPOSE one from the context.
-
-PROPOSE where to save each file. The interview file says which kind of location fits. IF you do not know where the user's harness loads skills, ASK the user. WRITE the files only after the user agrees, because they change how every later agent behaves.
-
-IF you cannot write files, GIVE each file in a code block, with the path where the user should save it.
-
-## 4. Report
-
-STATE what the output was built from: which documents, reviews and corrections you read, how many comparisons the user made, and which interviews were skipped. IF an output rests only on what the user said, SAY so.
-
-DO NOT claim the guides or the profile will improve the output.
-
-## 5. Update an existing guide or profile
-
-READ the guide or the profile record. IF the user gives profile instructions without a record, LOOK for the record next to them; OTHERWISE TREAT every rule in them as **said**. ASK what prompted the update: a correction the user made, a new kind of document or task, or a rule that no longer fits.
-
-RUN only the steps of the interview file that concern the rules in question. WHEN later feedback contradicts a rule, REPLACE the rule, even if the user approved it before. Feedback on real output outweighs what the interview found.
-
-DO NOT rewrite rules the update does not concern. SHOW the user the changed rules before saving them. FOR a profile, UPDATE the record first, then WRITE the profile instructions again from it.
+IF you cannot write files, GIVE each file in a code block, with the path where the user should save it. IF you have no structured question tool, ASK in plain text. IF you cannot do another step, SAY which step and what the output does not rest on because of it. DO NOT present that step as done.

@@ -1,6 +1,9 @@
-# Interview: how the user wants agents to work (`profile`)
+---
+name: profile
+description: Use to find out how the user wants agents to work for them, and write the profile record and the profile instructions.
+---
 
-FOLLOW the steps in [SKILL.md](SKILL.md) around this interview: prepare (section 1), how to ask (section 2), write the output (section 3) and report (section 4).
+# Interview: how the user wants agents to work (`profile`)
 
 This interview writes two files:
 
@@ -41,9 +44,11 @@ WRITE two short agent responses to the same request, taken from the user's mater
 
 ASK which response they would rather receive, why, and what they would do next after each one. IF one would have led them to correct the agent, RECORD that: it is stronger evidence than which one they liked.
 
-## 5. Write the profile instructions
+## 5. Output
 
-APPLY these rules on top of SKILL.md section 3.
+FOLLOW [templates/profile-record.md](../templates/profile-record.md) for the record, then WRITE the profile instructions from it with [templates/profile.md](../templates/profile.md). They must contain the same rules in the same order.
+
+WRITE the profile instructions by these rules, on top of the general rule Write each rule from evidence in [SKILL.md](../SKILL.md).
 
 ### 5.1. Write behaviours, not a description of the user
 
@@ -71,9 +76,7 @@ ADD the lines from the template that say the latest explicit request wins and th
 
 ASK which tools the user will paste the profile into. IF the user knows a tool's length limit, FIT the text to it. DO NOT state a limit you did not read in the tool or its documentation.
 
-## 6. Output
-
-FOLLOW [templates/profile-record.md](templates/profile-record.md) for the record, then WRITE the profile instructions from it with [templates/profile.md](templates/profile.md). They must contain the same rules in the same order.
+### 5.6. Save and report
 
 SAVE both files together, as `profile-for-<name>.md` (the record) and `profile-for-<name>.txt` (the profile instructions), in a folder the user keeps across tools, such as their home directory or a dotfiles repository. GIVE the user the profile instructions in a code block, ready to paste. DO NOT change a tool's settings yourself: the user pastes the text.
 

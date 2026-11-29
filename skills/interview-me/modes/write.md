@@ -1,6 +1,9 @@
-# Interview: how the user reads (`write-for`)
+---
+name: write
+description: Use to find out how the user reads, and write the write-for-<name> skill.
+---
 
-FOLLOW the steps in [SKILL.md](SKILL.md) around this interview: prepare (section 1), how to ask (section 2), write the output (section 3) and report (section 4).
+# Interview: how the user reads (`write-for`)
 
 ## 1. Material to collect
 
@@ -34,6 +37,6 @@ ASK when each rule found so far does not apply, such as for an urgent message or
 
 ## 5. Output
 
-FOLLOW [templates/write-for.md](templates/write-for.md). A rule earns its place only when it changes what an agent already following `/write-better` would do.
+FOLLOW [templates/write-for.md](../templates/write-for.md). A rule earns its place only when it changes what an agent already following `/write-better` would do.
 
 SAVE it as the skill `write-for-<name>`, in a folder where the user's harness loads personal skills, or in a project's skills folder if the guide is for one project.
