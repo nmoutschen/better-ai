@@ -78,14 +78,17 @@ function controls(perspectives, review, versions = [], overlays = []) {
 }
 
 // One drawing per version; a version that does not draw a flow says so, by the version's name. A Containers drawing
-// also names its grouping.
+// also names its grouping. A drawing sits in a pane the shared viewport pans and zooms, with its zoom buttons.
+const zoomBar = '<div class="zoombar"><button type="button" class="btn btn--quiet btn--sm" data-z="out" aria-label="Zoom out">−</button>' +
+  '<button type="button" class="btn btn--quiet btn--sm" data-z="in" aria-label="Zoom in">+</button>' +
+  '<button type="button" class="btn btn--quiet btn--sm" data-z="fit">Fit</button></div>';
 function figures(drawings, versions = [], empty, overlay) {
   const nameOf = state => (versions.find(v => v.id === state) || {}).name || state;
   const missing = state => empty || (state === 'before' ? 'This flow does not exist before the change.' :
     state === 'after' ? 'This flow does not exist after the change.' : 'This flow is not part of ' + nameOf(state) + '.');
   const grouping = overlay ? ' data-overlay="' + text(overlay) + '"' : '';
   return Object.entries(drawings).map(([state, svg]) => '<div class="fig" data-state="' + text(state) + '"' + grouping + ' hidden>' +
-    (svg || '<p class="muted">' + text(missing(state)) + '</p>') + '</div>').join('');
+    (svg ? '<div class="pane">' + svg + '</div>' + zoomBar : '<p class="muted">' + text(missing(state)) + '</p>') + '</div>').join('');
 }
 
 // A flow's New or Removed mark, one per version that shows it so.
@@ -296,6 +299,26 @@ function start(data) {
     }
   }
   all('.fig svg').forEach(svg => svg.setAttribute('role', 'group'));
+  // Each drawing pans and zooms in its pane (page/viewport.js): Ctrl or Cmd and the wheel, or a trackpad pinch, zooms
+  // about the pointer, between its fitted size and 8 times it; a plain wheel scrolls the page; a drag pans; two fingers
+  // pinch. The view is a transform on the drawing, so it holds when the window resizes, and the pins follow it.
+  const zooms = new Map();
+  all('.fig .pane').forEach(pane => {
+    const svg = $('svg', pane), fig = pane.closest('.fig');
+    const zoom = pageViewport({
+      el: pane, wheelKey: true, buttons: all('[data-z]', fig),
+      scales: () => [1, 8],
+      keep: v => {
+        const {W, H} = zoom.size();
+        return {s: v.s, tx: Math.min(0, Math.max(W - W * v.s, v.tx)), ty: Math.min(0, Math.max(H - H * v.s, v.ty))};
+      },
+      draw: v => { svg.style.transform = 'translate(' + v.tx + 'px, ' + v.ty + 'px) scale(' + v.s + ')'; placePins(); },
+      fit: () => zoom.set({s: 1, tx: 0, ty: 0}),
+    });
+    zooms.set(fig, zoom);
+  });
+  // The whole drawing that holds ELEMENT, so a part revealed from elsewhere is in view.
+  const fitAround = element => zooms.get(element.closest('.fig'))?.set({s: 1, tx: 0, ty: 0});
   all('.fig .mark').forEach(mark => {
     mark.setAttribute('tabindex', '0');
     mark.setAttribute('role', 'button');
@@ -360,6 +383,7 @@ function start(data) {
         if (!element || element.closest('.fig').hidden) continue;
         element.classList.add('highlighted');
         element.ownerSVGElement.classList.add('focused');
+        fitAround(element);
         if (!element.closest('[role="tabpanel"]').hidden) first ||= element;
       }
     }
@@ -400,6 +424,7 @@ function start(data) {
     const fig = element.closest('.fig');
     if (fig?.dataset.overlay) setOverlay(fig.dataset.overlay);
     if (fig) setVersion(fig.dataset.state);
+    if (fig) fitAround(element);
     element.scrollIntoView({block: 'center'});
   }
 
@@ -411,9 +436,12 @@ function start(data) {
       if (!fig || fig.hidden || fig.closest('[role="tabpanel"]').hidden) continue;
       const rect = target.getBoundingClientRect();
       const region = fig.getBoundingClientRect();
+      // A part zoomed or panned out of its pane has no pin until it is back in view.
+      const pane = target.closest('.pane')?.getBoundingClientRect();
+      if (pane && (rect.right < pane.left || rect.left > pane.right || rect.bottom < pane.top || rect.top > pane.bottom)) continue;
       const pin = commentLayer.placePin(fig, event);
-      pin.style.left = (rect.right - region.left) + 'px';
-      pin.style.top = (rect.top - region.top) + 'px';
+      pin.style.left = (Math.min(rect.right, pane ? pane.right : rect.right) - region.left) + 'px';  // inside the pane
+      pin.style.top = (Math.max(rect.top, pane ? pane.top : rect.top) - region.top) + 'px';
     }
   }
 
@@ -537,7 +565,7 @@ function start(data) {
         wording: requirementWording.get(requirement), text: 'Confirmed requirement ' + requirement + '.'}, 'Confirmation', null, () => { button.disabled = false; });
     }
     const fig = event.target.closest('.fig');
-    if (!fig) return;
+    if (!fig || event.target.closest('.zoombar')) return;  // the zoom buttons keep a highlighted finding
     const mark = event.target.closest('.mark');
     if (mark) { showFinding(mark); return; }
     clearHighlight();

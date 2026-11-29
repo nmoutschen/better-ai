@@ -129,81 +129,57 @@ function showEmpty(on) {
   if (!on && e) e.remove();
 }
 
-// ---------- Zoom and pan: the map's viewBox changes, names keep their size on screen ----------
-const svg = $("map"); let HOME = [70, 25, 800, 560], vb = HOME.slice();
-function setView() {
+// ---------- Zoom and pan: the shared viewport (page/viewport.js) moves the map's viewBox; names keep their size ----------
+// The wheel zooms by 1.15 about the pointer, Zoom in and Zoom out by 1.4, a double-click by 1.6 (Shift: out), within
+// 1/1.5 and 6 times the fitted scale. FIT_S is that scale: screen px per map unit when the whole map fits.
+const svg = $("map"); let FIT_S = 1, FITTED = true;
+const vp = pageViewport({
+  el: svg, wheel: 1.15, step: 1.4, buttons: document.querySelectorAll("[data-z]"),
+  scales: () => [FIT_S / 1.5, FIT_S * 6],
   // Panning keeps the middle of the view over the questions' dots, so the map cannot be lost off screen.
-  const dots = [...document.querySelectorAll("#content circle.dot")].map(c => [+c.getAttribute("cx"), +c.getAttribute("cy")]);
-  if (dots.length) {
-    const xs = dots.map(d => d[0]), ys = dots.map(d => d[1]);
-    const cx = Math.min(Math.max(...xs), Math.max(Math.min(...xs), vb[0] + vb[2] / 2));
-    const cy = Math.min(Math.max(...ys), Math.max(Math.min(...ys), vb[1] + vb[3] / 2));
-    vb[0] = cx - vb[2] / 2; vb[1] = cy - vb[3] / 2;
-  }
-  svg.setAttribute("viewBox", vb.join(" ")); svg.classList.toggle("close", HOME[2] / vb[2] > 1.6);
-  // Names keep the same size on screen at any zoom and window size: --z is map units per screen pixel.
-  const ctm = svg.getScreenCTM(); svg.style.setProperty("--z", ctm && ctm.a ? 1 / ctm.a : vb[2] / HOME[2]);
-}
+  keep: v => {
+    const dots = [...document.querySelectorAll("#content circle.dot")].map(c => [+c.getAttribute("cx"), +c.getAttribute("cy")]);
+    if (!dots.length) return v;
+    const {W, H} = vp.size(), xs = dots.map(d => d[0]), ys = dots.map(d => d[1]);
+    const cx = Math.min(Math.max(...xs), Math.max(Math.min(...xs), (W / 2 - v.tx) / v.s));
+    const cy = Math.min(Math.max(...ys), Math.max(Math.min(...ys), (H / 2 - v.ty) / v.s));
+    return {s: v.s, tx: W / 2 - cx * v.s, ty: H / 2 - cy * v.s};
+  },
+  draw: v => {
+    const {W, H} = vp.size();
+    svg.setAttribute("viewBox", [-v.tx / v.s, -v.ty / v.s, W / v.s, H / v.s].join(" "));
+    svg.classList.toggle("close", v.s / FIT_S > 1.6);
+    svg.style.setProperty("--z", 1 / v.s);  // map units per screen px: names keep the same size on screen at any zoom
+  },
+  fit: () => { userMoved(); fit(); },
+  skip: ev => ev.type !== "wheel" && !!ev.target.closest(".q"),  // a press on a question is its own; the wheel zooms
+  moved: () => userMoved(),
+});
+function setView() { vp.set(vp.view()); }
 // Fit: the whole map, names included. Names keep their size on screen, so in a small window they take more map units;
 // fitting twice settles the view on the drawing as it measures at that size.
-let FITTED = true;
 function fit() {
   for (let i = 0; i < 2; i++) {
     let b; try { b = $("content").getBBox(); } catch (e) { return; }
     if (!b.width) return;
-    const pad = 16, r = svg.getBoundingClientRect(), aspect = r.width / Math.max(1, r.height);
-    let w = b.width + 2 * pad, h = b.height + 2 * pad;
-    if (w / h < aspect) w = h * aspect; else h = w / aspect;
-    HOME = [b.x + b.width / 2 - w / 2, b.y + b.height / 2 - h / 2, w, h]; vb = HOME.slice(); setView();
+    const pad = 16, {W, H} = vp.size();
+    FIT_S = Math.min(W / (b.width + 2 * pad), H / (b.height + 2 * pad));
+    vp.fitRect(b.x - pad, b.y - pad, b.width + 2 * pad, b.height + 2 * pad, W, H);
   }
   FITTED = true;
 }
+{ const {W, H} = vp.size(); FIT_S = Math.min(W / 800, H / 560); vp.fitRect(70, 25, 800, 560, W, H); }  // before the first questions
 addEventListener("resize", () => { if (FITTED) fit(); else setView(); });
 function userMoved() { FITTED = false; if (OPEN && OPEN.kind === "question") closePop(); }
-function zoom(f, cx, cy) {
-  const nw = Math.min(HOME[2] * 1.5, Math.max(HOME[2] / 6, vb[2] * f)), k = nw / vb[2];
-  if (cx == null) { cx = vb[0] + vb[2] / 2; cy = vb[1] + vb[3] / 2; }
-  vb = [cx - (cx - vb[0]) * k, cy - (cy - vb[1]) * k, vb[2] * k, vb[3] * k]; setView();
-}
-function toMap(ev) { const r = svg.getBoundingClientRect(), s = Math.max(vb[2] / r.width, vb[3] / r.height);
-  return [vb[0] + (ev.clientX - r.left - (r.width - vb[2] / s) / 2) * s, vb[1] + (ev.clientY - r.top - (r.height - vb[3] / s) / 2) * s]; }
 const wrapEl = document.querySelector(".zoomwrap");
-wrapEl.addEventListener("wheel", ev => { ev.preventDefault(); userMoved(); const [x, y] = toMap(ev); zoom(ev.deltaY > 0 ? 1.15 : 1 / 1.15, x, y); }, {passive: false});
-document.querySelectorAll("[data-z]").forEach(b => b.addEventListener("click", () => {
-  userMoved(); if (b.dataset.z === "fit") fit();
-  if (b.dataset.z !== "fit") zoom(b.dataset.z === "in" ? 1 / 1.4 : 1.4); }));
+wrapEl.addEventListener("pointerdown", ev => { if (!ev.target.closest(".q")) userMoved(); });
 // Double-click zooms in on that point; with Shift, out.
-wrapEl.addEventListener("dblclick", ev => { if (ev.target.closest(".q")) return; ev.preventDefault(); userMoved(); const [x, y] = toMap(ev); zoom(ev.shiftKey ? 1.6 : 1 / 1.6, x, y); });
-// Two fingers pinch: from one move to the next, the view scales by how far their spread changed, about their middle, and
-// pans by how far their middle moved. Points are screen pixels; f is the zoom factor (below 1 zooms in).
-function pinchStep(last, now) {
-  const gap = p => Math.max(1, Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y)), mid = p => [(p[0].x + p[1].x) / 2, (p[0].y + p[1].y) / 2];
-  const [lx, ly] = mid(last), [cx, cy] = mid(now);
-  return { f: gap(last) / gap(now), cx, cy, dx: cx - lx, dy: cy - ly };
-}
-let drag = null, pinch = null;
-const fingers = new Map();
-const pair = () => [...fingers.values()].slice(0, 2).map(p => ({ x: p.x, y: p.y }));
-wrapEl.addEventListener("pointerdown", ev => {
-  if (ev.target.closest(".q")) return; userMoved();
-  fingers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
-  if (fingers.size >= 2) { drag = null; pinch = pair(); return; }
-  drag = [ev.clientX, ev.clientY, vb[0], vb[1]]; wrapEl.classList.add("drag"); });
-addEventListener("pointermove", ev => {
-  if (fingers.has(ev.pointerId)) fingers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
-  if (pinch && fingers.size >= 2) {
-    const now = pair(), step = pinchStep(pinch, now), r = svg.getBoundingClientRect(), s = Math.max(vb[2] / r.width, vb[3] / r.height);
-    vb[0] -= step.dx * s; vb[1] -= step.dy * s;
-    const [x, y] = toMap({ clientX: step.cx, clientY: step.cy }); zoom(step.f, x, y); pinch = now; return;
-  }
-  if (!drag) return; const r = svg.getBoundingClientRect(), s = Math.max(vb[2] / r.width, vb[3] / r.height);
-  vb[0] = drag[2] - (ev.clientX - drag[0]) * s; vb[1] = drag[3] - (ev.clientY - drag[1]) * s; setView(); });
-// A lifted finger ends the pinch; with two or more left, it starts again from them, and with one left, that finger drags.
-const lift = ev => {
-  fingers.delete(ev.pointerId); pinch = fingers.size >= 2 ? pair() : null; drag = null; wrapEl.classList.remove("drag");
-  if (fingers.size === 1) { const [f] = fingers.values(); drag = [f.x, f.y, vb[0], vb[1]]; wrapEl.classList.add("drag"); } };
-addEventListener("pointerup", lift);
-addEventListener("pointercancel", lift);
+wrapEl.addEventListener("dblclick", ev => {
+  if (ev.target.closest(".q")) return;
+  ev.preventDefault();
+  const r = svg.getBoundingClientRect();
+  vp.zoomAt(ev.shiftKey ? 1 / 1.6 : 1.6, ev.clientX - r.left, ev.clientY - r.top);
+});
 
 // ---------- The conversation: page.js, shared with the other pages; the board adds the worker's closing messages ----------
 // A decision is one of the coordinator's messages, placed where it happened (pageDecisionEvents). One written before this

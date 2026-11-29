@@ -42,6 +42,13 @@ function loadPage(globals) {
   return context;
 }
 
+// The shared pan and zoom (page/viewport.js) in a new context whose window keeps no listeners; returns pageViewport.
+function loadViewport() {
+  const context = { window: { addEventListener() {} } };
+  vm.runInNewContext(read('page', 'viewport.js'), context);
+  return context.pageViewport;
+}
+
 // Code that is a page's own, run with ENV for what the page has (names to values), returning the expression RETURNS.
 const run = (code, returns, env) => new Function(...Object.keys(env), `${code}; return ${returns};`)(...Object.values(env));
 
@@ -54,7 +61,7 @@ function loadBoard(returns, over = {}) {
     pageMarkdown: t => ({ outerHTML: String(t) }), pageMarkdownText: String, pageTime: page.pageTime,
     pageEscape: page.pageEscape, pageAgents: page.pageAgents, pagePopup: page.pagePopup, pageShowErrors: page.pageShowErrors, pageHeading: () => {},
     addEventListener: () => {}, innerWidth: 1000, innerHeight: 800, getComputedStyle: stand(),
-    pageFetch: () => new Promise(() => {}), setInterval: () => {},
+    pageFetch: () => new Promise(() => {}), setInterval: () => {}, pageViewport: loadViewport(),
   }, over);
   return run(between(read('research', 'board.js'), '', '// ---------- Polling ----------'), returns, env);
 }
@@ -70,4 +77,4 @@ function loadDashboard(returns, over = {}) {
   return run(between(read('code', 'dashboard.js'), '', '// ---------- Render ----------'), returns, env);
 }
 
-module.exports = { read, stand, between, marked, loadPage, loadBoard, loadDashboard };
+module.exports = { read, stand, between, marked, loadPage, loadViewport, loadBoard, loadDashboard };

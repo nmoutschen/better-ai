@@ -1023,9 +1023,10 @@ class Verbs(unittest.TestCase):
             self.assertEqual([q["question"] for q in data["questions"]], [quoted])
             self.assertEqual(data["brief"]["topic"], example("brief.json", "brief")["topic"])
             code = [body for attrs, body in scripts.found if "src" not in attrs and "type" not in attrs]
-            self.assertEqual(len(code), 2)  # page.js and board.js, both whole
+            self.assertEqual(len(code), 3)  # page.js, viewport.js (the shared pan and zoom) and board.js, all whole
             self.assertIn("function pageErrors", code[0])
-            self.assertIn("pagePopup({", code[1])
+            self.assertIn("function pageViewport", code[1])
+            self.assertIn("pagePopup({", code[2])
             self.assertEqual(
                 better.call(SKILL, "check", ".research/b", cwd=d).returncode, 0
             )  # the page is not a record

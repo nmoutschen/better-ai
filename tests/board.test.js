@@ -3,7 +3,7 @@
 // is read from the element it fills. Run with `node --test tests/*.test.js`.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { read, stand, marked, between, loadPage, loadBoard } = require('./harness');
+const { read, stand, marked, between, loadPage, loadViewport, loadBoard } = require('./harness');
 
 const { pageEscape: realEsc, pageShowErrors } = loadPage();
 const NOTE = loadBoard('{ERRORS_NOTE}').ERRORS_NOTE;
@@ -17,7 +17,7 @@ function wholeBoard(snapshot) {
   const env = { document, pageConversation: o => { seen.conversation = o; return stand(); }, pageDecision: page.pageDecision, pageDecisionEvents: page.pageDecisionEvents, pageOpenDecisions: page.pageOpenDecisions,
     pageMarkdown: t => ({ outerHTML: String(t) }), pageMarkdownText: String, pageTime: page.pageTime, pageEscape: page.pageEscape, pageAgents: page.pageAgents, pagePopup: page.pagePopup,
     pageShowErrors: (band, errors, note) => seen.bands.push([errors, note]), pageHeading: () => {}, addEventListener: () => {}, innerWidth: 1000, innerHeight: 800,
-    getComputedStyle: stand(), pageFetch: () => new Promise(() => {}), setInterval: () => {} };
+    getComputedStyle: stand(), pageFetch: () => new Promise(() => {}), setInterval: () => {}, pageViewport: loadViewport() };
   new Function(...Object.keys(env), read('research', 'board.js'))(...Object.values(env));
   return seen;
 }
@@ -304,15 +304,3 @@ test('every figure in the banner has a one-word label, in each state of the run,
   }
 });
 
-test('two fingers pinch the map: spreading them zooms in about their middle, moving them together pans', () => {
-  const { pinchStep } = loadBoard('{pinchStep}');
-  const at = (ax, ay, bx, by) => [{ x: ax, y: ay }, { x: bx, y: by }];
-  const spread = pinchStep(at(100, 100, 200, 100), at(50, 100, 250, 100));
-  assert.equal(spread.f, 0.5);
-  assert.deepEqual([spread.cx, spread.cy, spread.dx, spread.dy], [150, 100, 0, 0]);
-  const moved = pinchStep(at(100, 100, 200, 100), at(130, 120, 230, 120));
-  assert.equal(moved.f, 1);
-  assert.deepEqual([moved.dx, moved.dy], [30, 20]);
-  const joined = pinchStep(at(100, 100, 100, 100), at(100, 100, 100, 100));
-  assert.ok(Number.isFinite(joined.f) && joined.f > 0);
-});

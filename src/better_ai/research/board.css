@@ -8,7 +8,7 @@
 .zoombar { display:flex; gap:var(--space-control); }
 .zoombar .btn { min-width:36px; }
 .zoomwrap { flex:1; min-height:0; display:flex; border:1px solid var(--line); background:var(--cream); overflow:hidden; cursor:grab; touch-action:none; }
-.zoomwrap.drag { cursor:grabbing; }
+.zoomwrap .map.drag { cursor:grabbing; }
 svg.map { display:block; width:100%; height:100%; }
 .map text { font-family:var(--sans); fill:var(--ink); }
 .map .rim { font-size:calc(13px * var(--z, 1)); font-weight:700; fill:var(--heading); }

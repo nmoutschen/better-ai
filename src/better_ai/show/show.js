@@ -12,7 +12,7 @@
   var PAD = 24;          // the margin around the whole map, in screen px
   var OPEN = 0.8;        // an open component fills this much of the view, so its neighbours show at the edges
   var READABLE = 12;     // an open component's smallest text is at least this many px, unless it fits the view whole
-  var STEP = 1.25, WHEEL = 1.1, PAN = 80, DRAG = 4;
+  var STEP = 1.25, WHEEL = 1.1, PAN = 80;
   var BOX = { w: 600, h: 400 };  // a new box's size, in canvas units, when the page data gives no box_min
   var LEAST = { w: 120, h: 80 };  // no box is resized below this, in canvas units
   var KEY = 'show-view:' + location.pathname;
@@ -30,9 +30,20 @@
   cv.append(passage);
   var mode = 'read', placing = false, draft = null, comments = null, conv = null, items = [], seq = 0;
 
-  // ---------- The view: one transform for the whole world ----------
+  // ---------- The view: one transform for the whole world, moved by the shared viewport (page/viewport.js) ----------
   function dims() { return { W: cv.clientWidth || 1, H: cv.clientHeight || 1 }; }
   function origin() { var r = cv.getBoundingClientRect(); return { x: r.left || 0, y: r.top || 0 }; }
+  // The wheel, a drag, a pinch and Zoom in, Zoom out and Show whole map. Every zoom stays within a quarter of the whole
+  // map and four times its size. In Arrange a drag on a component or a box moves it instead of the view.
+  var vp = pageViewport({
+    el: cv, wheel: WHEEL, step: STEP, buttons: document.querySelectorAll('.tools [data-z]'),
+    draw: function (v, animate) { view = v; apply(animate); },
+    scales: function () { return [fitScale() / 4, 4]; },
+    moved: function () { whole = false; },
+    fit: function () { var back = showWhole(true); if (back && rep(back)) rep(back).querySelector('.open').focus(); },
+    skip: function (e) { return form.contains(e.target) || passage.contains(e.target) || (e.type !== 'wheel' && chipAt(e.target)); },
+    grab: function (e) { return grabAt(e.target); },
+  });
   function apply(animate) {
     world.classList.toggle('anim', !!animate);
     world.style.transform = 'translate(' + view.tx + 'px, ' + view.ty + 'px) scale(' + view.s + ')';
@@ -40,11 +51,7 @@
     if (passageOf) placePassage();
   }
   // Fit the rectangle (x, y, w, h) into a room of rw x rh screen px, centred in the view.
-  function fit(x, y, w, h, rw, rh, animate) {
-    var d = dims(), s = Math.min(rw / Math.max(1, w), rh / Math.max(1, h));
-    view = { s: s, tx: (d.W - w * s) / 2 - x * s, ty: (d.H - h * s) / 2 - y * s };
-    apply(animate);
-  }
+  function fit(x, y, w, h, rw, rh, animate) { vp.fitRect(x, y, w, h, rw, rh, animate); }
   function fitScale() { var d = dims(); return Math.min((d.W - 2 * PAD) / size.w, (d.H - 2 * PAD) / size.h); }
   function showWhole(animate) {
     var d = dims(), back = opened || lastOpened;
@@ -52,16 +59,6 @@
     fit(0, 0, size.w, size.h, d.W - 2 * PAD, d.H - 2 * PAD, animate);
     whole = true;
     return back;
-  }
-  // Zoom by F about the screen point (px, py) in the view.
-  // Every zoom, by wheel, buttons or pinch, stays within a quarter of the whole map and four times its size.
-  function clampScale(s) { return Math.max(fitScale() / 4, Math.min(4, s)); }
-  function zoomAt(f, px, py, animate) {
-    var s = clampScale(view.s * f);
-    f = s / view.s;
-    view = { s: s, tx: px - (px - view.tx) * f, ty: py - (py - view.ty) * f };
-    whole = false;
-    apply(animate);
   }
   // A place the user gives a component or a box, kept the page data's keep_in from the canvas's top and left, as the
   // server keeps it: what the page draws and sends is what a reload draws.
@@ -244,8 +241,7 @@
       fit(c.x, c.y, c.w, c.h, d.W * OPEN, d.H * OPEN, animate);
     } else {
       var w = c.w * readable;
-      view = { s: readable, tx: (w <= d.W - 2 * PAD ? (d.W - w) / 2 : PAD) - c.x * readable, ty: PAD - c.y * readable };
-      apply(animate);
+      vp.set({ s: readable, tx: (w <= d.W - 2 * PAD ? (d.W - w) / 2 : PAD) - c.x * readable, ty: PAD - c.y * readable }, animate);
     }
     whole = false;
     hint(true);
@@ -312,79 +308,34 @@
     if (back && document.contains(back)) back.focus();
   }
 
-  // ---------- Pointer: drag pans, or moves a component in Arrange; two fingers pinch; the wheel zooms ----------
-  // pointerup and pointercancel are caught on the window before anything else sees them, so a control that stops its
-  // own pointerup, such as a filter inside a drawing, cannot leave a drag running (S12).
-  var pts = {}, drag = null, pinch = null, released = null;
-  function count() { return Object.keys(pts).length; }
-  function mid() {
-    var k = Object.keys(pts), a = pts[k[0]], b = pts[k[1]];
-    return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) };
+  // ---------- Pointer: in Arrange, a drag moves a component or a box; the viewport does the rest ----------
+  function chipAt(t) { return !!(t.closest && (t.closest('.usebtn') || t.closest('[data-role="filter-use"]'))); }  // a chip filters
+  // What a press on T grabs in Arrange: a component, or a box (moved, or resized by its corner handle); null pans.
+  function grabAt(t) {
+    if (mode !== 'arrange' || !t.closest) return null;
+    var f = t.closest('.rep');
+    if (f) {
+      var c = comps[f.dataset.id];
+      return {
+        move: function (dx, dy) { lift(f); f.style.left = keep(c.x + dx / view.s) + 'px'; f.style.top = keep(c.y + dy / view.s) + 'px'; },
+        end: function (e, dx, dy) { drop(c.id, keep(Math.round(c.x + dx / view.s)), keep(Math.round(c.y + dy / view.s))); },
+        back: function () { place(f, c); },
+      };
+    }
+    var bx = !t.closest('.del') ? t.closest('.box') : null;
+    if (!bx || !boxes[bx.dataset.id]) return null;  // the draft of a new box stays put
+    var held = { id: bx.dataset.id, node: bx, resize: !!t.closest('.grip') };
+    return {
+      move: function (dx, dy) { place(bx, boxAfter(held, dx, dy)); },
+      end: function (e, dx, dy) { if (boxes[held.id]) dropBox(held.id, boxAfter(held, dx, dy)); },
+      back: function () { if (boxes[held.id]) place(bx, boxes[held.id].box); },
+    };
   }
-  cv.addEventListener('pointerdown', function (e) {
-    if (e.pointerType === 'mouse' && e.button) return;
-    if (form.contains(e.target) || passage.contains(e.target)) return;
-    if (e.target.closest && (e.target.closest('.usebtn') || e.target.closest('[data-role="filter-use"]'))) return;  // a chip filters
-    pts[e.pointerId] = { x: e.clientX, y: e.clientY };
-    released = null;
-    if (count() === 2) {
-      if (drag && drag.rep) place(drag.rep.node, comps[drag.rep.id]);
-      var m = mid(); pinch = { x: m.x, y: m.y, d: Math.max(1, m.d), s: view.s, tx: view.tx, ty: view.ty }; drag = null;
-      return;
-    }
-    if (count() > 2) return;
-    var f = mode === 'arrange' && e.target.closest ? e.target.closest('.rep') : null;
-    var bx = mode === 'arrange' && !f && e.target.closest && !e.target.closest('.del') ? e.target.closest('.box') : null;
-    if (bx && !boxes[bx.dataset.id]) bx = null;  // the draft of a new box stays put
-    drag = { x: e.clientX, y: e.clientY, tx: view.tx, ty: view.ty, moved: false, rep: f ? { id: f.dataset.id, node: f } : null,
-      box: bx ? { id: bx.dataset.id, node: bx, resize: !!e.target.closest('.grip') } : null };
-  });
-  window.addEventListener('pointermove', function (e) {
-    if (pts[e.pointerId]) pts[e.pointerId] = { x: e.clientX, y: e.clientY };
-    if (pinch && count() === 2) {
-      var m = mid(), o = origin(), s = clampScale(pinch.s * m.d / pinch.d), f = s / pinch.s;
-      var px = pinch.x - o.x, py = pinch.y - o.y;
-      view = { s: s, tx: (m.x - o.x) - (px - pinch.tx) * f, ty: (m.y - o.y) - (py - pinch.ty) * f };
-      whole = false;
-      return apply(false);
-    }
-    if (!drag || !pts[e.pointerId]) return;
-    if (e.pointerType === 'mouse' && e.buttons === 0) return end(e);  // released outside the window
-    var dx = e.clientX - drag.x, dy = e.clientY - drag.y;
-    if (Math.abs(dx) + Math.abs(dy) > DRAG) drag.moved = true;
-    if (!drag.moved) return;
-    if (drag.rep) {
-      var c = comps[drag.rep.id];
-      lift(drag.rep.node);
-      drag.rep.node.style.left = keep(c.x + dx / view.s) + 'px'; drag.rep.node.style.top = keep(c.y + dy / view.s) + 'px';
-      return;
-    }
-    if (drag.box) return place(drag.box.node, boxAfter(drag.box, dx, dy));
-    view.tx = drag.tx + dx; view.ty = drag.ty + dy; whole = false;
-    apply(false);
-  });
   // Where a box goes when the pointer has moved by (dx, dy) screen px: moved, or resized by its corner handle.
   function boxAfter(held, dx, dy) {
     var b = boxes[held.id].box;
     if (held.resize) return { x: b.x, y: b.y, w: Math.max(LEAST.w, Math.round(b.w + dx / view.s)), h: Math.max(LEAST.h, Math.round(b.h + dy / view.s)) };
     return { x: keep(Math.round(b.x + dx / view.s)), y: keep(Math.round(b.y + dy / view.s)), w: b.w, h: b.h };
-  }
-  function end(e) {
-    if (e && e.pointerId != null) delete pts[e.pointerId];
-    if (pinch) { if (count() < 2) pinch = null; drag = null; return; }
-    var d = drag; drag = null;
-    if (!d || !d.moved) return;
-    // The click a browser fires where a drag ends, on what it ends over, is no click: it is known by its place.
-    released = { x: e.clientX, y: e.clientY };
-    if (d.box) {
-      if (!boxes[d.box.id]) return;
-      if (e.type === 'pointercancel') return place(d.box.node, boxes[d.box.id].box);
-      return dropBox(d.box.id, boxAfter(d.box, e.clientX - d.x, e.clientY - d.y));
-    }
-    if (!d.rep) return;
-    var c = comps[d.rep.id];
-    if (e.type === 'pointercancel') return place(d.rep.node, c);  // the browser took the pointer: no drop
-    drop(c.id, keep(Math.round(c.x + (e.clientX - d.x) / view.s)), keep(Math.round(c.y + (e.clientY - d.y) / view.s)));
   }
   // A component moved by the user: drawn above the others, and sent once; a refused move puts it back.
   function lift(node) {
@@ -413,24 +364,12 @@
       if (boxes[id]) { boxes[id].box = Object.assign({}, boxes[id].box, was); place(boxes[id].node, boxes[id].box); }
     });
   }
-  window.addEventListener('pointerup', end, true);
-  window.addEventListener('pointercancel', end, true);
-  cv.addEventListener('wheel', function (e) {
-    if (passage.contains(e.target) || form.contains(e.target)) return;  // they scroll themselves
-    e.preventDefault();
-    if (!e.deltaY) return;
-    var o = origin();
-    zoomAt(e.deltaY < 0 ? WHEEL : 1 / WHEEL, e.clientX - o.x, e.clientY - o.y, false);
-  }, { passive: false });
   window.addEventListener('resize', function () { if (whole && data) showWhole(false); });
   function short(text) { text = String(text || ''); return text.length > 40 ? text.slice(0, 39) + '…' : text; }
 
   // ---------- Clicks: one listener for the whole canvas ----------
   cv.addEventListener('click', function (e) {
     var t = e.target;
-    if (released && Math.abs(e.clientX - released.x) < 1 && Math.abs(e.clientY - released.y) < 1) {
-      released = null; e.preventDefault(); e.stopPropagation(); return;
-    }
     if (form.contains(t) || !t.closest) return;
     if (passage.contains(t)) { if (t.closest('.x')) hidePassage(); return; }
     var f = t.closest('.rep');
@@ -491,8 +430,7 @@
     var step = { ArrowLeft: [PAN, 0], ArrowRight: [-PAN, 0], ArrowUp: [0, PAN], ArrowDown: [0, -PAN] }[e.key];
     if (!step) return;
     e.preventDefault();
-    view.tx += step[0]; view.ty += step[1]; whole = false;
-    apply(false);
+    vp.panBy(step[0], step[1]);
   });
 
   // Arrange from the keyboard: on a focused component, the arrows move it by 20 units (Shift: 100), Enter drops it
@@ -551,16 +489,6 @@
     }
     return false;
   }
-
-  // ---------- The tool row ----------
-  document.querySelectorAll('.tools [data-z]').forEach(function (b) {
-    b.addEventListener('click', function () {
-      var d = dims();
-      if (b.dataset.z === 'in') zoomAt(STEP, d.W / 2, d.H / 2, true);
-      else if (b.dataset.z === 'out') zoomAt(1 / STEP, d.W / 2, d.H / 2, true);
-      else { var back = showWhole(true); if (back && rep(back)) rep(back).querySelector('.open').focus(); }
-    });
-  });
 
   // ---------- Arrange: New box and Delete box (served only) ----------
   newBox.addEventListener('click', function () {
@@ -775,8 +703,7 @@
     if (served && kept && kept.mode) setMode(kept.mode);
     if (!kept || kept.whole || !(kept.s > 0)) return showWhole(false);
     if (kept.open && comps[kept.open]) { openComponent(kept.open, false); }
-    view = { s: kept.s, tx: kept.tx, ty: kept.ty }; whole = false;
-    apply(false);
+    vp.set({ s: kept.s, tx: kept.tx, ty: kept.ty }); whole = false;
   }
   function showErrors(errors) {
     var box = el('div', 'bad');

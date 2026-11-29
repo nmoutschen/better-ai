@@ -3,7 +3,12 @@
 .lead { color:var(--muted); margin:0 0 var(--space-section); max-width:70ch; }
 .controls { display:flex; flex-wrap:wrap; gap:var(--space-item); align-items:center; margin:0 0 var(--space-item); }
 .fig { position:relative; border:1px solid var(--sand); padding:var(--space-item); }
-.fig svg { width:100%; height:auto; display:block; }
+.fig svg { width:100%; height:auto; display:block; transform-origin:0 0; }
+/* The pane the shared viewport pans and zooms: one finger scrolls the page, two pinch; a mouse drag pans. */
+.fig .pane { overflow:hidden; cursor:grab; touch-action:pan-x pan-y; }
+.fig .pane.drag { cursor:grabbing; }
+.fig .zoombar { position:absolute; top:var(--space-control); right:var(--space-control); display:flex; gap:var(--space-tight); z-index:1; }  /* above the pins */
+.fig .zoombar .btn { background:var(--cream); min-width:32px; }
 [hidden] { display:none !important; }
 .dec { border:1px solid var(--sand); background:var(--cream); padding:var(--space-section) var(--space-edge); margin:0 0 var(--space-section); max-width:900px; }
 .dh { display:flex; align-items:baseline; gap:var(--space-item); }
