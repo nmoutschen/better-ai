@@ -1,6 +1,9 @@
-# Interview: how the user reviews (`review-for`)
+---
+name: review
+description: Use to find out how the user reviews work, and write the review-for-<name> skill.
+---
 
-FOLLOW the steps in [SKILL.md](SKILL.md) around this interview: prepare (section 1), how to ask (section 2), write the output (section 3) and report (section 4).
+# Interview: how the user reviews (`review-for`)
 
 ## 1. Material to collect
 
@@ -30,6 +33,6 @@ LIST the criteria found so far. ASK the user to mark each one as blocking, meani
 
 ## 5. Output
 
-FOLLOW [templates/review-for.md](templates/review-for.md). A criterion earns its place only when it changes what an agent already following `/review-better`, and the skill for that kind of work, such as `/code-better`, would check.
+FOLLOW [templates/review-for.md](../templates/review-for.md). A criterion earns its place only when it changes what an agent already following `/review-better`, and the skill for that kind of work, such as `/code-better`, would check.
 
 SAVE it as the skill `review-for-<name>`, in a folder where the user's harness loads personal skills, or in a project's skills folder if the guide is for one project.
