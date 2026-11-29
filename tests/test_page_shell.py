@@ -230,7 +230,10 @@ class ShellTest(Fixture):
         self.assertIn("function pageConversation", text)
         element = text.split('id="page-data">')[1].split("</script>")[0]
         self.assertNotIn("<", element)
-        self.assertEqual(json.loads(element), {**data, "quiet_after": 1800})  # every page's data holds the threshold
+        heading = {"title": "", "subtitle": ""}  # the fixture page gives no heading
+        self.assertEqual(
+            json.loads(element), {**data, "quiet_after": 1800, "heading": heading}
+        )  # every page's data holds the threshold
         self.assertLess(text.index('id="page-data"'), text.index('id="page-config"'))
         with (
             mock.patch.object(page, "shell", return_value="<p>no links</p>"),
@@ -1036,7 +1039,8 @@ class ServeTest(Fixture):
 class RegisterTest(unittest.TestCase):
     def test_a_bad_spec_is_a_bug_found_at_registration(self):
         skill = code.SKILL
-        base = {"title": "t", "agent": "a", "main": "page/shell.html", "load": lambda unit: {}}
+        base = {"title": "t", "agent": "a", "main": "page/shell.html", "load": lambda unit: {}, "skill": "code-better"}
+        base["heading"] = lambda data: ("t", "s")
         for fields, message in (
             ({"capabilities": ("nope",)}, "unknown page capability"),
             ({"assets": {"/x.exe": "page/page.js"}}, "known file type"),
@@ -1053,7 +1057,15 @@ class RegisterTest(unittest.TestCase):
     def test_a_good_spec_registers_and_the_shared_files_are_bundled(self):
         with mock.patch.object(page, "PAGES", {}):
             spec = page.register(
-                code.SKILL, page.PageSpec(title="t", agent="a", main="page/shell.html", load=lambda unit: {})
+                code.SKILL,
+                page.PageSpec(
+                    title="t",
+                    agent="a",
+                    main="page/shell.html",
+                    load=lambda unit: {},
+                    skill="code-better",
+                    heading=lambda data: ("t", "s"),
+                ),
             )
             self.assertIs(page.PAGES["code-better"], spec)
         for name in ("page/shell.html", "page/page.js", "page/page.css"):

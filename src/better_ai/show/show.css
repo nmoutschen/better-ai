@@ -1,10 +1,5 @@
 /* What only show-better's board shows: the tool row, the canvas of components, the boxes and the source passages. The
-   shared look of the header, the conversation, the buttons, the pins and the toast is in page.css, loaded first. */
-.seg button.ico, .tool { display:inline-flex; align-items:center; gap:var(--space-control); padding:var(--space-control) var(--space-item);
-  font:var(--font-label); letter-spacing:.06em; text-transform:uppercase; }
-.seg button.ico svg, .tool svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linejoin:round; stroke-linecap:round; }
-.tool { border:1px solid var(--cream); background:transparent; color:var(--cream); cursor:pointer; }
-.tool:hover { background:var(--cream); color:var(--umber); }
+   shared look of the banner, the conversation, the buttons, the pins and the toast is in page.css, loaded first. */
 /* Opened as a file, the page is the canvas alone: no conversation and no modes. */
 body.static .work { grid-template-columns:minmax(0, 1fr); }
 
@@ -104,10 +99,9 @@ body.arranging .box:not(.draft) .grip { display:block; }
 .msg .n { display:inline-flex; width:24px; height:24px; border-radius:50%; background:var(--terracotta); color:var(--heading);
   font:var(--font-small-strong); align-items:center; justify-content:center; }
 
-/* Narrow windows (page.css stacks the conversation under the view): the header's controls go under the title, and the
-   view's one column may be narrower than its content, so nothing widens the page past the window. */
+/* Narrow windows (page.css stacks the conversation under the view and shows the banner's buttons as icons): the view's
+   one column may be narrower than its content, so nothing widens the page past the window. */
 @media (max-width:900px) {
-  header.bar--stats { flex-wrap:wrap; }
   .work { grid-template-columns:minmax(0, 1fr); }
 }
 

@@ -1,6 +1,6 @@
 """The canvas as text: for a terminal (`render --format text`), as Markdown (`--format md`) and as sentences for a screen
 reader (`--screen-reader`). Each component's values come from its kind's `text()`; the order is the spec's: the title and
-question, each group as a heading with its components, then the links."""
+sub-title, each group as a heading with its components, then the links."""
 
 from __future__ import annotations
 
@@ -49,8 +49,8 @@ def render_text(spec: dict, width: int = 72, ascii: bool = False, markdown: bool
     """The canvas as plain text, or as Markdown with `markdown`."""
     document = spec.get("document")
     lines = [f"# {spec['title']}" if markdown else spec["title"]]
-    if spec.get("question"):
-        lines += ["", spec["question"]] if markdown else [spec["question"]]
+    if spec.get("subtitle"):
+        lines += ["", spec["subtitle"]] if markdown else [spec["subtitle"]]
     lines.append("")
     components = [c for c in spec.get("components") or [] if isinstance(c, dict)]
     for group in spec.get("groups") or []:
@@ -82,8 +82,8 @@ def render_screen_reader(spec: dict, width: int = 72) -> str:
     """The same order as sentences and value lists, with no box lines, bars or rules for a screen reader to read aloud."""
     document = spec.get("document")
     lines = [spec["title"]]
-    if spec.get("question"):
-        lines.append(spec["question"])
+    if spec.get("subtitle"):
+        lines.append(spec["subtitle"])
     components = [c for c in spec.get("components") or [] if isinstance(c, dict)]
     for group in spec.get("groups") or []:
         lines += ["", f"Group: {_sentence(group['title'])}"]

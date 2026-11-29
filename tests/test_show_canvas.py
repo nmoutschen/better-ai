@@ -152,7 +152,7 @@ class PageData(unittest.TestCase):
             set(data),
             {
                 "title",
-                "question",
+                "subtitle",
                 "lang",
                 "size",
                 "groups",
@@ -165,7 +165,7 @@ class PageData(unittest.TestCase):
             },
         )
         self.assertIsNone(data["errors"])
-        self.assertEqual((data["title"], data["question"], data["lang"]), ("Costs rose.", "What changed?", "en"))
+        self.assertEqual((data["title"], data["subtitle"], data["lang"]), ("Costs rose.", "What changed?", "en"))
         self.assertEqual([g["id"] for g in data["groups"]], ["g1", "g2"])
         self.assertEqual(set(data["groups"][0]), {"id", "title", "x", "y", "w", "h"})
         first, second = data["components"]
@@ -534,7 +534,7 @@ class NewBoxWalk(unittest.TestCase):
             "source": "report p. 3",
             "data": docs.example(figure),
         }
-        fields = {"title": "Costs rose.", "question": "What changed?", "lang": "en", "links": []}
+        fields = {"title": "Costs rose.", "subtitle": "What changed?", "lang": "en", "links": []}
         fields |= {"groups": [{"id": "g1", "title": "Cost"}], "components": [self.first]}
         done = call(SKILL, "create", UNIT, "--by", "t", stdin=json.dumps(fields), cwd=self.cwd)
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)

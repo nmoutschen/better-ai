@@ -53,7 +53,7 @@ def record_of(kind, data, highlight=None):
         "by": "test",
         "format": 1,
         "title": "t",
-        "question": "q",
+        "subtitle": "q",
         "lang": "en",
         "groups": [{"id": "g", "title": "G"}],
         "components": [component],

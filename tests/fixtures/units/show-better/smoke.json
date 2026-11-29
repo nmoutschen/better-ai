@@ -10,7 +10,7 @@
   ],
   "worktree_steps": [
     {"args": ["add", "{repo}/.show/demo", "canvas", "--by", "smoke"], "stdin": "{}", "exit": 1},
-    {"args": ["set", "{repo}/.show/demo", "canvas"], "stdin": "{\"question\": \"Why, then?\"}"},
+    {"args": ["set", "{repo}/.show/demo", "canvas"], "stdin": "{\"subtitle\": \"Why, then?\"}"},
     {"args": ["render", "{repo}/.show/demo", "--format", "text"], "stdout_matches": "Why, then\\?"}
   ]
 }

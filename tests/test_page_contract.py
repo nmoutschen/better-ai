@@ -32,7 +32,7 @@ from better_ai import page, resources  # noqa: E402
 
 SHOW = {
     "title": "The answer is yes.",
-    "question": "Why?",
+    "subtitle": "Why?",
 }
 DESIGN = {"title": "Pay", "question": "Which?", "widths": ["1280x800"], "versions": [{"label": "A", "file": "a.html"}]}
 NOTE = {"id": "m-x", "text": "hi", "to": None}

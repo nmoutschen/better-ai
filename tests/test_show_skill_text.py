@@ -107,7 +107,7 @@ class Examples(unittest.TestCase):
 
     def test_the_canvas_example_holds_placeholders_for_its_text(self):
         record = self.canvas_example()
-        for key in ("title", "question", "source"):
+        for key in ("title", "subtitle", "source"):
             self.assertRegex(record[key], r"^<[^<>]+>$", key)
         for c in record["components"]:
             self.assertRegex(c["point"], r"^<[^<>]+>$")

@@ -186,7 +186,7 @@ def build_schema(kinds: dict | None = None) -> dict:
             "fills": {"type": ["string", "null"], "description": "the id of a box the user drew, which it fills"},
             "detail": {"$ref": "#/$defs/detail"},
             "data": {"description": "an object of the fields the kind gives; the kind's own schema checks it"},
-            **{k: v for k, v in retired.items() if k != "panels"},
+            **{k: v for k, v in retired.items() if k not in registry.TOP_FIELDS},
         },
     }
     branches = []
@@ -213,14 +213,14 @@ def build_schema(kinds: dict | None = None) -> dict:
         "x-files": ["spec.json"],
         "x-check": "show_spec",
         "type": "object",
-        "required": ["type", "at", "by", "title"],
+        "required": ["type", "at", "by", "title", "subtitle"],
         "properties": {
             "type": {"const": "canvas"},
             "at": {"$ref": "base.schema.json#/$defs/at"},
             "by": {"$ref": "base.schema.json#/$defs/by"},
             "format": {"const": FORMAT},
             "title": {"$ref": "#/$defs/text"},
-            "question": {"type": ["string", "null"]},
+            "subtitle": {"$ref": "#/$defs/text"},
             "source": {"type": ["string", "null"]},
             "lang": {"type": ["string", "null"]},
             "document": {"$ref": "#/$defs/document"},
@@ -228,7 +228,7 @@ def build_schema(kinds: dict | None = None) -> dict:
             "groups": {"type": "array", "items": {"$ref": "#/$defs/group"}},
             "components": {"type": "array", "items": {"$ref": "#/$defs/component"}},
             "links": {"type": "array", "items": {"$ref": "#/$defs/link"}},
-            "panels": retired["panels"],
+            **{k: retired[k] for k in registry.TOP_FIELDS},
         },
         "$defs": dict(sorted(defs.items())),
     }
@@ -521,7 +521,7 @@ def problems(record: dict, events: list | None = None) -> list[tuple[str, str]]:
         if c.get("group") not in group_ids:
             add(f"{at}.group", *_no("group", c.get("group"), declared, "groups"))
         for name in registry.RETIRED_FIELDS:
-            if c.get(name) is not None:
+            if name not in registry.TOP_FIELDS and c.get(name) is not None:
                 add(f"{at}.{name}", f"{name!r} is retired", registry.RETIRED[name])
         kind = c.get("kind")
         module = registry.KINDS.get(kind) if isinstance(kind, str) else None
@@ -614,12 +614,12 @@ def points(record: dict) -> dict[str, str]:
 
 
 def digest(record: dict, events: list | None = None) -> list[str]:
-    """What `check` prints for a spec without errors: the title and question, then per group each component with its
+    """What `check` prints for a spec without errors: the title and sub-title, then per group each component with its
     point, every value it draws and its source, then the links, then what only the log knows: moves that match no
     component and boxes no component fills."""
     blocks: list[list[str]] = []
     head = [f"TITLE: {record['title']}"]
-    for key in ("question", "source"):
+    for key in ("subtitle", "source"):
         if record.get(key):
             head.append(f"{key.upper()}: {record[key]}")
     document = record.get("document")

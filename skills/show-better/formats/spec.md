@@ -31,7 +31,7 @@ A refusal names the field, the reason and what is allowed: `components[3].data.r
 {
   "type": "canvas",
   "title": "<the answer to the reader's question, as a sentence>",
-  "question": "<the reader's question>",
+  "subtitle": "<what the canvas is about or for, in one line>",
   "source": "<where the content comes from>",
   "document": {"title": "<the document the canvas is about>", "address": "https://example.org/the-document"},
   "lang": "en",
@@ -66,7 +66,7 @@ A refusal names the field, the reason and what is allowed: `components[3].data.r
 | Field | Required | Meaning |
 |---|---|---|
 | `title` | yes | The answer to the reader's question, as a sentence |
-| `question` | no | The question the canvas answers, shown above the title |
+| `subtitle` | yes | What the canvas is about or for, in one line: the banner shows it under the title |
 | `source` | no | Where the content as a whole comes from |
 | `document` | no | The document the canvas is about: its `title`, and its `address` when it has a URL, so that each component's `section` becomes a link to that section |
 | `lang` | no | The language code of the text, such as `en` |

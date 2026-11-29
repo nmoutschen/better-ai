@@ -209,10 +209,7 @@
   }
   function fill(d) {
     document.documentElement.lang = d.lang || 'en';
-    if (d.title) document.title = d.title;
-    var title = document.getElementById('title'), goal = document.getElementById('goal');
-    if (title) title.textContent = d.title || '';
-    if (goal && d.question) { goal.classList.add('question'); goal.textContent = d.question; goal.hidden = false; }
+    if (typeof pageHeading === 'function') pageHeading(d.heading);
   }
 
   // ---------- Read: open a component in place, and a value's source passage ----------
@@ -628,16 +625,16 @@
     arrange: 'M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3', export: 'M12 4v11M7 10l5 5 5-5M5 20h14'
   };
   function icon(name) { return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + ICONS[name] + '"/></svg>'; }
+  function name(mode) { return mode.charAt(0).toUpperCase() + mode.slice(1); }
   function header() {
     var status = document.getElementById('status');
     if (!status) return;
     status.className = 'controls';
     status.innerHTML = '<div class="seg" role="group" aria-label="Mode">' +
       ['read', 'comment', 'arrange'].map(function (m) {
-        return '<button type="button" class="ico" data-mode="' + m + '" aria-pressed="' + (m === 'read') + '">' + icon(m) +
-          '<span>' + m.charAt(0).toUpperCase() + m.slice(1) + '</span></button>';
+        return '<button type="button" class="ico" data-mode="' + m + '" aria-pressed="' + (m === 'read') + '" aria-label="' + name(m) + '">' + icon(m) + '<span>' + name(m) + '</span></button>';
       }).join('') + '</div>' +
-      '<button type="button" class="tool export">' + icon('export') + '<span>Export</span></button>';
+      '<button type="button" class="tool export" aria-label="Export">' + icon('export') + '<span>Export</span></button>';
     status.querySelectorAll('button[data-mode]').forEach(function (b) { b.addEventListener('click', function () { setMode(b.dataset.mode); }); });
     status.querySelector('.export').addEventListener('click', exportFile);
   }

@@ -28,7 +28,17 @@ from types import ModuleType
 from .. import resources
 from .problem import Problem
 
-__all__ = ["KINDS", "LIMITS", "REPLACED_BY", "RETIRED", "RETIRED_FIELDS", "SENTENCE", "Problem", "limits_of"]
+__all__ = [
+    "KINDS",
+    "LIMITS",
+    "REPLACED_BY",
+    "RETIRED",
+    "RETIRED_FIELDS",
+    "SENTENCE",
+    "TOP_FIELDS",
+    "Problem",
+    "limits_of",
+]
 
 SENTENCE = "write it as a sentence in the conversation, or use the kind that shows the relation"
 
@@ -47,15 +57,19 @@ REPLACED_BY: dict[str, tuple[str, ...]] = {
     "overview": ("groups",),
     "focus": ("highlight",),
     "panels": ("components",),
+    "question": ("subtitle",),
 }
 # These are fields of the old spec; the other names are kinds. `groups` is a retired kind and a live field.
-RETIRED_FIELDS = ("template", "overview", "focus", "panels")
+RETIRED_FIELDS = ("template", "overview", "focus", "panels", "question")
+# The retired fields of the spec's top level, never of a component.
+TOP_FIELDS = ("panels", "question")
 
 _FIELD_ADVICE = {
     "template": "a component has no template; use kind to choose how it is drawn",
     "overview": "the canvas shows the whole at once; use groups to name the parts",
     "focus": "there is no overview to focus; use highlight on a component to name the items its point is about",
     "panels": "the spec holds components, not panels; use components, each with a group and a kind",
+    "question": "the line under the title is the sub-title; use subtitle",
 }
 
 

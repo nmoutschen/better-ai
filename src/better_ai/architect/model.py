@@ -466,6 +466,7 @@ def model(data):
         "errors": errors,
         "title": text_of(meta, "title", data["name"]),
         "summary": text_of(meta, "summary"),
+        "request": text_of(meta.get("request") if isinstance(meta.get("request"), dict) else {}, "text"),
         "scope": text_of(meta, "scope"),
         "accepted": [t for t in list_of(meta, "accepted") if t in TABS],
         "requirements": [{**req, "wording": hashlib.sha256(req["text"].encode()).hexdigest()} for req in requirements],

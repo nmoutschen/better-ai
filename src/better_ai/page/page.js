@@ -33,6 +33,19 @@ function pageFetch(url, init) {
   });
 }
 
+// The banner's title and sub-title, from the `heading` the server adds to every page's data. Each is one line in the
+// banner, cut with an ellipsis, so its title attribute holds the whole text. The tab shows the title.
+function pageHeading(heading) {
+  heading = heading || {};
+  [['title', heading.title], ['subtitle', heading.subtitle]].forEach(function (pair) {
+    var node = document.getElementById(pair[0]);
+    if (!node) return;
+    node.textContent = pair[1] || '';
+    node.title = pair[1] || '';
+  });
+  if (heading.title) document.title = heading.title;
+}
+
 function pagePollAgain(poll, delay) { if (!pageIsStale) setTimeout(poll, delay); }
 
 function pageWatchRevision(onChange) {

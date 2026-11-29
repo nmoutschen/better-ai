@@ -624,7 +624,7 @@ function liveDiscover(data) {
     document: mixedDocument(doc), pageConversation: o => c.pageConversation(Object.assign({}, o, { served: false })),
     pageDecision: c.pageDecision, pageDecisionEvents: c.pageDecisionEvents, pageOpenDecisions: c.pageOpenDecisions, pageThreads: c.pageThreads,
     pageMarkdown: c.pageMarkdown, pageMarkdownText: c.pageMarkdownText, pageTime: c.pageTime, pageEscape: c.pageEscape,
-    pageAgents: c.pageAgents, pageShowErrors: () => {}, pageFetch: () => new Promise(() => {}), setInterval: () => {},
+    pageAgents: c.pageAgents, pageShowErrors: () => {}, pageHeading: () => {}, pageFetch: () => new Promise(() => {}), setInterval: () => {},
     addEventListener: () => {}, innerWidth: 1000, innerHeight: 800, getComputedStyle: stand(), CSS: { escape: s => s },
   };
   const page = new Function(...Object.keys(env), source + '; return {paint, conv, setData: d => { DATA = d; }};')(...Object.values(env));

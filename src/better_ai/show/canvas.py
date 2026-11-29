@@ -28,6 +28,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from .. import resources
+from ..page import banner
 from . import registry
 from . import scene as sc
 from . import spec as specs
@@ -685,7 +686,7 @@ def page_data(spec: dict, events: list[dict]) -> dict:
         bottom.append(y)
     return {
         "title": spec.get("title", ""),
-        "question": spec.get("question", ""),
+        "subtitle": spec.get("subtitle") or "",
         "lang": spec.get("lang", "en"),
         "size": {"w": math.ceil(max(right, default=0) + MARGIN), "h": math.ceil(max(bottom, default=0) + MARGIN)},
         "groups": placed.groups,
@@ -724,6 +725,8 @@ def standalone(spec: dict, events: list[dict]) -> str:
     values = {
         "LANG": html.escape(str(data["lang"])),
         "TITLE": html.escape(str(data["title"])),
+        "ICON": banner.icon_link("show-better"),
+        "BANNER": banner.html("show-better", str(data["title"]), str(data["subtitle"])),
         "CSS": resources.read_text("page/page.css") + "\n" + resources.read_text("show/show.css"),
         "MAIN": resources.read_text("show/main.html"),
         "DATA": json.dumps(data, ensure_ascii=False).replace("<", "\\u003c"),

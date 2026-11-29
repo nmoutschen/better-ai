@@ -37,7 +37,7 @@ def fields(**over):
     """A valid canvas: what `create` is given."""
     base = {
         "title": "Costs rose.",
-        "question": "What changed?",
+        "subtitle": "What changed?",
         "lang": "en",
         "groups": [{"id": "g1", "title": "Cost"}, {"id": "g2", "title": "Time"}],
         "components": [
@@ -315,11 +315,11 @@ class RetiredKinds(unittest.TestCase):
 
     def test_every_retired_kind_and_field_has_an_entry_S4(self):
         wanted = {"svg", "text", "numbers", "dots", "map", "fork", "groups", "pairs", "effects"}
-        wanted |= {"template", "overview", "focus", "panels"}
+        wanted |= {"template", "overview", "focus", "panels", "question"}
         self.assertEqual(set(registry.RETIRED), wanted)
 
     def test_every_entry_names_a_live_kind_a_live_field_or_the_sentence_advice_S4(self):
-        live_fields = {"kind", "groups", "components", "highlight"}
+        live_fields = {"kind", "groups", "components", "highlight", "subtitle"}
         for name, advice in registry.RETIRED.items():
             replaced = registry.REPLACED_BY[name]
             with self.subTest(name):
@@ -348,12 +348,18 @@ class RetiredKinds(unittest.TestCase):
 
     def test_a_spec_with_a_retired_kind_is_refused_with_its_replacement_S4(self):
         for name, advice in registry.RETIRED.items():
-            if name in ("template", "overview", "focus", "panels"):
+            if name in registry.RETIRED_FIELDS:
                 continue
             record = stamped()
             record["components"][0]["kind"] = name
             with self.subTest(name):
                 self.assertEqual(refused(record), [f"components[0].kind: kind {name!r} is retired; {advice}"])
+
+    def test_a_question_is_refused_its_line_is_the_subtitle_now_S4(self):
+        record = stamped()
+        record["question"] = "What changed?"
+        self.assertEqual(refused(record), [f"question: 'question' is retired; {registry.RETIRED['question']}"])
+        self.assertIn("subtitle", registry.RETIRED["question"])
 
     def test_a_spec_with_a_retired_field_is_refused_with_its_replacement_S4(self):
         for name in ("template", "overview", "focus"):
@@ -677,7 +683,7 @@ class Digest(unittest.TestCase):
             lines,
             [
                 "TITLE: Costs rose.",
-                "QUESTION: What changed?",
+                "SUBTITLE: What changed?",
                 "",
                 "GROUP g1: Cost",
                 "  c1 [demo] Cost doubled.",
@@ -791,7 +797,9 @@ class CreateAndSet(Cli):
         self.assertEqual((head["type"], head["format"], head["title"]), ("canvas", 1, "Costs rose."))
 
     def test_a_canvas_with_no_component_is_valid_the_agent_is_preparing_it_S37(self):
-        done = self.better("create", UNIT, "--by", "t", stdin=json.dumps({"title": "Soon."}))
+        done = self.better(
+            "create", UNIT, "--by", "t", stdin=json.dumps({"title": "Soon.", "subtitle": "What changed?"})
+        )
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertEqual(self.better("check", UNIT).returncode, 0)
 

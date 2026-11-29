@@ -52,7 +52,7 @@ function loadBoard(returns, over = {}) {
   const env = Object.assign({
     document: stand(), pageConversation: () => stand(), pageDecision: page.pageDecision, pageDecisionEvents: page.pageDecisionEvents, pageOpenDecisions: page.pageOpenDecisions,
     pageMarkdown: t => ({ outerHTML: String(t) }), pageMarkdownText: String, pageTime: page.pageTime,
-    pageEscape: page.pageEscape, pageAgents: page.pageAgents, pagePopup: page.pagePopup, pageShowErrors: page.pageShowErrors,
+    pageEscape: page.pageEscape, pageAgents: page.pageAgents, pagePopup: page.pagePopup, pageShowErrors: page.pageShowErrors, pageHeading: () => {},
     addEventListener: () => {}, innerWidth: 1000, innerHeight: 800, getComputedStyle: stand(),
     pageFetch: () => new Promise(() => {}), setInterval: () => {},
   }, over);
@@ -64,7 +64,7 @@ function loadDashboard(returns, over = {}) {
   const page = loadPage();
   const env = Object.assign({
     document: stand(), pageConversation: () => stand(), pageMarkdown: t => ({ outerHTML: String(t) }), pageMarkdownText: String,
-    pageTime: page.pageTime, pageDecision: page.pageDecision, addEventListener: () => {}, innerWidth: 1000, innerHeight: 800,
+    pageTime: page.pageTime, pageDecision: page.pageDecision, pageHeading: () => {}, addEventListener: () => {}, innerWidth: 1000, innerHeight: 800,
     getComputedStyle: stand(),
   }, over);
   return run(between(read('code', 'dashboard.js'), '', '// ---------- Render ----------'), returns, env);

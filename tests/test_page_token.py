@@ -27,7 +27,7 @@ OUT_OF_DATE = "page out of date: open the address the agent gave"
 NOTE = {"id": "m-x", "text": "hi", "to": None, "on": {"component": "c1"}}
 SHOW = {
     "title": "The answer is yes.",
-    "question": "Why?",
+    "subtitle": "Why?",
 }
 
 
