@@ -165,7 +165,6 @@ class Nulls(Base):
     """An optional field set to null means the same as leaving it out; a null in a list stays."""
 
     NULLABLE = [
-        ((), "question"),
         ((), "source"),
         ((), "lang"),
         ((), "document"),
@@ -216,7 +215,7 @@ class Nulls(Base):
         self.assertEqual(spec.without_nulls({"a": [None, {"b": None, "c": 1}], "d": None}), {"a": [None, {"c": 1}]})
 
     def test_a_spec_with_nulls_checks_and_renders_through_the_command(self):
-        nulled = {**fields(), "document": None, "style": None, "question": None}
+        nulled = {**fields(), "document": None, "style": None}
         done = self.better("create", UNIT, "--by", "t", stdin=json.dumps(nulled))
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
         self.assertEqual(self.better("check", UNIT).returncode, 0)

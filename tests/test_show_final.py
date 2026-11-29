@@ -175,7 +175,7 @@ def small_spec():
     ]
     return {
         "title": "Review rounds",
-        "question": "Are the review rounds converging?",
+        "subtitle": "Are the review rounds converging?",
         "lang": "en",
         "groups": [{"id": "numbers", "title": "Numbers"}, {"id": "process", "title": "Process and time"}],
         "components": [

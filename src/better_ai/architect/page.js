@@ -222,9 +222,9 @@ function threadComment(log, id) {
 function start(data) {
   const view = $('.view');
   const readOnly = !!data.static;  // a copy written by `render`: nothing can be sent
-  // The figures: sections accepted and open comments.
-  byId('status').innerHTML = '<span class="stat"><b id="accepted-count"></b>sections accepted</span>' +
-    '<span class="stat"><b id="comment-count">0</b>open comments</span>';
+  // The figures: sections accepted and open comments, each with a one-word label.
+  byId('status').innerHTML = '<span class="stat"><b id="accepted-count"></b>accepted</span>' +
+    '<span class="stat"><b id="comment-count">0</b>comments</span>';
   const versions = data.versions || [];
   const alternatives = data.alternatives || [];
   const before = versions.length < 2;  // the design draws only the system as it is: nothing to approve yet
@@ -258,8 +258,7 @@ function start(data) {
   }
 
   pageShowErrors(byId('errors'), data.errors);
-  document.title = 'Design: ' + data.title;
-  byId('title').textContent = document.title;
+  pageHeading(data.heading);
   byId('accepted-count').innerHTML = new Set(data.accepted).size + '<span class="of"> / ' + (tabs.length - 1) + '</span>';
   const sections = tabs.slice(1).map(button => {
     const key = button.id.slice(4);

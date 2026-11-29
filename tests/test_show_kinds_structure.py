@@ -217,7 +217,7 @@ class Samples(unittest.TestCase):
                     "type": "canvas",
                     "format": 1,
                     "title": "T",
-                    "question": "Q",
+                    "subtitle": "Q",
                     "lang": "en",
                     "groups": [{"id": "g", "title": "G"}],
                     "components": [{"id": "c", "group": "g", "kind": kind, "point": "p", "source": "s", "data": data}],

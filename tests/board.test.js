@@ -16,7 +16,7 @@ function wholeBoard(snapshot) {
   const document = new Proxy(stand(), { get: (t, k) => (k === 'getElementById' ? id => (id === 'page-data' ? (snapshot ? { textContent: JSON.stringify(snapshot) } : null) : stand()) : t[k]) });
   const env = { document, pageConversation: o => { seen.conversation = o; return stand(); }, pageDecision: page.pageDecision, pageDecisionEvents: page.pageDecisionEvents, pageOpenDecisions: page.pageOpenDecisions,
     pageMarkdown: t => ({ outerHTML: String(t) }), pageMarkdownText: String, pageTime: page.pageTime, pageEscape: page.pageEscape, pageAgents: page.pageAgents, pagePopup: page.pagePopup,
-    pageShowErrors: (band, errors, note) => seen.bands.push([errors, note]), addEventListener: () => {}, innerWidth: 1000, innerHeight: 800,
+    pageShowErrors: (band, errors, note) => seen.bands.push([errors, note]), pageHeading: () => {}, addEventListener: () => {}, innerWidth: 1000, innerHeight: 800,
     getComputedStyle: stand(), pageFetch: () => new Promise(() => {}), setInterval: () => {} };
   new Function(...Object.keys(env), read('research', 'board.js'))(...Object.values(env));
   return seen;
@@ -285,6 +285,23 @@ test('the board gives the panel none of the options of the old per-item drawing'
   loadBoard('0', { pageConversation: opts => { o = opts; return stand(); } });
   for (const gone of ['steps', 'labels', 'shown', 'accept', 'filter', 'waiting', 'latestLast', 'agentKinds']) assert.ok(!(gone in o), gone);
   assert.deepEqual(Object.keys(o.kinds).sort(), ['closed', 'decision']);
+});
+
+test('every figure in the banner has a one-word label, in each state of the run, and no progress meter', () => {
+  const status = { innerHTML: '' };
+  const document = new Proxy(stand(), { get: (t, k) => (k === 'getElementById' ? id => (id === 'status' ? status : stand()) : t[k]) });
+  const { render } = loadBoard('{render}', { document });
+  const now = Date.parse('2026-11-28T12:00:00Z') / 1000;
+  const q = (id, s) => ({ id, status: s, title: id, priority: 'high', origin: { type: 'user' }, question: 'q?', summary: 's', at: '2026-11-28T11:00:00Z' });
+  for (const runState of ['running', 'checking', 'stopped']) {
+    render({ now, brief: { status: runState }, logs: {}, decisions: [], conversation: [], sources: [], claims: [],
+      questions: [q('Q-1', 'answered'), q('Q-2', 'answered'), q('Q-3', 'answered'), q('Q-4', 'in progress'), q('Q-5', 'open')] });
+    const labels = [...status.innerHTML.matchAll(/<\/b>([^<]*)<\/span>/g)].map(m => m[1].trim());
+    assert.ok(labels.length >= 2, runState);
+    for (const label of labels) assert.match(label, /^[a-z]+$/, `${runState}: "${label}"`);
+    assert.ok(labels.includes(runState), `${runState}: ${labels}`);
+    assert.doesNotMatch(status.innerHTML, /meter/);
+  }
 });
 
 test('two fingers pinch the map: spreading them zooms in about their middle, moving them together pans', () => {

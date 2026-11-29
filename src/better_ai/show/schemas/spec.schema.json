@@ -12,7 +12,8 @@
     "type",
     "at",
     "by",
-    "title"
+    "title",
+    "subtitle"
   ],
   "properties": {
     "type": {
@@ -30,11 +31,8 @@
     "title": {
       "$ref": "#/$defs/text"
     },
-    "question": {
-      "type": [
-        "string",
-        "null"
-      ]
+    "subtitle": {
+      "$ref": "#/$defs/text"
     },
     "source": {
       "type": [
@@ -74,6 +72,9 @@
     },
     "panels": {
       "description": "retired: the spec holds components, not panels; use components, each with a group and a kind"
+    },
+    "question": {
+      "description": "retired: the line under the title is the sub-title; use subtitle"
     }
   },
   "$defs": {

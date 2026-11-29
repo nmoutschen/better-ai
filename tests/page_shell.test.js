@@ -1158,6 +1158,16 @@ test('a row keeps its buttons on one line: the count keeps a readable width, the
   assert.match(css, /\.tleft \{[^}]*min-width:0[^}]*flex-wrap:wrap/);
 });
 
+test('the banner takes its title and sub-title from the heading, whole in each title attribute, and the tab its title', () => {
+  const nodes = { title: { textContent: 'Slides', title: '' }, subtitle: { textContent: '', title: '' } };
+  const document = { title: 'Slides', getElementById: id => nodes[id] || null };
+  const page = loadPage({ document });
+  page.pageHeading({ title: 'Why checkout conversion dropped', subtitle: 'decide whether to roll back the new form' });
+  assert.deepEqual(nodes.title, { textContent: 'Why checkout conversion dropped', title: 'Why checkout conversion dropped' });
+  assert.deepEqual(nodes.subtitle, { textContent: 'decide whether to roll back the new form', title: 'decide whether to roll back the new form' });
+  assert.equal(document.title, 'Why checkout conversion dropped');
+});
+
 test('the shared page files name no slides or decks: show-better is a canvas now', () => {
   for (const [dir, file] of [['page', 'page.js'], ['page', 'page.css']]) {
     const found = read(dir, file).split('\n').map((line, i) => [i + 1, line]).filter(([, line]) => /\bslides?\b|\bdecks?\b/i.test(line));

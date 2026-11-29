@@ -606,10 +606,7 @@ function paint() {
   const c = context(), data = DATA, kept = focusKey(document.activeElement);
   const head = data.head || {};
   pageShowErrors(byId('errors'), data.errors);
-  document.title = 'Discovery: ' + firstSentence(head.idea).first;
-  byId('title').textContent = 'Discovery';
-  const goal = byId('goal');
-  goal.textContent = s(head.idea); goal.hidden = !s(head.idea);
+  pageHeading(data.heading);
   setHTML(byId('status'), headerHTML(data));
   setHTML(panel('moves'), movesPanel(data, c));
   KIND_ORDER.forEach(kind => setHTML(panel(KIND_TAB[kind]), itemsTable(kind, data, c)));

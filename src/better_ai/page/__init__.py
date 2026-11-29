@@ -5,7 +5,9 @@ the agent reads it with `wait`, answers with `reply` and `status`, and lists wha
 verbs are registered here for every skill; what differs between skills is a `PageSpec`, which the skill's package
 registers with `register(SKILL, PageSpec(...))` when it is imported:
 
-- `title`, `agent`: the page's title, and the agent's role name (such as "coordinator"), which the shared "not watching" and
+- `skill`, `heading(data)`: the skill's name, which picks the banner's mark and name (page/banner.py), and the function
+  that gives the banner's title and sub-title from the page's data; the server adds them to the data as `heading`;
+- `title`, `agent`: the page's title before its data arrives, and the agent's role name (such as "coordinator"), which the shared "not watching" and
   "closed" strips and the thread say;
 - `main`: the bundled HTML of the page's main section (a name under `better_ai/`, such as "research/board.html");
 - `aside`: optional bundled HTML put at the top of the side column, above the conversation;
@@ -61,6 +63,7 @@ from typing import Any
 from .. import cli, paths, resources, schema
 from ..paths import Refused, Unit
 from ..skill import Skill
+from . import banner
 
 COMMON = "conversation.schema.json"
 LOG, SEEN, ADDRESS, TOKEN = "conversation.jsonl", ".conversation-seen", ".server", ".server-token"
@@ -109,6 +112,8 @@ class PageSpec:
     agent: str
     main: str
     load: Callable[[Unit], dict]
+    skill: str = ""
+    heading: Callable[[Mapping[str, Any]], tuple[object, object]] | None = None
     events: str | None = None
     assets: Mapping[str, str] = field(default_factory=dict)
     css: tuple[str, ...] = ()
@@ -160,6 +165,8 @@ def serve_guard(skill: str):
 def register(skill: Skill, spec: PageSpec) -> PageSpec:
     """Register a skill's page. A spec that names an unknown capability, an asset that is not in its table or has no known
     content type, or a bundled file that is not there is a bug in the source, found here and not by a user."""
+    if spec.skill != skill.name or spec.heading is None:
+        raise ValueError(f"{skill.name}: a page names its skill and gives its heading")
     for name in spec.capabilities:
         if name not in CAPABILITIES:
             raise ValueError(f"{skill.name}: unknown page capability {name!r}")
@@ -249,9 +256,13 @@ def last_words(records: Iterable[Any], agents: Iterable[str]) -> dict[str, str |
     return {agent: at.strftime(schema.TIME) if at else None for agent, at in found.items()}
 
 
-def page_data(data: Mapping[str, Any]) -> dict:
-    """What every page's data holds besides its own: `quiet_after`, the seconds of QUIET_AFTER."""
-    return {**data, "quiet_after": int(QUIET_AFTER.total_seconds())}
+def page_data(data: Mapping[str, Any], spec: PageSpec | None = None) -> dict:
+    """What every page's data holds besides its own: `quiet_after`, the seconds of QUIET_AFTER, and `heading`, the
+    banner's title and sub-title, from the skill's `heading`."""
+    out = {**data, "quiet_after": int(QUIET_AFTER.total_seconds())}
+    if spec is not None:
+        out["heading"] = banner.heading(spec.heading, data)
+    return out
 
 
 def clean(value, depth=0):
@@ -912,6 +923,8 @@ def shell(spec: PageSpec) -> str:
         "%%SCRIPTS%%": "\n".join(f'<script src="{html.escape(url)}"></script>' for url in spec.js),
         "%%CONFIG%%": _json_for_html(config),
         "%%MAIN%%": resources.read_text(spec.main),
+        "%%BANNER%%": banner.html(spec.skill, spec.title, "", "Loading…"),
+        "%%ICON%%": banner.icon_link(spec.skill),
         "%%ASIDE%%": resources.read_text(spec.aside) if spec.aside else "",
     }
     text = resources.read_text("page/shell.html")
@@ -945,7 +958,7 @@ def static_page(spec: PageSpec, data: Mapping[str, Any]) -> str:
     config = '<script type="application/json" id="page-config">'
     return text.replace(
         config,
-        f'<script type="application/json" id="page-data">{_json_for_html(page_data(data))}</script>\n{config}',
+        f'<script type="application/json" id="page-data">{_json_for_html(page_data(data, spec))}</script>\n{config}',
         1,
     )
 
@@ -1111,7 +1124,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self.send(200, body, kind, {"Content-Disposition": f'attachment; filename="{name}"'})
         if path == "/data":
             return self.send_json(
-                page_data({**self.spec.load(self.unit), "listening": c.listening(), "now": time.time()})
+                page_data({**self.spec.load(self.unit), "listening": c.listening(), "now": time.time()}, self.spec)
             )
         if path == "/old":
             return self.send_json(self.old_format_count())

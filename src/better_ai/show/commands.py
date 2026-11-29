@@ -211,7 +211,14 @@ def revision(unit: Unit) -> str:
         return page.revision_of("missing")
 
 
+def heading(data) -> tuple[object, object]:
+    """The banner: the canvas's title and its sub-title."""
+    return data.get("title"), data.get("subtitle")
+
+
 PAGE_SPEC = page.PageSpec(
+    skill="show-better",
+    heading=heading,
     title="Canvas",
     agent="agent",
     main="show/main.html",

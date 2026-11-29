@@ -1,17 +1,12 @@
 /* What only the canvas shows: the versions, their controls, the comment box. The shared look, the Approve… panel included,
    is in page.css, loaded first. */
-.seg button.ico { display:inline-flex; align-items:center; gap:var(--space-control); padding:var(--space-control) var(--space-item); opacity:.8;
-  font:var(--font-label); letter-spacing:.06em; text-transform:uppercase; }
+.seg button.ico { opacity:.8; }
 .seg button.ico[aria-pressed="true"] { opacity:1; }
-.seg button.ico svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linejoin:round; stroke-linecap:round; }
 .seg button.sw .swatch { width:14px; height:14px; border:1px solid var(--sand); display:block; }
 .swatch--light { background:var(--surround); }
 .swatch--dark { background:var(--surround-dark); }
 /* Settings changed rarely sit in the Display menu. */
 .more { position:relative; }
-.morebtn { display:inline-flex; align-items:center; gap:var(--space-control); border:1px solid var(--cream); background:transparent; color:var(--cream);
-  padding:var(--space-control) var(--space-item); cursor:pointer; font:var(--font-label); letter-spacing:.06em; text-transform:uppercase; }
-.morebtn svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.8; }
 .morebtn[aria-expanded="true"] { background:var(--cream); color:var(--umber); }
 .menu { position:absolute; right:0; top:calc(100% + 6px); z-index:4; display:grid; gap:var(--space-tight); min-width:12rem;
   padding:var(--space-item) var(--space-item) var(--space-item); background:var(--umber); border:1px solid var(--cream); box-shadow:var(--shadow); }

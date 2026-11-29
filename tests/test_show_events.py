@@ -146,7 +146,7 @@ class Served(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.root = Path(os.path.realpath(tmp.name))
         (self.root / ".git").mkdir()
-        fields = {"title": "The answer is yes.", "question": "Why?"}
+        fields = {"title": "The answer is yes.", "subtitle": "Why?"}
         done = better.call(
             "show-better", "create", ".show/deck", "--by", "tester", stdin=json.dumps(fields), cwd=self.root
         )

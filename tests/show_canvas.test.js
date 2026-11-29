@@ -28,16 +28,20 @@ function open({ data = DATA, served = true, routes = () => undefined, store = {}
   const doc = makeDocument(), calls = [], timers = [], made = [];
   let clock = 0;
   const main = read('show', 'main.html');
+  // The banner as page/banner.py writes it, with the title and sub-title its caller gives.
+  const banner = (title, subtitle) => '<header class="bar"><div class="ttl"><p class="skill">show-better</p>' +
+    `<h1 id="title" dir="auto" title="${title}">${title}</h1><p class="subtitle" id="subtitle" dir="auto" title="${subtitle}">${subtitle}</p></div>` +
+    '<div class="stats" id="status"></div></header>';
   let body;
   if (served) {
     body = between(read('page', 'shell.html'), '<body>', '</body>')
-      .replace('%%MAIN%%', main).replace('%%ASIDE%%', '').replace(/%%AGENT%%/g, 'agent').replace(/%%TITLE%%/g, 'Canvas')
+      .replace('%%BANNER%%', banner('Canvas', '')).replace('%%ICON%%', '').replace('%%MAIN%%', main).replace('%%ASIDE%%', '').replace(/%%AGENT%%/g, 'agent').replace(/%%TITLE%%/g, 'Canvas')
       .replace('%%EMPTY%%', 'Nothing yet.').replace('%%SCRIPTS%%', '')
       .replace('%%CONFIG%%', JSON.stringify({ agent: 'agent', title: 'Canvas', capabilities: ['pins', 'accept'] }));
   } else {
     // What /export fills page.html with; the script is run below, not parsed.
     body = between(read('show', 'page.html'), '<body', '</body>').replace(/^[^>]*>/, '')
-      .replace('{{MAIN}}', main).replace(/\{\{TITLE\}\}/g, data.title || '').replace('{{SHOW_JS}}', '')
+      .replace('{{BANNER}}', banner(data.title || '', data.subtitle || '')).replace('{{MAIN}}', main).replace(/\{\{TITLE\}\}/g, data.title || '').replace('{{SHOW_JS}}', '')
       .replace('{{DATA}}', JSON.stringify(data).replace(/</g, '\\u003c'));
   }
   doc.body.innerHTML = body;
@@ -471,7 +475,7 @@ test('S41 the exported file opens with no server: whole, open, Esc, wheel, pinch
   const names = p.$$('button').map(p.name);
   for (const n of ['Read', 'Comment', 'Arrange', 'Export', 'New box']) assert.ok(!names.includes(n) || p.$$('button').find(b => p.name(b) === n).hidden, n);
   assert.equal(text(p.$('#title')), 'Review rounds');
-  assert.equal(text(p.$('#goal')), 'Are the review rounds converging?');
+  assert.equal(text(p.$('#subtitle')), 'Are the review rounds converging?');
   assertWhole(p, 'on open');
   p.$('#r-c1 .open').click();
   assert.ok(p.rep('c1').classList.contains('sel'));
@@ -1061,12 +1065,12 @@ test('a comment on a value names the component\'s point and the value in its thr
 
 // ---------- At 800px nothing is clipped and the page never scrolls sideways ----------
 
-test('at 800px the header and the tool row wrap, and the view column cannot widen the page', () => {
+test('at 800px the banner buttons are icons, the tool row wraps, and the view column cannot widen the page', () => {
   const css = read('show', 'show.css');
   const narrow = css.match(/@media \(max-width:\s*900px\)\s*\{([\s\S]*?)\n\}/);
   assert.ok(narrow, 'show.css has a rule for narrow windows');
   assert.match(narrow[1], /\.work\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)/, 'the one column may shrink below its content');
-  assert.match(narrow[1], /header\.bar--stats\s*\{[^}]*flex-wrap:\s*wrap/, 'the controls go under the title');
+  assert.match(read('page', 'page.css'), /\.bar \.controls > \.seg button\.ico > span, \.bar \.controls > \.tool > span/, 'the banner buttons show their icons only');
   assert.match(css, /\n\.tools\s*\{[^}]*flex-wrap:\s*wrap/, 'the tool row wraps');
   assert.match(css, /\n\.zoombar\s*\{[^}]*flex-wrap:\s*wrap/, 'and its buttons');
 });
