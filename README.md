@@ -54,5 +54,5 @@ Each skill's page says when to use it, what you can do with it, your workflow, a
 | [`/improve-better`](docs/improve-better.md) | Improves the agent's memory, instructions and skills and proposes changes for you to approve, each with its test result. | On its own, then you approve each proposal | 10–60 min |
 | [`/research-better`](docs/research-better.md) | Researches a topic from sources on a shared board, with verified claims, and writes a report. | On its own, with a live board you can steer from | 20–60 min, up to 3 h |
 | [`/review-better`](docs/review-better.md) | Reviews text, code, an interface, a plan or a report so each finding leads to an action. | On its own, then your choices | 5–60 min |
-| [`/show-better`](docs/show-better.md) | Introduces a dense document with a short story of visual slides you can comment on. | Built on its own, then a live session you lead | 20–50 min |
+| [`/show-better`](docs/show-better.md) | Shows content where a visual beats prose as a canvas of components drawn by code, which you can comment on and arrange. | Built on its own, then a live session you lead | 20–50 min |
 | [`/write-better`](docs/write-better.md) | Writes or rewrites text so you can understand and act on it. | Changes how the agent answers | Part of the reply |

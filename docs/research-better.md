@@ -15,7 +15,7 @@ Researches a topic from sources instead of the model's training data, and writes
 Use something else nearby:
 
 - To shape a product idea into a brief, use [`/discover-better`](discover-better.md).
-- To introduce the finished report with visual panels, use [`/show-better`](show-better.md).
+- To show the finished report's structure and values as a canvas of components, use [`/show-better`](show-better.md).
 
 ## What you can do with it
 

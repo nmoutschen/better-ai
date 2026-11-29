@@ -65,19 +65,10 @@ def _after_tokens(css):
     return _numbered(css, css[: css.index("\n}\n")].count("\n") + 2)
 
 
-def _before_slides(css):
-    """show.css up to its slides, which keep their own sizes."""
-    for n, line in _numbered(css):
-        if line.startswith("/* ---------- A slide"):
-            return
-        yield n, line
-
-
 EXCEPTIONS = {
     "page/page.css": _after_tokens,
     "research/board.css": _without_map,
     "code/dashboard.css": _without_map,
-    "show/show.css": _before_slides,
 }
 
 

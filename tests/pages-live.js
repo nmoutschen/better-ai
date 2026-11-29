@@ -25,7 +25,7 @@ const PAGES = {
 const DATA = {
   canvas: { title: 'Versions', question: 'Which one?', sizes: [{ name: 'Desktop', w: 1440, h: 900 }],
     versions: [{ label: 'A', srcdoc: '<p>a</p>' }, { label: 'B', srcdoc: '<p>b</p>' }, { label: 'C', srcdoc: '<p>c</p>' }] },
-  show: { title: 'Deck', slides: '' },
+  show: { title: 'Canvas', size: { w: 600, h: 600 }, groups: [], components: [], links: [], boxes: [], errors: null },
   dashboard: { now: NOW / 1000, name: 'Change', tasks: [], agents: [], git: {} },
   board: { now: NOW / 1000, brief: { title: 'Speed', status: 'running' }, logs: {}, sources: [], claims: [],
     questions: [{ id: 'Q-1', status: 'answered', title: 'Page speed', priority: 'high', origin: { type: 'user' }, question: 'q?', summary: 'Faster.' }] },

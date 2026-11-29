@@ -1,6 +1,6 @@
 ---
 name: write-better
-description: Helps an AI agent write or rewrite text the user understands and acts on, such as an answer, a report, a message or a document. Use it for any text the user reads; use show-better to add visual panels before a dense document, and the user's own write-for-NAME guide, if they have one, with it.
+description: Helps an AI agent write or rewrite text the user understands and acts on, such as an answer, a report, a message or a document. Use it for any text the user reads; use show-better to show content where a visual beats prose, and the user's own write-for-NAME guide, if they have one, with it.
 metadata:
   kind: behavioural
 ---
@@ -106,7 +106,7 @@ USE numbered lists for steps, with one instruction per step. USE tables for comp
 
 ### 3.4. Show relations, not only describe them
 
-WHEN the GOAL is to UNDERSTAND or DECIDE and the content describes how things relate, such as causes, overlaps, comparisons or changes, ADD a table, chart or diagram next to the prose. FOR a long, dense document, such as a report or a design doc, USE `/show-better` if available to introduce it with a short sequence of visual panels.
+WHEN the GOAL is to UNDERSTAND or DECIDE and the content describes how things relate, such as causes, overlaps, comparisons or changes, ADD a table, chart or diagram next to the prose. FOR a long, dense document, a comparison of many options or a status, USE `/show-better` if available to show the parts where a visual beats prose on a canvas of components.
 
 DO NOT add a visual that only decorates, or one that repeats the prose word for word. Irrelevant material and identical text in two places both lower learning.
 
