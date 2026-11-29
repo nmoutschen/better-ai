@@ -27,7 +27,7 @@ See [`/interview-me`](interview-me.md).
 | Build or change code | [`/code-better`](code-better.md) | You agree scenarios, then it builds on its own | 10 min for a fix, 1–8 h for a project |
 | Design or build a page or screen | [`/design-better`](design-better.md) | Live design session, then it builds on its own | 30–60 min for a new page |
 | Research a topic from sources | [`/research-better`](research-better.md) | On its own, with a live board you can steer from | 20–60 min, up to 3 h |
-| Get a dense document introduced with visual panels | [`/show-better`](show-better.md) | Built on its own, then a live session you lead | 20–50 min |
+| See content where a visual beats prose, such as a dense document or a comparison, as a canvas | [`/show-better`](show-better.md) | Built on its own, then a live session you lead | 20–50 min |
 | Review text, code, an interface or a plan | [`/review-better`](review-better.md) | On its own, then your choices | 5–60 min |
 | Make a decision you will live with | [`/decide-better`](decide-better.md) | Changes how the agent answers | Part of the reply |
 | Get text you can understand and act on | [`/write-better`](write-better.md) | Changes how the agent answers | Part of the reply |

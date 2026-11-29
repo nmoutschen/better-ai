@@ -74,7 +74,7 @@ class FormatExamples(unittest.TestCase):
     def test_the_helper_finds_the_types_the_schemas_declare(self):
         types = written_types(code.SKILL)
         self.assertTrue({"task", "decision", "card"} <= set().union(*types.values()))
-        self.assertIn("slides", set().union(*written_types(show.SKILL).values()))
+        self.assertIn("canvas", set().union(*written_types(show.SKILL).values()))
         self.assertIn("question", set().union(*written_types(research.SKILL).values()))
 
 

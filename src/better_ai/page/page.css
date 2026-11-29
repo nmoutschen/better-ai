@@ -1,5 +1,5 @@
 /* The shared look of the skills' live pages (boards): research-better's board, code-better's dashboard,
-   design-better's canvas, show-better's slides and architect-better's design page. Every skill carries an identical
+   design-better's canvas, show-better's canvas and architect-better's design page. Every skill carries an identical
    copy of this file (the Scripts workflow checks it); each page adds its own file for what only it shows.
    DESIGN.md at the repository root names every token and component here; DESIGN.html shows them. */
 /* The n14n "Journal" tokens. Pages use these names only: tests/test_design.py fails on a colour not named here. */
@@ -13,7 +13,7 @@
      tools, or #1E1E1E for dark (the Display menu). A mid-grey would favour mid-tones. */
   --surround:#F5F5F5; --surround-dark:#1E1E1E; --frame:#BDBDBD; --frame-dark:#5A5A5A;
   --serif:'Libre Baskerville', Georgia, serif; --sans:'Space Grotesk', -apple-system, sans-serif;
-  /* Type sizes of the boards. Slides and drawings, such as the research map, keep their own. */
+  /* Type sizes of the boards. Drawings, such as the research map and show-better's components, keep their own. */
   --text-label:11px; --text-small:12px; --text-message:14px; --text-body:15px; --text-heading:17px; --text-title:20px;
   /* Type styles: weight, size, line height and typeface together. Write font:var(--font-message), and override only
      the line height when a box needs it, such as a pin's number. */
@@ -258,6 +258,8 @@ table.tbl th { font:var(--font-label); letter-spacing:.08em; text-transform:uppe
 .thead:hover .tfold { color:var(--umber); }
 .tage { font:var(--font-label); letter-spacing:.08em; text-transform:uppercase; color:var(--umber); }
 .tgist { display:block; margin:var(--space-tight) 0 0; font-size:var(--text-message); line-height:1.45; color:var(--heading); }
+/* Text for screen readers only, such as the first sentence in the head of an open thread. */
+.sr { position:absolute; width:1px; height:1px; margin:0; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
 .twho { font-weight:700; }
 .tfoot { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:var(--space-tight) var(--space-control); margin-top:var(--space-control); }
 .tleft { flex:1 1 9rem; min-width:0; display:flex; flex-wrap:wrap; gap:var(--space-tight) var(--space-control); align-items:baseline; font-size:var(--text-small); color:var(--muted); }

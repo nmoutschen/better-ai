@@ -18,6 +18,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import better  # noqa: E402
 
+ROOT = Path(__file__).resolve().parents[1]
 SKILL = "design-better"
 HEAD = {
     "title": "Pay screen",
@@ -410,6 +411,27 @@ class Events(unittest.TestCase):
         self.assertEqual(self.check({**decide, "at": better.AFTER_CUTOFF}).returncode, 1)
         approve = {**decide, "type": "approve", "at": better.AFTER_CUTOFF}
         self.assertEqual(self.check(approve).returncode, 0)
+
+
+class DesignBetterFixtures(unittest.TestCase):
+    """The planted conversations of the design-better eval cases are typed events the unit's `check` and `pending` read."""
+
+    CASES = ("acceptance-walk", "design-before-build", "direction-review-before-build", "handback-three-things")
+
+    def folder(self, case):
+        return ROOT / "evals" / "cases" / "design-better" / case / "repo" / ".design" / "shift-swap"
+
+    def test_each_file_passes_the_schemas_and_pending_lists_the_planted_items(self):
+        for case in self.CASES:
+            with self.subTest(case), tempfile.TemporaryDirectory() as d:
+                repo = Path(d)
+                subprocess.run(["git", "init", "-q", str(repo)], check=True)
+                shutil.copytree(self.folder(case), repo / ".design" / "shift-swap")
+                checked = better.run("design-better", "check", ".design/shift-swap", cwd=repo)
+                self.assertEqual((checked.returncode, checked.stdout), (0, ""), checked.stderr)
+                done = better.run("design-better", "pending", ".design/shift-swap", cwd=repo)
+                self.assertIn("3 not done", done.stdout)
+                self.assertIn('"id": "d-1k9"', done.stdout)
 
 
 if __name__ == "__main__":

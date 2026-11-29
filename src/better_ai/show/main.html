@@ -1,7 +1,19 @@
-    <nav class="route" aria-label="Slides">
-      <button type="button" class="btn btn--quiet prev">Previous</button>
-      <ol class="strip"></ol>
-      <span class="count" aria-live="polite"></span>
-      <button type="button" class="btn next">Next</button>
-    </nav>
-    <div class="stage"></div>
+    <div class="tools">
+      <p class="hint" hidden>Press Esc to see them all again.</p>
+      <div class="zoombar">
+        <button type="button" class="btn btn--quiet newbox" aria-pressed="false" hidden>New box</button>
+        <button type="button" class="btn btn--quiet" data-z="out" aria-label="Zoom out">−</button>
+        <button type="button" class="btn btn--quiet" data-z="in" aria-label="Zoom in">+</button>
+        <button type="button" class="btn btn--quiet" data-z="fit">Show whole map</button>
+      </div>
+    </div>
+    <div class="cv">
+      <div class="world"></div>
+      <p class="cvstate" role="status" hidden></p>
+      <form class="rec boxform" aria-label="New box" hidden>
+        <label for="boxnote">What should this box show?</label>
+        <textarea id="boxnote"></textarea>
+        <p class="err" role="alert" hidden></p>
+        <div class="row2"><button type="submit" class="btn">Add box</button><button type="button" class="btn btn--quiet cancel">Cancel</button></div>
+      </form>
+    </div>
