@@ -730,6 +730,6 @@ def standalone(spec: dict, events: list[dict]) -> str:
         "CSS": resources.read_text("page/page.css") + "\n" + resources.read_text("show/show.css"),
         "MAIN": resources.read_text("show/main.html"),
         "DATA": json.dumps(data, ensure_ascii=False).replace("<", "\\u003c"),
-        "SHOW_JS": resources.read_text("show/show.js"),
+        "SHOW_JS": resources.read_text("page/viewport.js") + "\n" + resources.read_text("show/show.js"),
     }
     return MARK.sub(lambda m: values.get(m[1], ""), resources.read_text("show/page.html"))

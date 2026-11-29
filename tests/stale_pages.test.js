@@ -3,7 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const vm = require('node:vm');
-const { read, stand, loadPage } = require('./harness');
+const { read, stand, loadPage, loadViewport } = require('./harness');
 
 const staleError = () => Object.assign(new Error('page out of date: open the address the agent gave'), { stale: true });
 
@@ -13,7 +13,7 @@ function wholeBoard(pageFetch) {
   const env = { document: stand(), pageConversation: () => stand(), pageDecision: page.pageDecision, pageDecisionEvents: page.pageDecisionEvents, pageOpenDecisions: page.pageOpenDecisions,
     pageMarkdown: t => ({ outerHTML: String(t) }), pageMarkdownText: String, pageTime: page.pageTime, pageEscape: page.pageEscape,
     pageAgents: page.pageAgents, pagePopup: page.pagePopup, pageShowErrors: () => {}, pageHeading: () => {}, addEventListener: () => {}, innerWidth: 1000,
-    innerHeight: 800, getComputedStyle: stand(), pageFetch, setInterval: () => {} };
+    innerHeight: 800, getComputedStyle: stand(), pageFetch, setInterval: () => {}, pageViewport: loadViewport() };
   const body = read('research', 'board.js') + '; return {tick, closed: () => CLOSED_PAGE, setBoard: d => { D = prepare(d); }};';
   return new Function(...Object.keys(env), body)(...Object.values(env));
 }

@@ -84,6 +84,7 @@ function open({ data = DATA, served = true, routes = () => undefined, store = {}
     const real = context.pageConversation;
     context.pageConversation = o => { opts = o; context.conv = real(o); return context.conv; };
   }
+  vm.runInContext(read('page', 'viewport.js'), context);
   vm.runInContext(read('show', 'show.js'), context);
   const $ = sel => doc.querySelector(sel), $$ = sel => doc.querySelectorAll(sel);
   // An event as a browser fires it: the window's capture listeners, then the target and its ancestors, then the window,

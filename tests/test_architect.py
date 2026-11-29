@@ -700,6 +700,7 @@ class Architect(unittest.TestCase):
         self.assertIn('id="page-data"', html)
         self.assertNotIn('<script src="/', html)  # scripts and styles are inline: it opens without a server
         self.assertNotIn('<link href="/', html)
+        self.assertIn("function pageViewport", html)  # the drawings pan and zoom with no server
         data = json.loads(re.search(r'id="page-data">(.*?)</script>', html, re.S).group(1))
         self.assertTrue(data["static"])
         self.assertEqual(data["title"], self.load()["title"])

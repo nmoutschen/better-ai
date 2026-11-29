@@ -12,7 +12,8 @@ registers with `register(SKILL, PageSpec(...))` when it is imported:
 - `main`: the bundled HTML of the page's main section (a name under `better_ai/`, such as "research/board.html");
 - `aside`: optional bundled HTML put at the top of the side column, above the conversation;
 - `assets`, `css`, `js`: the fixed table of files the page serves, by URL path (`{"/board.js": "research/board.js"}`),
-  and which of them the shell links; no other path is served;
+  and which of them the shell links; no other path is served. `js` may also list a shared script of SHARED_SCRIPTS,
+  such as "/viewport.js", the shared pan and zoom;
 - `capabilities`: the shared parts of the page it uses, from CAPABILITIES; the server accepts the events of those and
   refuses any other (so `approve` only on a page that declares it);
 - `methods`, `items`: events a page may send that no capability names, and the events the agent tracks with a status
@@ -98,6 +99,9 @@ CONTENT_TYPES = {
     ".svg": "image/svg+xml",
 }
 SHARED_ASSETS = {"/page.js": "page/page.js", "/page.css": "page/page.css"}
+# Shared files a page links only if it lists them in its `js`, before its own script: viewport.js is the shared pan and
+# zoom.
+SHARED_SCRIPTS = {"/viewport.js": "page/viewport.js"}
 
 
 class EventError(ValueError):
@@ -144,7 +148,7 @@ class PageSpec:
 
     def table(self) -> dict[str, str]:
         """URL path to bundled file, for every file the page serves besides the shell."""
-        return {**SHARED_ASSETS, **self.assets}
+        return {**SHARED_ASSETS, **SHARED_SCRIPTS, **self.assets}
 
 
 PAGES: dict[str, PageSpec] = {}
@@ -173,12 +177,12 @@ def register(skill: Skill, spec: PageSpec) -> PageSpec:
     for url, name in spec.assets.items():
         if not url.startswith("/") or ".." in url or os.path.splitext(url)[1] not in CONTENT_TYPES:
             raise ValueError(f"{skill.name}: asset {url!r} is not a path with a known file type")
-        if url in SHARED_ASSETS:
+        if url in SHARED_ASSETS or url in SHARED_SCRIPTS:
             raise ValueError(f"{skill.name}: asset {url!r} is the shared page's own")
         if not resources.exists(name):
             raise ValueError(f"{skill.name}: asset {url!r} names {name!r}, which is not bundled")
     for url in (*spec.css, *spec.js):
-        if url not in spec.assets:
+        if url not in spec.assets and url not in SHARED_SCRIPTS:
             raise ValueError(f"{skill.name}: {url!r} is linked but not in the asset table")
     if not resources.exists(spec.main):
         raise ValueError(f"{skill.name}: the main section {spec.main!r} is not bundled")

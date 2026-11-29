@@ -50,6 +50,7 @@ function livePage(name, data = {}) {
     const carried = doc.createElement('script'); carried.id = 'page-data'; carried.textContent = JSON.stringify(merged); doc.body.append(carried);
   }
   if (name === 'show') served = merged;
+  vm.runInContext(read('page', 'viewport.js'), ctx);  // the shared pan and zoom, which show, board and architect use
   vm.runInContext(read(...page.file), ctx);
   const run = code => vm.runInContext(code, ctx);
   // How the page reads a log: from its own data, or (the pages fed by their stream) through the panel.
