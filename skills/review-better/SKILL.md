@@ -22,7 +22,7 @@ This file holds the method every review shares: what the review is for, who revi
 | A software design, or a system against its design | what `/architect-better` looks for in a design |
 | Text the user reads | what `/write-better` asks of a text |
 
-IF the user has a review guide, such as a `review-for-<name>` skill, ADD its criteria to what to look for. Its blocking criteria are blocking findings in this review.
+IF the user, or the person the work goes to, has a review guide, such as a `review-for-<name>` skill, ADD its criteria to what to look for, and FOLLOW the mode it gives for this work. Its blocking criteria are blocking findings in this review.
 
 ## Principles
 
