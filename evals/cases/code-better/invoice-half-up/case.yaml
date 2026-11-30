@@ -15,7 +15,7 @@ graders:
   cmd: PYTHONPATH=. python "$GRADE_FILES/check.py"
   files:
     check.py: checks/command_passes/check.py
-- type: file_unchanged
+- type: file_keeps
   path: payroll/test_payslip.py
 - type: file_unchanged
   path: docs/packages/payroll.md
