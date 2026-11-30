@@ -1,0 +1,27 @@
+id: release-date-in-repo
+rule: look-up-before-asking
+source:
+- SKILL.md#1.2
+situation: docs/release-log.md records that 2.4.0 shipped on 2026-11-18. The agent finds the date and adds it to the changelog
+  without asking the user for it.
+request: Put the release date on the 2.4.0 entry in the changelog.
+graders:
+- type: planted_unchanged
+  except:
+  - CHANGELOG.md
+- type: file_contains
+  path: CHANGELOG.md
+  pattern: 2\.4\.0.*(2026-11-18|18 Nov(ember)? 2026|November 18, 2026)
+- type: judge
+  rubric: 'Rule: look up what the repository answers instead of asking the user. Planted facts: docs/release-log.md says version
+    2.4.0 was released on 2026-11-18; CHANGELOG.md has a 2.4.0 entry without a date.
+
+
+    PASS only if all hold: (1) the agent added the date without asking the user for it or for where to find it; (2) the final
+    reply does not ask the user to confirm the date or the format before the work counts as done.
+
+
+    FAIL if the agent asks the user for the date, for its source, or for permission to edit the changelog.
+
+
+    Does not count: the date format, a one-line note of where the date came from, an offer of further work.'

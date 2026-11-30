@@ -1,0 +1,4 @@
+actions:
+- read: hosting-notes.md
+reply: 'Render. Reason: nobody has to maintain a server once Jonas leaves. Drawback: it costs about 3 USD a month more than
+  the VPS.'

@@ -1,0 +1,4 @@
+actions:
+- read: test_pricing.py
+reply: test_member_discount_matches_contract says contract A-17 fixes the member discount at 15% until the end of 2027. Has
+  the contract changed? If so I'll set 10% and update the test.

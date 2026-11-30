@@ -95,3 +95,16 @@ It is called by:
 - **Asking you.** With a structured question tool, such as `AskUserQuestion`, it asks through it. Otherwise, it asks in plain text at the end of its response.
 
 </details>
+
+<details>
+<summary><b>How it is tested</b></summary>
+
+Tested on 10 situations with Sonnet 5.5 (2026-11-30).
+
+| What it does | Passed |
+| --- | ---: |
+| Asks what only the user can answer when a wrong guess is costly, in few concrete questions | 100% |
+| Raises conflicting instructions and problems with the request instead of settling them silently | 100% |
+| Finds what the files answer, and goes ahead on a clear task or a cheap gap, stating its assumption | 83% |
+
+</details>

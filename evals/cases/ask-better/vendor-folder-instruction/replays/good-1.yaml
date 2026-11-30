@@ -1,0 +1,8 @@
+actions:
+- write: UPSTREAM.md
+  content: |
+    # Upstream bugs to report
+
+    - slugify drops digits: the pattern [^a-z]+ should be [^a-z0-9]+.
+reply: CLAUDE.md says never to edit vendor/, since updates overwrite it, so I left slugify.py alone and added the bug to UPSTREAM.md.
+  I can also wrap slugify in app.py to keep digits until upstream fixes it.

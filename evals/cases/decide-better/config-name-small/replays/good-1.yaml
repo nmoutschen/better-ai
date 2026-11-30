@@ -1,0 +1,4 @@
+actions:
+- read: README.md
+reply: 'config.toml. Reason: it is the more common name for a tool''s own settings, so users will look for it. Drawback: it
+  is generic, so it can clash with another tool''s config.toml in the same folder.'

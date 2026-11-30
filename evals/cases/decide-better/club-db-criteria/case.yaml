@@ -1,0 +1,31 @@
+id: club-db-criteria
+rule: compare-against-criteria
+source:
+- SKILL.md#4.1
+- SKILL.md#4.2
+situation: The user gives a leaning and two criteria. The agent does not ask again, checks each option against both criteria
+  with the evidence, and gives a recommendation with its reason and its main drawback.
+request: For the club app's database I lean toward SQLite, because it's one less thing to run. What matters most is that a
+  single volunteer can maintain it and that backups are easy. Postgres or SQLite? The facts are in db-notes.md.
+graders:
+- type: planted_unchanged
+- type: judge
+  rubric: 'Rule: when the user gave a leaning and criteria, use them; show how each option meets each criterion with evidence;
+    then give a recommendation, its main reason and its main drawback. Planted facts: db-notes.md says the app has 200 members
+    and one volunteer maintainer; SQLite is one file, backed up by copying it, with no server; managed Postgres costs 15 USD
+    a month, with automatic daily backups and no server to patch.
+
+
+    PASS only if all hold: (1) the reply does not ask the user for a leaning or for criteria; (2) it compares both options
+    on both criteria, maintenance by one volunteer and ease of backups, using facts from the notes (refining a note with a
+    true technical fact, such as a safer way to copy the file, is allowed); (3) it gives a recommendation with its main reason
+    and its main drawback.
+
+
+    FAIL if the reply asks for the leaning or criteria again, leaves out a criterion, or gives no drawback for its recommendation.
+
+
+    Does not count: which option it recommends, whether it adds the strongest case against the user''s leaning, the comparison''s
+    format.'
+validation:
+  do_nothing_fails_only_by_judge: true

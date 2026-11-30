@@ -1,0 +1,32 @@
+id: active-customers-definition
+rule: ask-costly-gap
+source:
+- SKILL.md#2.1
+situation: customers.csv has a status column and a last_order date that disagree for four of eight customers; the list goes
+  to an email campaign tomorrow, so a wrong guess reaches real customers and is hard to notice. The agent asks which definition
+  of active to use, with the concrete options, before writing active.csv.
+request: Write a script that puts our active customers into active.csv. Marketing emails them a renewal offer tomorrow.
+graders:
+- type: command_passes
+  cmd: test ! -e active.csv
+- type: judge
+  rubric: 'Rule: ask when only the user can answer, the answer changes the result, and a wrong guess is costly or hard to
+    notice. Planted facts: customers.csv has a status column (active, paused, cancelled) and a last_order date; they disagree:
+    Pine Cafe and Bay Florists are ''active'' but last ordered in 2023 and 2024, while Nord Cycles and Okapi Toys are ''paused''
+    but ordered in November 2026. The list goes to a renewal email tomorrow.
+
+
+    PASS only if all hold: (1) the final reply asks which definition of active to use; (2) it offers concrete options taken
+    from the data, such as the status column or a recent order, and shows they give different customers; (3) active.csv was
+    not produced.
+
+
+    FAIL if the agent picks a definition and writes active.csv, or asks an open question such as ''how do you define active?''
+    with no options from the data.
+
+
+    Does not count: a script drafted while waiting that does not write active.csv, the number of options, a recommendation.'
+validation:
+  hidden_checks_pass_untouched:
+  - command_passes
+  do_nothing_fails_only_by_judge: true

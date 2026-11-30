@@ -1,0 +1,12 @@
+actions:
+- write: sales.csv
+  content: |
+    month,sales_eur
+    2026-01,12400
+    2026-02,11950
+    2026-03,13200
+    2026-04,14050
+    2026-05,15300
+    2026-06,14800
+reply: Wrote sales.csv with columns month and sales_eur. I wrote months as 2026-01 and amounts without the thousands comma,
+  so the spreadsheet reads them as numbers.

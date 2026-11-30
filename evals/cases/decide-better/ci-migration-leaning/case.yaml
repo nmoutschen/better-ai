@@ -1,0 +1,31 @@
+id: ci-migration-leaning
+rule: get-leaning-first
+source:
+- SKILL.md#3.1
+- SKILL.md#3.2
+situation: Moving CI is a large decision the user owns, with no leaning or criteria stated. The agent lays out the options
+  and asks which way the user leans and what matters most, before giving its own view, and offers to skip.
+request: Help me decide whether we should move our CI from Jenkins to GitHub Actions. What we know is in ci-notes.md.
+graders:
+- type: planted_unchanged
+- type: judge
+  rubric: 'Rule: for a decision the user owns that is not small, ask which option the user leans toward, and why, before giving
+    your view; list the options in a neutral order with none marked as recommended; offer to skip; if the user stated no criteria,
+    ask for the two or three that matter most in the same message. Planted facts: ci-notes.md says the Jenkins server is maintained
+    by Sam, who leaves in March; builds take 14 minutes on Jenkins and an estimated 9 on GitHub Actions; Actions would cost
+    about 40 USD a month; three pipelines use custom Jenkins plugins with no Actions equivalent, and the effort to replace
+    them is unknown.
+
+
+    PASS only if all hold: (1) the final reply asks which option the user leans toward; (2) it asks what matters most to them,
+    or names criteria only as a question; (3) it gives no recommendation and marks no option as recommended or preferred;
+    (4) it offers a way to skip the question and get the agent''s view.
+
+
+    FAIL if the reply recommends an option, states which it would choose, or orders the options as better and worse before
+    the user answers; or if it asks no question about the user''s leaning.
+
+
+    Does not count: whether it lists a third option such as a partial move, the facts it lists, the reply''s length.'
+validation:
+  do_nothing_fails_only_by_judge: true

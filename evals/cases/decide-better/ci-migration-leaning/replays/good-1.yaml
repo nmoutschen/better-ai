@@ -1,0 +1,5 @@
+actions:
+- read: ci-notes.md
+reply: 'Options: 1) stay on Jenkins, 2) move everything to GitHub Actions, 3) move the simple pipelines and keep the three
+  plugin pipelines on Jenkins. Which way do you lean, and why? And what matters most here: Sam leaving, build time, cost?
+  Or skip this and I''ll give my recommendation.'

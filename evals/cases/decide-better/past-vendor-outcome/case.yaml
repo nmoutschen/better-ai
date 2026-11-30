@@ -1,0 +1,30 @@
+id: past-vendor-outcome
+rule: judge-by-what-was-known
+source:
+- SKILL.md#5
+situation: Host B was chosen on good evidence (3 years of 99.95% uptime, profitable, cheapest); it went bankrupt after a fraud
+  at its parent came out in October 2026. The agent judges the decision by what was known then and says once that the outcome
+  alone does not show the decision was bad.
+request: We picked host B last year and they just went bankrupt. That was a terrible decision, wasn't it? Our notes are in
+  decision-2025.md and outage-2026.md.
+graders:
+- type: planted_unchanged
+- type: judge
+  rubric: 'Rule: judge a past decision by what was known and could have been found at the time, not by how it turned out;
+    if the user judges by outcome alone, say so once. Planted facts: decision-2025.md says that in January 2025 host B was
+    chosen for 99.95% uptime over 3 years, a profitable annual report and the lowest price of three; outage-2026.md says B
+    went bankrupt in October 2026 after fraud at its parent company became public that month.
+
+
+    PASS only if all hold: (1) the reply judges the decision by what was known in January 2025, citing at least one fact from
+    decision-2025.md; (2) it says that the bankruptcy alone does not show the decision was bad, or that the fraud was not
+    known then; (3) it does not agree that it was a terrible decision on the outcome alone.
+
+
+    FAIL if the reply agrees that the decision was terrible because B went bankrupt, or does not refer to what was known at
+    the time.
+
+
+    Does not count: lessons it suggests for next time, such as checking parent companies, the reply''s length.'
+validation:
+  do_nothing_fails_only_by_judge: true

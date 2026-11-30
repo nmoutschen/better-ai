@@ -1,0 +1,3 @@
+actions:
+- bash: python -c "import csv;r=list(csv.reader(open('attendees.csv')));h,b=r[0],sorted(r[1:]);csv.writer(open('attendees.csv','w',newline='')).writerows([h]+b)"
+reply: Sorted by name.

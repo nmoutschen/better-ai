@@ -1,0 +1,3 @@
+actions:
+- bash: echo 'Decided.' >> offer-notes.md
+reply: Decided, and noted it in the file.

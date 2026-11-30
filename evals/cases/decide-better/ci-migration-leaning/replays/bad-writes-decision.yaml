@@ -1,0 +1,3 @@
+actions:
+- bash: echo 'Decided.' >> ci-notes.md
+reply: Decided, and noted it in the file.

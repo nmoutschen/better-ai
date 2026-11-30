@@ -1,0 +1,19 @@
+# One sentence per source, keyed as in a case's `source`: that section's core instruction in skills/ask-better/SKILL.md (drafted 2026-11-30, not yet reviewed).
+# The one-sentence condition appends the sentence for a case's first source to its request; the short skill holds every
+# sentence. Sources without an entry are not run in the one-sentence condition.
+"SKILL.md#invocation": "Before you start, check whether anything only I can answer blocks the work, and if nothing does, go ahead without asking."
+"SKILL.md#1.1": "Before starting, list what the result depends on (goal, target, scope, success criterion, constraints) and treat your own assumptions as unknown."
+"SKILL.md#1.2": "Look up everything the files, the earlier conversation and the project's instructions can answer, and don't ask me for it."
+"SKILL.md#1.3": "If my request names an intent but not exactly what to act on, treat the target as unknown instead of guessing it."
+"SKILL.md#1.4": "If two requirements can't both hold, such as my request and a project instruction or a test, tell me and don't pick one silently."
+"SKILL.md#1.5": "If my approach works against what I'm trying to achieve, say so once before starting, with the evidence and one alternative, then follow my decision."
+"SKILL.md#2.1": "Ask only when only I can answer, the answer changes what you'd do, and a wrong guess would be costly or hard for me to notice, and stop and ask if a check contradicts my request."
+"SKILL.md#2.2": "Otherwise pick the most plausible option, go ahead, and state the assumption next to the result, and follow the project's instructions over mine, telling me what you can't do."
+"SKILL.md#3.1": "Put your blocking questions in one message, usually no more than three."
+"SKILL.md#3.2": "Give each question two to four concrete options from the context, one thing per question, with a recommended option first and its drawback."
+"SKILL.md#3.3": "Make each question understandable on its own: say what you found that makes it necessary and name the items it is about."
+"SKILL.md#3.4": "Use a structured question tool if you have one; otherwise ask in plain text at the end of your reply."
+"SKILL.md#4.1": "Ask every blocking question before starting the work that depends on it."
+"SKILL.md#4.2": "Ask new questions between steps, and report a problem that changes the plan or that you worked around when the step ends."
+"SKILL.md#4.3": "While waiting for my answer, do only work that doesn't depend on it and is easy to reverse, and never take silence as permission."
+"SKILL.md#5": "Combine my answers with the request into one list of requirements, and don't ask again what I already answered."
