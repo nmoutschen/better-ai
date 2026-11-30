@@ -1,6 +1,6 @@
 ---
 name: interview-me
-description: Interviews the user about how they read, how they review work, and how they want AI agents to work for them, then writes what it learns as personal guides, write-for-NAME and review-for-NAME (NAME is the user's name), and as short profile instructions the user can paste into any AI tool, so agents write text the user understands and acts on, check work the way the user would, and ask, source and disagree the way the user needs. Works from the user's real documents, reviews and corrections, and from comparisons of concrete samples, not from general questions about their preferences.
+description: Interviews the user about how they read, how they review work, and how they want AI agents to work for them, then writes what it learns as personal guides, write-for-NAME and review-for-NAME (NAME is the user's name), and as short profile instructions the user can paste into any AI tool, so agents write text the user understands and acts on, check work the way the user would, point out what the user would raise in other people's work, and ask, source and disagree the way the user needs. Works from the user's real documents, reviews and corrections, and from comparisons of concrete samples, not from general questions about their preferences.
 argument-hint: "[write | review | profile | PATH-TO-EXISTING-GUIDE]"
 metadata:
   kind: procedural
@@ -11,7 +11,7 @@ metadata:
 IF invoked without argument, RUN the three interviews in this order, with the Instructions below for each:
 
 1. `write`: how the user reads. It writes the `write-for-<name>` skill.
-2. `review`: how the user reviews work. It writes the `review-for-<name>` skill.
+2. `review`: how the user reviews work, made by agents and by people. It writes the `review-for-<name>` skill.
 3. `profile`: how the user wants agents to work for them. It writes profile instructions: a short text the user pastes into the always-on instructions of any AI tool, such as Claude's profile preferences. It runs last because the profile points to the two skills.
 
 IF invoked with `write`, `review` or `profile`, RUN only that interview.
@@ -42,7 +42,7 @@ READ the file of the interview you run: it is MANDATORY, and steps 3 to 6 cannot
 | Interview | What it finds out | File |
 |---|---|---|
 | `write` | how the user reads | [modes/write.md](modes/write.md) |
-| `review` | how the user reviews work | [modes/review.md](modes/review.md) |
+| `review` | how the user reviews work, made by agents and by people | [modes/review.md](modes/review.md) |
 | `profile` | how the user wants agents to work for them | [modes/profile.md](modes/profile.md) |
 
 ### 2. Look up what is already known
