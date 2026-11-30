@@ -30,7 +30,7 @@ FOLLOW these steps in order, for every change. DO NOT skip a step because the ch
 
 ### 1. Understand the work
 
-NAME the user's GOAL: what they must be able to do, decide, or understand once the code works. IF the request states a solution, CHECK that it serves the need behind it. IF it works against the GOAL, SAY so once, with one alternative, THEN FOLLOW the user's decision.
+NAME the user's GOAL: what they must be able to do, decide, or understand once the code works. IF the request states a solution, CHECK that it serves the need behind it. IF it works against the GOAL, STOP before any spec, test or code: SHOW with the repo's own values what the stated solution would change, RECOMMEND one alternative that serves the GOAL, and WAIT for the user's decision. ONCE they decide, FOLLOW it.
 
 READ the repository's documentation: README.md, docs/, CONTRIBUTING.md, AGENTS.md, and any documentation file relevant for the change. READ the code the change touches, its callers and tests, the design and spec if there are any, and the earlier conversation.
 
@@ -81,7 +81,7 @@ FIX each confirmed blocking finding, RUN the checks of the mode's last step agai
 
 ### 5. Hand back
 
-LEAD with the result, THEN report, USING `/write-better` for the wording if available:
+LEAD with the result, THEN report, USING `/write-better` for the wording if available. IF the user wants to understand the code, START with a question about the change they can attempt, and hold back how and why the fix works until they answer:
 
 1. What changed and why.
 2. Each requirement, the check that shows it and its result, or why it was not checked.
@@ -91,7 +91,7 @@ LEAD with the result, THEN report, USING `/write-better` for the wording if avai
 
 DISTINGUISH meeting the spec, passing the checks, and the user accepting the result. DO NOT claim one from another.
 
-OFFER a short explanation of how the change works. IF the user wants to understand the code, ASK a question they can attempt first, THEN EXPLAIN. IF the user rejects the result, USE `/do-better` if available; OTHERWISE, CORRECT what their feedback and the spec show it misses.
+OTHERWISE, OFFER a short explanation of how the change works. IF the user rejects the result, USE `/do-better` if available; OTHERWISE, CORRECT what their feedback and the spec show it misses.
 
 ## General rules
 
