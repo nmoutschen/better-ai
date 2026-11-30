@@ -1,6 +1,6 @@
 ---
 name: write-better
-description: Helps an AI agent write or rewrite text the user understands and acts on, such as an answer, a report, a message or a document. Use it for any text the user reads; use show-better to show content where a visual beats prose, and the user's own write-for-NAME guide, if they have one, with it.
+description: Helps an AI agent write or rewrite text the user understands and acts on, such as an answer, a report, a message or a document. Use it for any text the user reads, and the user's own write-for-NAME guide, if they have one, with it. Use show-better instead when the user must compare options on several criteria, read numbers across time or categories, follow a flow or the status of many parts, or take in a long, dense document.
 metadata:
   kind: behavioural
 ---

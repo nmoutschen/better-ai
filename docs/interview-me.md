@@ -22,7 +22,7 @@ Use [`/improve-better`](improve-better.md) instead to improve memory, instructio
 |---|---|---|
 | Run all four interviews | `/interview-me` | All four outputs below; you can stop after any interview |
 | Teach agents how you read | `/interview-me write` | A `write-for-<name>` skill |
-| Teach agents how you review | `/interview-me review` | A `review-for-<name>` skill |
+| Teach agents how you review | `/interview-me review` | A `review-for-<name>` skill, which you can also give to colleagues |
 | Keep your voice when your text is edited | `/interview-me write-as` | A `write-as-<name>` skill, which you can also give to an editor or co-author |
 | Tell any AI tool how to work for you | `/interview-me profile` | Short instructions to paste into its always-on settings |
 | Change an existing guide | `/interview-me <path to the guide>` | The guide updated |
@@ -64,7 +64,7 @@ It goes faster when you bring real material, and the guides rest on more evidenc
 1. **It reads what is already known.** It reads your memories, project instructions and any existing guides, and skips what they already answer. If a guide already covers the interview, it updates that guide instead.
 2. **It asks for real material, in one message:**
    - `write`: a document you found easy to understand and act on, and one you found hard.
-   - `review`: a piece of work you reviewed, with your comments.
+   - `review`: work you reviewed, with your comments: one piece a person made and one an agent made, if you have both.
    - `write-as`: two or three texts you wrote yourself, and edits of your text you rejected or accepted.
    - `profile`: two or three times you corrected an agent's way of working, plus any always-on instructions you already use.
 
@@ -82,7 +82,10 @@ It does not ask about any condition, diagnosis or who you are, and does not gues
 <summary><b>What you get</b></summary>
 
 - **`write-for-<name>`**: a skill with rules for writing text you understand and act on. You save it where your tool loads personal skills, or in a project's skills folder.
-- **`review-for-<name>`**: a skill with your review criteria, split into blocking criteria and preferences. Saved the same way.
+- **`review-for-<name>`**: a skill with your review criteria, split into blocking criteria and preferences, each marked for agent work, people's work or both. Saved the same way. It has three modes, picked from who made the work and who asks:
+  - **Self-check**: an agent fixes its own work against your criteria before showing it to you.
+  - **Pre-check**: a colleague you gave the guide to runs it on their work before sending it to you, and gets what you would point out. It is not your approval.
+  - **Focus**: you run it on someone's work and get where to look first. It does not write your review.
 - **`write-as-<name>`**: a skill with what makes your writing sound like you, and which edits you welcome. Agents, or people you give it to, use it to fix your text without changing your voice. It is for editing what you wrote, not for writing new text in your name. Saved the same way.
 - **`profile-for-<name>.txt`**: short first-person instructions to paste into any AI tool's always-on instructions, such as Claude's profile preferences. It covers when to ask, how to source, how to state uncertainty, when to disagree, what to check before reporting work done, and which actions to confirm. It points to your other skills instead of copying them.
 - **`profile-for-<name>.md`**: the record behind the profile, kept next to it. Updates start from this file.

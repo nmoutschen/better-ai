@@ -21,6 +21,8 @@ ASK what prompted the update: a correction the user made, a new kind of document
 
 RUN only the steps of the interview file that concern the rules in question. DO NOT rewrite rules the update does not concern.
 
+IF a `review-for-<name>` guide has no "Pick the mode" section, ADD it from [templates/review-for.md](../templates/review-for.md), and RUN step 5 of [review.md](review.md) to mark which work each criterion applies to.
+
 ## 4. Change the rules
 
 WHEN later feedback contradicts a rule, REPLACE the rule, even if the user approved it before. Feedback on real output outweighs what the interview found.

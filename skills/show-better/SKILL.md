@@ -1,6 +1,6 @@
 ---
 name: show-better
-description: Helps an AI agent show content where a visual beats prose, such as a dense document, data, a choice between options, a status or an answer, as a canvas of components the code lays out and draws, each chosen by what the reader must do (comparison matrices, segmented bars, slope charts, distributions, concept maps, flows, swimlanes, trees, set diagrams and more). The canvas is served as a live page where the user reads, comments and arranges and the agent answers, exported as one html file, or rendered as plain text for a terminal, and every value is checked against its source.
+description: Helps an AI agent show content as a canvas of charts and diagrams that the code lays out and draws, each chosen by what the reader must do, with every value checked against its source. Use it, instead of long prose or a large markdown table, when the user must compare options on several criteria, read numbers across time or categories, follow a flow, a structure or the status of many parts, or take in a long, dense document. The canvas is served as a live page where the user reads, comments and arranges and the agent answers, exported as one html file, or rendered as plain text for a terminal. Use write-better for text that prose serves well.
 argument-hint: "[CONTENT, DOCUMENT OR PATH]"
 metadata:
   kind: procedural
