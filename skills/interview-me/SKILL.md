@@ -1,20 +1,21 @@
 ---
 name: interview-me
-description: Interviews the user about how they read, how they review work, and how they want AI agents to work for them, then writes what it learns as personal guides, write-for-NAME and review-for-NAME (NAME is the user's name), and as short profile instructions the user can paste into any AI tool, so agents write text the user understands and acts on, check work the way the user would, and ask, source and disagree the way the user needs. Works from the user's real documents, reviews and corrections, and from comparisons of concrete samples, not from general questions about their preferences.
-argument-hint: "[write | review | profile | PATH-TO-EXISTING-GUIDE]"
+description: Interviews the user about how they read, how they review work, how their own writing sounds, and how they want AI agents to work for them, then writes what it learns as personal guides, write-for-NAME, review-for-NAME and write-as-NAME (NAME is the user's name), and as short profile instructions the user can paste into any AI tool, so agents write text the user understands and acts on, check work the way the user would, edit the user's own text without changing their voice, and ask, source and disagree the way the user needs. Works from the user's real documents, reviews and corrections, and from comparisons of concrete samples, not from general questions about their preferences.
+argument-hint: "[write | review | write-as | profile | PATH-TO-EXISTING-GUIDE]"
 metadata:
   kind: procedural
 ---
 
 # Interview Me
 
-IF invoked without argument, RUN the three interviews in this order, with the Instructions below for each:
+IF invoked without argument, RUN the four interviews in this order, with the Instructions below for each:
 
 1. `write`: how the user reads. It writes the `write-for-<name>` skill.
 2. `review`: how the user reviews work. It writes the `review-for-<name>` skill.
-3. `profile`: how the user wants agents to work for them. It writes profile instructions: a short text the user pastes into the always-on instructions of any AI tool, such as Claude's profile preferences. It runs last because the profile points to the two skills.
+3. `write-as`: how the user's own writing sounds. It writes the `write-as-<name>` skill.
+4. `profile`: how the user wants agents to work for them. It writes profile instructions: a short text the user pastes into the always-on instructions of any AI tool, such as Claude's profile preferences. It runs last because the profile points to the other three skills.
 
-IF invoked with `write`, `review` or `profile`, RUN only that interview.
+IF invoked with `write`, `review`, `write-as` or `profile`, RUN only that interview.
 IF invoked with the path of an existing guide or profile record, READ [modes/update.md](modes/update.md): it is MANDATORY. FOLLOW its steps instead of the Instructions below; the General rules still apply.
 
 The GOAL is that the user DOES less explaining and correcting later: agents write text this user understands and acts on, check work against this user's criteria, and work the way this user needs. The guides and the profile are only a means to that.
@@ -43,11 +44,12 @@ READ the file of the interview you run: it is MANDATORY, and steps 3 to 6 cannot
 |---|---|---|
 | `write` | how the user reads | [modes/write.md](modes/write.md) |
 | `review` | how the user reviews work | [modes/review.md](modes/review.md) |
+| `write-as` | how the user's own writing sounds | [modes/write-as.md](modes/write-as.md) |
 | `profile` | how the user wants agents to work for them | [modes/profile.md](modes/profile.md) |
 
 ### 2. Look up what is already known
 
-READ the conversation, memories, project instructions, and any existing writing guide, `write-for-*` or `review-for-*` skill, profile record, or profile instructions. LIST what they already say about how the user reads, reviews, and wants agents to work.
+READ the conversation, memories, project instructions, and any existing writing guide, `write-for-*`, `review-for-*` or `write-as-*` skill, profile record, or profile instructions. LIST what they already say about how the user reads, reviews, and wants agents to work.
 
 DO NOT ask about anything they already answer. IF an existing guide or profile covers the interview you run, READ [modes/update.md](modes/update.md), which is MANDATORY, and FOLLOW its steps for that guide or profile instead of the steps below.
 
@@ -71,7 +73,7 @@ FOLLOW the template the interview file names, and the interview file's own rules
 
 CONFIRM the output with the user by the general rule [Confirm before saving](#confirm-before-saving).
 
-USE the name the user gives in the names `write-for-<name>`, `review-for-<name>` and `profile-for-<name>`; OTHERWISE PROPOSE one from the context.
+USE the name the user gives in the names `write-for-<name>`, `review-for-<name>`, `write-as-<name>` and `profile-for-<name>`; OTHERWISE PROPOSE one from the context.
 
 PROPOSE where to save each file. The interview file says which kind of location fits. IF you do not know where the user's harness loads skills, ASK the user. WRITE the files only after the user agrees, because they change how every later agent behaves.
 
