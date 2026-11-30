@@ -49,6 +49,7 @@ In every text, it:
 
 1. **It looks up who will read the text**, from the conversation, project files and memories.
    - If you have a writing guide, such as `write-for-<name>`, it follows it. Where the two conflict, your guide wins.
+   - When it edits text you wrote and you have a `write-as-<name>` guide, it makes only the edits the guide allows and keeps your voice.
    - A reading preference you stated wins over its general rules.
 2. **It names the goal of the text**: you understand something, learn to do it yourself, take an action, or make a decision.
    - If the goal is unclear, it picks the most plausible one and states it next to the result.

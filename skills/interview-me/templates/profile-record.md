@@ -6,7 +6,7 @@ Built on <date> from <what the interview used: corrections read, existing instru
 
 Pasted into: <tools the user named, with any length limit they gave>
 
-Points to: <write-for-<name>, review-for-<name>, or none>
+Points to: <write-for-<name>, review-for-<name>, write-as-<name>, or none>
 
 ## Rules
 

@@ -10,7 +10,7 @@ This interview writes two files:
 1. **Profile instructions**: a short text the user pastes into the always-on instructions of any AI tool, such as Claude's profile preferences, another assistant's custom instructions, or a user-level instructions file for a coding agent. The tool adds it to every conversation.
 2. **Profile record**: a file that keeps each rule's scope, evidence and example. Updates read from it. The profile instructions are written from it.
 
-The profile instructions are loaded into every conversation, whatever the task. Models follow fewer instructions as the number of instructions grows, mostly by leaving some out. So the profile holds only rules that matter in most conversations, and points to the `write-for` and `review-for` skills for the rest.
+The profile instructions are loaded into every conversation, whatever the task. Models follow fewer instructions as the number of instructions grows, mostly by leaving some out. So the profile holds only rules that matter in most conversations, and points to the `write-for`, `review-for` and `write-as` skills for the rest.
 
 ## 1. Material to collect
 
@@ -66,7 +66,7 @@ WRITE the scope into the rule, such as "When a request has two plausible meaning
 
 ### 5.4. Point to the skills instead of copying them
 
-IF `write-for-<name>` or `review-for-<name>` exists, ADD a line that tells the agent to use it when it writes text for the user or checks work before showing it to them. DO NOT copy their rules into the profile.
+IF `write-for-<name>`, `review-for-<name>` or `write-as-<name>` exists, ADD a line that tells the agent to use it when it writes text for the user, checks work before showing it to them, or edits text the user wrote. DO NOT copy their rules into the profile.
 
 ### 5.5. Write text any tool can use
 

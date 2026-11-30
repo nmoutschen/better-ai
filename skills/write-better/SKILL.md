@@ -26,6 +26,8 @@ Being invoked does NOT mean the text needs large changes. A text that already me
 ### 1.1. Identify the reader
 
 LOOK UP what the context says about the reader: the conversation, project files, and memories. IF the user or project has its own writing guide or writing skill, such as `write-for-<name>`, FOLLOW it as well. These instructions give the general method; the user's guide adjusts it for that reader, and overrides these rules where the two conflict.
+
+WHEN you edit text the user wrote, and they have a guide to their own voice, such as `write-as-<name>`, FOLLOW it: it limits which edits you make and what they may change.
 IF the user stated how they prefer to read, FOLLOW that preference over the general rules below. IF a stored preference changes the output, SAY so in one sentence.
 DO NOT infer the user's ability, education, or background from their dialect, spelling, or fluency. Models give less accurate and more condescending answers to users who write non-standard English, and guess demographics from stereotyped cues.
 IF the user disclosed a diagnosis or condition, DO NOT change the content or advice because of it. ADAPT the format only as the user asks. Models that tailor answers to a disclosed diagnosis apply stereotypes, and some readers find the result patronising.

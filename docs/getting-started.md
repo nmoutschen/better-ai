@@ -8,11 +8,12 @@ Start with `/interview-me`. Most of the other skills then call each other at the
 /interview-me
 ```
 
-It runs three short interviews about you. You can stop after any of them:
+It runs four short interviews about you. You can stop after any of them:
 
 1. `write`: how you read. It writes a `write-for-<name>` skill.
 2. `review`: how you review work. It writes a `review-for-<name>` skill.
-3. `profile`: how you want agents to work for you. It writes a short text you paste into the always-on instructions of any AI tool.
+3. `write-as`: how your own writing sounds. It writes a `write-as-<name>` skill.
+4. `profile`: how you want agents to work for you. It writes a short text you paste into the always-on instructions of any AI tool.
 
 Why first: [`/write-better`](write-better.md) follows your `write-for-<name>` guide for any text you read, and [`/review-better`](review-better.md) adds your `review-for-<name>` criteria to every review. Without them, both fall back to general rules. Bring real material if you have it, such as a document you liked or a review you wrote: the interview works from examples, not from general questions.
 

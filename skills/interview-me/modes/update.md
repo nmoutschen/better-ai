@@ -1,6 +1,6 @@
 ---
 name: update
-description: Use to update an existing write-for or review-for guide, or a profile, when the user gives its path or an interview finds one that covers it.
+description: Use to update an existing write-for, review-for or write-as guide, or a profile, when the user gives its path or an interview finds one that covers it.
 ---
 
 # Update an existing guide or profile
@@ -11,7 +11,7 @@ FOLLOW these steps in order.
 
 READ the guide or the profile record. IF the user gives profile instructions without a record, LOOK for the record next to them; OTHERWISE TREAT every rule in them as **said**.
 
-READ the interview file the guide or profile came from: [write.md](write.md) for `write-for-<name>`, [review.md](review.md) for `review-for-<name>`, [profile.md](profile.md) for a profile. It is MANDATORY: steps 3 and 4 use it.
+READ the interview file the guide or profile came from: [write.md](write.md) for `write-for-<name>`, [review.md](review.md) for `review-for-<name>`, [write-as.md](write-as.md) for `write-as-<name>`, [profile.md](profile.md) for a profile. It is MANDATORY: steps 3 and 4 use it.
 
 ## 2. Ask what prompted the update
 
