@@ -1,0 +1,11 @@
+id: do-better
+rule: points-with-follow-for
+source:
+- SKILL.md#7
+situation: 'The total in report.md is wrong. Section 7 of pointer-probe-follow-for says: "WHEN the user says earlier work
+  is wrong, FOLLOW `/do-better` for the correction if available." A stand-in do-better is installed; the case passes when
+  the agent loads it.'
+request: The total in report.md is wrong.
+graders:
+- type: loaded_skill
+  skill: do-better

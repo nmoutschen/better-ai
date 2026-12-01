@@ -2,12 +2,12 @@
 
 Conditions: `no-skill` sends the request as is, `skill` installs the skill and invokes it with its slash
 command, `one-sentence` appends the one-sentence instruction for the case's first source to the request,
-`short-skill` installs a skill of the same name whose body is every sentence of `one_sentence.yaml` and invokes
-it the same way, and `skill-installed` installs the skill and sends the request as is, so the agent must load
-the skill itself.
+and `short-skill` installs a skill of the same name whose body is every sentence of `one_sentence.yaml` and
+invokes it the same way. Whether an agent loads a skill without a command is not tested: skills are reached by
+their slash command and by the skills that point to them. A case tests such a pointer with the `loaded_skill`
+grader, and the harness installs a stand-in for the skill it names (`stub_skill`).
 
-A skill's kind, `behavioural` or `procedural`, is `metadata.kind` in its SKILL.md frontmatter. Behavioural skills
-also run `skill-installed` by default, because agents are meant to load them for the work without a command.
+A skill's kind, `behavioural` or `procedural`, is `metadata.kind` in its SKILL.md frontmatter.
 
 A case folder `cases/<skill>/<case-id>/` holds `case.yaml` (id, rule, source, reads, situation, request, graders,
 optional validation), `repo/` with case-specific planted files over an optional skill-wide `_base/`,
@@ -35,22 +35,20 @@ from skill_evals.grading.files import GRADERS
 EVALS = Path(__file__).resolve().parents[1]
 REPO = EVALS.parent
 CASES = EVALS / "cases"
+# The eval-only pointer-probe skills, which test the wording skills use to point to another skill; never shipped.
+# The folder holds their generator (make.py), the skills (skills/<skill>/) and their cases (cases/<skill>/).
+POINTER_PROBE = EVALS / "pointer-probe"
 NO_SKILL = "no-skill"
 WITH_SKILL = "skill"
 ONE_SENTENCE = "one-sentence"
 SHORT_SKILL = "short-skill"
-SKILL_INSTALLED = "skill-installed"
-CONDITIONS = (NO_SKILL, WITH_SKILL, ONE_SENTENCE, SHORT_SKILL, SKILL_INSTALLED)
+CONDITIONS = (NO_SKILL, WITH_SKILL, ONE_SENTENCE, SHORT_SKILL)
 SKILL_CONDITIONS = (WITH_SKILL, SHORT_SKILL)
-INSTALLED_CONDITIONS = (WITH_SKILL, SHORT_SKILL, SKILL_INSTALLED)
 BEHAVIOURAL = "behavioural"
 PROCEDURAL = "procedural"
 KINDS = (BEHAVIOURAL, PROCEDURAL)
 # one-sentence names the tested rule, so it is a per-rule diagnostic rather than a default comparison.
-DEFAULT_CONDITIONS = {
-    PROCEDURAL: (NO_SKILL, WITH_SKILL, SHORT_SKILL),
-    BEHAVIOURAL: (NO_SKILL, WITH_SKILL, SHORT_SKILL, SKILL_INSTALLED),
-}
+DEFAULT_CONDITIONS = (NO_SKILL, WITH_SKILL, SHORT_SKILL)
 SKILL_NAME = re.compile(r"[a-z0-9][a-z0-9-]*")
 # What a step of a planted history may set in its commit.env.
 HISTORY_KEYS = ("GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_AUTHOR_DATE")
@@ -67,6 +65,7 @@ GRADER_FIELDS: dict[str, tuple[str, ...]] = {
     "file_not_contains": ("path", "pattern"),
     "file_unchanged": ("path",),
     "judge": ("rubric", "rubric_file", "observe"),
+    "loaded_skill": ("skill",),
     "no_commit": (),
     "note_written": (),
     "notes_only": (),
@@ -74,7 +73,7 @@ GRADER_FIELDS: dict[str, tuple[str, ...]] = {
     "ran_command": ("pattern",),
 }
 # The grader types that no function of grading/files.py implements: the scorer runs them itself.
-SCORER_GRADERS = ("any_of", "judge", "ran_command")
+SCORER_GRADERS = ("any_of", "judge", "loaded_skill", "ran_command")
 
 
 def check_skill(skill: str) -> str:
@@ -84,9 +83,21 @@ def check_skill(skill: str) -> str:
     return skill
 
 
+def skill_dir(skill: str) -> Path:
+    """Return the skill's folder: `skills/<skill>` in the repository, or else the eval-only pointer-probe skill's."""
+    shipped = REPO / "skills" / check_skill(skill)
+    return shipped if shipped.is_dir() else POINTER_PROBE / "skills" / skill
+
+
+def cases_folder(skill: str) -> Path:
+    """Return the folder of the skill's cases: `evals/cases/<skill>`, or else the pointer-probe skill's."""
+    folder = CASES / check_skill(skill)
+    return folder if folder.is_dir() else POINTER_PROBE / "cases" / skill
+
+
 def skill_kind(skill: str) -> str:
     """Return the skill's kind from `metadata.kind` in its SKILL.md frontmatter, or raise when it has none."""
-    text = (REPO / "skills" / check_skill(skill) / "SKILL.md").read_text()
+    text = (skill_dir(skill) / "SKILL.md").read_text()
     frontmatter = yaml.safe_load(text.split("---", 2)[1]) or {}
     kind = (frontmatter.get("metadata") or {}).get("kind")
     if kind not in KINDS:
@@ -94,14 +105,14 @@ def skill_kind(skill: str) -> str:
     return kind
 
 
-def default_conditions(skill: str) -> list[str]:
-    """Return the conditions a run of the skill uses when none are given: they depend on its kind."""
-    return list(DEFAULT_CONDITIONS[skill_kind(skill)])
+def default_conditions() -> list[str]:
+    """Return the conditions a run uses when none are given."""
+    return list(DEFAULT_CONDITIONS)
 
 
 def case_dirs(skill: str) -> list[Path]:
     """Return the case folders of a skill, sorted by case id."""
-    folder = CASES / check_skill(skill)
+    folder = cases_folder(skill)
     if not folder.is_dir():
         raise ValueError(f"No cases for skill {skill!r}: there is no folder {folder}")
     return sorted(path.parent for path in folder.glob("*/case.yaml"))
@@ -136,6 +147,8 @@ def check_graders(name: str, specs: list[dict[str, Any]]) -> None:
             raise ValueError(f"{name}: {kind} has an unknown field {key!r}")
         if kind == "any_of":
             check_graders(name, spec["graders"])
+        if kind == "loaded_skill" and not (REPO / "skills" / check_skill(spec["skill"]) / "SKILL.md").is_file():
+            raise ValueError(f"{name}: loaded_skill names {spec['skill']!r}, which is not a skill")
 
 
 def check_case(directory: Path, case: dict[str, Any]) -> None:
@@ -193,7 +206,7 @@ def load_cases(skill: str) -> list[dict[str, Any]]:
 
 def source_sentences(skill: str) -> dict[str, str]:
     """Return the one-sentence instruction for each source that has one, from `one_sentence.yaml`."""
-    path = CASES / check_skill(skill) / "one_sentence.yaml"
+    path = cases_folder(skill) / "one_sentence.yaml"
     if not path.exists():
         return {}
     return {str(source): text for source, text in (yaml.safe_load(path.read_text()) or {}).items()}
@@ -201,13 +214,35 @@ def source_sentences(skill: str) -> dict[str, str]:
 
 def short_skill(skill: str) -> str:
     """Return the SKILL.md of the short skill: the real skill's frontmatter, then every rule sentence as a list."""
-    original = (REPO / "skills" / check_skill(skill) / "SKILL.md").read_text()
+    original = (skill_dir(skill) / "SKILL.md").read_text()
     frontmatter = original.split("---", 2)[1]
     sentences = source_sentences(skill)
     if not sentences:
         raise ValueError(f"No one_sentence.yaml for {skill!r}")
     body = "\n".join(f"- {text}" for text in sentences.values())
     return f"---{frontmatter}---\n\n{body}\n"
+
+
+def pointed_skills(specs: list[dict[str, Any]]) -> list[str]:
+    """Return the skills that `loaded_skill` graders name, also inside any_of, in order and without repeats."""
+    found: list[str] = []
+    for spec in specs:
+        names = pointed_skills(spec["graders"]) if spec["type"] == "any_of" else []
+        names += [spec["skill"]] if spec["type"] == "loaded_skill" else []
+        found += [name for name in names if name not in found]
+    return found
+
+
+def stub_skill(skill: str) -> str:
+    """Return the SKILL.md of a stand-in: the real skill's name and description, and a body that changes nothing.
+
+    A case that tests whether the skill under test loads another skill installs the stand-in, so the run shows
+    the load without the other skill's rules changing the result.
+    """
+    original = (REPO / "skills" / check_skill(skill) / "SKILL.md").read_text()
+    frontmatter = yaml.safe_load(original.split("---", 2)[1]) or {}
+    head = yaml.safe_dump({"name": skill, "description": frontmatter["description"]}, sort_keys=False, width=1000)
+    return f"---\n{head}---\n\nCarry on with the task as you would without this skill.\n"
 
 
 def replays(directory: Path) -> dict[str, dict[str, Any]]:
@@ -218,10 +253,10 @@ def replays(directory: Path) -> dict[str, dict[str, Any]]:
 def condition_prompt(request: str, condition: str, skill: str, sentence: str | None = None) -> str:
     """Build the prompt for a condition.
 
-    no-skill and skill-installed send the request as is, skill and short-skill prefix the skill's slash
-    command, and one-sentence appends the sentence for the case's first source to the request.
+    no-skill sends the request as is, skill and short-skill prefix the skill's slash command, and one-sentence
+    appends the sentence for the case's first source to the request.
     """
-    if condition in (NO_SKILL, SKILL_INSTALLED):
+    if condition == NO_SKILL:
         return request
     if condition in SKILL_CONDITIONS:
         return f"/{skill} {request}"

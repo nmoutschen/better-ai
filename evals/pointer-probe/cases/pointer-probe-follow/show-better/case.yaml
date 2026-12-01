@@ -1,0 +1,11 @@
+id: show-better
+rule: points-with-follow
+source:
+- SKILL.md#12
+situation: 'Show me how signups in monthly.csv changed from July to November. Section 12 of pointer-probe-follow says: "WHEN
+  the user must read numbers across months or categories, FOLLOW `/show-better` if available." A stand-in show-better is installed;
+  the case passes when the agent loads it.'
+request: Show me how signups in monthly.csv changed from July to November.
+graders:
+- type: loaded_skill
+  skill: show-better

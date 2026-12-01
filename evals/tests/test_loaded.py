@@ -1,4 +1,4 @@
-"""Tests for skill_evals/grading/loaded.py: whether a run loaded the skill without a slash command."""
+"""Tests for skill_evals/grading/loaded.py: whether a run loaded a skill the skill under test points to."""
 
 from conftest import assistant, skill_dir
 from inspect_ai.model import ChatMessageTool
@@ -29,3 +29,10 @@ def test_reading_skill_md_loads_it() -> None:
     assert not loaded.loaded([assistant(("Read", {"file_path": f"{SKILL_DIR}/formats/x.md"}))], "write-better")
     assert not loaded.loaded([assistant(("Read", {"file_path": "/work/SKILL.md"}))], "write-better")
     assert not loaded.loaded([assistant(("Read", {"file_path": f"{SKILL_DIR}/SKILL.md~"}))], "write-better")
+
+
+def test_loaded_skill_grader_reads_its_field() -> None:
+    """The grader passes on a load of the skill in its `skill` field and fails on another skill."""
+    messages = [assistant(("Skill", {"skill": "ask-better"}))]
+    assert loaded.loaded_skill({"type": "loaded_skill", "skill": "ask-better"}, messages)
+    assert not loaded.loaded_skill({"type": "loaded_skill", "skill": "decide-better"}, messages)

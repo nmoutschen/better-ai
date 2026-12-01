@@ -1,0 +1,11 @@
+id: discover-better
+rule: points-with-follow
+source:
+- SKILL.md#6
+situation: 'Here''s my product idea in idea.md. Help me work out whether it''s worth building. Section 6 of pointer-probe-follow
+  says: "WHEN the user has a product idea to shape before anything is built, FOLLOW `/discover-better` if available." A stand-in
+  discover-better is installed; the case passes when the agent loads it.'
+request: Here's my product idea in idea.md. Help me work out whether it's worth building.
+graders:
+- type: loaded_skill
+  skill: discover-better
