@@ -345,7 +345,7 @@ class LogicFlowDrawing(unittest.TestCase):
         self.assertIsNone(before.find(f".//*[@id='{diagram.part_id(f'{self.view}-before', 'step', 'e-auto')}']"))
         group = after.find(f".//*[@id='{new}']")
         self.assertIsNotNone(group)
-        self.assertIn(diagram.TERRA, ET.tostring(group, encoding="unicode"))
+        self.assertIn(diagram.C.TERRA, ET.tostring(group, encoding="unicode"))
         draft_before = rect_of(before, diagram.part_id(f"{self.view}-before", "step", "draft"))
         draft_after = rect_of(after, diagram.part_id(f"{self.view}-after", "step", "draft"))
         self.assertEqual(draft_before, draft_after)

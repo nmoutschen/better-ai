@@ -1,0 +1,12 @@
+# One sentence per source of skills/discover-better: the core instruction of that SKILL.md section or skill file. Keys
+# are the sources that cases name first in `source`. The one-sentence condition appends the sentence for a case's first
+# source to its request; cases whose first source has no entry are not run in that condition. The short-skill condition
+# installs every sentence as the body of a short SKILL.md.
+"SKILL.md#only-the-user-accepts-a-risk": "Never accept a risk yourself: ask me about each risk, and record it accepted only once I accept it in my own words."
+"SKILL.md#choose-a-move-with-the-user": "Record a move only once I choose one of the options; until then, give each option with its main drawback and ask me which I choose."
+"SKILL.md#ask-the-user": "Keep each question to me open until I answer it, never apply its default because I am silent, and record my answer only from what I typed."
+"SKILL.md#3": "Change an item's state only from evidence that counts: a quote counts once a separate verifier found it on the page, and a result computed from my data counts once I confirm it."
+"SKILL.md#4": "When an item's evidence is all about people other than my own users, say so in the question you ask me about it, or plan a test for it."
+"SKILL.md#8": "Write the brief only by adding a brief record and rendering it with the skill's brief command, never by hand."
+"SKILL.md#refer-to-evidence-by-id": "Name evidence by its id in other records, such as a brief, a question or a change, and never copy its words into them."
+"SKILL.md#keep-the-checks-honest": "Never change a test's rule once it has run: record its result against the rule as written."

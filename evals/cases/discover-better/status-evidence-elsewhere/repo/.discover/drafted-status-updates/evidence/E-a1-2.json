@@ -1,0 +1,27 @@
+{
+  "type": "evidence",
+  "at": "2026-12-01T16:36:05Z",
+  "by": "a1",
+  "id": "E-a1-2",
+  "source": "S-a1-2",
+  "words": {
+    "type": "quote",
+    "text": "Most small teams we talk to post their first incident update more than half an hour after the incident starts."
+  },
+  "kind": "desk",
+  "about": "elsewhere",
+  "bears_on": [
+    {
+      "item": "P1",
+      "direction": "for"
+    }
+  ],
+  "status": "counts",
+  "verifier": "v2",
+  "tries": [
+    "v2"
+  ],
+  "checked_read": "raw",
+  "span": "Most small teams we talk to post their first incident update more than half an hour after the incident starts.",
+  "sha256": "532a145e75007527396e1f580d49424f350fa1745dcb9d7a084083199d0cfdac"
+}

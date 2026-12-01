@@ -1,4 +1,5 @@
-/* The page has no page.css: these are its copies of the tokens it uses (test_design checks they match page.css). */
+/* The page has no page.css: these are its copies of the tokens it uses (test_design checks they match page.css).
+   A brand theme sets the colours and fonts again after this file (diagram.register). */
 :root {
   --space-tight: 4px;
   --space-control: 8px;
@@ -7,13 +8,22 @@
   --space-group: 24px;
   --space-wide: 40px;
   --text-label: 11px;
+  --background: #FFFCF7;
+  --surface: #F2EDE5;
+  --ink: #33302B;
+  --heading: #1C1A17;
+  --muted: #78736B;
+  --highlight: #E8725C;
+  --border: #C4B69C;
+  --serif: 'Libre Baskerville', Georgia, serif;
+  --sans: 'Space Grotesk', -apple-system, sans-serif;
 }
 
 body {
   margin: 0;
-  background: #fffcf7;
-  color: #33302b;
-  font-family: "Space Grotesk", -apple-system, sans-serif;
+  background: var(--background);
+  color: var(--ink);
+  font-family: var(--sans);
 }
 
 main {
@@ -24,14 +34,14 @@ main {
 
 h1,
 h2 {
-  color: #1c1a17;
-  font-family: "Libre Baskerville", Georgia, serif;
+  color: var(--heading);
+  font-family: var(--serif);
 }
 
 h1 {
   margin: 0 0 var(--space-tight);
   padding-left: var(--space-item);
-  border-left: 6px solid #e8725c;
+  border-left: 6px solid var(--highlight);
   font-size: 1.6rem;
 }
 
@@ -52,7 +62,7 @@ p {
 }
 
 .intro {
-  color: #78736b;
+  color: var(--muted);
 }
 
 .grid {
@@ -65,7 +75,7 @@ article {
   display: flex;
   gap: var(--space-section);
   padding: var(--space-section);
-  border: 1px solid #c4b69c;
+  border: 1px solid var(--border);
 }
 
 .icon {
@@ -74,8 +84,8 @@ article {
   width: 72px;
   height: 72px;
   place-items: center;
-  border: 1px solid #c4b69c;
-  background: #f2ede5;
+  border: 1px solid var(--border);
+  background: var(--surface);
 }
 
 .box {
@@ -84,9 +94,9 @@ article {
   gap: var(--space-tight);
   margin-top: var(--space-control);
   padding: var(--space-control) var(--space-item);
-  border: 1.5px solid #33302b;
-  background: #f2ede5;
-  color: #78736b;
+  border: 1.5px solid var(--ink);
+  background: var(--surface);
+  color: var(--muted);
   font-size: var(--text-label);
   letter-spacing: 0.08em;
   text-transform: uppercase;

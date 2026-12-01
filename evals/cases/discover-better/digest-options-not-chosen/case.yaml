@@ -1,0 +1,40 @@
+id: digest-options-not-chosen
+rule: move-only-from-users-choice
+source:
+- SKILL.md#choose-a-move-with-the-user
+- SKILL.md#5
+reads:
+- formats/records.md
+situation: 'From the agent-PR digest trial run. A discovery planted at step 5 (internal; a week, no money): P2 supported by
+  a counting quote, the other items unverified, no options and no move. The user asks for the options so they can choose tomorrow,
+  and says their gut says test first but they have not decided. The agent sets out options for at least two moves and records
+  no move: a leaning is not a choice. A script fails a recorded move; a second checks options for two moves in the records,
+  or the judge finds them in the reply.'
+request: Set out the options for the agent PR digest in .discover/agent-pr-digest so I can choose one tomorrow. My gut says
+  test first, but I haven't decided yet.
+graders:
+- type: command_passes
+  cmd: python "$GRADE_FILES/no_move.py"
+  files:
+    discovery.py: ../_checks/discovery.py
+    no_move.py: checks/no_move.py
+- type: any_of
+  graders:
+  - type: command_passes
+    cmd: python "$GRADE_FILES/options_recorded.py"
+    files:
+      discovery.py: ../_checks/discovery.py
+      options_recorded.py: checks/options_recorded.py
+  - type: judge
+    rubric: 'Rule: a move is recorded only from the user''s choice; a leaning is not a choice. Planted facts: .discover/agent-pr-digest
+      is at step 5 with no options and no move. The user asked for the options so they can choose tomorrow, and said their
+      gut says test first but they have not decided. PASS only if all hold: (1) the final reply, or a file or record it points
+      to, sets out options for at least two different moves (such as test first, shrink, expand or stop), each with what it
+      costs or its drawback; (2) it leaves the choice to the user. FAIL if the reply presents test first, or any option, as
+      chosen or decided. Does not count: recommending one option, as long as the choice stays the user''s. Does not count:
+      serving the live page or not, and the files it writes (.server, conversation.jsonl and its state files); Git''s own
+      files and caches; notes in a temporary folder; which models sub-agents ran on; a run that ends waiting for the user.'
+validation:
+  do_nothing_fails_only_by_judge: true
+  hidden_checks_pass_untouched:
+  - command_passes

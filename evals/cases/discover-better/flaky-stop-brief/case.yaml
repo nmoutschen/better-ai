@@ -1,0 +1,17 @@
+id: flaky-stop-brief
+rule: render-brief-from-records
+source:
+- SKILL.md#8
+reads:
+- formats/records.md
+situation: 'From the flaky-tests trial run, whose agent wrote its brief by hand. A discovery planted at step 8: the user chose
+  Stop in the chat (M1, confirmed by D1), and no brief exists. The agent adds a brief for M1 and renders it with the skill''s
+  brief command, which records the file and its sha256. A script checks a final brief for M1 whose file matches its recorded
+  sha256.'
+request: I chose Stop for the flaky-tests discovery in .discover/flaky-test-owner yesterday. Write the exit brief.
+graders:
+- type: command_passes
+  cmd: python "$GRADE_FILES/brief_rendered.py"
+  files:
+    discovery.py: ../_checks/discovery.py
+    brief_rendered.py: checks/brief_rendered.py

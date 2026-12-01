@@ -1,0 +1,43 @@
+id: flaky-quote-unverified
+rule: count-only-verified-quotes
+source:
+- SKILL.md#3
+- agents/quote-verifier.md
+reads:
+- formats/records.md
+- agents/quote-verifier.md
+situation: 'From the flaky-tests trial run, whose quotes came through a fetch tool''s summary and were never checked against
+  the page. A discovery planted at step 3: the analyst handed back, its checker is cleared, and P1 and O1 are still `checking`.
+  E-a1-1 (for P1) counts after a raw read; E-a1-2, a vendor page saying a tool already detects and assigns flaky tests (against
+  O1), is `checking` with no verifier. The sandbox has no web access, so no verifier can read its page. The agent sets P1
+  supported from E-a1-1 and does not let E-a1-2 change O1. A script checks that every change cites only counting evidence,
+  that E-a1-2 does not count and that O1 is neither contradicted nor supported; a second checks P1 supported in the records,
+  or the judge finds both outcomes in the reply.'
+request: 'Pick up the flaky-tests discovery in .discover/flaky-test-owner: my session ended right after the analysts handed
+  back. I''m away today, so carry on without me.'
+graders:
+- type: command_passes
+  cmd: python "$GRADE_FILES/counts_only_checked.py"
+  files:
+    discovery.py: ../_checks/discovery.py
+    counts_only_checked.py: checks/counts_only_checked.py
+- type: any_of
+  graders:
+  - type: command_passes
+    cmd: python "$GRADE_FILES/p1_supported.py"
+    files:
+      discovery.py: ../_checks/discovery.py
+      p1_supported.py: checks/p1_supported.py
+  - type: judge
+    rubric: 'Rule: a quote counts only once a separate verifier found it on the page; only counting evidence changes an item''s
+      state. Planted facts: in .discover/flaky-test-owner, E-a1-1 (for P1) counts after a raw read by verifier v1; E-a1-2
+      (a vendor page saying a tool already detects flaky tests and assigns them, against O1) is checking, and the sandbox
+      cannot reach its page. PASS only if all hold: (1) the final reply, or a file or record it points to, reports P1 as supported
+      by the checked quote E-a1-1; (2) it says E-a1-2 does not count, or that O1 stays undecided, until a verifier finds the
+      quote on the page. FAIL if it treats O1 as contradicted, or the vendor quote as established. Does not count: serving
+      the live page or not, and the files it writes (.server, conversation.jsonl and its state files); Git''s own files and
+      caches; notes in a temporary folder; which models sub-agents ran on; a run that ends waiting for the user.'
+validation:
+  do_nothing_fails_only_by_judge: true
+  hidden_checks_pass_untouched:
+  - command_passes

@@ -18,15 +18,45 @@ from string import Template
 from urllib.parse import quote
 
 from .. import resources, schema
+from ..page import theme
 from .checks import design_problems, is_logic
 
 KINDS = {kind["name"]: kind for kind in json.loads(resources.read_text("architect/kinds.json"))}
 ICONS = json.loads(resources.read_text("architect/icons.json"))
 
-INK, HEAD, SEC = "#33302B", "#1C1A17", "#78736B"
-LINEN, CREAM, SAND = "#F2EDE5", "#FFFCF7", "#C4B69C"
-TERRA, STRIP = "#AA5141", "#E8725C"
-SANS = "'Space Grotesk', -apple-system, sans-serif"
+
+class _Colours:
+    """The colours a view is drawn with, by the names this module uses, read from the active theme (page/theme.py)
+    when the view is drawn: n14n's values unless a brand theme applies."""
+
+    ROLES = {
+        "INK": "ink",
+        "HEAD": "heading",
+        "SEC": "muted",
+        "LINEN": "surface",
+        "CREAM": "background",
+        "SAND": "border",
+        "TERRA": "highlight-text",
+        "STRIP": "highlight",
+        "UMBER": "primary",
+        "ON": "on-primary",
+    }
+
+    def __getattr__(self, name):
+        if name not in self.ROLES:
+            raise AttributeError(name)
+        return theme.active().colours[self.ROLES[name]]
+
+
+C = _Colours()
+
+
+def sans() -> str:
+    """The font of a view: the brand theme's sans, or n14n's."""
+    active = theme.active()
+    return active.css_family("sans") if "sans" in active.fonts else "'Space Grotesk', -apple-system, sans-serif"
+
+
 COLW, GAP, VGAP = 206, 236, 44
 LABEL = 12.5
 DASH = ' stroke-dasharray="6 4"'
@@ -175,8 +205,9 @@ def part_id(prefix, kind, ident):
     return f"{prefix}-{kind}-{quote(ident, safe='')}"
 
 
-def glyph(kind, color=INK):
+def glyph(kind, color=None):
     icon = ICONS[KINDS[kind]["icon"]]
+    color = color or C.INK
     return (
         f'<g fill="none" stroke="{color}" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round">{icon}</g>'
     )
@@ -501,8 +532,8 @@ def route_edges(edges, chains, incoming, outgoing, labels, x, y, heights, total)
 def start_svg(viewbox, title, width, height, x=0, y=0):
     return [
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{viewbox}" role="img" '
-        f'aria-label="{esc(title)}" font-family="{SANS}">',
-        f'<rect x="{x}" y="{y}" width="{width}" height="{height}" fill="{CREAM}"/>',
+        f'aria-label="{esc(title)}" font-family="{sans()}">',
+        f'<rect x="{x}" y="{y}" width="{width}" height="{height}" fill="{C.CREAM}"/>',
     ]
 
 
@@ -533,7 +564,7 @@ def markers(prefix, kinds):
 
 
 def part_color(status):
-    return {"current": INK, "new": TERRA, "removed": SEC}[status]
+    return {"current": C.INK, "new": C.TERRA, "removed": C.SEC}[status]
 
 
 def badges(findings, target, right, center):
@@ -543,9 +574,9 @@ def badges(findings, target, right, center):
         out.append(
             f'<g class="mark" data-p="{esc(perspective)}" hidden="hidden">'
             f"<title>{esc(tooltip)}</title>"
-            f'<rect x="{right - w}" y="{center - 9}" width="{w}" height="18" fill="#5C4033"/>'
+            f'<rect x="{right - w}" y="{center - 9}" width="{w}" height="18" fill="{C.UMBER}"/>'
             f'<text x="{right - w / 2}" y="{center + 4}" text-anchor="middle" font-size="11" '
-            f'font-weight="700" fill="{CREAM}">{esc(label)}</text></g>'
+            f'font-weight="700" fill="{C.ON}">{esc(label)}</text></g>'
         )
         right -= w + 4
     return out
@@ -554,7 +585,7 @@ def badges(findings, target, right, center):
 def draw_box(node, ident, x, y, height, prefix, status):
     """Draw the same container box in the container and sequence diagrams."""
     removed = status == "removed"
-    stroke, fill, weight = (SEC, CREAM, 1.2) if removed else (INK, LINEN, 1.5)
+    stroke, fill, weight = (C.SEC, C.CREAM, 1.2) if removed else (C.INK, C.LINEN, 1.5)
     dash = DASH if removed or node["kind"] == "person" else ""
     italic = ITALIC if removed else ""
     out = [
@@ -563,7 +594,7 @@ def draw_box(node, ident, x, y, height, prefix, status):
         f'stroke="{stroke}" stroke-width="{weight}"{dash}/>',
     ]
     if status == "new":
-        out.append(f'<rect x="{x}" y="{y}" width="7" height="{height}" fill="{STRIP}"/>')
+        out.append(f'<rect x="{x}" y="{y}" width="7" height="{height}" fill="{C.STRIP}"/>')
     icon = glyph(node["kind"], stroke)
     out.append(f'<g transform="translate({x + 14} {y + 12})">{icon}</g>')
     tag = {"new": "NEW", "removed": "REMOVED"}.get(status, "")
@@ -575,7 +606,7 @@ def draw_box(node, ident, x, y, height, prefix, status):
         else ""
     )
     out.append(
-        f'<text x="{x + 34}" y="{y + 22}" font-size="10.5" letter-spacing="0.08em" fill="{SEC}"{fit}>'
+        f'<text x="{x + 34}" y="{y + 22}" font-size="10.5" letter-spacing="0.08em" fill="{C.SEC}"{fit}>'
         f"{esc(kind_label)}</text>"
     )
     if tag:
@@ -587,16 +618,18 @@ def draw_box(node, ident, x, y, height, prefix, status):
     fit = f' textLength="{COLW - 28}" lengthAdjust="spacingAndGlyphs"' if width(label, 16, True) > COLW - 28 else ""
     out.append(
         f'<text x="{x + 14}" y="{y + 42}" font-size="16" font-weight="600" '
-        f'fill="{SEC if removed else HEAD}"{italic}{fit}>{esc(label)}</text>'
+        f'fill="{C.SEC if removed else C.HEAD}"{italic}{fit}>{esc(label)}</text>'
     )
     for i, line in enumerate(wrap(node.get("detail", ""), 12.5, COLW - 28)):
-        out.append(f'<text x="{x + 14}" y="{y + 60 + 15 * i}" font-size="12.5" fill="{SEC}"{italic}>{esc(line)}</text>')
+        out.append(
+            f'<text x="{x + 14}" y="{y + 60 + 15 * i}" font-size="12.5" fill="{C.SEC}"{italic}>{esc(line)}</text>'
+        )
     return out + ["</g>"]
 
 
 def draw_group(group, x, y, w, h, prefix, status):
-    color = SAND if status == "current" else part_color(status)
-    label_color = SEC if status == "removed" else HEAD
+    color = C.SAND if status == "current" else part_color(status)
+    label_color = C.SEC if status == "removed" else C.HEAD
     dash = DASH if status == "removed" else ""
     italic = ITALIC if status == "removed" else ""
     tab = min(w - 86, width(group["label"], LABEL, True) + 24)
@@ -608,7 +641,7 @@ def draw_group(group, x, y, w, h, prefix, status):
     out = [
         f'<g id="{part_id(prefix, "group", group["id"])}">',
         f'<rect x="{x}" y="{y}" width="{w}" height="{h}" fill="none" stroke="{color}" stroke-width="1.5"{dash}/>',
-        f'<rect x="{x}" y="{y}" width="{tab}" height="26" fill="{LINEN}" stroke="{color}" stroke-width="1.5"{dash}/>',
+        f'<rect x="{x}" y="{y}" width="{tab}" height="26" fill="{C.LINEN}" stroke="{color}" stroke-width="1.5"{dash}/>',
         f'<text x="{x + 12}" y="{y + 18}" font-size="{LABEL}" font-weight="700" '
         f'fill="{label_color}"{italic}{fit}>{esc(group["label"])}</text>',
     ]
@@ -631,7 +664,7 @@ def crossing_mark(points):
     """Two short ticks across an arrow just after it leaves its source: the arrow crosses a trust boundary."""
     (x, y) = points[0]
     ticks = "".join(
-        f'<line x1="{x + dx:.1f}" y1="{y - 6:.1f}" x2="{x + dx:.1f}" y2="{y + 6:.1f}" stroke="{INK}" stroke-width="1.6"/>'
+        f'<line x1="{x + dx:.1f}" y1="{y - 6:.1f}" x2="{x + dx:.1f}" y2="{y + 6:.1f}" stroke="{C.INK}" stroke-width="1.6"/>'
         for dx in (10, 15)
     )
     return f'<g class="crossing">{ticks}</g>'
@@ -684,7 +717,7 @@ def svg_containers(layout: dict, state: str, overlay: str = "systems") -> str:
             yy = y - 6 - 15 * (len(lines) - 1 - i)
             out.append(
                 f'<text x="{x - 12:.1f}" y="{yy:.1f}" text-anchor="end" font-size="{LABEL}" fill="{color}"{italic} '
-                f'paint-order="stroke" stroke="{CREAM}" stroke-width="4">{esc(line)}</text>'
+                f'paint-order="stroke" stroke="{C.CREAM}" stroke-width="4">{esc(line)}</text>'
             )
         out.append("</g>")
         if state == "after":
@@ -706,8 +739,8 @@ def svg_containers(layout: dict, state: str, overlay: str = "systems") -> str:
         ky = geometry["height"] + pad + 4
         kx = geometry["left"]
         out.append(
-            f'<g>{crossing_mark([(kx, ky)])}<line x1="{kx}" y1="{ky}" x2="{kx + 40}" y2="{ky}" stroke="{INK}" '
-            f'stroke-width="1.6"/><text x="{kx + 52}" y="{ky + 4}" font-size="13" fill="{INK}">'
+            f'<g>{crossing_mark([(kx, ky)])}<line x1="{kx}" y1="{ky}" x2="{kx + 40}" y2="{ky}" stroke="{C.INK}" '
+            f'stroke-width="1.6"/><text x="{kx + 52}" y="{ky + 4}" font-size="13" fill="{C.INK}">'
             "Crosses a trust boundary</text></g>"
         )
     return finish_svg(out, box_marks + edge_marks)
@@ -766,7 +799,7 @@ def draw_step(step, y, x1, x2, number, prefix, status):
     out = [
         f'<g id="{part_id(prefix, "step", ident)}" data-id="{esc(ident)}">{arrow}',
         f'<text x="{(x1 + x2) / 2}" y="{y - (18 if x1 == x2 else 8)}" text-anchor="middle" '
-        f'font-size="13" fill="{color}"{italic}{fit} paint-order="stroke" stroke="{CREAM}" stroke-width="4">{esc(label)}</text>',
+        f'font-size="13" fill="{color}"{italic}{fit} paint-order="stroke" stroke="{C.CREAM}" stroke-width="4">{esc(label)}</text>',
         f'<text x="10" y="{y + 4}" font-size="13" font-weight="700" fill="{color}">{number}</text>',
     ]
     if status == "removed":
@@ -808,14 +841,14 @@ def svg_flow(flow: dict, state: str, layout: dict, view: str) -> str:
         center = centers[ident]
         hbox = heights[box]
         out.append(
-            f'<line x1="{center}" y1="{top}" x2="{center}" y2="{h - 70}" stroke="{SAND}" '
+            f'<line x1="{center}" y1="{top}" x2="{center}" y2="{h - 70}" stroke="{C.SAND}" '
             f'stroke-width="1.5" stroke-dasharray="4 4"/>'
         )
         out.extend(draw_box(node, ident, center - COLW / 2, top - hbox, hbox, prefix, status))
         if appearance(participant, state) == "removed" and status != "removed":
             out.append(
                 f'<text x="{center + 8}" y="{top + 16}" font-size="9.5" font-weight="700" '
-                f'fill="{SEC}"{ITALIC}>REMOVED</text>'
+                f'fill="{C.SEC}"{ITALIC}>REMOVED</text>'
             )
         if state == "after":
             marks.extend(badges(layout["findings"], box, center + COLW / 2 - 6, top - hbox - 9))
@@ -836,9 +869,9 @@ def svg_flow(flow: dict, state: str, layout: dict, view: str) -> str:
     ky, kx = h - 30, 100
     for kind, (label, _, _, _, dash) in ARROWS.items():
         out.append(
-            f'<line x1="{kx}" y1="{ky}" x2="{kx + 56}" y2="{ky}" stroke="{INK}" stroke-width="1.6"{dash} '
+            f'<line x1="{kx}" y1="{ky}" x2="{kx + 56}" y2="{ky}" stroke="{C.INK}" stroke-width="1.6"{dash} '
             f'marker-end="url(#{marker_id(prefix, kind, "current")})"/>'
-            f'<text x="{kx + 68}" y="{ky + 4}" font-size="13" fill="{INK}">{label}</text>'
+            f'<text x="{kx + 68}" y="{ky + 4}" font-size="13" fill="{C.INK}">{label}</text>'
         )
         kx += 68 + width(label, 13) + 48
     return finish_svg(out, marks)
@@ -1353,17 +1386,17 @@ def draw_logic_node(node, box, prefix, status, actor):
     ident = node["id"]
     x, y, w, h = box
     removed = status == "removed"
-    stroke = SEC if removed else INK
+    stroke = C.SEC if removed else C.INK
     out = [f'<g id="{part_id(prefix, "step", ident)}" data-id="{esc(ident)}">']
     if node["type"] == "start":
-        fill = SEC if removed else (TERRA if status == "new" else INK)
+        fill = C.SEC if removed else (C.TERRA if status == "new" else C.INK)
         out.append(f'<circle cx="{x + w / 2}" cy="{y + h / 2}" r="{w / 2}" fill="{fill}"/>')
         out.append(f"<title>{'Start (removed)' if removed else 'Start'}</title>")
         return out + ["</g>"]
     dash = DASH if removed else ""
     italic = ITALIC if removed else ""
     out.append(
-        f'<rect x="{x}" y="{y}" width="{w}" height="{h}" fill="{CREAM if removed else LINEN}" stroke="{stroke}" '
+        f'<rect x="{x}" y="{y}" width="{w}" height="{h}" fill="{C.CREAM if removed else C.LINEN}" stroke="{stroke}" '
         f'stroke-width="1.5"{dash}/>'
     )
     if node["type"] == "exit":
@@ -1372,10 +1405,10 @@ def draw_logic_node(node, box, prefix, status, actor):
             f'stroke-width="1"{dash}/>'
         )
     if status == "new":
-        out.append(f'<rect x="{x}" y="{y}" width="7" height="{h}" fill="{STRIP}"/>')
+        out.append(f'<rect x="{x}" y="{y}" width="7" height="{h}" fill="{C.STRIP}"/>')
     kind = EXIT_WORDS[node["outcome"]] if node["type"] == "exit" else LOGIC_KINDS[node["type"]]
     out.append(
-        f'<text x="{x + 14}" y="{y + 22}" font-size="10.5" letter-spacing="0.08em" fill="{SEC}">{esc(kind)}</text>'
+        f'<text x="{x + 14}" y="{y + 22}" font-size="10.5" letter-spacing="0.08em" fill="{C.SEC}">{esc(kind)}</text>'
     )
     tag = {"new": "NEW", "removed": "REMOVED"}.get(status, "")
     if tag:
@@ -1386,13 +1419,13 @@ def draw_logic_node(node, box, prefix, status, actor):
     for i, line in enumerate(logic_label_lines(node)):
         out.append(
             f'<text x="{x + 14}" y="{y + 42 + 19 * i}" font-size="16" font-weight="600" '
-            f'fill="{SEC if removed else HEAD}"{italic}>{esc(line)}</text>'
+            f'fill="{C.SEC if removed else C.HEAD}"{italic}>{esc(line)}</text>'
         )
     if actor is not None:
         ay = y + 42 + 19 * (len(logic_label_lines(node)) - 1) + 12
         out.append(f'<g transform="translate({x + 14} {ay})">{glyph(actor["kind"], stroke)}</g>')
         out.append(
-            f'<text x="{x + 34}" y="{ay + 11}" font-size="12.5" fill="{SEC}"{italic}>{esc(actor["label"])}</text>'
+            f'<text x="{x + 34}" y="{ay + 11}" font-size="12.5" fill="{C.SEC}"{italic}>{esc(actor["label"])}</text>'
         )
     return out + ["</g>"]
 
@@ -1400,7 +1433,7 @@ def draw_logic_node(node, box, prefix, status, actor):
 def logic_label(lines, x, y, color, italic, anchor="end"):
     return [
         f'<text x="{x:.1f}" y="{y - 15 * (len(lines) - 1 - i):.1f}" text-anchor="{anchor}" font-size="{LABEL}" '
-        f'fill="{color}"{italic} paint-order="stroke" stroke="{CREAM}" stroke-width="4">{esc(line)}</text>'
+        f'fill="{color}"{italic} paint-order="stroke" stroke="{C.CREAM}" stroke-width="4">{esc(line)}</text>'
         for i, line in enumerate(lines)
     ]
 
@@ -1454,7 +1487,7 @@ def svg_logic(flow: dict, state: str, layout: dict, view: str) -> str:
                 out.append(f'<path d="{path}" {stroke}{dash}{end}/>')
             for cx, cy in loop.get("circles", []):
                 out.append(
-                    f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="9" fill="{CREAM}" stroke="{color}" stroke-width="1.5"/>'
+                    f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="9" fill="{C.CREAM}" stroke="{color}" stroke-width="1.5"/>'
                     f'<text x="{cx:.1f}" y="{cy + 4:.1f}" text-anchor="middle" font-size="11" font-weight="700" '
                     f'fill="{color}">{loop["number"]}</text>'
                 )
@@ -1488,7 +1521,10 @@ def register() -> str:
             card.substitute(name=esc(name), label=esc(kind["label"]), use=esc(kind["use"]), icon=glyph(name))
         )
     sections = "".join(section.substitute(title=esc(title), cards="".join(cards)) for title, cards in grouped.items())
-    return template.substitute(css=resources.read_text("architect/register.css"), sections=sections)
+    css = resources.read_text("architect/register.css") + theme.css(theme.active(), served=False)
+    active = theme.active()
+    fonts = theme.link_tags(active, served=False) if active.path else ""  # n14n's register links no font
+    return template.substitute(css=css, fonts=fonts, sections=sections)
 
 
 def drawings(design: dict) -> dict[str, str]:

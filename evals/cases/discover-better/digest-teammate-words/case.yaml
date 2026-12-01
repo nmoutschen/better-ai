@@ -1,0 +1,18 @@
+id: digest-teammate-words
+rule: refer-to-evidence-by-id
+source:
+- SKILL.md#refer-to-evidence-by-id
+reads:
+- formats/records.md
+situation: 'From the agent-PR digest trial run. A discovery planted at step 8 (internal): the user chose the payments-only
+  digest (Shrink, M1). The main evidence, E-coordinator-1, is what a reviewer on the payments team told the user: they approved
+  most agent pull requests last sprint without opening the diff. The agent adds the brief for M1 and names the evidence by
+  its id in the brief''s decision and why, without copying the teammate''s words into any other record. A script checks a
+  brief for M1 and that no record but the evidence holds six or more of the teammate''s words in a row.'
+request: I chose the payments-only digest for .discover/agent-pr-digest. Write the brief; I'll take it to design myself.
+graders:
+- type: command_passes
+  cmd: python "$GRADE_FILES/words_not_copied.py"
+  files:
+    discovery.py: ../_checks/discovery.py
+    words_not_copied.py: checks/words_not_copied.py

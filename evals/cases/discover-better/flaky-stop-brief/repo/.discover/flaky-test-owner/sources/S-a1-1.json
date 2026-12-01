@@ -1,0 +1,12 @@
+{
+  "type": "source",
+  "at": "2026-12-01T16:36:11Z",
+  "by": "a1",
+  "id": "S-a1-1",
+  "origin": {
+    "type": "web",
+    "url": "https://github.blog/engineering/infrastructure/reducing-flaky-builds-by-18x/",
+    "read": "raw"
+  },
+  "title": "Reducing flaky builds by 18x"
+}

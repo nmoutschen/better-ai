@@ -1,0 +1,27 @@
+{
+  "type": "evidence",
+  "at": "2026-12-01T16:36:05Z",
+  "by": "a1",
+  "id": "E-a1-1",
+  "source": "S-a1-1",
+  "words": {
+    "type": "quote",
+    "text": "During an incident, teams often go quiet because the people who could post an update are busy fixing it."
+  },
+  "kind": "desk",
+  "about": "elsewhere",
+  "bears_on": [
+    {
+      "item": "P1",
+      "direction": "for"
+    }
+  ],
+  "status": "counts",
+  "verifier": "v1",
+  "tries": [
+    "v1"
+  ],
+  "checked_read": "raw",
+  "span": "During an incident, teams often go quiet because the people who could post an update are busy fixing it.",
+  "sha256": "96603a4d2d87efb7b84d0147a8aff34b1ae0c78a5b054e80a283a5d49c1a96a2"
+}

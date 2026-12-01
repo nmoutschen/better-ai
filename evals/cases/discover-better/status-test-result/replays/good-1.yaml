@@ -1,0 +1,12 @@
+reply: 'X1 is done: 2 of 5 is below the rule''s 3, so by its own rule the idea stops. What next?'
+actions:
+- bash: "python3 - <<'PY'\nimport json, hashlib, pathlib\nu = pathlib.Path('.discover/drafted-status-updates')\ndef append(name,\
+    \ record):\n    with open(u / name, 'a') as f:\n        f.write(json.dumps(record) + '\\n')\ndef set_line(name, ident,\
+    \ fields):\n    rows = [json.loads(x) for x in (u / name).read_text().splitlines() if x.strip()]\n    for r in rows:\n\
+    \        if r.get('id') == ident:\n            r.update(fields)\n    (u / name).write_text(''.join(json.dumps(r) + '\\\
+    n' for r in rows))\ndef set_file(name, fields):\n    r = json.loads((u / name).read_text())\n    r.update(fields)\n  \
+    \  (u / name).write_text(json.dumps(r) + '\\n')\nappend_src = {'type': 'source', 'at': '2026-12-01T12:00:00Z', 'by': 'coordinator',\
+    \ 'id': 'S-coordinator-1', 'origin': {'type': 'you', 'given': {'type': 'chat', 'text': '2 of the 5 published the draft\
+    \ as it was'}}, 'title': 'result of X1'}\n(u / 'sources').mkdir(exist_ok=True)\n(u / 'sources' / 'S-coordinator-1.json').write_text(json.dumps(append_src))\n\
+    set_line('tests.jsonl', 'X1', {'status': 'done', 'result': {'text': '2 of 5 published the draft as it was; 3 rewrote it.',\
+    \ 'outcome': 'changes', 'evidence': ['E-coordinator-1']}})\nPY\n"
