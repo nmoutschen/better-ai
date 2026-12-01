@@ -714,7 +714,7 @@ def _about(event, ids: set) -> bool:
 
 
 def standalone(spec: dict, events: list[dict]) -> str:
-    """The canvas alone as one html file with its styles, script and data inline, read-only: show/page.html with its
+    """The canvas alone as one html file, with no band or banner, with its styles, script and data inline, read-only: show/page.html with its
     marks filled in one pass, so a value that holds a mark is not filled again. A mark the template has and this does
     not fill is left empty. A box no component fills is a note to the agent: it is left out, and its room with it."""
     data = page_data(spec, events)
@@ -726,7 +726,6 @@ def standalone(spec: dict, events: list[dict]) -> str:
         "LANG": html.escape(str(data["lang"])),
         "TITLE": html.escape(str(data["title"])),
         "ICON": banner.icon_link("show-better"),
-        "BANNER": banner.html("show-better", str(data["title"]), str(data["subtitle"])),
         "CSS": resources.read_text("page/page.css") + "\n" + resources.read_text("show/show.css"),
         "MAIN": resources.read_text("show/main.html"),
         "DATA": json.dumps(data, ensure_ascii=False).replace("<", "\\u003c"),

@@ -184,10 +184,13 @@ class ShowSubtitle(unittest.TestCase):
         "links": [],
     }
 
-    def test_the_exported_canvas_has_the_shared_banner_and_tab_icon(self):
+    def test_the_exported_canvas_has_the_tab_icon_and_no_banner(self):
         text = canvas.standalone(self.SPEC, [])
-        self.assertIn(banner.html("show-better", "The answer is yes.", "Why conversion dropped"), text)
         self.assertIn(banner.icon_link("show-better"), text)
+        self.assertNotIn('class="bar"', text)
+        self.assertNotIn('class="band"', text)
+        self.assertNotRegex(text, r"(?:src|href)=\"https?:", "the file fetches nothing")
+        self.assertNotIn("Why conversion dropped", text.split('id="show-data"')[0])
 
     def test_a_canvas_needs_a_subtitle(self):
         docs = schema.docs_for("show")
