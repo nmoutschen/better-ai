@@ -138,8 +138,8 @@ def scene(data: dict, frame: Box, point: list[str]) -> Scene:
             root_y,
             root_w,
             ROOT_H,
-            fill="cream",
-            stroke="terracotta" if lit(data["root"]) else "sand",
+            fill="background",
+            stroke="highlight" if lit(data["root"]) else "border",
             width=2 if lit(data["root"]) else 1,
             role="point" if lit(data["root"]) else "node",
         )
@@ -164,7 +164,7 @@ def scene(data: dict, frame: Box, point: list[str]) -> Scene:
         if abs(cx - root_cx) > 0.01:
             pts += [(root_cx, bus_y), (cx, bus_y)]
         pts.append((cx, branch_y))
-        out.add(Path(pts, stroke="sand", width=1.5, role="link"))
+        out.add(Path(pts, stroke="border", width=1.5, role="link"))
         hot = lit(b["label"])
         out.add(
             Rect(
@@ -172,8 +172,8 @@ def scene(data: dict, frame: Box, point: list[str]) -> Scene:
                 branch_y,
                 cw,
                 BRANCH_H,
-                fill="cream",
-                stroke="terracotta" if hot else "sand",
+                fill="background",
+                stroke="highlight" if hot else "border",
                 width=2 if hot else 1,
                 role="point" if hot else "node",
             )
@@ -197,7 +197,9 @@ def scene(data: dict, frame: Box, point: list[str]) -> Scene:
             more = bool(b.get("more")) and k == len(rows) - 1
             if not more:
                 end = bx + LEAF_INDENT - 6
-                out.add(Path([(bx + 14, branch_y + BRANCH_H), (bx + 14, mid), (end, mid)], stroke="sand", role="link"))
+                out.add(
+                    Path([(bx + 14, branch_y + BRANCH_H), (bx + 14, mid), (end, mid)], stroke="border", role="link")
+                )
             if not more and lit(leaf):
                 tw = text_width(leaf, 15)
                 out.add(
@@ -207,7 +209,7 @@ def scene(data: dict, frame: Box, point: list[str]) -> Scene:
                         tw + 12,
                         24,
                         fill=None,
-                        stroke="terracotta",
+                        stroke="highlight",
                         width=2,
                         role="point",
                     )

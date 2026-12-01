@@ -26,6 +26,7 @@ Use something else nearby:
 | Design or change an interface | `/design-better the orders page` | Versions to compare, a design, the built interface, and a report of each scenario walked |
 | Audit an interface or a design language | `/design-better audit the settings page` | Findings in order, each with a proposed fix; nothing changed |
 | Create or change a design language | `/design-better a design language for our admin tools` | A design language document, with values shared by the document and the code |
+| Give better-ai's pages your brand | `/design-better a theme from our brand guide` | A theme file that every skill's page and show-better's canvases and exports use, with colour pairs under 4.5:1 reported |
 | Check the interface work in this conversation | `/design-better` | The work audited, then continued or corrected |
 
 In every design, it:

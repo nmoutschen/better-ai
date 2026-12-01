@@ -112,15 +112,15 @@ class Svg(unittest.TestCase):
 
     def test_palette_names_become_design_values(self):
         s = make(
-            sc.Rect(10, 10, 20, 20, fill="cream", stroke="sand"),
-            sc.Rect(40, 10, 20, 20, fill="linen", stroke="ink"),
-            sc.Circle(100, 100, 10, fill="umber"),
-            sc.Circle(130, 100, 10, fill="terracotta-dark"),
-            sc.Circle(160, 100, 10, fill="moss-dark"),
+            sc.Rect(10, 10, 20, 20, fill="background", stroke="border"),
+            sc.Rect(40, 10, 20, 20, fill="surface", stroke="ink"),
+            sc.Circle(100, 100, 10, fill="series-1"),
+            sc.Circle(130, 100, 10, fill="highlight-text"),
+            sc.Circle(160, 100, 10, fill="done"),
             text(10, 200, "t", 16, fill="muted"),
             text(30, 200, "t", 16, fill="heading"),
-            sc.Line(10, 250, 90, 250, stroke="line"),
-            sc.Line(10, 260, 90, 260, stroke="terracotta"),
+            sc.Line(10, 250, 90, 250, stroke="rule"),
+            sc.Line(10, 260, 90, 260, stroke="highlight"),
         )
         svg = sc.to_svg(s, "x")
         for value in (
@@ -137,7 +137,7 @@ class Svg(unittest.TestCase):
             "#E8725C",
         ):
             self.assertIn(value, svg)
-        self.assertNotRegex(svg, r'fill="(cream|ink|umber|sand)"')
+        self.assertNotRegex(svg, r'fill="(background|ink|series-1|border)"')
 
     def test_unknown_colour_is_refused(self):
         with self.assertRaises(ValueError):
@@ -172,7 +172,7 @@ class Svg(unittest.TestCase):
     def test_rect_circle_line_path_attributes(self):
         s = make(
             sc.Rect(10, 20, 30, 40, fill=None, stroke="ink", width=2, dash="6 4"),
-            sc.Circle(100, 100, 10, fill="umber", stroke="sand", width=1.5),
+            sc.Circle(100, 100, 10, fill="series-1", stroke="border", width=1.5),
             sc.Line(10, 250, 90, 250, stroke="ink", width=2, dash="3 3"),
             sc.Path([(10, 200), (10, 220), (60, 220)], fill=None),
         )
@@ -209,7 +209,7 @@ class Svg(unittest.TestCase):
         self.assertEqual(list(self.render(make(sc.Line(10, 10, 90, 10))).iter(SVG + "marker")), [])
 
     def test_arrow_markers_follow_the_stroke_colour(self):
-        s = make(sc.Line(10, 10, 90, 10, arrow=True), sc.Line(10, 50, 90, 50, arrow=True, stroke="sand"))
+        s = make(sc.Line(10, 10, 90, 10, arrow=True), sc.Line(10, 50, 90, 50, arrow=True, stroke="border"))
         root = self.render(s)
         fills = {m.get("id"): next(iter(m)).get("fill") for m in root.iter(SVG + "marker")}
         self.assertEqual(sorted(fills.values()), ["#33302B", "#C4B69C"])
@@ -452,7 +452,7 @@ class DrawingLines(unittest.TestCase):
     """Lines that belong to a drawing are not crossings: gridlines and axes behind the data, and a series' own dots."""
 
     def test_gridline_behind_a_bar_is_not_a_crossing(self):
-        s = make(sc.Rect(110, 66, 200, 48), sc.Line(240, 56, 240, 280, stroke="line", role="grid"))
+        s = make(sc.Rect(110, 66, 200, 48), sc.Line(240, 56, 240, 280, stroke="rule", role="grid"))
         self.assertEqual(sc.problems(s), [])
 
     def test_axis_line_behind_a_bar_is_not_a_crossing(self):
@@ -627,10 +627,10 @@ class Speed(unittest.TestCase):
                 s.add(sc.Rect(x, y, 120, 30, fill=None))
                 s.add(sc.Text(x + 6, y + 20, "Weekly users", 14))
                 s.add(sc.Mark(x + 104, y + 15, 8, "yes"))
-            s.add(sc.Line(10, 20 + r * 38 + 34, 2900, 20 + r * 38 + 34, stroke="line"))
+            s.add(sc.Line(10, 20 + r * 38 + 34, 2900, 20 + r * 38 + 34, stroke="rule"))
             s.add(sc.Line(10, 20 + r * 38 + 2, 30, 20 + r * 38 + 2))
         for c in range(20):
-            s.add(sc.Line(20 + c * 140 + 130, 10, 20 + c * 140 + 130, 3900, stroke="line"))
+            s.add(sc.Line(20 + c * 140 + 130, 10, 20 + c * 140 + 130, 3900, stroke="rule"))
         start = time.perf_counter()
         sc.problems(s)
         self.assertLess(time.perf_counter() - start, 1.0)

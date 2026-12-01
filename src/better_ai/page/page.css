@@ -2,13 +2,15 @@
    design-better's canvas, show-better's canvas and architect-better's design page. Every skill carries an identical
    copy of this file (the Scripts workflow checks it); each page adds its own file for what only it shows.
    DESIGN.md at the repository root names every token and component here; DESIGN.html shows them. */
-/* The n14n "Journal" tokens. Pages use these names only: tests/test_design.py fails on a colour not named here. */
+/* The colour roles, at n14n's "Journal" values. Pages use these names only: tests/test_design.py fails on a colour not
+   named here. A brand theme (.better/theme.json, page/theme.py) sets every role again in /theme.css, after this file. */
 :root {
-  --cream:#FFFCF7; --linen:#F2EDE5; --sand:#C4B69C; --terracotta:#E8725C; --umber:#5C4033; --moss-dark:#66795A;
-  --ink:#33302B; --heading:#1C1A17; --muted:#78736B; --line:#DDD6CA; --error:#9A3B2A;
-  /* moss is a fill only, for marks that mean done; terracotta-dark is terracotta as text (5.2:1 on cream, 4.5:1 on linen). */
-  --moss:#6B7F5E; --terracotta-dark:#AA5141;
-  --white:#FFFFFF; --shadow:0 8px 24px rgba(28,26,23,.25);
+  --background:#FFFCF7; --surface:#F2EDE5; --primary:#5C4033; --on-primary:#FFFCF7; --border:#C4B69C; --rule:#DDD6CA;
+  --ink:#33302B; --heading:#1C1A17; --muted:#78736B; --highlight:#E8725C; --done:#66795A; --error:#9A3B2A;
+  /* done-fill is a fill only, for marks that mean done; highlight-text is the highlight as text (5.2:1 on background,
+     4.5:1 on surface). */
+  --done-fill:#6B7F5E; --highlight-text:#AA5141;
+  --field:#FFFFFF; --shadow:0 8px 24px rgba(28,26,23,.25);
   /* Behind the versions: untinted, because a tinted surround shifts what looks neutral. Near-white as in design
      tools, or #1E1E1E for dark (the Display menu). A mid-grey would favour mid-tones. */
   --surround:#F5F5F5; --surround-dark:#1E1E1E; --frame:#BDBDBD; --frame-dark:#5A5A5A;
@@ -34,13 +36,13 @@
 }
 @media (max-width:700px) { :root { --text-article-title:2rem; } }
 * { box-sizing:border-box; }
-:focus-visible { outline:2px solid var(--umber); outline-offset:2px; }
+:focus-visible { outline:2px solid var(--primary); outline-offset:2px; }
 
 /* ---------- Layout: one window, no page scroll; each version scrolls inside its own frame ---------- */
 html { height:100%; }
-body { margin:0; height:100%; display:flex; flex-direction:column; overflow:hidden; background:var(--cream); color:var(--ink);
+body { margin:0; height:100%; display:flex; flex-direction:column; overflow:hidden; background:var(--background); color:var(--ink);
   font:var(--font-body); -webkit-font-smoothing:antialiased; }
-.band { height:6px; background:var(--umber) var(--saya); background-size:13px 7.5px; }
+.band { height:6px; background:var(--primary) var(--saya); background-size:13px 7.5px; }
 .work { flex:1; min-height:0; display:grid; grid-template-columns:minmax(0, 1fr) minmax(20rem, 24rem); }
 @media (max-width:900px) {
   body { height:auto; overflow:auto; }
@@ -49,12 +51,12 @@ body { margin:0; height:100%; display:flex; flex-direction:column; overflow:hidd
   .notes { border-left:0; border-top:2px solid var(--ink); }
 }
 
-/* ---------- The banner: the n14n umber block every page shares (page/banner.py). The skill's mark on the left, then
+/* ---------- The banner: the primary-coloured block every page shares (page/banner.py). The skill's mark on the left, then
    the skill's name, the title and the sub-title, one line each; the figures, then the buttons, on the right. All of
    it is centred on one line, and the banner has the same height on every page. ---------- */
 header { flex:none; display:flex; align-items:center; gap:var(--space-section);
-  padding:var(--space-item) var(--space-edge); background:var(--umber); color:var(--cream); }
-h1 { font:var(--font-title); color:var(--cream); margin:0; }
+  padding:var(--space-item) var(--space-edge); background:var(--primary); color:var(--on-primary); }
+h1 { font:var(--font-title); color:var(--on-primary); margin:0; }
 .bar .logo { flex:none; width:42px; height:42px; }
 .bar .ttl { flex:1; min-width:0; display:flex; flex-direction:column; gap:var(--space-tight); }
 .bar .ttl > * { margin:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
@@ -74,68 +76,68 @@ h1 { font:var(--font-title); color:var(--cream); margin:0; }
 ul.legend { list-style:none; margin:0; padding:0; display:flex; flex-wrap:wrap; gap:var(--space-tight) var(--space-section); font-size:var(--text-small); color:var(--ink); }
 ul.legend li { display:inline-flex; align-items:center; gap:var(--space-control); }
 
-/* The banner's buttons: an icon and a word, outlined in cream, one look on every page. A two-option setting
+/* The banner's buttons: an icon and a word, outlined in on-primary, one look on every page. A two-option setting
    (.seg.cycle) is one button that shows the current option: both options share one cell, so it keeps the longer one's
    width. Below 900px a banner button shows its icon only; its aria-label names it. */
-.controls { display:flex; flex-wrap:wrap; gap:var(--space-control) var(--space-item); align-items:center; color:var(--cream); }
+.controls { display:flex; flex-wrap:wrap; gap:var(--space-control) var(--space-item); align-items:center; color:var(--on-primary); }
 .controls > .seg.cycle { display:inline-grid; }
-.controls > .seg.cycle button { grid-area:1 / 1; justify-content:center; border:0; background:transparent; color:var(--cream); }
+.controls > .seg.cycle button { grid-area:1 / 1; justify-content:center; border:0; background:transparent; color:var(--on-primary); }
 .controls > .seg.cycle button[aria-pressed="false"] { visibility:hidden; }
 .seg button.ico, .tool, .morebtn { display:inline-flex; align-items:center; gap:var(--space-control); padding:var(--space-control) var(--space-item);
   font:var(--font-label); letter-spacing:.06em; text-transform:uppercase; }
 .seg button.ico svg, .tool svg, .morebtn svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linejoin:round; stroke-linecap:round; }
-.tool, .morebtn { border:1px solid var(--cream); background:transparent; color:var(--cream); cursor:pointer; }
-.tool:hover, .morebtn:hover { background:var(--cream); color:var(--umber); }
+.tool, .morebtn { border:1px solid var(--on-primary); background:transparent; color:var(--on-primary); cursor:pointer; }
+.tool:hover, .morebtn:hover { background:var(--on-primary); color:var(--primary); }
 @media (max-width:900px) {
   .bar .controls > .seg button.ico > span, .bar .controls > .tool > span, .bar .morebtn > span { display:none; }
 }
 
 /* Segmented controls: one of several options, the chosen one filled. */
-.seg { display:inline-flex; border:1px solid var(--cream); }
+.seg { display:inline-flex; border:1px solid var(--on-primary); }
 .seg[hidden] { display:none; }
-.seg button { border:0; background:transparent; color:var(--cream); padding:var(--space-control) var(--space-section); cursor:pointer;
+.seg button { border:0; background:transparent; color:var(--on-primary); padding:var(--space-control) var(--space-section); cursor:pointer;
   font:var(--font-small-strong); letter-spacing:.08em; text-transform:uppercase; }
-.seg button + button { border-left:1px solid var(--cream); }
-.seg button[aria-pressed="true"] { background:var(--cream); color:var(--umber); }
+.seg button + button { border-left:1px solid var(--on-primary); }
+.seg button[aria-pressed="true"] { background:var(--on-primary); color:var(--primary); }
 
 
 .seg--light { border-color:var(--ink); }
 .seg--light button { color:var(--ink); padding:var(--space-tight) var(--space-item); font-size:var(--text-label); }
 .seg--light button + button { border-left-color:var(--ink); }
-.seg--light button[aria-pressed="true"] { background:var(--ink); color:var(--cream); }
+.seg--light button[aria-pressed="true"] { background:var(--ink); color:var(--on-primary); }
 
 /* Tabs: a tablist of buttons, with optional count or check badges. */
-.tabs { position:sticky; top:0; z-index:2; display:flex; gap:0; background:var(--cream); border-bottom:2px solid var(--ink);
+.tabs { position:sticky; top:0; z-index:2; display:flex; gap:0; background:var(--background); border-bottom:2px solid var(--ink);
   margin:0 0 var(--space-group); padding-top:var(--space-section); }
 .tabs button[role="tab"] { font:var(--font-message-strong); color:var(--ink); background:none; border:0; border-bottom:3px solid transparent;
   padding:var(--space-control) var(--space-section); margin-bottom:calc(-1 * var(--space-tight)); cursor:pointer; display:flex; align-items:center; gap:var(--space-control); }
-.tabs button[aria-selected="true"] { border-bottom-color:var(--terracotta); color:var(--heading); }
+.tabs button[aria-selected="true"] { border-bottom-color:var(--highlight); color:var(--heading); }
 .tabs .count { flex:none; white-space:nowrap;
-  font:var(--font-label); font-variant-numeric:tabular-nums; background:var(--umber); color:var(--cream); padding:1px var(--space-control); }
-.tabs .count.ok { background:var(--moss-dark); }
+  font:var(--font-label); font-variant-numeric:tabular-nums; background:var(--primary); color:var(--on-primary); padding:1px var(--space-control); }
+.tabs .count.ok { background:var(--done); }
 /* A tab row with many tabs wraps onto more lines instead of scrolling. */
 .tabs--wrap { flex-wrap:wrap; overflow:visible; }
 
-/* A chip: a short state word in a box. The colour follows the meaning: moss-dark done, terracotta working, umber waiting
+/* A chip: a short state word in a box. The colour follows the meaning: done done, highlight working, primary waiting
    for the user, error blocked; a plain chip is anything else. The word always says it; this file puts the ⊘ before a blocked chip's word. */
 .chip { white-space:nowrap; display:inline-block; font:var(--font-label); letter-spacing:.08em; text-transform:uppercase;
-  padding:var(--space-tight) var(--space-control); border:1px solid var(--sand); color:var(--ink); background:var(--linen); }
-.chip.ok { border-color:var(--moss-dark); color:var(--moss-dark); background:var(--cream); }
-.chip.error { border-color:var(--error); color:var(--error); background:var(--cream); }
-.chip.working { border-color:var(--terracotta); color:var(--terracotta-dark); background:var(--cream); }
+  padding:var(--space-tight) var(--space-control); border:1px solid var(--border); color:var(--ink); background:var(--surface); }
+.chip.ok { border-color:var(--done); color:var(--done); background:var(--background); }
+.chip.error { border-color:var(--error); color:var(--error); background:var(--background); }
+.chip.working { border-color:var(--highlight); color:var(--highlight-text); background:var(--background); }
 .chip.working::before { content:""; display:inline-block; width:10px; height:4px; margin-right:var(--space-control); vertical-align:middle;
-  background:var(--terracotta); animation:pulse-bar 1.2s ease-in-out infinite; }
+  background:var(--highlight); animation:pulse-bar 1.2s ease-in-out infinite; }
 .chip.error::before { content:"\2298\00a0" / ""; }
-.chip.wait { border-color:var(--umber); color:var(--umber); background:var(--cream); }
+.chip.wait { border-color:var(--primary); color:var(--primary); background:var(--background); }
 @media (prefers-reduced-motion: reduce) { .chip.working::before { animation:none; } }
 
 /* A table of records, its heads in the label style. */
 table.tbl { border-collapse:collapse; width:100%; font-size:var(--text-message); }
-table.tbl th, table.tbl td { text-align:left; vertical-align:top; padding:var(--space-control) var(--space-item); border-bottom:1px solid var(--line); }
+table.tbl th, table.tbl td { text-align:left; vertical-align:top; padding:var(--space-control) var(--space-item); border-bottom:1px solid var(--rule); }
 table.tbl th { font:var(--font-label); letter-spacing:.08em; text-transform:uppercase; color:var(--muted); }
 
 /* A decision the user is asked to make, on the page body. */
-.decide { border:1px solid var(--sand); background:var(--cream); padding:var(--space-item); margin-bottom:var(--space-item); }
+.decide { border:1px solid var(--border); background:var(--background); padding:var(--space-item); margin-bottom:var(--space-item); }
 .decide p { margin:0 0 var(--space-control); }
 
 /* One line under a section's title that says what the section is for. */
@@ -143,13 +145,13 @@ table.tbl th { font:var(--font-label); letter-spacing:.08em; text-transform:uppe
 
 /* The agents at work (pageAgents in page.js), at the top of the side column: a run can have twenty, and a list there
    scrolls on its own (at most 30% of the height) without taking room from the view. */
-.agentsec { flex:none; max-height:30vh; overflow-y:auto; border-bottom:1px solid var(--line); padding:0 var(--space-edge) var(--space-item); margin-bottom:var(--space-section); }
+.agentsec { flex:none; max-height:30vh; overflow-y:auto; border-bottom:1px solid var(--rule); padding:0 var(--space-edge) var(--space-item); margin-bottom:var(--space-section); }
 .agentsec h2 { margin:0 0 var(--space-control); }
 .agents { list-style:none; margin:0; padding:0; }
-.agents button, .agents li > div { display:block; width:100%; text-align:left; border:0; border-left:4px solid var(--terracotta); background:none;
+.agents button, .agents li > div { display:block; width:100%; text-align:left; border:0; border-left:4px solid var(--highlight); background:none;
   padding:var(--space-tight) var(--space-control); margin:0 0 var(--space-control); font:var(--font-message); color:var(--ink); }
 .agents button { cursor:pointer; }
-.agents .verifier { border-color:var(--moss-dark); }
+.agents .verifier { border-color:var(--done); }
 .agents button:hover span[dir] { text-decoration:underline; }
 .agents .chip { margin-left:var(--space-control); }
 .agents em { display:block; font-style:normal; font-size:var(--text-small); }
@@ -159,10 +161,10 @@ table.tbl th { font:var(--font-label); letter-spacing:.08em; text-transform:uppe
 .agents b { font-size:var(--text-small); letter-spacing:.08em; text-transform:uppercase; margin-right:var(--space-control); }
 
 /* An inline form that adds, changes or removes one record: labelled fields, one button. */
-.rec { border:1px solid var(--sand); background:var(--cream); padding:var(--space-item) var(--space-section); margin:var(--space-control) 0 var(--space-section);
+.rec { border:1px solid var(--border); background:var(--background); padding:var(--space-item) var(--space-section); margin:var(--space-control) 0 var(--space-section);
   max-width:700px; display:grid; gap:var(--space-tight); }
 .rec label { font:var(--font-small-strong); margin-top:var(--space-control); }
-.rec textarea, .rec input, .rec select { font:var(--font-message); padding:var(--space-tight) var(--space-control); border:1px solid var(--ink); background:var(--white); }
+.rec textarea, .rec input, .rec select { font:var(--font-message); padding:var(--space-tight) var(--space-control); border:1px solid var(--ink); background:var(--field); }
 .rec textarea { min-height:4em; }
 .rec fieldset { border:0; padding:0; margin:var(--space-control) 0 0; display:grid; gap:var(--space-tight); }
 .rec fieldset label { font:var(--font-message); margin:0; }
@@ -174,7 +176,7 @@ table.tbl th { font:var(--font-label); letter-spacing:.08em; text-transform:uppe
 
 /* ---------- Conversation ---------- */
 .notes { min-height:0; overflow:hidden; display:flex; flex-direction:column; padding:var(--space-section) 0 0;
-  border-left:2px solid var(--ink); background:var(--cream); color:var(--ink); }
+  border-left:2px solid var(--ink); background:var(--background); color:var(--ink); }
 .notes-top { display:flex; justify-content:space-between; align-items:center; gap:var(--space-item); min-height:24px; padding:0 var(--space-edge); margin-bottom:var(--space-item); }
 .thread { flex:1; min-height:0; overflow:auto; list-style:none; margin:0; padding:0 var(--space-edge) var(--space-item); }
 .thread > li { display:block; margin:0 0 var(--space-item); }
@@ -182,8 +184,8 @@ table.tbl th { font:var(--font-label); letter-spacing:.08em; text-transform:uppe
 /* A message of a page's own kind, inside a row: its head (who and when) and its body. */
 .msg .head { display:flex; flex-wrap:wrap; gap:var(--space-tight) var(--space-control); align-items:center; margin-bottom:var(--space-tight); font-size:var(--text-small); color:var(--muted); }
 .msg .who { font-weight:700; color:var(--heading); }
-.msg.agent .who { color:var(--umber); }
-/* On linen, muted and moss-dark text fall under 4.5:1: muted text uses ink there, and so do the progress words, whose
+.msg.agent .who { color:var(--primary); }
+/* On surface, muted and done text fall under 4.5:1: muted text uses ink there, and so do the progress words, whose
    bars keep their colour. */
 .msg.agent { --muted:var(--ink); }
 .msg.agent .progress { color:var(--ink); }
@@ -201,57 +203,57 @@ table.tbl th { font:var(--font-label); letter-spacing:.08em; text-transform:uppe
 .body.md li + li { margin-top:var(--space-tight); }
 .body.md .md-h { margin-top:var(--space-item); color:var(--heading); }
 .body.md .md-h:first-child { margin-top:0; }
-.body.md blockquote { padding-left:var(--space-item); border-left:2px solid var(--sand); color:var(--muted); }
-.body.md code { font:var(--font-code); background:var(--linen); padding:1px var(--space-tight); }
-.body.md pre { overflow-x:auto; padding:var(--space-control) var(--space-item); background:var(--linen); border:1px solid var(--line); white-space:pre; overflow-wrap:normal; }
+.body.md blockquote { padding-left:var(--space-item); border-left:2px solid var(--border); color:var(--muted); }
+.body.md code { font:var(--font-code); background:var(--surface); padding:1px var(--space-tight); }
+.body.md pre { overflow-x:auto; padding:var(--space-control) var(--space-item); background:var(--surface); border:1px solid var(--rule); white-space:pre; overflow-wrap:normal; }
 .body.md pre code { padding:0; background:none !important; }
 .body.md table { display:block; overflow-x:auto; border-collapse:collapse; font-size:var(--text-message); overflow-wrap:normal; }
-.body.md th, .body.md td { padding:var(--space-tight) var(--space-control); border:1px solid var(--line); text-align:left; vertical-align:top; }
-.body.md th { background:var(--linen); color:var(--heading); }
-.body.md hr { border:0; border-top:1px solid var(--line); }
-.body.md a { color:var(--umber); }
-/* On linen, the agent's code and table heads take cream, so they still stand out. */
-.msg.agent .body.md :is(code, pre, th) { background:var(--cream); }
+.body.md th, .body.md td { padding:var(--space-tight) var(--space-control); border:1px solid var(--rule); text-align:left; vertical-align:top; }
+.body.md th { background:var(--surface); color:var(--heading); }
+.body.md hr { border:0; border-top:1px solid var(--rule); }
+.body.md a { color:var(--primary); }
+/* On surface, the agent's code and table heads take background, so they still stand out. */
+.msg.agent .body.md :is(code, pre, th) { background:var(--background); }
 .msg .link { margin-left:auto; border:0; background:none; padding:0; cursor:pointer; font:inherit; color:var(--ink); text-decoration:underline; }
 .msg .head .link + .link { margin-left:var(--space-control); }
-.msg .answered { font:var(--font-label); letter-spacing:.08em; text-transform:uppercase; color:var(--moss-dark); }
+.msg .answered { font:var(--font-label); letter-spacing:.08em; text-transform:uppercase; color:var(--done); }
 /* Where a comment points: a small quote above the user's words, so every message reads alike. */
 .crumb { display:block; }
 .crumb .path { display:block; font:var(--font-small); color:var(--muted); }
 /* One typeface for the whole label: the path muted, then what the element is, muted, and what it says. */
 .crumb .el { display:block; font:var(--font-body); color:var(--heading); margin-top:var(--space-tight); }
 .crumb .role { color:var(--muted); }
-.thread .crumb { margin:var(--space-tight) 0 0; padding-left:var(--space-control); border-left:2px solid var(--line); }
+.thread .crumb { margin:var(--space-tight) 0 0; padding-left:var(--space-control); border-left:2px solid var(--rule); }
 .thread .crumb .path { font-size:var(--text-label); }
 .thread .crumb .el { font:var(--font-message); color:var(--muted); margin-top:0; }
 
-.mini { width:22px; height:20px; padding:0; border:1px solid var(--line); background:var(--white); color:var(--ink); cursor:pointer;
+.mini { width:22px; height:20px; padding:0; border:1px solid var(--rule); background:var(--field); color:var(--ink); cursor:pointer;
   font:var(--font-small-strong); line-height:18px; }
 .mini:hover { border-color:var(--ink); }
 /* Progress: three short bars fill as the agent sees a thread, works on it and finishes it. */
 .progress { white-space:nowrap; display:inline-flex; align-items:center; gap:var(--space-control); font:var(--font-label); letter-spacing:.08em;
   text-transform:uppercase; color:var(--muted); }
 .progress .bars { display:inline-flex; gap:var(--space-tight); }
-.progress .bars i { width:10px; height:4px; background:var(--line); }
-.progress.seen .bars i.on { background:var(--sand); }
-.progress.working { color:var(--terracotta-dark); }
-.progress.working .bars i.on { background:var(--terracotta); }
+.progress .bars i { width:10px; height:4px; background:var(--rule); }
+.progress.seen .bars i.on { background:var(--border); }
+.progress.working { color:var(--highlight-text); }
+.progress.working .bars i.on { background:var(--highlight); }
 .progress.working .bars i.on:last-of-type { animation:pulse-bar 1.2s ease-in-out infinite; }
-.progress.done { color:var(--moss-dark); }
-.progress.done .bars i.on { background:var(--moss-dark); }
+.progress.done { color:var(--done); }
+.progress.done .bars i.on { background:var(--done); }
 @keyframes pulse-bar { 50% { opacity:.35; } }
 @media (prefers-reduced-motion: reduce) { .progress .bars i { animation:none !important; } }
 /* The box for a reason to reopen, or for an answer. */
 .why { margin-top:var(--space-item); }
 
 /* One row per thread (pageConversation): the head, which opens and folds the thread, then its messages when open, then
-   how many messages and the buttons of its state. The left edge carries the state: umber your turn, terracotta working,
-   moss-dark done, sand otherwise. */
+   how many messages and the buttons of its state. The left edge carries the state: primary your turn, highlight working,
+   done done, border otherwise. */
 .notes-top .seg button { white-space:nowrap; }
-.thread > li.trow { padding:var(--space-item); background:var(--white); border:1px solid var(--line); border-left:4px solid var(--sand); }
-.thread > li.trow[data-state="asked"] { border-left-color:var(--umber); }
-.thread > li.trow[data-state="working"] { border-left-color:var(--terracotta); }
-.thread > li.trow[data-state="done"] { border-left-color:var(--moss-dark); }
+.thread > li.trow { padding:var(--space-item); background:var(--field); border:1px solid var(--rule); border-left:4px solid var(--border); }
+.thread > li.trow[data-state="asked"] { border-left-color:var(--primary); }
+.thread > li.trow[data-state="working"] { border-left-color:var(--highlight); }
+.thread > li.trow[data-state="done"] { border-left-color:var(--done); }
 .thead { display:block; width:100%; margin:0; padding:0; border:0; background:none; text-align:left; cursor:pointer; font:inherit; color:inherit; }
 .thead:hover .tgist { text-decoration:underline; }
 .thead.plain { cursor:default; }
@@ -261,8 +263,8 @@ table.tbl th { font:var(--font-label); letter-spacing:.08em; text-transform:uppe
 .tchips .progress { white-space:nowrap; }
 /* The fold control is a drawn equilateral triangle, with no outline: ▼ to open, ▲ to fold. */
 .tfold { flex:none; margin-left:auto; display:inline-flex; align-items:center; justify-content:center; width:28px; height:28px; color:var(--ink); }
-.thead:hover .tfold { color:var(--umber); }
-.tage { font:var(--font-label); letter-spacing:.08em; text-transform:uppercase; color:var(--umber); }
+.thead:hover .tfold { color:var(--primary); }
+.tage { font:var(--font-label); letter-spacing:.08em; text-transform:uppercase; color:var(--primary); }
 .tgist { display:block; margin:var(--space-tight) 0 0; font-size:var(--text-message); line-height:1.45; color:var(--heading); }
 /* Text for screen readers only, such as the first sentence in the head of an open thread. */
 .sr { position:absolute; width:1px; height:1px; margin:0; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
@@ -274,16 +276,16 @@ table.tbl th { font:var(--font-label); letter-spacing:.08em; text-transform:uppe
 .tacts .close { min-width:2.25rem; }
 /* Answer is the one filled button on a row, in the colour of what waits for you; the others are outlined. */
 .tacts .primary { padding-left:var(--space-section); padding-right:var(--space-section); }
-/* An open thread: its messages run flat across the row, no box inside the box; yours on white, the agent's on linen. */
-.tbody { margin:var(--space-control) calc(-1 * var(--space-item)) 0; border-top:1px solid var(--line); }
-.tmsg { padding:var(--space-control) var(--space-item); border-bottom:1px solid var(--line); }
-.tmsg.agent { background:var(--linen); --muted:var(--ink); }
+/* An open thread: its messages run flat across the row, no box inside the box; yours on field, the agent's on surface. */
+.tbody { margin:var(--space-control) calc(-1 * var(--space-item)) 0; border-top:1px solid var(--rule); }
+.tmsg { padding:var(--space-control) var(--space-item); border-bottom:1px solid var(--rule); }
+.tmsg.agent { background:var(--surface); --muted:var(--ink); }
 .tmsg .head { display:flex; flex-wrap:wrap; gap:var(--space-control); font-size:var(--text-small); color:var(--muted); }
-.tmsg .who { font-weight:700; color:var(--umber); }
+.tmsg .who { font-weight:700; color:var(--primary); }
 .tmsg.mine .who { color:var(--heading); }
 .tmsg .tag { font-weight:700; color:var(--error); }
 .tmsg .md, .tmsg > :not(.head) { font-size:var(--text-message); line-height:1.45; }
-.tmsg.agent code { background:var(--cream); }
+.tmsg.agent code { background:var(--background); }
 .tmsg code { padding:0 .2em; }
 li.trow .why { margin-top:var(--space-control); display:grid; gap:var(--space-tight); }
 li.trow .why label { margin:0; font-size:var(--text-small); font-weight:700; }
@@ -295,51 +297,51 @@ li.trow.closing { display:flex; justify-content:space-between; align-items:cente
 .tclosed { flex:1; display:grid; gap:var(--space-tight); justify-items:start; }
 .tclosed .tgist { margin:0; color:var(--muted); }
 /* Rows out of view above: how many, and a way there. */
-.tabove { display:block; width:calc(100% - 2 * var(--space-edge)); margin:0 var(--space-edge) var(--space-tight); padding:var(--space-tight); border:1px solid var(--line);
-  background:var(--white); cursor:pointer; font:var(--font-label); letter-spacing:.08em; text-transform:uppercase; color:var(--ink); }
+.tabove { display:block; width:calc(100% - 2 * var(--space-edge)); margin:0 var(--space-edge) var(--space-tight); padding:var(--space-tight); border:1px solid var(--rule);
+  background:var(--field); cursor:pointer; font:var(--font-label); letter-spacing:.08em; text-transform:uppercase; color:var(--ink); }
 .tabove[hidden] { display:none; }
 
 /* The Approve… panel (pageApprovalPanel), above the message box. */
-.approval { border:1px solid var(--sand); background:var(--white); padding:var(--space-control) var(--space-item); margin-bottom:var(--space-item); }
+.approval { border:1px solid var(--border); background:var(--field); padding:var(--space-control) var(--space-item); margin-bottom:var(--space-item); }
 .approval .menu-h { color:var(--muted); margin:0 0 var(--space-control); }
 .dopt { display:flex; align-items:center; gap:var(--space-control); font-size:var(--text-message); margin:var(--space-tight) 0; cursor:pointer; }
-.dopt input { accent-color:var(--umber); }
+.dopt input { accent-color:var(--primary); }
 .carry .menu-h { margin-top:var(--space-control); }
 .carried { margin:var(--space-tight) 0; font-size:var(--text-message); color:var(--ink); }
 .msg .with { color:var(--muted); }
 
 /* The message box, with the decision panel above it. */
-.composer { border-top:1px solid var(--line); padding:var(--space-item) var(--space-edge) var(--space-section); background:var(--cream); }
+.composer { border-top:1px solid var(--rule); padding:var(--space-item) var(--space-edge) var(--space-section); background:var(--background); }
 .notes label { display:block; font-size:var(--text-message); margin:var(--space-control) 0 var(--space-tight); }
 
 /* ---------- Buttons, fields, the comment box and the toast ---------- */
-.btn { border:1px solid var(--umber); background:var(--umber); color:var(--cream); padding:var(--space-control) var(--space-section); cursor:pointer;
+.btn { border:1px solid var(--primary); background:var(--primary); color:var(--on-primary); padding:var(--space-control) var(--space-section); cursor:pointer;
   font:var(--font-small-strong); letter-spacing:.08em; text-transform:uppercase; }
 .btn--quiet { background:transparent; color:var(--ink); border:1px solid var(--ink); }
 .btn--sm { padding:var(--space-tight) var(--space-item); font-size:var(--text-label); }
-.notes textarea { width:100%; min-height:4.5em; font:var(--font-body); color:var(--ink); background:var(--white);
+.notes textarea { width:100%; min-height:4.5em; font:var(--font-body); color:var(--ink); background:var(--field);
   border:1px solid var(--muted); padding:var(--space-control) var(--space-item); resize:vertical; }
 .composer textarea { min-height:3.2em; }
 .why textarea { min-height:3em; font:var(--font-message); padding:var(--space-control) var(--space-control); }
 /* Pop-ups: a question, an agent or a comment box, over the page. Each page sets the width. Cream under the n14n band,
    with no outline: the band and the shadow set it off the page. */
 .qpop, .pop { position:fixed; z-index:5; width:min(34rem, calc(100vw - 24px)); max-height:calc(100vh - 20px); overflow:auto;
-  background:var(--cream); color:var(--ink); border:0; box-shadow:var(--shadow); padding:0; font-size:var(--text-message); }
-.qpop::before, .pop::before { content:""; position:sticky; top:0; z-index:1; display:block; height:6px; background:var(--umber) var(--saya); background-size:13px 7.5px; }
+  background:var(--background); color:var(--ink); border:0; box-shadow:var(--shadow); padding:0; font-size:var(--text-message); }
+.qpop::before, .pop::before { content:""; position:sticky; top:0; z-index:1; display:block; height:6px; background:var(--primary) var(--saya); background-size:13px 7.5px; }
 .pop[hidden] { display:none; }
 /* The comment box: where the comment points as its header, the words, then Send, Cancel and Delete. */
 .pop { width:min(22rem, calc(100vw - 24px)); font-size:var(--text-body); padding:0 var(--space-item) var(--space-item); }
 .pop::before { margin:0 calc(-1 * var(--space-item)); }
-.pop .target { margin:0 calc(-1 * var(--space-item)) var(--space-item); padding:var(--space-control) var(--space-item); border-bottom:1px solid var(--line);
+.pop .target { margin:0 calc(-1 * var(--space-item)) var(--space-item); padding:var(--space-control) var(--space-item); border-bottom:1px solid var(--rule);
   font:var(--font-message); color:var(--ink); overflow-wrap:anywhere; }
-.pop textarea { width:100%; min-height:4.5em; font:var(--font-body); color:var(--ink); background:var(--white);
+.pop textarea { width:100%; min-height:4.5em; font:var(--font-body); color:var(--ink); background:var(--field);
   border:1px solid var(--muted); padding:var(--space-control) var(--space-item); resize:vertical; }
 .pop .row2 { display:flex; gap:var(--space-control); align-items:center; margin-top:var(--space-control); }
 .pop .remove { margin-left:auto; }
 .pop .remove[hidden] { display:none; }
 /* A details pop-up: a header with what it is (.kind), its title and the full question; then sections, each under a
    section label, ending with the conversation about it. */
-.qpop .hd { padding:var(--space-item) var(--space-edge) var(--space-section); border-bottom:1px solid var(--line); }
+.qpop .hd { padding:var(--space-item) var(--space-edge) var(--space-section); border-bottom:1px solid var(--rule); }
 .qpop .kind { margin:0; padding-right:var(--space-group); font:var(--font-label); letter-spacing:.08em; text-transform:uppercase; color:var(--ink); }
 .qpop h3 { font:var(--font-heading); color:var(--heading); margin:var(--space-tight) var(--space-group) 0 0; }
 .qpop .hd .full { margin:var(--space-tight) 0 0; font:var(--font-subtitle); color:var(--muted); }
@@ -358,39 +360,39 @@ li.trow.closing { display:flex; justify-content:space-between; align-items:cente
 .qpop .thread > li.trow { margin-bottom:var(--space-control); }
 /* A question box with its button beside it. */
 .ask { display:flex; gap:var(--space-control); align-items:stretch; margin-top:var(--space-item); }
-.ask textarea { flex:1; min-height:3em; font:var(--font-message); color:var(--ink); background:var(--white); border:1px solid var(--muted); padding:var(--space-control) var(--space-control); resize:vertical; }
+.ask textarea { flex:1; min-height:3em; font:var(--font-message); color:var(--ink); background:var(--field); border:1px solid var(--muted); padding:var(--space-control) var(--space-control); resize:vertical; }
 
 /* An agent's decision in the conversation, and the line that says what it is about. */
 .thread .crumb button { border:0; background:none; padding:0; font:inherit; color:var(--ink); text-decoration:underline; cursor:pointer; }
-.thread > li.msg.decision { border-left:4px solid var(--umber); }
-.thread > li.msg.decision > .head .who { color:var(--umber); }
-.thread > li.msg.decision > .head .when { color:var(--umber); font-weight:700; }
+.thread > li.msg.decision { border-left:4px solid var(--primary); }
+.thread > li.msg.decision > .head .who { color:var(--primary); }
+.thread > li.msg.decision > .head .when { color:var(--primary); font-weight:700; }
 .msg .what { margin:var(--space-tight) 0 0; font:var(--font-small-strong); color:var(--ink); }
 
 /* Above the message box when no agent is watching, so a note sent then is not lost in silence. */
-.unwatched { margin:0 0 var(--space-item); padding:var(--space-control) var(--space-item); background:var(--linen); border-left:3px solid var(--terracotta); color:var(--ink); font:var(--font-message); }
+.unwatched { margin:0 0 var(--space-item); padding:var(--space-control) var(--space-item); background:var(--surface); border-left:3px solid var(--highlight); color:var(--ink); font:var(--font-message); }
 .unwatched[hidden] { display:none; }
 
 .toast { position:fixed; z-index:6; left:50%; bottom:24px; transform:translateX(-50%); max-width:min(36rem, calc(100vw - 32px));
-  background:var(--umber); color:var(--cream); padding:var(--space-item) var(--space-edge); font:var(--font-body-strong);
+  background:var(--primary); color:var(--on-primary); padding:var(--space-item) var(--space-edge); font:var(--font-body-strong);
   box-shadow:var(--shadow); }
-.toast.ok { background:var(--moss-dark); }
+.toast.ok { background:var(--done); }
 .toast.error { background:var(--error); }
 .toast[hidden] { display:none; }
 
 .notes .empty { margin:0 0 var(--space-section); padding:0 var(--space-edge); }
 .why .row2 { display:flex; gap:var(--space-control); margin-top:var(--space-control); }
 .notes .send { display:flex; flex-wrap:wrap; gap:var(--space-item) var(--space-edge); align-items:center; margin-top:var(--space-item); }
-.sys { padding:var(--space-item) 0; border-top:1px solid var(--line); font-size:var(--text-small); color:var(--muted); text-align:center; }
+.sys { padding:var(--space-item) 0; border-top:1px solid var(--rule); font-size:var(--text-small); color:var(--muted); text-align:center; }
 /* Under the bar when the agent's server stops answering, so a quiet page is not mistaken for a quiet agent. */
-.offline { flex:none; margin:0; padding:var(--space-control) var(--space-edge); background:var(--error); color:var(--cream); font:var(--font-message-strong); }
+.offline { flex:none; margin:0; padding:var(--space-control) var(--space-edge); background:var(--error); color:var(--on-primary); font:var(--font-message-strong); }
 .offline[hidden] { display:none; }
 /* Lines in the format before this change are one count under the header, not one error each: kept as they are. */
 .oldnote { flex:none; margin:0; padding:var(--space-tight) var(--space-edge); font:var(--font-small); color:var(--muted); }
 .oldnote[hidden] { display:none; }
 
 /* The records that did not validate: listed above the work, never hiding the valid ones (pageErrors in page.js). */
-.errors { flex:none; max-height:30vh; overflow-y:auto; padding:var(--space-control) var(--space-edge); background:var(--linen); border-left:4px solid var(--error); border-bottom:1px solid var(--line); font:var(--font-message); color:var(--ink); }
+.errors { flex:none; max-height:30vh; overflow-y:auto; padding:var(--space-control) var(--space-edge); background:var(--surface); border-left:4px solid var(--error); border-bottom:1px solid var(--rule); font:var(--font-message); color:var(--ink); }
 .errors[hidden] { display:none; }
 .errors h2 { margin:0 0 var(--space-tight); font:var(--font-small-strong); letter-spacing:.08em; text-transform:uppercase; color:var(--error); }
 .errors ul { list-style:none; margin:0; padding:0; }
@@ -401,10 +403,10 @@ li.trow.closing { display:flex; justify-content:space-between; align-items:cente
 /* A comment pin, coloured by the state of its thread as the conversation shows it: one rule for every state page.js sets
    (PAGE_PIN_STATES), for every page that has pins. A page sets where a pin sits. pagePinCss in page.js builds the same rules
    for a pin drawn in a frame. */
-.pin { width:24px; height:24px; border-radius:50%; background:var(--terracotta); color:var(--heading); font:var(--font-small-strong);
-  line-height:24px; text-align:center; box-shadow:0 0 0 2px var(--cream); cursor:pointer; }
-.pin[data-state="new"], .pin[data-state="working"] { background:var(--terracotta); }
-.pin[data-state="seen"] { background:var(--sand); }
-.pin[data-state="asked"] { background:var(--cream); color:var(--umber); box-shadow:0 0 0 2px var(--umber); }
-.pin[data-state="done"] { background:var(--moss-dark); color:var(--cream); }
-.pin[data-state="accepted"] { display:none; background:var(--moss-dark); color:var(--cream); }
+.pin { width:24px; height:24px; border-radius:50%; background:var(--highlight); color:var(--heading); font:var(--font-small-strong);
+  line-height:24px; text-align:center; box-shadow:0 0 0 2px var(--background); cursor:pointer; }
+.pin[data-state="new"], .pin[data-state="working"] { background:var(--highlight); }
+.pin[data-state="seen"] { background:var(--border); }
+.pin[data-state="asked"] { background:var(--background); color:var(--primary); box-shadow:0 0 0 2px var(--primary); }
+.pin[data-state="done"] { background:var(--done); color:var(--on-primary); }
+.pin[data-state="accepted"] { display:none; background:var(--done); color:var(--on-primary); }

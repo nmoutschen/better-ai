@@ -204,8 +204,8 @@ def scene(data: dict, frame: Box, point: list[str]) -> Scene:
                     y,
                     cwid,
                     28,
-                    fill="cream",
-                    stroke="ink" if on else "sand",
+                    fill="background",
+                    stroke="ink" if on else "border",
                     width=2 if on else 1,
                     role="filter-use",
                     attrs=attrs,
@@ -256,7 +256,7 @@ def scene(data: dict, frame: Box, point: list[str]) -> Scene:
     for group in data["groups"]:
         y += 12
         y = put(out, M, y, group["title"], 12, weight=700, fill="muted", role="group") - PITCH + 6
-        out.add(Line(M, y, w - M, y, stroke="sand", width=1))
+        out.add(Line(M, y, w - M, y, stroke="border", width=1))
         for row in group["rows"]:
             lab = wrap(row["label"], 14, label_w - 12)
             notes = [wrap(c.get("note", ""), 11, cw - 10) if c.get("note") else [] for c in row["cells"]]
@@ -285,7 +285,7 @@ def scene(data: dict, frame: Box, point: list[str]) -> Scene:
                     out, cx, y + 8 + 22 + 4, notes[j], 11, anchor="middle", fill="muted", attrs={"data-row": str(index)}
                 )
             y += h
-            out.add(Line(M, y, w - M, y, stroke="line", width=1))
+            out.add(Line(M, y, w - M, y, stroke="rule", width=1))
             if row["label"] in named:
                 outline(out, Box(M, y - h, w - 2 * M, h))
             index += 1

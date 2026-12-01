@@ -113,7 +113,7 @@ def scene(data: dict, frame, point: list[str]):
         b = lay.nodes[STOP]
         for r in out.shapes:
             if isinstance(r, sc.Rect) and (r.x, r.y, r.w, r.h) == (b.x + dx, b.y + dy, b.w, b.h):
-                r.fill = "linen"
+                r.fill = "surface"
     return out
 
 

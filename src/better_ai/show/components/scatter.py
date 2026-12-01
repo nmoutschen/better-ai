@@ -148,10 +148,10 @@ def scene(data, frame, point):
         hot = _named(p, names)
         attrs = {"data-value": f"{p['label']}: {data['x']['label']} {fmt(p['x'])}, {data['y']['label']} {fmt(p['y'])}"}
         if hot:
-            c = s.add(sc.Circle(X(p["x"]), Y(p["y"]), R_POINT, "umber", "terracotta", 3, role="point", attrs=attrs))
+            c = s.add(sc.Circle(X(p["x"]), Y(p["y"]), R_POINT, "series-1", "highlight", 3, role="point", attrs=attrs))
             marked.append((c, p))
         else:
-            s.add(sc.Circle(X(p["x"]), Y(p["y"]), R, "umber", None, attrs=attrs))
+            s.add(sc.Circle(X(p["x"]), Y(p["y"]), R, "series-1", None, attrs=attrs))
     for c, p in marked:
         place_label(s, c.cx, c.cy, R_POINT + 1.5, p["label"], 16, 700, own=c)
     return s

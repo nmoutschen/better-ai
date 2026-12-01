@@ -102,7 +102,7 @@ def scene(data: dict, frame: Box, point: list[str]) -> Scene:
                 )
             )
         y += h
-        out.add(Line(M, y, w - M, y, stroke="line", width=1))
+        out.add(Line(M, y, w - M, y, stroke="rule", width=1))
         if item["label"] in named:
             outline(out, Box(M, y - h, w - 2 * M, h))
     out.frame = Box(0, 0, w, y + 14)

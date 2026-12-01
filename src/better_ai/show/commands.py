@@ -169,6 +169,7 @@ def render(args: argparse.Namespace, run: cli.Run) -> int:
         return cli.EXIT_REFUSED
     record = seen.spec
     if args.format == "html":
+        page.use_theme(run)
         paths.write_atomic(unit, PAGE, canvas.standalone(record, read_events(unit)).encode("utf-8"))
         run.out(f"wrote {unit.path.resolve() / PAGE}")
         return cli.EXIT_DONE
