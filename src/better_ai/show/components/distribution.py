@@ -127,14 +127,14 @@ def scene(data, frame, point):
             s.add(sc.Text(f.x + 12, row + 34, stats, size, 500))
         else:
             s.add(sc.Text(f.x + f.w - 12, row + 14, stats, size, 500, anchor="end"))
-        edge = ("terracotta", 2.5, "point") if hot else ("sand", 1, None)
+        edge = ("highlight", 2.5, "point") if hot else ("border", 1, None)
         s.add(
             sc.Rect(
                 X(q1),
                 box_top,
                 max(X(q3) - X(q1), 1),
                 bh,
-                "linen",
+                "surface",
                 edge[0],
                 edge[1],
                 role=edge[2],
@@ -151,7 +151,7 @@ def scene(data, frame, point):
             lane = free[0] if free else max(order, key=lambda i: x - last[i])
             last[lane] = x
             y = cy + (lane - (lanes - 1) / 2) * LANE
-            s.add(sc.Circle(x, y, R, "umber", attrs={"data-value": f"{g['label']}: {fmt(v)} {unit}"}))
+            s.add(sc.Circle(x, y, R, "series-1", attrs={"data-value": f"{g['label']}: {fmt(v)} {unit}"}))
         s.add(
             sc.Rect(
                 X(med) - 1.5,

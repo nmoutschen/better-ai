@@ -63,7 +63,7 @@ SCHEMA = {
     },
 }
 # Series colours: terracotta is the highlight's only, so the fourth series is linen drawn over an ink casing.
-COLOURS = ["umber", "moss-dark", "sand", "linen"]
+COLOURS = ["series-1", "series-2", "series-3", "series-4"]
 TS, NS, LS, R = 13, 13, 14, 3.5
 
 
@@ -226,7 +226,7 @@ def _build(data, W, point, plot_h):
     for t in ticks:
         yy = Y(t)
         if t != ymin:
-            s.add(sc.Line(x0, yy, x1, yy, stroke="line", width=1, role="grid"))
+            s.add(sc.Line(x0, yy, x1, yy, stroke="rule", width=1, role="grid"))
         s.add(sc.Line(x0 - 4, yy, x0, yy, stroke="ink", width=1, role="axis"))
         tx = c.add_text(s, x0 - 8, yy + TS * 0.3, c.fmt(t), TS, fill="muted", anchor="end", role="tick")
         texts.append(sc.shape_box(tx))
@@ -241,9 +241,9 @@ def _build(data, W, point, plot_h):
     single = len(series) == 1
     for k, sr in enumerate(series):
         pts = [(X(i), Y(v)) for i, v in enumerate(sr["values"])]
-        colour = "terracotta" if hl[k] else COLOURS[k % len(COLOURS)]
+        colour = "highlight" if hl[k] else COLOURS[k % len(COLOURS)]
         segs += list(zip(pts, pts[1:], strict=False))
-        if colour == "linen":
+        if colour == "series-4":
             s.add(sc.Path(pts, stroke="ink", width=4.5))  # the casing that shows a linen line on cream
         s.add(
             sc.Path(
@@ -264,7 +264,7 @@ def _build(data, W, point, plot_h):
                         px,
                         py,
                         R,
-                        fill="umber",
+                        fill="series-1",
                         role="value",
                         attrs={"data-value": f"{sr['label']}, {xl}: {c.fmt(v)}", "data-label": str(xl)},
                     )
@@ -277,7 +277,7 @@ def _build(data, W, point, plot_h):
     ys = _dodge(ends, hs, top, bot)
     for k in range(len(series)):
         if abs(ys[k] - ends[k]) > 1:
-            s.add(sc.Line(x1 + 4, ends[k], x1 + 13, ys[k], stroke="sand", width=1))
+            s.add(sc.Line(x1 + 4, ends[k], x1 + 13, ys[k], stroke="border", width=1))
         for j, line in enumerate(lab[k]):
             tx = c.add_text(
                 s,

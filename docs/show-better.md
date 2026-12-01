@@ -24,11 +24,12 @@ Use something else nearby:
 | See the agent's last output | `/show-better` | The same, for that output |
 | Share it with others | Export from the page | One html file with the canvas alone, which opens without the agent |
 | Read it in a terminal | Ask for text | Plain text, Markdown, ASCII, or sentences for a screen reader |
+| Draw it in your brand | Put your colours and fonts in `.better/theme.json`, or in `~/.config/better-ai/theme.json` for every project | The canvas, its export and every skill's page in your colours and fonts |
 
 On every canvas, it:
 
 - **Groups the components by the questions you bring**, each group a dashed outline, with labelled arrows between components that relate.
-- **Captions each component with its point**: the conclusion you should draw, and the items it is about drawn in terracotta.
+- **Captions each component with its point**: the conclusion you should draw, and the items it is about drawn in the highlight colour (terracotta, unless your theme sets another).
 - **Draws every component from data, by code**, so labels never collide and every chart shows its scales and units.
 - **Checks every value against its source**, and opens the quoted passage when you click a value or a source line.
 
@@ -68,6 +69,17 @@ It takes longer for longer content, and with each round of comments.
 4. **It writes the canvas as data**: the items, values, labels and links of each component, never drawings or positions. The code lays out and draws everything.
 5. **It checks the canvas.** A checker refuses data that cannot be drawn cleanly and prints every point, value and source; the agent compares each against the content.
 6. **It shows you the canvas** and works with you in the page until you say it is done.
+
+</details>
+
+<details>
+<summary><b>Your brand</b></summary>
+
+A theme file gives every colour role a value, and optionally a sans and a serif font: a regular and a bold TTF, OTF or WOFF file each, which the canvas measures its labels with. A project's `.better/theme.json` wins over your own `~/.config/better-ai/theme.json`. [DESIGN.md](../DESIGN.md#themes) lists the roles and shows a whole file.
+
+- Run `better.pyz theme` to see which theme applies and which pairs of your colours fall under 4.5:1 contrast. Your colours are drawn as you give them.
+- A theme that is not valid is refused, with the file and the field named, so a canvas never goes out half in your brand.
+- An exported canvas names your fonts and links each font's `url`, but carries no font file, so it shares no licensed font.
 
 </details>
 

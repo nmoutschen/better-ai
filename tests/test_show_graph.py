@@ -205,7 +205,7 @@ def lanes():
 def structure():
     secs = [("Introduction", "4%"), ("Method", "18%"), ("Results", "41%"), ("Discussion", "27%"), ("References", "10%")]
     nodes = [N(n, n, note=f"{p} of the text", point=n == "Results") for n, p in secs]
-    edges = [E(a[0], b[0], style="sand") for a, b in zip(secs, secs[1:], strict=False)]
+    edges = [E(a[0], b[0], style="border") for a, b in zip(secs, secs[1:], strict=False)]
     edges += [E("Introduction", "Discussion", "raises the question it answers", side=True),
               E("Method", "Results", "produces", side=True), E("Results", "Discussion", "is read in", side=True)]  # fmt: skip
     return nodes, edges, {"direction": "down"}
@@ -230,10 +230,10 @@ def tree():
     edges = []
     for g, leaves in groups:
         nodes.append(N(g, g))
-        edges.append(E("root", g, style="sand", arrow=False))
+        edges.append(E("root", g, style="border", arrow=False))
         for leaf in leaves:
             nodes.append(N(leaf, leaf))
-            edges.append(E(g, leaf, style="sand", arrow=False))
+            edges.append(E(g, leaf, style="border", arrow=False))
     return nodes, edges, {"direction": "down"}
 
 
@@ -288,7 +288,7 @@ def random_graph(rng, dense=False):
             elif pick < 0.26:
                 kw["loop"] = True
             if rng.random() < 0.15:
-                kw["style"] = "sand"
+                kw["style"] = "border"
                 kw["arrow"] = rng.random() < 0.5
             label = random_text(rng, 40, dense) if rng.random() < 0.4 else None
             edges.append(E(f"n{a}", f"n{b}", label, point=rng.random() < 0.1, **kw))
@@ -369,21 +369,21 @@ class Mocks(unittest.TestCase):
         nodes, edges, kw = nodelink()
         scene = gr.draw(gr.layout(nodes, edges, **kw))
         links = [s for s in scene.shapes if isinstance(s, sc.Path) and s.arrow]
-        self.assertEqual(sum(1 for p in links if p.stroke == "terracotta"), 4)
+        self.assertEqual(sum(1 for p in links if p.stroke == "highlight"), 4)
         nodes, edges, kw = flow()
         scene = gr.draw(gr.layout(nodes, edges, **kw))
         rects = [s for s in scene.shapes if isinstance(s, sc.Rect)]
-        self.assertEqual(sum(1 for r in rects if r.stroke == "terracotta"), 1)
+        self.assertEqual(sum(1 for r in rects if r.stroke == "highlight"), 1)
 
     def test_edge_styles(self):
         nodes, edges, kw = tree()
         scene = gr.draw(gr.layout(nodes, edges, **kw))
         links = [s for s in scene.shapes if isinstance(s, sc.Path) and s.role != "lane"]
-        self.assertEqual({(p.stroke, p.arrow) for p in links}, {("sand", False)})
+        self.assertEqual({(p.stroke, p.arrow) for p in links}, {("border", False)})
         nodes, edges, kw = structure()
         scene = gr.draw(gr.layout(nodes, edges, **kw))
         links = [s for s in scene.shapes if isinstance(s, sc.Path)]
-        self.assertEqual(sorted((p.stroke, p.arrow) for p in links), [("ink", True)] * 3 + [("sand", True)] * 4)
+        self.assertEqual(sorted((p.stroke, p.arrow) for p in links), [("border", True)] * 4 + [("ink", True)] * 3)
 
     def test_badges_are_numbers_in_circles_before_the_label(self):
         nodes, edges, kw = flow()
@@ -396,7 +396,7 @@ class Mocks(unittest.TestCase):
             b, c = lay.nodes[n.id], circles[i]
             self.assertTrue(b.x < c.cx - c.r and c.cx + c.r < b.x + b.w)
             badge, label = texts[str(i + 1)], texts[n.label]
-            self.assertEqual((badge.x, badge.fill, badge.anchor), (c.cx, "cream", "middle"))
+            self.assertEqual((badge.x, badge.fill, badge.anchor), (c.cx, "on-primary", "middle"))
             self.assertGreater(sc.shape_box(label).x, c.cx + c.r)  # the label after the badge
             self.assertGreaterEqual(b.w, 2 * c.r + sc.text_width(n.label, gr.LABEL_SIZE, 700) + 2 * gr.PAD)
 
@@ -490,7 +490,7 @@ def OVERLAP_CASE():  # noqa: N802 - a fixed graph, found by a search with the ov
     edges = [
         E("n1", "n3"), E("n1", "n2"), E("n0", "n2", "read read value checks"),
         E("n0", "n1", "a places with in is", point=True), E("n3", "n2", "reads none none value is a the is with"),
-        E("n1", "n2", style="sand"), E("n3", "n1"), E("n1", "n3", side=True), E("n3", "n0", beside=True),
+        E("n1", "n2", style="border"), E("n3", "n1"), E("n1", "n3", side=True), E("n3", "n0", beside=True),
         E("n2", "n1", "checks value with of draws W", point=True), E("n0", "n3"), E("n3", "n1"),
         E("n3", "n2", "checks"),
     ]  # fmt: skip

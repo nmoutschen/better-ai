@@ -14,6 +14,8 @@ import html as _html
 import re
 import urllib.parse
 
+from . import theme
+
 GRID = 7
 
 # One row per line, `x` a filled cell. Every stroke and every gap is one cell wide.
@@ -25,9 +27,6 @@ MARKS = {
     "research-better": ("  xxx  ", "  x x  ", "xxxxxxx", "x x x x", "xxxxxxx", "x x x  ", "xxxxx  "),
     "show-better": ("xxxxx  ", "x x x  ", "xxxxxxx", "  x x x", "  xxxxx", "    x x", "    xxx"),
 }
-
-# The tab icon: the mark in cream on an umber square, as on the banner.
-UMBER, CREAM = "#5C4033", "#FFFCF7"
 
 
 def _cells(skill: str) -> str:
@@ -50,13 +49,16 @@ def mark(skill: str) -> str:
 
 
 def icon_link(skill: str) -> str:
-    """The `<link rel="icon">` of the skill's page: its mark in cream on umber, as a data address."""
+    """The `<link rel="icon">` of the skill's page: its mark in the theme's on-primary on its primary, as on the banner,
+    as a data address."""
     if skill not in MARKS:
         return ""
+    colours = theme.active().colours
+    back, fore = colours["primary"], colours["on-primary"]
     svg = (
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="-0.5 -0.5 {GRID + 1} {GRID + 1}" shape-rendering="crispEdges">'
-        f'<rect x="-0.5" y="-0.5" width="{GRID + 1}" height="{GRID + 1}" fill="{UMBER}"/>'
-        f'<g fill="{CREAM}">{_cells(skill)}</g></svg>'
+        f'<rect x="-0.5" y="-0.5" width="{GRID + 1}" height="{GRID + 1}" fill="{back}"/>'
+        f'<g fill="{fore}">{_cells(skill)}</g></svg>'
     )
     return f'<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,{urllib.parse.quote(svg)}">'
 

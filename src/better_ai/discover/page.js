@@ -23,8 +23,8 @@ const STEP_NAMES = { 1: 'your idea and appetite', 2: 'the draft', 3: 'the realit
 const KINDS = { say: 'Something said', did: 'Something done', commit: 'Something committed to', data: 'Numbers', desk: 'Something read' };
 const WORDS = { 'your users': 'Your users', elsewhere: 'Elsewhere' };
 
-// A chip is a state word, coloured by what it means (page.css): done is moss, being worked terracotta, waiting for you
-// umber, and only Contradicted is red.
+// A chip is a state word, coloured by what it means (page.css): done is done, being worked highlight, waiting for you
+// primary, and only Contradicted is red.
 const STATE_CHIPS = {
   supported: ['ok', 'Supported'], contradicted: ['error', 'Contradicted'], checking: ['working', 'Checking'],
   'waiting for you': ['wait', 'Waiting for you'], proposed: ['wait', 'Proposed'], 'being written': ['working', 'being written'],

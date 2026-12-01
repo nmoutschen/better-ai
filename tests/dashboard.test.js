@@ -261,10 +261,10 @@ test('the lane is one SVG in minutes: sand builds, terracotta-dark verifies, umb
   const [t0, t1] = TL.rangeOf(d, '2h');
   const t4 = TL.laneSVG(d.tasks[0], d, t0, t1), t2 = TL.laneSVG(d.tasks.find(t => t.id === 'T2'), d, t0, t1);
   assert.match(t4, /^<svg[^>]*aria-hidden="true"/);
-  assert.match(t4, /fill="var\(--sand\)"/);
-  assert.match(t4, /fill="var\(--terracotta-dark\)"/);
+  assert.match(t4, /fill="var\(--border\)"/);
+  assert.match(t4, /fill="var\(--highlight-text\)"/);
   assert.equal((t4.match(/stroke-dasharray/g) || []).length, 1);  // 10:45 to now is one quiet stretch
-  assert.match(t2, /fill="var\(--umber\)"/);
+  assert.match(t2, /fill="var\(--primary\)"/);
 });
 
 test('a failed round is marked R and its number, with its blocking findings on hover and focus; a merge is marked', () => {
@@ -393,7 +393,7 @@ test('a resumed builder shows a build for each round, from its card, the round r
   const heads = [...TL.popupHTML(d.tasks[0], d).matchAll(/class="section-h">([^<]+)</g)].map(m => m[1]);
   assert.deepEqual(heads, ['Must make true', 'Build, round 2', 'Verify, round 1: failed', 'Build, round 1', 'Conversation']);
   const [t0, t1] = TL.rangeOf(d, '2h');
-  assert.equal((TL.laneSVG(d.tasks[0], d, t0, t1).match(/fill="var\(--sand\)"/g) || []).length, 2);
+  assert.equal((TL.laneSVG(d.tasks[0], d, t0, t1).match(/fill="var\(--border\)"/g) || []).length, 2);
 });
 
 test('a resumed builder that logs a step but no start still opens its next round, and an open round counts as building', () => {

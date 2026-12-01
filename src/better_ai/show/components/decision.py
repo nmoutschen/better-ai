@@ -64,7 +64,7 @@ def check(data: dict, where: str = "data") -> list[Problem]:
     return [p for p in found if p]
 
 
-def _box(out, x, y, w, h, label, hot, fill="cream", attrs=None, role=None):
+def _box(out, x, y, w, h, label, hot, fill="background", attrs=None, role=None):
     out.add(
         Rect(
             x,
@@ -72,7 +72,7 @@ def _box(out, x, y, w, h, label, hot, fill="cream", attrs=None, role=None):
             w,
             h,
             fill=fill,
-            stroke="terracotta" if hot else "sand",
+            stroke="highlight" if hot else "border",
             width=2 if hot else 1,
             role="point" if hot else "node",
         )
@@ -132,7 +132,7 @@ def scene(data: dict, frame: Box, point: list[str]) -> Scene:
         O_H,
         data["otherwise"],
         data["otherwise"] in named,
-        fill="linen",
+        fill="surface",
         attrs={"data-value": f"otherwise: {data['otherwise']}"},
         role="value",
     )

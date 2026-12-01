@@ -86,7 +86,7 @@ def _build(data, W, point, gap):
     axis_y = y + 10
     for v in ticks[1:]:
         x = x0 + v / top * L
-        s.add(sc.Line(x, c.PAD, x, axis_y, stroke="line", width=1, role="grid"))
+        s.add(sc.Line(x, c.PAD, x, axis_y, stroke="rule", width=1, role="grid"))
     for i, it in enumerate(items):
         cy = rows[i]
         block = cy - len(lab[i]) * pitch / 2
@@ -103,19 +103,19 @@ def _build(data, W, point, gap):
                 fill="heading" if hl else "ink",
             )
         cx = x0 + it["value"] / top * L
-        s.add(sc.Line(x0, cy, cx, cy, stroke="sand", width=1.5))
+        s.add(sc.Line(x0, cy, cx, cy, stroke="border", width=1.5))
         s.add(
             sc.Circle(
                 cx,
                 cy,
                 R,
-                fill="umber",
+                fill="series-1",
                 role="value",
                 attrs={"data-value": f"{it['label']}: {c.fmt(it['value'])} {data['unit']}"},
             )
         )
         if hl:
-            s.add(sc.Circle(cx, cy, RING, fill=None, stroke="terracotta", width=2, role="point"))
+            s.add(sc.Circle(cx, cy, RING, fill=None, stroke="highlight", width=2, role="point"))
         c.add_text(s, cx + RING + 6, cy + VS * 0.35, c.fmt(it["value"]), VS, weight=700, fill="heading")
     s.add(sc.Line(x0, c.PAD, x0, axis_y, stroke="ink", width=1.5, role="axis"))
     s.add(sc.Line(x0, axis_y, x1, axis_y, stroke="ink", width=1, role="axis"))

@@ -63,8 +63,8 @@ SCHEMA = {
     },
 }
 
-FILLS = ["umber", "sand", "linen", "moss-dark"]  # the categories in order
-ON = {"umber": "cream", "moss-dark": "cream", "sand": "heading", "linen": "ink"}
+FILLS = ["series-1", "series-3", "series-4", "series-2"]  # the categories in order
+ON = {"series-1": "on-primary", "series-2": "on-primary", "series-3": "heading", "series-4": "ink"}
 BAR_H = 26
 
 
@@ -203,7 +203,7 @@ def _build(data, W, point, gap):
             w = 20 + c.width(name, NS) + 18
             if x + w > W - c.PAD and x > c.PAD:
                 x, y = c.PAD, y + 22
-            s.add(sc.Rect(x, y, 14, 14, fill=FILLS[k], stroke="sand", role="legend"))
+            s.add(sc.Rect(x, y, 14, 14, fill=FILLS[k], stroke="border", role="legend"))
             c.add_text(s, x + 20, y + 11.5, name, NS)
             x += w
         y += 22 + 10
@@ -252,7 +252,7 @@ def _build(data, W, point, gap):
                         w,
                         BAR_H,
                         fill=FILLS[k],
-                        stroke="sand",
+                        stroke="border",
                         role="value",
                         attrs={"data-value": f"{it['label']}, {cats[k]}: {c.fmt(v)}", "data-category": cats[k]},
                     )
@@ -269,8 +269,8 @@ def _build(data, W, point, gap):
                         top,
                         w,
                         BAR_H,
-                        fill="umber",
-                        stroke="sand",
+                        fill="series-1",
+                        stroke="border",
                         role="value",
                         attrs={"data-value": f"{it['label']}: {c.fmt(total)}"},
                     )
@@ -290,7 +290,7 @@ def _build(data, W, point, gap):
         )
         trect = (tx - 5, mid - TOT * 0.5 - 3, c.width(texts[i], TOT, 700) + 10, TOT + 6)
         if c.ref(it, point):
-            s.add(sc.Rect(*trect, fill=None, stroke="terracotta", width=2, role="point"))
+            s.add(sc.Rect(*trect, fill=None, stroke="highlight", width=2, role="point"))
         ends[it.get("id", it["label"])] = (tx + c.width(texts[i], TOT, 700) + 5, mid)
         ends[it["label"]] = ends[it.get("id", it["label"])]
         if note:
@@ -305,7 +305,7 @@ def _build(data, W, point, gap):
         s.add(
             sc.Path(
                 [(sx1, y1), (bx, y1), (bx, y2), (sx2, y2)],
-                stroke="terracotta" if named else "ink",
+                stroke="highlight" if named else "ink",
                 width=2 if named else 1.5,
                 role="point" if named else "bracket",
             )

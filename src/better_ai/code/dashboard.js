@@ -179,25 +179,25 @@ function peakOf(d, t0, t1) {
 
 // The lane as one SVG in minutes from t0, so neighbouring pieces share exact edges. A build is one stepped shape whose
 // height follows the lines changed (4 px for any change, up to 16 px at the peak); a stretch with no change is one
-// dotted line; a verify is a terracotta-dark bar, a fix an umber bar.
+// dotted line; a verify is a highlight-text bar, a fix a primary bar.
 const BASE = 24;
 function laneSVG(t, d, t0, t1, peak) {
   peak = peak || peakOf(d, t0, t1);
   const x = s => ((Math.min(Math.max(s, t0), t1) - t0) / 60).toFixed(3), out = [];
   const bar = (a, b, fill, h) => b > t0 && a < t1 ? out.push(`<rect x="${x(a)}" y="${BASE - h}" width="${Math.max(0, x(b) - x(a)).toFixed(3)}" height="${h}" fill="${fill}"/>`) : 0;
-  const dots = (a, b) => b > t0 && a < t1 ? out.push(`<line x1="${x(a)}" x2="${x(b)}" y1="${BASE - 1.5}" y2="${BASE - 1.5}" stroke="var(--umber)" stroke-width="3" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/>`) : 0;
+  const dots = (a, b) => b > t0 && a < t1 ? out.push(`<line x1="${x(a)}" x2="${x(b)}" y1="${BASE - 1.5}" y2="${BASE - 1.5}" stroke="var(--primary)" stroke-width="3" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/>`) : 0;
   for (const p of phasesOf(t, d)) {
     const end = p.end ?? d.now;
-    if (p.kind === "v") { bar(p.start, end, "var(--terracotta-dark)", 6); continue; }
-    if (p.kind === "f") { bar(p.start, end, "var(--umber)", 6); continue; }
+    if (p.kind === "v") { bar(p.start, end, "var(--highlight-text)", 6); continue; }
+    if (p.kind === "f") { bar(p.start, end, "var(--primary)", 6); continue; }
     const buckets = bucketsOf(p, d);
-    if (!buckets.length) { bar(p.start, end, "var(--sand)", 4); continue; }
+    if (!buckets.length) { bar(p.start, end, "var(--border)", 4); continue; }
     let run = [], quiet = null;
     const flush = () => {
       if (!run.length) return;
       let path = `M${x(run[0][0])},${BASE}`;
       for (const [a, b, n] of run) { const h = (4 + 12 * Math.min(n, peak) / peak).toFixed(2); path += ` L${x(a)},${BASE - h} L${x(b)},${BASE - h}`; }
-      out.push(`<path d="${path} L${x(run.at(-1)[1])},${BASE} Z" fill="var(--sand)"/>`); run = [];
+      out.push(`<path d="${path} L${x(run.at(-1)[1])},${BASE} Z" fill="var(--border)"/>`); run = [];
     };
     for (const bk of buckets) {
       if (bk[2] > 0) { if (quiet) { dots(...quiet); quiet = null; } run.push(bk); continue; }
@@ -208,7 +208,7 @@ function laneSVG(t, d, t0, t1, peak) {
   return `<svg class="bars" viewBox="0 0 ${((t1 - t0) / 60).toFixed(3)} 28" preserveAspectRatio="none" aria-hidden="true">${out.join("")}</svg>`;
 }
 // The events of a lane: a failed verify as a red rule with "✕ R<n>", whose blocking findings show on hover and focus;
-// a merge as a moss rule. Near the end of the axis the word goes left of its rule.
+// a merge as a done rule. Near the end of the axis the word goes left of its rule.
 function marksHTML(t, d, t0, t1) {
   const pct = s => (100 * (s - t0) / (t1 - t0)), out = [];
   const side = s => pct(s) > 93 ? " flip" : "";

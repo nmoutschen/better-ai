@@ -154,8 +154,8 @@ def scene(data: dict, frame: Box, point: list[str]) -> Scene:
                 tops[i],
                 bw,
                 heights[i],
-                fill="cream",
-                stroke="terracotta" if hot else "sand",
+                fill="background",
+                stroke="highlight" if hot else "border",
                 width=2 if hot else 1,
                 role="point" if hot else "node",
             )
@@ -177,7 +177,7 @@ def scene(data: dict, frame: Box, point: list[str]) -> Scene:
         if i:
             cx = left + bw / 2
             out.add(
-                Path([(cx, tops[i - 1] + heights[i - 1]), (cx, tops[i])], stroke="sand", arrow=True, role="reading")
+                Path([(cx, tops[i - 1] + heights[i - 1]), (cx, tops[i])], stroke="border", arrow=True, role="reading")
             )
     for k, (a, b, lab) in enumerate(rels):
         y0, y1, x = port_y[(k, 0)], port_y[(k, 1)], right + channel[k]

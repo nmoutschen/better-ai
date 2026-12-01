@@ -23,7 +23,8 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent / "src"))
 import better  # noqa: E402
 from test_page_shell import Fixture  # noqa: E402
-from test_show_spec import fields, repository  # noqa: E402
+from test_show_spec import fields as demo_fields  # noqa: E402
+from test_show_spec import repository  # noqa: E402
 
 from better_ai import page  # noqa: E402
 from better_ai.page import fonts, theme  # noqa: E402
@@ -93,6 +94,14 @@ N14N_IN_PAGE_CSS = {
     "error": "--error",
 }
 FIRST, LAST = 32, 126
+
+
+def fields(**over):
+    """A valid canvas of a real kind: test_show_spec's, with each component a line chart of its sample data."""
+    data = registry.KINDS["line"].sample(random.Random(3))
+    base = demo_fields()
+    base["components"] = [{**c, "kind": "line", "data": data} for c in base["components"]]
+    return {**base, **over}
 
 
 # ---------------------------------------------------------------- fonts made for the tests
@@ -296,7 +305,16 @@ class Refusals(Base):
     def test_the_commands_refuse_and_write_no_page(self):
         self.project_theme({"colours": {**BRAND, "primary": "blue"}})
         unit = Path(self.project, ".show", "deck")
-        done = better.call("show-better", "create", ".show/deck", "--by", "t", stdin=json.dumps(fields()), cwd=self.project, env=self.env())
+        done = better.call(
+            "show-better",
+            "create",
+            ".show/deck",
+            "--by",
+            "t",
+            stdin=json.dumps(fields()),
+            cwd=self.project,
+            env=self.env(),
+        )
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
         for argv in (("render", ".show/deck", "--format", "html"), ("theme",), ("serve", ".show/deck", "--no-browser")):
             with self.subTest(argv=argv):
@@ -304,7 +322,7 @@ class Refusals(Base):
                 self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
                 self.assertIn("theme.json", done.stderr)
                 self.assertIn("colours.primary", done.stderr)
-        self.assertFalse((unit / "canvas.html").exists())
+        self.assertFalse((unit / show_commands.PAGE).exists())
 
 
 class Default(Base):
@@ -385,7 +403,7 @@ class Fonts(Base):
         path.write_bytes(data)
         got = fonts.advances(path)
         self.assertEqual(len(got), LAST - FIRST + 1)
-        for a, b in zip(got, self.expected(bold, upem)):
+        for a, b in zip(got, self.expected(bold, upem), strict=True):
             self.assertAlmostEqual(a, b, places=6)
 
     def test_truetype(self):
@@ -531,7 +549,9 @@ class Verb(Base):
 class StyleField(Base):
     def test_a_spec_with_style_is_refused_and_names_the_theme_file(self):
         stdin = json.dumps({**fields(), "style": {"ink": "#000000"}})
-        done = better.call("show-better", "create", ".show/deck", "--by", "t", stdin=stdin, cwd=self.project, env=self.env())
+        done = better.call(
+            "show-better", "create", ".show/deck", "--by", "t", stdin=stdin, cwd=self.project, env=self.env()
+        )
         self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
         self.assertIn(".better/theme.json", done.stdout + done.stderr)
 

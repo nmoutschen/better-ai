@@ -59,7 +59,7 @@ def texts(scene):
 
 
 def terracotta_shapes(scene):
-    return [s for s in scene.shapes if "terracotta" in (getattr(s, "fill", None), getattr(s, "stroke", None))]
+    return [s for s in scene.shapes if "highlight" in (getattr(s, "fill", None), getattr(s, "stroke", None))]
 
 
 MATRIX = {
@@ -236,11 +236,7 @@ class DrawingRules(unittest.TestCase):
             with self.subTest(kind=kind):
                 self.assertEqual(terracotta_shapes(mod.scene(EXAMPLES[kind], frame_of(mod), [])), [])
                 self.assertEqual(
-                    [
-                        t
-                        for t in texts(mod.scene(EXAMPLES[kind], frame_of(mod), points[kind]))
-                        if t.fill == "terracotta"
-                    ],
+                    [t for t in texts(mod.scene(EXAMPLES[kind], frame_of(mod), points[kind])) if t.fill == "highlight"],
                     [],
                 )
                 drawn = terracotta_shapes(mod.scene(EXAMPLES[kind], frame_of(mod), points[kind]))
@@ -352,7 +348,7 @@ class Matrix(unittest.TestCase):
         self.assertIn('stroke-dasharray="3 2.5"', svg)
         ring = [m for m in self.scene().shapes if isinstance(m, sc.Mark) and m.mark == "unknown"]
         self.assertEqual(len(ring), 2)  # one in a cell and one in the key
-        self.assertNotIn(sc.PALETTE["terracotta-dark"], re.findall(r"<circle[^>]*stroke-dasharray[^>]*>", svg)[0])
+        self.assertNotIn(sc.PALETTE["highlight-text"], re.findall(r"<circle[^>]*stroke-dasharray[^>]*>", svg)[0])
 
     def test_a_note_is_drawn_in_its_cell(self):
         words = [t.text for t in texts(self.scene())]
@@ -445,7 +441,7 @@ class Adjacency(unittest.TestCase):
     def test_filled_cells_are_the_links_and_the_caption_sits_above_the_grid(self):
         mod = load("adjacency")
         s = mod.scene(ADJ, frame_of(mod), [])
-        filled = [r for r in s.shapes if isinstance(r, sc.Rect) and r.fill == "umber"]
+        filled = [r for r in s.shapes if isinstance(r, sc.Rect) and r.fill == "series-1"]
         self.assertEqual(len(filled), 3)
         self.assertTrue(all("data-value" in r.attrs for r in filled))
         caption = [t for t in texts(s) if t.role == "caption"]

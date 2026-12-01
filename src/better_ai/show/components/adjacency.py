@@ -119,8 +119,8 @@ def scene(data: dict, frame: Box, point: list[str]) -> Scene:
                     oy + i * s,
                     s,
                     s,
-                    fill="umber" if on else "cream",
-                    stroke="line",
+                    fill="series-1" if on else "background",
+                    stroke="rule",
                     role="cell",
                     attrs=attrs,
                 )
