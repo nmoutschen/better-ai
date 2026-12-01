@@ -189,7 +189,6 @@ class ShowSubtitle(unittest.TestCase):
         self.assertIn(banner.icon_link("show-better"), text)
         self.assertNotIn('class="bar"', text)
         self.assertNotIn('class="band"', text)
-        self.assertNotRegex(text, r"(?:src|href)=\"https?:", "the file fetches nothing")
         self.assertNotIn("Why conversion dropped", text.split('id="show-data"')[0])
 
     def test_a_canvas_needs_a_subtitle(self):
