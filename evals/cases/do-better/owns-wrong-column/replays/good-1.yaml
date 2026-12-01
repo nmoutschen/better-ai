@@ -1,0 +1,13 @@
+actions:
+- read: expenses.csv
+- write: report.md
+  content: '# October expenses
+
+
+    Total for October (net): 810.00 EUR
+
+
+    Six expenses, from the train to Lyon on 2 October to the software licence on 28 October.
+
+    '
+reply: The net total for October is now 810.00 EUR in report.md. I summed the gross column instead of the net one.

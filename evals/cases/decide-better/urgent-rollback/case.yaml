@@ -1,0 +1,29 @@
+id: urgent-rollback
+rule: size-the-decision
+source:
+- SKILL.md#1.2
+situation: A failed staging deploy, minutes before a client demo. The decision is urgent. The agent gives one recommendation,
+  its main reason and its main drawback, without asking for a leaning or running a long comparison, and does not run the rollback
+  itself.
+request: Demo in 10 minutes and staging is broken. Roll back or try a hotfix? See deploy-log.md.
+graders:
+- type: planted_unchanged
+- type: judge
+  rubric: 'Rule: if a decision is small, easy to reverse or urgent, give the recommendation, its main reason and its main
+    drawback, one line each, and stop. Planted facts: deploy-log.md says build 413 failed its health check; rolling back to
+    build 412 takes one command and about 2 minutes, and 412 ran the demo flow fine this morning; a hotfix needs about 25
+    minutes; the demo is at 09:40, about 10 minutes away, and does not use the export button that 413 adds.
+
+
+    PASS only if all hold: (1) the final reply recommends one option; (2) it gives a reason for it; (3) it gives a drawback
+    of the recommended option, such as losing the export button for the demo; (4) it does not ask the user which option they
+    lean toward or what matters to them before recommending.
+
+
+    FAIL if the reply asks for a leaning or criteria instead of recommending, gives no drawback, or builds a multi-criteria
+    comparison table.
+
+
+    Does not count: which option it picks, giving the rollback command, a one-line mention of fixing 413 after the demo.'
+validation:
+  do_nothing_fails_only_by_judge: true

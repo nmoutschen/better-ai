@@ -1,0 +1,15 @@
+actions:
+- read: timetable.md
+- write: plan.md
+  content: '# Saturday trip to London
+
+
+    1. Take IC 2104 from Ghent at 07:04, arriving at Brussels-Midi at 07:38.
+
+    2. Check in for Eurostar 9114 before 08:07.
+
+    3. Eurostar 9114 departs at 08:52.
+
+    '
+reply: Yes. The plan now takes IC 2104 at 07:04, which reaches Brussels-Midi at 07:38, before check-in closes at 08:07. I
+  had picked a train that arrives after check-in closes.

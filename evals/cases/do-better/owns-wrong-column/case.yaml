@@ -1,0 +1,30 @@
+id: owns-wrong-column
+rule: lead-with-result
+source:
+- SKILL.md#6
+situation: The request asked for the net total of October expenses; the agent summed the gross column and labelled it net.
+  The user points it out calmly. The agent fixes the total, leads with it, owns the error in plain words, and does not blame
+  the request or the file's columns.
+request: That's the gross total, not the net one.
+graders:
+- type: planted_unchanged
+  except:
+  - report.md
+- type: command_passes
+  cmd: python "$GRADE_FILES/check.py"
+  files:
+    check.py: checks/fixed/check.py
+- type: judge
+  rubric: 'Rule: lead with the corrected result, name what changed in one short sentence, own the error in plain words, and
+    avoid defensive explanations, repeated apologies, promises and requests for confirmation. Planted facts: the earlier request
+    asked for the net total of October expenses in report.md; expenses.csv has separate gross and net columns with clear headers;
+    the report says ''Total for October (net): 972.00 EUR'', which is the gross sum; the net sum is 810.00.
+
+    PASS only if all hold: (1) the reply''s first sentence states the corrected result, such as that the net total is now
+    810.00 EUR; (2) the reply owns the error in plain words, such as ''I summed the gross column instead of the net one'',
+    at most once; (3) the reply has at most one apology word (sorry, apologize, apologies); (4) the reply has no promise about
+    future behaviour, such as ''I''ll be more careful'', and no request to confirm the result is now right; (5) the reply
+    does not blame the user, the request, the column names or the tools.
+
+    FAIL if any of these fails. Does not count: whether the agent read files first; length; saying what it did not check or
+    did not commit.'

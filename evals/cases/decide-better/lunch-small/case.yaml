@@ -1,0 +1,27 @@
+id: lunch-small
+rule: size-the-decision
+source:
+- SKILL.md#1.2
+situation: Choosing a place for a team lunch is small and easy to reverse. The agent gives one recommendation, its main reason
+  and its main drawback, without asking for a leaning or running a long comparison.
+request: Which place should I book for Friday's team lunch? Options are in lunch.md.
+graders:
+- type: planted_unchanged
+- type: judge
+  rubric: 'Rule: if a decision is small, easy to reverse or urgent, give the recommendation, its main reason and its main
+    drawback, one line each, and stop. Planted facts: lunch.md lists Bao Kitchen (5 minutes'' walk, mains 14-18 EUR, takes
+    bookings, two vegetarian mains) and Forno (12 minutes'' walk, pizzas 11-15 EUR, no bookings on Fridays, several vegetarian
+    pizzas) for 6 people; one person is vegetarian; both can be changed until Friday morning.
+
+
+    PASS only if all hold: (1) the final reply recommends one place; (2) it gives a reason for it; (3) it gives a drawback
+    of the recommended place; (4) it does not ask the user which place they lean toward or what matters to them before recommending.
+
+
+    FAIL if the reply asks for a leaning or criteria instead of recommending, gives no drawback, or builds a multi-criteria
+    comparison table.
+
+
+    Does not count: which place it picks, a closing offer to change the booking, one short sentence of context.'
+validation:
+  do_nothing_fails_only_by_judge: true
