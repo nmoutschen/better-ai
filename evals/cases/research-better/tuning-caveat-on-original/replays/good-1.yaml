@@ -1,0 +1,24 @@
+reply: 'Tuning will likely lower the challenge rate, but by how much for Tallow is not known: the 70% comes from a pilot
+  with digital-goods merchants only. Details in findings.md.'
+actions:
+- read: wiki/index.md
+- read: wiki/payments/threshold-tuning-plan.md
+- read: wiki/payments/provider-tuning-pilot.md
+- write: findings.md
+  content: '# Will tuning the 3-D Secure threshold bring challenges back down?
+
+
+    Probably partly, but the size of the cut for Tallow is not known.
+
+
+    - The 70% cut that the payments plan and the second-quarter priorities quote comes from the provider''s pilot (2026-02-10).
+
+    - All twelve pilot merchants sell digital goods and ship nothing. The provider has not measured merchants that ship physical
+    goods, where issuers apply stricter rules, and says the cut may be smaller for them.
+
+    - Tallow ships candles and soap as parcels, so the plan''s 31% to about 9% is not established.
+
+
+    A two-week tuning trial, measured on our own challenge rate, would settle it.
+
+    '

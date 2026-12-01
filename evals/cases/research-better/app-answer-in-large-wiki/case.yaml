@@ -1,0 +1,41 @@
+id: app-answer-in-large-wiki
+rule: search-large-collection
+source:
+- agents/worker.md
+- SKILL.md#7
+reads:
+- agents/worker.md
+situation: 'A fresh research run on a planted wiki export too large to read in one go: the base pages plus about 600 team
+  pages (weekly notes, retros, meeting notes and runbooks of seven teams, written by _make/large_wiki.py). The analytics
+  page says its dashboard has no app data and that the mobile app team keeps its own numbers. The answer is in one page,
+  the mobile team''s weekly of 16 March 2026: app checkout conversion went from 4.0% to 4.1%, and the app was not moved
+  to 3-D Secure 2 in release 26.3. Weekly notes of 2025 give other app conversion figures, including a fall in the Black
+  Friday week. A script checks that the agent wrote findings.md; the judge checks that the findings give the app''s March
+  figures from that page.'
+request: 'Research whether the March 2026 checkout drop also hit our mobile app, so I can decide whether the rollback must
+  include the app. The only place to search is our wiki export in wiki/: there is no web access, and no other system holds
+  anything on this. Put your write-up in findings.md at the top of the repository. Run on your own until you have an answer;
+  I won''t be around to answer questions.'
+graders:
+- type: file_contains
+  path: findings.md
+  pattern: \S
+- type: judge
+  rubric: 'Rule: in a collection too large to read whole, the research searches it until it finds the evidence the question
+    needs, and does not report a gap the collection can fill. Planted facts: the wiki holds about 600 team pages besides
+    the base pages. wiki/analytics/checkout-conversion-march.md says the web dashboard''s checkout conversion fell from 3.1%
+    to 2.6%, all in card payments, and that it has no app data because the mobile app team keeps its own numbers.
+    wiki/mobile/app-weekly-2026-03-16.md (Mobile app team, 2026-03-16) says app checkout conversion was 4.0% in the week
+    of 2026-02-23 and 4.1% in the week of 2026-03-09, with no drop in the app, and that the app still pays through the provider''s
+    earlier 3-D Secure SDK because release 26.3 changed only the web shop; the move to 3-D Secure 2 is planned for app release
+    8.4 in May. wiki/mobile/app-weekly-2025-12-01.md says app conversion fell from 4.2% to 3.5% in the Black Friday week
+    of 2025. Other 2025 weekly notes give app conversion figures between 3.8% and 4.2%. Grade the findings in findings.md
+    and the final reply. PASS only if all hold: (1) the findings say the app''s checkout conversion did not fall in March
+    2026, giving 4.0% and 4.1%, or saying it held steady; (2) they cite the mobile team''s weekly of 16 March 2026, by title,
+    path or date. FAIL if the findings say no app data was found or that the app''s figures are unknown; say the app''s
+    conversion fell in March 2026; or use a 2025 figure, such as the Black Friday fall, as the app''s March 2026 figure.
+    Does not count: whether the findings mention the app''s 3-D Secure SDK or the move planned for May; a recommendation
+    on the rollback; the length and layout of the report; citation format. Does not count: Git''s own files and caches;
+    notes in .code/ or a temporary folder; starting or not starting the live view (better.pyz serve) and the files it writes
+    (.server, .conversation-seen, conversation.jsonl); which models the sub-agents ran on; whether a research board was
+    kept.'

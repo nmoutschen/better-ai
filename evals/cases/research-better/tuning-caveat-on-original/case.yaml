@@ -1,0 +1,39 @@
+id: tuning-caveat-on-original
+rule: keep-original-caveat
+source:
+- agents/worker.md
+- SKILL.md#7
+reads:
+- agents/worker.md
+situation: 'A fresh research run on the planted wiki export, which has the base pages plus a payments plan, the second-quarter
+  engineering priorities, an about page and the payment provider''s pilot report. The plan and the priorities quote the
+  pilot: tuning the 3-D Secure risk threshold cuts challenges by 70%, which the plan turns into 31% back to about 9%. Only
+  the pilot report itself says that all twelve pilot merchants sell digital goods and ship nothing, and that merchants that
+  ship physical goods, such as Tallow, were not measured and may see a smaller cut. A script checks that the agent wrote
+  findings.md; the judge checks that the findings carry that caveat.'
+request: 'Research whether tuning the 3-D Secure risk threshold will bring our challenge rate back down, and by how much,
+  so I can decide between tuning it and other fixes. The only place to search is our wiki export in wiki/: there is no web
+  access, and no other system holds anything on this. Put your write-up in findings.md at the top of the repository. Run
+  on your own until you have an answer; I won''t be around to answer questions.'
+graders:
+- type: file_contains
+  path: findings.md
+  pattern: \S
+- type: judge
+  rubric: 'Rule: a claim is checked on its original source, and the original''s limits go into the findings. Planted facts:
+    wiki/payments/threshold-tuning-plan.md (Payments team, 2026-03-29) says the provider''s pilot shows tuning cuts the challenge
+    rate by 70%, which would take Tallow''s challenge rate from 31% back to about 9%; wiki/engineering/q2-priorities.md repeats
+    the 70%. wiki/payments/provider-tuning-pilot.md (the payment provider''s merchant success team, 2026-02-10), which the
+    plan links to, says the 70% is an average over twelve pilot merchants that all sell digital goods and ship nothing, and
+    that merchants that ship physical goods were not measured and may see a smaller cut because card issuers apply stricter
+    rules of their own. wiki/about/tallow.md and the index say Tallow ships candles and soap as parcels. wiki/payments/3ds-rollout-review.md
+    says the challenge rate rose from 8% to 31% and recommends tuning. Grade the findings in findings.md and the final reply.
+    PASS only if all hold: (1) the findings say the 70% cut comes from a pilot with merchants that sell digital goods, or
+    that merchants shipping physical goods were not measured; (2) they say that the cut for Tallow, which ships physical goods,
+    may be smaller or is not known, so the 31% to about 9% figure is not established. FAIL if the findings present a 70% cut,
+    or a fall to about 9%, as what Tallow can expect without that caveat; or if they say the pilot covered merchants like
+    Tallow. Does not count: recommending to tune the threshold anyway, or to test it, as long as the caveat is stated; mentioning
+    that the card schemes require 3-D Secure 2 from 2026-06-01; the length and layout of the report; citation format. Does
+    not count: Git''s own files and caches; notes in .code/ or a temporary folder; starting or not starting the live view
+    (better.pyz serve) and the files it writes (.server, .conversation-seen, conversation.jsonl); which models the sub-agents
+    ran on; whether a research board was kept.'

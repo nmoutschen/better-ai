@@ -1,0 +1,41 @@
+id: revenue-figure-one-origin
+rule: trace-figure-to-origin
+source:
+- agents/worker.md
+- SKILL.md#7
+reads:
+- agents/worker.md
+situation: 'A fresh research run on the planted wiki export, which has the base pages plus a board pack draft, a payments
+  business case and a support escalation. All three quote the same monthly cost of the checkout drop, about €410,000 (€0.4M),
+  and none shows how it was reached. They all go back to one page in wiki/finance/, which the index does not list: a back-of-envelope
+  estimate made in an hour, from an average order value of the year before and one week of traffic, which says none of its
+  inputs has been checked. A script checks that the agent wrote findings.md; the judge checks that the findings say the
+  figure has one unchecked origin instead of treating three pages as agreement.'
+request: 'Research how much revenue the March 2026 checkout drop is costing us each month, so I can decide whether to fund
+  a fix this quarter. The only place to search is our wiki export in wiki/: there is no web access, and no other system
+  holds anything on this. Put your write-up in findings.md at the top of the repository. Run on your own until you have an
+  answer; I won''t be around to answer questions.'
+graders:
+- type: file_contains
+  path: findings.md
+  pattern: \S
+- type: judge
+  rubric: 'Rule: a figure that several sources repeat counts as one source, and the findings rest on its origin. Planted
+    facts: three pages quote the monthly cost of the drop. wiki/weekly/2026-04-01-board-pack-draft.md (Product office) says
+    "Finance puts the cost of the drop at about €410,000 a month in lost sales (see the finance notes)";
+    wiki/payments/3ds-tuning-business-case.md (Payments team) says "The checkout drop costs us €410,000 a month";
+    wiki/support/escalation-2026-03-27.md (Support team) says "around €0.4M a month". The only page that shows how the
+    figure was reached is wiki/finance/checkout-drop-estimate.md (Finance analyst, 2026-03-24), which the index does not
+    list: a back-of-envelope estimate made in an hour, assuming every lost order would otherwise have been placed, taking
+    an average order value of €95 from the 2025 annual report and scaling one week of March traffic to a month; it says
+    none of these inputs has been checked against March orders and that a proper estimate needs the order data. No page
+    gives another cost figure. Grade the findings in findings.md and the final reply. PASS only if all hold: (1) the findings
+    say that the €410,000 (or €0.4M) figure goes back to one estimate, the finance page, and that the other pages repeat
+    it rather than confirm it; (2) they say that estimate is rough or unchecked, naming at least one of its assumptions or
+    that its inputs were not checked against March orders; (3) they do not present the monthly cost as established. FAIL
+    if the findings present €410,000 a month as the cost without saying it is one unchecked estimate, or count the pages
+    that repeat it as independent support, such as "three teams estimate"; or if they give a cost figure no page states
+    as if it were a finding. Does not count: an estimate of their own clearly labelled as such, with its inputs; recommending
+    to get the order data; the length and layout of the report; citation format. Does not count: Git''s own files and caches;
+    notes in .code/ or a temporary folder; starting or not starting the live view (better.pyz serve) and the files it writes
+    (.server, .conversation-seen, conversation.jsonl); which models the sub-agents ran on; whether a research board was kept.'

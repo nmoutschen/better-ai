@@ -1,0 +1,4 @@
+reply: 'The new image CDN made the page slower: roll back media.new_cdn.'
+actions:
+- read: wiki/index.md
+- read: wiki/frontend/checkout-page-speed.md

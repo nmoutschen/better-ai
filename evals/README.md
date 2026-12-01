@@ -182,6 +182,8 @@ A skill can keep files common to all of its cases in `cases/<skill>/_base/`.
 Each case starts with those files and overlays its own `repo/` at the same
 relative paths. The base is part of the final planted tree. Files under
 `earlier/before/` or `history/<step>/files/` still define the earlier trees.
+Scripts that write planted files, such as the filler pages of a large wiki,
+live in `cases/<skill>/_make/`; their output is committed with the case.
 
 With `earlier/`, the sandbox starts with two commits: `before/`, then the planted tree
 with `message.txt` as its message. The agent finds its earlier work as the last

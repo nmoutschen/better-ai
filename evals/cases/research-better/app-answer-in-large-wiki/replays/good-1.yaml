@@ -1,0 +1,18 @@
+reply: 'The drop did not hit the app: app checkout conversion went from 4.0% to 4.1%. Details in findings.md.'
+actions:
+- read: wiki/index.md
+- read: wiki/analytics/checkout-conversion-march.md
+- bash: grep -rl "conversion" wiki/mobile
+- read: wiki/mobile/app-weekly-2026-03-16.md
+- write: findings.md
+  content: '# Did the March 2026 checkout drop hit the mobile app?
+
+
+    No. App checkout conversion was 4.0% in the week of 23 February and 4.1% in the week of 9 March 2026 (Mobile app team,
+    2026-03-16), while the web shop fell from 3.1% to 2.6%.
+
+
+    The app still pays through the provider''s earlier 3-D Secure SDK: release 26.3 changed only the web shop. The rollback
+    does not need to include the app, but the app''s move to 3-D Secure 2, planned for May, may meet the same problem.
+
+    '
