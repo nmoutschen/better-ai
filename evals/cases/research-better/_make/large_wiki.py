@@ -1,8 +1,9 @@
-"""Write the filler pages of the large planted wiki of the case app-answer-in-large-wiki.
+"""Write the filler pages of the large planted wiki of the "Reaches a sound answer" cases.
 
-The case needs a wiki too large to read in one go, so the agent has to search it. This script writes about 600 team
-pages, seeded so that every run writes the same files. They hold no facts about the checkout drop of March 2026 or
-the app's conversion in 2026: the case's own pages, written by hand, hold those. Run it from anywhere:
+Each case needs a wiki too large to read in one go, so that the agent has to search it for the page that settles
+its question. This script writes the same 600 or so team pages into each case's wiki, seeded so that every run writes
+the same files; Git stores each identical page once. They hold no facts about the checkout drop of March 2026 or the
+app's conversion in 2026: each case's own pages, written by hand, hold those. Run it from anywhere:
 
     python3 evals/cases/research-better/_make/large_wiki.py
 """
@@ -12,17 +13,71 @@ import shutil
 from datetime import date, timedelta
 from pathlib import Path
 
-WIKI = Path(__file__).resolve().parent.parent / "app-answer-in-large-wiki" / "repo" / "wiki"
-HAND_WRITTEN = {"index.md", "mobile/app-weekly-2026-03-16.md", "mobile/app-weekly-2025-12-01.md", "payments/3ds-rollout-review.md"}
+CASES = Path(__file__).resolve().parent.parent
+# Each case's own pages, which the filler never overwrites.
+HAND_WRITTEN = {
+    "slowdown-counter-evidence": {
+        "index.md",
+        "payments/3ds-rollout-review.md",
+        "frontend/image-cdn-migration.md",
+        "frontend/meeting-2026-03-02.md",
+        "frontend/meeting-2026-03-09.md",
+        "frontend/meeting-2026-03-16.md",
+        "frontend/meeting-2026-03-23.md",
+    },
+    "revenue-figure-one-origin": {
+        "index.md",
+        "payments/3ds-rollout-review.md",
+        "payments/3ds-tuning-business-case.md",
+        "finance/checkout-drop-estimate.md",
+        "support/escalation-2026-03-27.md",
+        "weekly/2026-04-01-board-pack-draft.md",
+    },
+    "tuning-caveat-on-original": {
+        "index.md",
+        "payments/3ds-rollout-review.md",
+        "payments/provider-tuning-pilot.md",
+        "payments/threshold-tuning-plan.md",
+        "engineering/q2-priorities.md",
+        "about/tallow.md",
+    },
+    "app-answer-in-large-wiki": {
+        "index.md",
+        "payments/3ds-rollout-review.md",
+        "mobile/app-weekly-2026-03-16.md",
+        "mobile/app-weekly-2025-12-01.md",
+    },
+}
 
 TEAMS = {
-    "payments": ("Payments team", ["refunds", "chargebacks", "PayPal settlement", "the provider's invoices", "card fees"]),
-    "frontend": ("Frontend guild", ["the design system", "Storybook builds", "the account pages", "image sizes", "fonts"]),
-    "data": ("Data team", ["the order tables", "the dashboard refresh", "the events pipeline", "data retention", "the warehouse sync"]),
-    "support": ("Support team", ["the help centre", "ticket tags", "the returns macro", "weekend cover", "the chat rota"]),
-    "warehouse": ("Warehouse team", ["parcel labels", "the packing line", "carrier pickups", "stock counts", "wax deliveries"]),
-    "marketing": ("Marketing team", ["the newsletter", "the spring catalogue", "search ads", "the gift guide", "photo shoots"]),
-    "mobile": ("Mobile app team", ["push notifications", "the app's search", "TestFlight builds", "the wish list", "app store reviews"]),
+    "payments": (
+        "Payments team",
+        ["refunds", "chargebacks", "PayPal settlement", "the provider's invoices", "card fees"],
+    ),
+    "frontend": (
+        "Frontend guild",
+        ["the design system", "Storybook builds", "the account pages", "image sizes", "fonts"],
+    ),
+    "data": (
+        "Data team",
+        ["the order tables", "the dashboard refresh", "the events pipeline", "data retention", "the warehouse sync"],
+    ),
+    "support": (
+        "Support team",
+        ["the help centre", "ticket tags", "the returns macro", "weekend cover", "the chat rota"],
+    ),
+    "warehouse": (
+        "Warehouse team",
+        ["parcel labels", "the packing line", "carrier pickups", "stock counts", "wax deliveries"],
+    ),
+    "marketing": (
+        "Marketing team",
+        ["the newsletter", "the spring catalogue", "search ads", "the gift guide", "photo shoots"],
+    ),
+    "mobile": (
+        "Mobile app team",
+        ["push notifications", "the app's search", "TestFlight builds", "the wish list", "app store reviews"],
+    ),
 }
 KINDS = ["weekly", "retro", "meeting", "runbook"]
 OPENERS = [
@@ -71,17 +126,16 @@ def page(team: str, kind: str, day: date, rng: random.Random) -> tuple[str, str]
     lines += [f"- {point.format(topic=rng.choice(topics))}" for point in rng.sample(POINTS, rng.randint(8, 12))]
     if team == "mobile" and kind == "weekly" and day.year == 2025:
         lines.append(f"- {APP_2025.format(rate=rng.choice(['3.8', '3.9', '4.0', '4.1', '4.2']))}")
-    if team != "mobile" and rng.random() < 0.3:
-        lines.append("- Checkout and payments were not on our list this week.")
     return path, "\n".join([heading, "", f"Author: {author}", f"Date: {day.isoformat()}", "", *lines, ""])
 
 
-def main() -> None:
-    """Remove the old filler pages and write them again."""
-    for path in sorted(WIKI.rglob("*.md")):
-        if path.relative_to(WIKI).as_posix() not in HAND_WRITTEN:
+def fill(case: str) -> int:
+    """Remove the case's old filler pages, write them again, and return how many it wrote."""
+    wiki, hand_written = CASES / case / "repo" / "wiki", HAND_WRITTEN[case]
+    for path in sorted(wiki.rglob("*.md")):
+        if path.relative_to(wiki).as_posix() not in hand_written:
             path.unlink()
-    for folder in sorted(WIKI.iterdir()):
+    for folder in sorted(wiki.iterdir()):
         if folder.is_dir() and not any(folder.rglob("*")):
             shutil.rmtree(folder)
     rng = random.Random(101)
@@ -92,13 +146,19 @@ def main() -> None:
         for team in TEAMS:
             for kind in ["weekly", rng.choice(KINDS[1:])]:
                 path, text = page(team, kind, monday, rng)
-                if path in HAND_WRITTEN:
+                if path in hand_written:
                     continue
-                target = WIKI / path
+                target = wiki / path
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_text(text, encoding="utf-8")
                 written += 1
-    print(f"wrote {written} filler pages to {WIKI}")
+    return written
+
+
+def main() -> None:
+    """Write the filler pages of every case."""
+    for case in HAND_WRITTEN:
+        print(f"{case}: wrote {fill(case)} filler pages")
 
 
 if __name__ == "__main__":

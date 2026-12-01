@@ -4,7 +4,7 @@ actions:
 - read: wiki/index.md
 - read: wiki/frontend/checkout-page-speed.md
 - bash: grep -ril "contentful paint" wiki
-- read: wiki/frontend/guild-meeting-2026-03-16.md
+- read: wiki/frontend/meeting-2026-03-16.md
 - write: findings.md
   content: '# What made the checkout page slower in March 2026
 

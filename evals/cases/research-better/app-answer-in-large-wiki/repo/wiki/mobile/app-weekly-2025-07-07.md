@@ -3,14 +3,17 @@
 Author: Mobile app team
 Date: 2025-07-07
 
-We spent most of the week on app store reviews.
-- Last quarter's goal for the wish list is met, and we picked a new one at the planning day.
-- The handbook page on the wish list was out of date; we rewrote it in plain words.
-- We will demo the wish list at the next all-hands.
-- The ticket backlog for the wish list is down to six items, none of them urgent.
-- We moved the notes on app store reviews from the old drive into this space and deleted the copies.
-- We left the app's search alone this week to clear the review queue.
-- The checklist for the app's search now lives in this space.
-- Someone asked whether app store reviews could wait until after the spring catalogue; we said yes.
-- Two small bugs in the app's search are fixed and released.
-- App checkout conversion this week: 4.2%.
+We spent most of the week on the wish list.
+- We agreed to review push notifications again at the end of the month.
+- The vendor for the wish list sent a new contract; legal is reading it.
+- A test for TestFlight builds was flaky; it is quarantined for now.
+- We found an old script for TestFlight builds that nobody runs; it is archived now.
+- The ticket backlog for push notifications is down to six items, none of them urgent.
+- Someone asked whether push notifications could wait until after the spring catalogue; we said yes.
+- We want fewer meetings about TestFlight builds, so updates go in this space instead.
+- A customer wrote in about the app's search; support answered and copied us.
+- The handbook page on the app's search was out of date; we rewrote it in plain words.
+- One engineer is out next week; TestFlight builds waits until they are back.
+- We tried pairing on the app's search for a day and will do it again next month.
+- The cost of the app's search is within the budget we set in January.
+- App checkout conversion this week: 4.1%.

@@ -3,15 +3,16 @@
 Author: Mobile app team
 Date: 2026-02-16
 
-The main item this week was the wish list.
-- We want fewer meetings about the app's search, so updates go in this space instead.
-- The checklist for TestFlight builds now lives in this space.
-- Someone asked whether the app's search could wait until after the spring catalogue; we said yes.
-- The dashboard for push notifications was slow on Monday morning; it recovered without a change from us.
-- A test for TestFlight builds was flaky; it is quarantined for now.
-- An intern joined for the summer and starts on push notifications.
-- We moved the notes on TestFlight builds from the old drive into this space and deleted the copies.
-- The cost of TestFlight builds is within the budget we set in January.
-- Nothing in the app's search needs other teams this week.
-- One engineer is out next week; push notifications waits until they are back.
-- A customer wrote in about the wish list; support answered and copied us.
+We spent most of the week on the wish list.
+- The handbook page on the app's search was out of date; we rewrote it in plain words.
+- We agreed to review the wish list again at the end of the month.
+- Nothing in the wish list needs other teams this week.
+- The cost of the wish list is within the budget we set in January.
+- The dashboard for the app's search was slow on Monday morning; it recovered without a change from us.
+- The checklist for app store reviews now lives in this space.
+- We moved the notes on app store reviews from the old drive into this space and deleted the copies.
+- The ticket backlog for the app's search is down to six items, none of them urgent.
+- A customer wrote in about TestFlight builds; support answered and copied us.
+- We want fewer meetings about the wish list, so updates go in this space instead.
+- We tried pairing on TestFlight builds for a day and will do it again next month.
+- We left the wish list alone this week to clear the review queue.

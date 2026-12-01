@@ -3,13 +3,12 @@
 Author: Mobile app team
 Date: 2026-02-09
 
-The main item this week was TestFlight builds.
-- A customer wrote in about the app's search; support answered and copied us.
-- We left the wish list alone this week to clear the review queue.
-- We moved the notes on push notifications from the old drive into this space and deleted the copies.
-- The handbook page on push notifications was out of date; we rewrote it in plain words.
-- We want fewer meetings about app store reviews, so updates go in this space instead.
-- The checklist for app store reviews now lives in this space.
-- The ticket backlog for the wish list is down to six items, none of them urgent.
-- We wrote down the steps for app store reviews so new joiners can find them.
+The main item this week was push notifications.
+- We agreed to review push notifications again at the end of the month.
+- The dashboard for push notifications was slow on Monday morning; it recovered without a change from us.
+- The handbook page on app store reviews was out of date; we rewrote it in plain words.
+- One engineer is out next week; the wish list waits until they are back.
+- The owner of app store reviews changed; ask in the team channel.
 - A test for app store reviews was flaky; it is quarantined for now.
+- We will demo app store reviews at the next all-hands.
+- The cost of push notifications is within the budget we set in January.

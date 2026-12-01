@@ -3,14 +3,13 @@
 Author: Mobile app team
 Date: 2025-09-15
 
-A question about the app's search came up from another team.
-- We will demo the wish list at the next all-hands.
-- The cost of the wish list is within the budget we set in January.
-- We tried pairing on the wish list for a day and will do it again next month.
+The main item this week was app store reviews.
+- The cost of TestFlight builds is within the budget we set in January.
+- We left app store reviews alone this week to clear the review queue.
+- Two small bugs in app store reviews are fixed and released.
+- The owner of push notifications changed; ask in the team channel.
+- A customer wrote in about the wish list; support answered and copied us.
+- A test for the app's search was flaky; it is quarantined for now.
+- Nothing in the wish list needs other teams this week.
+- We want fewer meetings about app store reviews, so updates go in this space instead.
 - Someone asked whether app store reviews could wait until after the spring catalogue; we said yes.
-- The ticket backlog for app store reviews is down to six items, none of them urgent.
-- The handbook page on the wish list was out of date; we rewrote it in plain words.
-- One engineer is out next week; TestFlight builds waits until they are back.
-- Last quarter's goal for push notifications is met, and we picked a new one at the planning day.
-- Two small bugs in the app's search are fixed and released.
-- We agreed to review the wish list again at the end of the month.

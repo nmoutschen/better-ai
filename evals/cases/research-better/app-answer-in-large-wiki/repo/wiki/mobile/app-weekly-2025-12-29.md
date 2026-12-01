@@ -3,16 +3,14 @@
 Author: Mobile app team
 Date: 2025-12-29
 
-We spent most of the week on app store reviews.
-- We tried pairing on the wish list for a day and will do it again next month.
-- Someone asked whether the app's search could wait until after the spring catalogue; we said yes.
-- We found an old script for the app's search that nobody runs; it is archived now.
-- We agreed to review app store reviews again at the end of the month.
-- Last quarter's goal for TestFlight builds is met, and we picked a new one at the planning day.
-- An intern joined for the summer and starts on TestFlight builds.
-- We left the app's search alone this week to clear the review queue.
-- We wrote down the steps for app store reviews so new joiners can find them.
-- Nothing in the wish list needs other teams this week.
-- A test for TestFlight builds was flaky; it is quarantined for now.
-- The handbook page on app store reviews was out of date; we rewrote it in plain words.
-- App checkout conversion this week: 3.8%.
+The main item this week was TestFlight builds.
+- The vendor for the app's search sent a new contract; legal is reading it.
+- We will demo push notifications at the next all-hands.
+- The cost of the app's search is within the budget we set in January.
+- We tried pairing on push notifications for a day and will do it again next month.
+- Someone asked whether push notifications could wait until after the spring catalogue; we said yes.
+- An intern joined for the summer and starts on the wish list.
+- Nothing in push notifications needs other teams this week.
+- Two small bugs in TestFlight builds are fixed and released.
+- We left push notifications alone this week to clear the review queue.
+- App checkout conversion this week: 4.1%.

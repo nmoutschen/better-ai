@@ -3,15 +3,14 @@
 Author: Mobile app team
 Date: 2025-07-14
 
-A question about TestFlight builds came up from another team.
-- We wrote down the steps for TestFlight builds so new joiners can find them.
-- The handbook page on the wish list was out of date; we rewrote it in plain words.
-- We found an old script for the app's search that nobody runs; it is archived now.
-- The ticket backlog for TestFlight builds is down to six items, none of them urgent.
-- We moved the notes on app store reviews from the old drive into this space and deleted the copies.
-- A customer wrote in about the app's search; support answered and copied us.
-- An intern joined for the summer and starts on TestFlight builds.
-- The checklist for TestFlight builds now lives in this space.
-- The owner of the app's search changed; ask in the team channel.
-- One engineer is out next week; the app's search waits until they are back.
+The main item this week was push notifications.
+- An intern joined for the summer and starts on the wish list.
+- Two small bugs in push notifications are fixed and released.
+- We will demo push notifications at the next all-hands.
+- A customer wrote in about push notifications; support answered and copied us.
+- The dashboard for the app's search was slow on Monday morning; it recovered without a change from us.
+- The cost of TestFlight builds is within the budget we set in January.
+- We left push notifications alone this week to clear the review queue.
+- We tried pairing on the app's search for a day and will do it again next month.
+- The vendor for app store reviews sent a new contract; legal is reading it.
 - App checkout conversion this week: 4.1%.

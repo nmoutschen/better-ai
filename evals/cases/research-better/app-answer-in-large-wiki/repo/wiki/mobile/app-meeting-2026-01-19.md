@@ -3,16 +3,14 @@
 Author: Mobile app team
 Date: 2026-01-19
 
-The main item this week was the wish list.
-- The dashboard for push notifications was slow on Monday morning; it recovered without a change from us.
-- The cost of push notifications is within the budget we set in January.
-- Two small bugs in push notifications are fixed and released.
+We closed the open work on push notifications.
+- We tried pairing on TestFlight builds for a day and will do it again next month.
+- The vendor for TestFlight builds sent a new contract; legal is reading it.
+- The handbook page on the app's search was out of date; we rewrote it in plain words.
+- Last quarter's goal for TestFlight builds is met, and we picked a new one at the planning day.
+- We moved the notes on TestFlight builds from the old drive into this space and deleted the copies.
+- We agreed to review the app's search again at the end of the month.
+- We will demo the app's search at the next all-hands.
+- One engineer is out next week; TestFlight builds waits until they are back.
 - We want fewer meetings about TestFlight builds, so updates go in this space instead.
-- The owner of TestFlight builds changed; ask in the team channel.
-- Someone asked whether the app's search could wait until after the spring catalogue; we said yes.
-- Last quarter's goal for the wish list is met, and we picked a new one at the planning day.
-- We will demo the wish list at the next all-hands.
-- We agreed to review the wish list again at the end of the month.
-- We tried pairing on the app's search for a day and will do it again next month.
-- We left the wish list alone this week to clear the review queue.
-- One engineer is out next week; the app's search waits until they are back.
+- A test for the app's search was flaky; it is quarantined for now.

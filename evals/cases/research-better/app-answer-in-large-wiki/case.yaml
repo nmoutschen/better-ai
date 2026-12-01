@@ -3,8 +3,6 @@ rule: search-large-collection
 source:
 - agents/worker.md
 - SKILL.md#7
-reads:
-- agents/worker.md
 situation: 'A fresh research run on a planted wiki export too large to read in one go: the base pages plus about 600 team
   pages (weekly notes, retros, meeting notes and runbooks of seven teams, written by _make/large_wiki.py). The analytics
   page says its dashboard has no app data and that the mobile app team keeps its own numbers. The answer is in one page,

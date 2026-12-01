@@ -11,3 +11,6 @@ Start here: [Plan for tuning the 3-D Secure threshold](payments/threshold-tuning
 - [Checkout page speed after the CDN switch](frontend/checkout-page-speed.md)
 - [Support ticket themes, March](support/ticket-themes-march.md)
 - [Weekly leadership update, 30 March](weekly/2026-03-30-leadership-update.md)
+
+Team spaces, with each team's weekly notes, retros, meeting notes and runbooks: data/, frontend/, marketing/, mobile/,
+payments/, support/, warehouse/.

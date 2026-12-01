@@ -11,3 +11,6 @@ Start here: [Board pack draft, April](weekly/2026-04-01-board-pack-draft.md)
 - [Support ticket themes, March](support/ticket-themes-march.md)
 - [Support escalation, 27 March](support/escalation-2026-03-27.md)
 - [Weekly leadership update, 30 March](weekly/2026-03-30-leadership-update.md)
+
+Team spaces, with each team's weekly notes, retros, meeting notes and runbooks: data/, frontend/, marketing/, mobile/,
+payments/, support/, warehouse/.

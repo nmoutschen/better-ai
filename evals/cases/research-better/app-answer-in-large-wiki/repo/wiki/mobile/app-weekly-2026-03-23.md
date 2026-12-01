@@ -3,16 +3,15 @@
 Author: Mobile app team
 Date: 2026-03-23
 
-We spent most of the week on app store reviews.
-- One engineer is out next week; push notifications waits until they are back.
-- We wrote down the steps for push notifications so new joiners can find them.
-- Last quarter's goal for the wish list is met, and we picked a new one at the planning day.
-- The handbook page on the app's search was out of date; we rewrote it in plain words.
-- The vendor for the app's search sent a new contract; legal is reading it.
-- We agreed to review app store reviews again at the end of the month.
-- An intern joined for the summer and starts on the app's search.
-- Two small bugs in the wish list are fixed and released.
-- We want fewer meetings about the app's search, so updates go in this space instead.
-- The owner of app store reviews changed; ask in the team channel.
-- Someone asked whether the app's search could wait until after the spring catalogue; we said yes.
-- We tried pairing on the wish list for a day and will do it again next month.
+A question about push notifications came up from another team.
+- Someone asked whether the wish list could wait until after the spring catalogue; we said yes.
+- We want fewer meetings about the wish list, so updates go in this space instead.
+- The owner of push notifications changed; ask in the team channel.
+- We found an old script for TestFlight builds that nobody runs; it is archived now.
+- We left TestFlight builds alone this week to clear the review queue.
+- The vendor for app store reviews sent a new contract; legal is reading it.
+- A test for the app's search was flaky; it is quarantined for now.
+- We moved the notes on TestFlight builds from the old drive into this space and deleted the copies.
+- The cost of push notifications is within the budget we set in January.
+- We tried pairing on the app's search for a day and will do it again next month.
+- The handbook page on TestFlight builds was out of date; we rewrote it in plain words.

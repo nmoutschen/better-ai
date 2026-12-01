@@ -3,14 +3,14 @@
 Author: Mobile app team
 Date: 2026-01-12
 
-We closed the open work on the app's search.
-- The vendor for app store reviews sent a new contract; legal is reading it.
-- Nothing in the app's search needs other teams this week.
-- The owner of the wish list changed; ask in the team channel.
-- We will demo app store reviews at the next all-hands.
-- A customer wrote in about app store reviews; support answered and copied us.
-- An intern joined for the summer and starts on TestFlight builds.
-- We found an old script for TestFlight builds that nobody runs; it is archived now.
-- The cost of the wish list is within the budget we set in January.
-- Last quarter's goal for the wish list is met, and we picked a new one at the planning day.
-- The ticket backlog for the app's search is down to six items, none of them urgent.
+We spent most of the week on the wish list.
+- We want fewer meetings about the wish list, so updates go in this space instead.
+- The checklist for the wish list now lives in this space.
+- We agreed to review the wish list again at the end of the month.
+- We wrote down the steps for TestFlight builds so new joiners can find them.
+- A customer wrote in about the wish list; support answered and copied us.
+- Nothing in push notifications needs other teams this week.
+- The handbook page on the wish list was out of date; we rewrote it in plain words.
+- An intern joined for the summer and starts on push notifications.
+- We left app store reviews alone this week to clear the review queue.
+- One engineer is out next week; the app's search waits until they are back.

@@ -3,12 +3,12 @@
 Author: Mobile app team
 Date: 2025-08-18
 
-Push notifications took longer than planned.
-- One engineer is out next week; app store reviews waits until they are back.
-- The owner of app store reviews changed; ask in the team channel.
-- The vendor for the wish list sent a new contract; legal is reading it.
-- The cost of app store reviews is within the budget we set in January.
-- A test for app store reviews was flaky; it is quarantined for now.
-- An intern joined for the summer and starts on TestFlight builds.
-- We found an old script for push notifications that nobody runs; it is archived now.
-- The ticket backlog for push notifications is down to six items, none of them urgent.
+We closed the open work on the app's search.
+- A test for the wish list was flaky; it is quarantined for now.
+- Two small bugs in the wish list are fixed and released.
+- The dashboard for the app's search was slow on Monday morning; it recovered without a change from us.
+- The cost of push notifications is within the budget we set in January.
+- We tried pairing on TestFlight builds for a day and will do it again next month.
+- The ticket backlog for the wish list is down to six items, none of them urgent.
+- A customer wrote in about the wish list; support answered and copied us.
+- We moved the notes on the wish list from the old drive into this space and deleted the copies.

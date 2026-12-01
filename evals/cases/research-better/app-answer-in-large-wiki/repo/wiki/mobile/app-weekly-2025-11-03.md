@@ -3,13 +3,14 @@
 Author: Mobile app team
 Date: 2025-11-03
 
-We closed the open work on TestFlight builds.
-- The owner of the app's search changed; ask in the team channel.
-- We wrote down the steps for app store reviews so new joiners can find them.
-- The vendor for the app's search sent a new contract; legal is reading it.
+We closed the open work on app store reviews.
+- We found an old script for TestFlight builds that nobody runs; it is archived now.
+- The handbook page on the app's search was out of date; we rewrote it in plain words.
+- Two small bugs in TestFlight builds are fixed and released.
+- We left app store reviews alone this week to clear the review queue.
+- The ticket backlog for app store reviews is down to six items, none of them urgent.
+- We tried pairing on the app's search for a day and will do it again next month.
+- We agreed to review app store reviews again at the end of the month.
+- An intern joined for the summer and starts on the app's search.
 - One engineer is out next week; push notifications waits until they are back.
-- A test for push notifications was flaky; it is quarantined for now.
-- The ticket backlog for the app's search is down to six items, none of them urgent.
-- Last quarter's goal for the app's search is met, and we picked a new one at the planning day.
-- A customer wrote in about app store reviews; support answered and copied us.
-- App checkout conversion this week: 3.9%.
+- App checkout conversion this week: 4.1%.

@@ -4,14 +4,16 @@ Author: Mobile app team
 Date: 2025-09-29
 
 The main item this week was push notifications.
-- We wrote down the steps for TestFlight builds so new joiners can find them.
-- We moved the notes on push notifications from the old drive into this space and deleted the copies.
-- We found an old script for push notifications that nobody runs; it is archived now.
-- We left the wish list alone this week to clear the review queue.
-- A customer wrote in about the wish list; support answered and copied us.
-- Two small bugs in the app's search are fixed and released.
-- Nothing in push notifications needs other teams this week.
-- The checklist for app store reviews now lives in this space.
-- We will demo the app's search at the next all-hands.
+- A customer wrote in about push notifications; support answered and copied us.
+- The checklist for push notifications now lives in this space.
+- The cost of app store reviews is within the budget we set in January.
 - We tried pairing on TestFlight builds for a day and will do it again next month.
-- App checkout conversion this week: 3.8%.
+- We want fewer meetings about TestFlight builds, so updates go in this space instead.
+- The handbook page on push notifications was out of date; we rewrote it in plain words.
+- Someone asked whether the app's search could wait until after the spring catalogue; we said yes.
+- A test for TestFlight builds was flaky; it is quarantined for now.
+- We moved the notes on push notifications from the old drive into this space and deleted the copies.
+- Nothing in app store reviews needs other teams this week.
+- The dashboard for the wish list was slow on Monday morning; it recovered without a change from us.
+- The owner of push notifications changed; ask in the team channel.
+- App checkout conversion this week: 3.9%.

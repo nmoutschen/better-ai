@@ -3,16 +3,13 @@
 Author: Mobile app team
 Date: 2025-10-06
 
-App store reviews took longer than planned.
-- We will demo the wish list at the next all-hands.
-- The checklist for app store reviews now lives in this space.
-- Someone asked whether the wish list could wait until after the spring catalogue; we said yes.
-- The cost of the wish list is within the budget we set in January.
-- The vendor for app store reviews sent a new contract; legal is reading it.
-- The dashboard for the wish list was slow on Monday morning; it recovered without a change from us.
-- We wrote down the steps for the wish list so new joiners can find them.
-- An intern joined for the summer and starts on TestFlight builds.
-- A customer wrote in about the wish list; support answered and copied us.
-- A test for TestFlight builds was flaky; it is quarantined for now.
-- Nothing in TestFlight builds needs other teams this week.
-- App checkout conversion this week: 4.1%.
+We spent most of the week on the wish list.
+- Someone asked whether app store reviews could wait until after the spring catalogue; we said yes.
+- We want fewer meetings about the app's search, so updates go in this space instead.
+- A customer wrote in about push notifications; support answered and copied us.
+- The handbook page on the app's search was out of date; we rewrote it in plain words.
+- Nothing in the wish list needs other teams this week.
+- We will demo the app's search at the next all-hands.
+- We left the wish list alone this week to clear the review queue.
+- We tried pairing on TestFlight builds for a day and will do it again next month.
+- App checkout conversion this week: 3.9%.

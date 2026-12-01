@@ -3,17 +3,17 @@
 Author: Mobile app team
 Date: 2025-06-30
 
-We closed the open work on TestFlight builds.
-- The vendor for the wish list sent a new contract; legal is reading it.
-- The owner of push notifications changed; ask in the team channel.
-- The handbook page on the wish list was out of date; we rewrote it in plain words.
+We spent most of the week on push notifications.
+- Two small bugs in app store reviews are fixed and released.
+- We will demo push notifications at the next all-hands.
 - A test for TestFlight builds was flaky; it is quarantined for now.
-- One engineer is out next week; the app's search waits until they are back.
-- We moved the notes on the wish list from the old drive into this space and deleted the copies.
-- The cost of TestFlight builds is within the budget we set in January.
-- Last quarter's goal for the app's search is met, and we picked a new one at the planning day.
-- Nothing in the wish list needs other teams this week.
-- We tried pairing on the app's search for a day and will do it again next month.
-- Someone asked whether the wish list could wait until after the spring catalogue; we said yes.
-- Two small bugs in the wish list are fixed and released.
-- App checkout conversion this week: 4.0%.
+- Someone asked whether the app's search could wait until after the spring catalogue; we said yes.
+- We found an old script for the wish list that nobody runs; it is archived now.
+- We left TestFlight builds alone this week to clear the review queue.
+- The vendor for app store reviews sent a new contract; legal is reading it.
+- The owner of the app's search changed; ask in the team channel.
+- The ticket backlog for the wish list is down to six items, none of them urgent.
+- We moved the notes on push notifications from the old drive into this space and deleted the copies.
+- We tried pairing on the wish list for a day and will do it again next month.
+- Last quarter's goal for TestFlight builds is met, and we picked a new one at the planning day.
+- App checkout conversion this week: 3.9%.

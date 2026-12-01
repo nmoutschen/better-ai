@@ -3,17 +3,15 @@
 Author: Mobile app team
 Date: 2025-08-18
 
-The main item this week was the app's search.
-- One engineer is out next week; push notifications waits until they are back.
-- We moved the notes on the app's search from the old drive into this space and deleted the copies.
-- Two small bugs in the wish list are fixed and released.
-- We left app store reviews alone this week to clear the review queue.
-- The checklist for push notifications now lives in this space.
-- We wrote down the steps for push notifications so new joiners can find them.
+We spent most of the week on push notifications.
+- The checklist for the wish list now lives in this space.
+- Last quarter's goal for app store reviews is met, and we picked a new one at the planning day.
+- An intern joined for the summer and starts on push notifications.
+- The owner of push notifications changed; ask in the team channel.
+- We found an old script for app store reviews that nobody runs; it is archived now.
+- The vendor for the app's search sent a new contract; legal is reading it.
+- A test for TestFlight builds was flaky; it is quarantined for now.
 - The cost of push notifications is within the budget we set in January.
-- The handbook page on push notifications was out of date; we rewrote it in plain words.
-- A test for the app's search was flaky; it is quarantined for now.
-- We found an old script for the wish list that nobody runs; it is archived now.
-- We will demo push notifications at the next all-hands.
-- Someone asked whether the wish list could wait until after the spring catalogue; we said yes.
-- App checkout conversion this week: 4.2%.
+- We will demo app store reviews at the next all-hands.
+- We left push notifications alone this week to clear the review queue.
+- App checkout conversion this week: 3.8%.

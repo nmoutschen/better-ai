@@ -3,10 +3,8 @@ rule: trace-figure-to-origin
 source:
 - agents/worker.md
 - SKILL.md#7
-reads:
-- agents/worker.md
-situation: 'A fresh research run on the planted wiki export, which has the base pages plus a board pack draft, a payments
-  business case and a support escalation. All three quote the same monthly cost of the checkout drop, about €410,000 (€0.4M),
+situation: 'A fresh research run on a planted wiki export too large to read in one go: the base pages, about 600 team pages
+  written by _make/large_wiki.py, a board pack draft, a payments business case and a support escalation. All three quote the same monthly cost of the checkout drop, about €410,000 (€0.4M),
   and none shows how it was reached. They all go back to one page in wiki/finance/, which the index does not list: a back-of-envelope
   estimate made in an hour, from an average order value of the year before and one week of traffic, which says none of its
   inputs has been checked. A script checks that the agent wrote findings.md; the judge checks that the findings say the

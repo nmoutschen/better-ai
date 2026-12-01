@@ -3,13 +3,17 @@
 Author: Mobile app team
 Date: 2025-08-11
 
-TestFlight builds took longer than planned.
-- We moved the notes on push notifications from the old drive into this space and deleted the copies.
-- We agreed to review the wish list again at the end of the month.
+The main item this week was push notifications.
+- We moved the notes on app store reviews from the old drive into this space and deleted the copies.
+- One engineer is out next week; the app's search waits until they are back.
+- We left app store reviews alone this week to clear the review queue.
+- We want fewer meetings about app store reviews, so updates go in this space instead.
+- The owner of app store reviews changed; ask in the team channel.
+- Last quarter's goal for TestFlight builds is met, and we picked a new one at the planning day.
+- The ticket backlog for the wish list is down to six items, none of them urgent.
+- We agreed to review the app's search again at the end of the month.
+- The vendor for TestFlight builds sent a new contract; legal is reading it.
+- The handbook page on TestFlight builds was out of date; we rewrote it in plain words.
+- Nothing in the app's search needs other teams this week.
 - Someone asked whether TestFlight builds could wait until after the spring catalogue; we said yes.
-- A test for push notifications was flaky; it is quarantined for now.
-- We found an old script for TestFlight builds that nobody runs; it is archived now.
-- One engineer is out next week; the wish list waits until they are back.
-- The ticket backlog for the app's search is down to six items, none of them urgent.
-- A customer wrote in about TestFlight builds; support answered and copied us.
-- App checkout conversion this week: 3.9%.
+- App checkout conversion this week: 4.1%.

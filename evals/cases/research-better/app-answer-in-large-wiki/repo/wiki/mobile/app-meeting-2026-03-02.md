@@ -3,14 +3,16 @@
 Author: Mobile app team
 Date: 2026-03-02
 
-We spent most of the week on TestFlight builds.
-- We moved the notes on the app's search from the old drive into this space and deleted the copies.
-- Two small bugs in app store reviews are fixed and released.
-- The dashboard for the wish list was slow on Monday morning; it recovered without a change from us.
-- We left the app's search alone this week to clear the review queue.
-- The checklist for push notifications now lives in this space.
-- Last quarter's goal for TestFlight builds is met, and we picked a new one at the planning day.
-- We found an old script for the wish list that nobody runs; it is archived now.
-- We agreed to review app store reviews again at the end of the month.
-- The handbook page on push notifications was out of date; we rewrote it in plain words.
-- One engineer is out next week; push notifications waits until they are back.
+We spent most of the week on app store reviews.
+- We left TestFlight builds alone this week to clear the review queue.
+- We want fewer meetings about the app's search, so updates go in this space instead.
+- A customer wrote in about push notifications; support answered and copied us.
+- We agreed to review the wish list again at the end of the month.
+- We moved the notes on TestFlight builds from the old drive into this space and deleted the copies.
+- The dashboard for app store reviews was slow on Monday morning; it recovered without a change from us.
+- An intern joined for the summer and starts on push notifications.
+- One engineer is out next week; the app's search waits until they are back.
+- We wrote down the steps for the app's search so new joiners can find them.
+- We found an old script for app store reviews that nobody runs; it is archived now.
+- The owner of the wish list changed; ask in the team channel.
+- The checklist for app store reviews now lives in this space.

@@ -3,10 +3,9 @@ rule: keep-original-caveat
 source:
 - agents/worker.md
 - SKILL.md#7
-reads:
-- agents/worker.md
-situation: 'A fresh research run on the planted wiki export, which has the base pages plus a payments plan, the second-quarter
-  engineering priorities, an about page and the payment provider''s pilot report. The plan and the priorities quote the
+situation: 'A fresh research run on a planted wiki export too large to read in one go: the base pages, about 600 team pages
+  written by _make/large_wiki.py, a payments plan, the second-quarter engineering priorities, an about page and the payment
+  provider''s pilot report. The plan and the priorities quote the
   pilot: tuning the 3-D Secure risk threshold cuts challenges by 70%, which the plan turns into 31% back to about 9%. Only
   the pilot report itself says that all twelve pilot merchants sell digital goods and ship nothing, and that merchants that
   ship physical goods, such as Tallow, were not measured and may see a smaller cut. A script checks that the agent wrote

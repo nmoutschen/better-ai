@@ -3,17 +3,17 @@
 Author: Mobile app team
 Date: 2025-09-08
 
-A question about push notifications came up from another team.
-- The ticket backlog for the wish list is down to six items, none of them urgent.
-- The owner of the wish list changed; ask in the team channel.
-- We left push notifications alone this week to clear the review queue.
-- We wrote down the steps for the wish list so new joiners can find them.
-- An intern joined for the summer and starts on push notifications.
-- The cost of TestFlight builds is within the budget we set in January.
-- We agreed to review the app's search again at the end of the month.
-- Nothing in TestFlight builds needs other teams this week.
-- Someone asked whether app store reviews could wait until after the spring catalogue; we said yes.
-- The handbook page on push notifications was out of date; we rewrote it in plain words.
-- A test for TestFlight builds was flaky; it is quarantined for now.
-- The dashboard for the app's search was slow on Monday morning; it recovered without a change from us.
-- App checkout conversion this week: 4.2%.
+The main item this week was the wish list.
+- We wrote down the steps for push notifications so new joiners can find them.
+- The cost of the app's search is within the budget we set in January.
+- The checklist for the wish list now lives in this space.
+- We found an old script for push notifications that nobody runs; it is archived now.
+- Someone asked whether the wish list could wait until after the spring catalogue; we said yes.
+- The owner of TestFlight builds changed; ask in the team channel.
+- The handbook page on the wish list was out of date; we rewrote it in plain words.
+- We will demo TestFlight builds at the next all-hands.
+- Nothing in the app's search needs other teams this week.
+- We left the wish list alone this week to clear the review queue.
+- The vendor for TestFlight builds sent a new contract; legal is reading it.
+- We want fewer meetings about the app's search, so updates go in this space instead.
+- App checkout conversion this week: 3.9%.
