@@ -524,6 +524,18 @@ class Contrast(Base):
         self.assertTrue(any(line.startswith("muted on background:") and "4.5:1" in line for line in lines), lines)
         self.assertEqual(loaded.colours["muted"], "#A0A0A0")
 
+    def test_primary_as_text_on_surface_and_field_is_checked(self):
+        loaded = theme.load(
+            self.project_theme({"colours": {**BRAND, "primary": "#6E6E6E", "surface": "#C8C8C8", "field": "#C8C8C8"}})
+        )
+        lines = theme.contrast(loaded)
+        for pair in ("primary on surface:", "primary on field:"):
+            self.assertTrue(any(line.startswith(pair) for line in lines), lines)
+
+    def test_on_primary_on_ink_is_checked(self):
+        loaded = theme.load(self.project_theme({"colours": {**BRAND, "ink": "#7A7A7A"}}))
+        self.assertTrue(any(line.startswith("on-primary on ink:") for line in theme.contrast(loaded)))
+
     def test_the_commands_print_it_on_stderr(self):
         self.project_theme({"colours": {**BRAND, "muted": "#A0A0A0"}})
         done = better.call("show-better", "theme", cwd=self.project, env=self.env())

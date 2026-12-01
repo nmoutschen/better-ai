@@ -34,7 +34,7 @@ Light only. Every colour a page uses is one of these roles. Write it as `var(--n
 | `--surface` | `#F2EDE5` | linen: the agent's messages, code, a quiet panel | — |
 | `--field` | `#FFFFFF` | white: inside fields; the user's own messages | — |
 | `--primary` | `#5C4033` | umber: the header bar, primary buttons, the band, "waiting for you" | as text: background 9.2:1, surface 8.1:1, field 9.4:1 |
-| `--on-primary` | `#FFFCF7` | cream: text and outlines on primary and the other dark fills (done, error, ink) | on primary 9.2:1, done 4.6:1, error 6.8:1 |
+| `--on-primary` | `#FFFCF7` | cream: text and outlines on primary and the other dark fills (done, error, ink) | on primary 9.2:1, ink 12.8:1, done 4.6:1, error 6.8:1 |
 | `--ink` | `#33302B` | body text, borders that separate the conversation | background 12.8:1, surface 11.3:1, field 13.1:1 |
 | `--heading` | `#1C1A17` | headings, names | background 17.0:1, surface 14.9:1; also on highlight 5.8:1 and border 8.7:1 |
 | `--muted` | `#78736B` | times, metadata, hints | background 4.6:1 and field 4.7:1 only. Not on surface (4.0:1) |
