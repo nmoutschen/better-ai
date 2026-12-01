@@ -5,17 +5,17 @@
 <text x="385.0" y="170" text-anchor="middle" fill="#78736B">0</text>
 <text x="530.0" y="170" text-anchor="middle" fill="#78736B">+130</text>
 <text x="12" y="37.0" fill="#33302B">1 Finds the real problems</text>
-<line x1="431.4" y1="33.0" x2="512.1" y2="33.0" stroke="#33302B" stroke-width="3" stroke-linecap="round"/>
-<circle cx="471.8" cy="33.0" r="6" fill="#FFFCF7" stroke="#1C1A17" stroke-width="2"/>
-<text x="560" y="37.0" fill="#66795A">▲ +78</text>
+<line x1="375.3" y1="33.0" x2="407.1" y2="33.0" stroke="#33302B" stroke-width="3" stroke-linecap="round"/>
+<circle cx="391.2" cy="33.0" r="6" fill="#FFFCF7" stroke="#1C1A17" stroke-width="2"/>
+<text x="560" y="37.0" fill="#33302B">=</text>
 <text x="12" y="71.0" fill="#33302B">2 Doesn&#x27;t invent or pad</text>
-<line x1="395.7" y1="67.0" x2="510.6" y2="67.0" stroke="#33302B" stroke-width="3" stroke-linecap="round"/>
-<circle cx="453.2" cy="67.0" r="6" fill="#FFFCF7" stroke="#1C1A17" stroke-width="2"/>
-<text x="560" y="71.0" fill="#66795A">▲ +61</text>
+<line x1="375.3" y1="67.0" x2="407.1" y2="67.0" stroke="#33302B" stroke-width="3" stroke-linecap="round"/>
+<circle cx="391.2" cy="67.0" r="6" fill="#FFFCF7" stroke="#1C1A17" stroke-width="2"/>
+<text x="560" y="71.0" fill="#33302B">=</text>
 <text x="12" y="105.0" fill="#33302B">3 Findings lead to action</text>
-<line x1="431.4" y1="101.0" x2="512.1" y2="101.0" stroke="#33302B" stroke-width="3" stroke-linecap="round"/>
-<circle cx="471.8" cy="101.0" r="6" fill="#FFFCF7" stroke="#1C1A17" stroke-width="2"/>
-<text x="560" y="105.0" fill="#66795A">▲ +78</text>
+<line x1="377.2" y1="101.0" x2="417.5" y2="101.0" stroke="#33302B" stroke-width="3" stroke-linecap="round"/>
+<circle cx="397.4" cy="101.0" r="6" fill="#FFFCF7" stroke="#1C1A17" stroke-width="2"/>
+<text x="560" y="105.0" fill="#33302B">=</text>
 <text x="12" y="139.0" fill="#33302B">4 Reviews independently</text>
 <line x1="412.0" y1="135.0" x2="525.3" y2="135.0" stroke="#33302B" stroke-width="3" stroke-linecap="round"/>
 <circle cx="468.7" cy="135.0" r="6" fill="#FFFCF7" stroke="#1C1A17" stroke-width="2"/>
