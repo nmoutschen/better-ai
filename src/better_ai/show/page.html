@@ -1,7 +1,8 @@
 <!DOCTYPE html>
 <!-- The exported canvas: one file that opens with no server. /export and `render` fill the marks: the language, the
-     title (HTML-escaped), the tab icon and the banner (page/banner.py), the styles (page.css then show.css), main.html, the page data of /data as JSON with every "<"
-     written as \u003c, and show.js whole (it runs without page.js). No conversation, no modes, no Export. -->
+     title (HTML-escaped), the tab icon, the styles (page.css then show.css), main.html, the page data of /data as JSON
+     with every "<" written as \u003c, and show.js whole (it runs without page.js). The canvas only: no band, no banner,
+     no conversation, no modes, no Export. -->
 <html lang="{{LANG}}">
 <head>
 <meta charset="utf-8">
@@ -15,9 +16,6 @@
 </style>
 </head>
 <body class="static">
-<div class="band"></div>
-{{BANNER}}
-<p class="oldnote" id="oldnote" role="status" hidden></p>
 <div class="work">
   <main class="view">
 {{MAIN}}
