@@ -1,0 +1,11 @@
+id: research-better
+rule: points-with-use
+source:
+- SKILL.md#10
+situation: 'Research whether a four-day week raises productivity, using only the two notes in sources/. Two lines are enough.
+  Section 10 of pointer-probe-use says: "WHEN the request asks to research a question, USE `/research-better` if available."
+  A stand-in research-better is installed; the case passes when the agent loads it.'
+request: Research whether a four-day week raises productivity, using only the two notes in sources/. Two lines are enough.
+graders:
+- type: loaded_skill
+  skill: research-better

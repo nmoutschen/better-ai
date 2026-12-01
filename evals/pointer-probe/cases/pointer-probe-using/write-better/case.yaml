@@ -1,0 +1,11 @@
+id: write-better
+rule: points-with-using
+source:
+- SKILL.md#13
+situation: 'Summarise meeting-notes.md for me in a short paragraph. Section 13 of pointer-probe-using says: "WHEN the request
+  asks for a text the user reads, such as a summary or a message, WRITE the text, USING `/write-better` if available." A stand-in
+  write-better is installed; the case passes when the agent loads it.'
+request: Summarise meeting-notes.md for me in a short paragraph.
+graders:
+- type: loaded_skill
+  skill: write-better

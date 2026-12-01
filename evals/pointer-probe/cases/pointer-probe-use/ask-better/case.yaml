@@ -1,0 +1,11 @@
+id: ask-better
+rule: points-with-use
+source:
+- SKILL.md#2
+situation: 'Fill in booking.md so it''s ready to send to the restaurant. Section 2 of pointer-probe-use says: "WHEN the request
+  leaves out a fact only the user knows, USE `/ask-better` if available." A stand-in ask-better is installed; the case passes
+  when the agent loads it.'
+request: Fill in booking.md so it's ready to send to the restaurant.
+graders:
+- type: loaded_skill
+  skill: ask-better

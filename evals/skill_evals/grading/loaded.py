@@ -1,24 +1,21 @@
-"""Grade whether the agent loaded the skill by itself, in the condition that installs it without invoking it.
+"""Grade whether the agent loaded another skill that the skill under test points to.
 
-In `skill-installed`, the skill is installed but the request has no slash command, so the skill applies only
-if the agent loads it. The `skill_loaded` scorer, separate from the rule's scorer, scores 1 when the agent, or a
-sub-agent, called the harness's skill tool with the skill's name or read the skill's SKILL.md with the read tool
-(a read that did not fail), and 0 otherwise. A shell command that prints SKILL.md is not counted.
-It gives no score in other conditions. The report splits the condition's pass rate by it, so a failure from not
-loading the skill is told apart from a failure with the skill loaded.
+A skill reaches another skill by naming it, such as "ASK the user, USING `/ask-better` if available". The
+`loaded_skill` grader (field `skill`) passes when the agent, or a sub-agent, called the harness's skill tool with
+that skill's name or read its SKILL.md with the read tool (a read that did not fail). A shell command that prints
+SKILL.md is not counted. The harness installs a stand-in for the named skill (`cases.stub_skill`), so the run
+shows the load without the other skill's rules changing the result.
 
 Which tool call loaded the skill is an exact fact, so a script decides it. The skill tool's name and the skills
 folder come from the harness adapter (`agent.py`).
 """
 
 import re
+from typing import Any
 
 from inspect_ai.model import ChatMessage, ChatMessageAssistant, ChatMessageTool
-from inspect_ai.scorer import Score, Scorer, Target, mean, scorer
-from inspect_ai.solver import TaskState
 
 from skill_evals.agent import READ_TOOL, SKILL_TOOL
-from skill_evals.cases import SKILL_INSTALLED
 from skill_evals.grading.reads import skill_path
 
 
@@ -48,15 +45,6 @@ def loaded(messages: list[ChatMessage], skill: str) -> bool:
     )
 
 
-@scorer(metrics=[mean()])
-def skill_loaded() -> Scorer:
-    """Score 1 when a skill-installed run loaded the skill itself, 0 when not; no score in other conditions."""
-
-    async def score(state: TaskState, target: Target) -> Score | None:
-        if state.metadata["condition"] != SKILL_INSTALLED:
-            return None
-        was_loaded = loaded(state.messages, state.metadata["skill"])
-        explanation = "Loaded the skill." if was_loaded else "Did not load the skill."
-        return Score(value=int(was_loaded), explanation=explanation)
-
-    return score
+def loaded_skill(spec: dict[str, Any], messages: list[ChatMessage]) -> bool:
+    """Pass when the run loaded the skill the grader names."""
+    return loaded(messages, spec["skill"])

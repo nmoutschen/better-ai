@@ -34,7 +34,7 @@ import yaml
 from inspect_ai.log import EvalSample, read_eval_log
 
 from skill_evals.agent import AGENT_TIMEOUT_MESSAGE
-from skill_evals.cases import CONDITIONS, NO_SKILL, ONE_SENTENCE, SHORT_SKILL, SKILL_INSTALLED, WITH_SKILL
+from skill_evals.cases import CONDITIONS, NO_SKILL, ONE_SENTENCE, SHORT_SKILL, WITH_SKILL
 from skill_evals.grading.files import GRADING_ERROR_MESSAGE
 from skill_evals.grading.reads import alternatives
 
@@ -45,8 +45,6 @@ COMPARISONS = (
     (SHORT_SKILL, NO_SKILL),
     (WITH_SKILL, ONE_SENTENCE),
     (WITH_SKILL, SHORT_SKILL),
-    (SKILL_INSTALLED, NO_SKILL),
-    (WITH_SKILL, SKILL_INSTALLED),
 )
 RESAMPLES = 10_000
 RANDOM_SEED = 0
@@ -73,7 +71,6 @@ class SampleResult:
     expected_reads: list[str | list[str]] = field(default_factory=list)
     rule_passed: float = math.nan
     lint_issues: float | None = None
-    skill_loaded: float | None = None
     started: str = ""
     side_actions: dict[str, int] = field(default_factory=dict)
     skill: str = "?"
@@ -95,7 +92,6 @@ def read_result(sample: EvalSample) -> SampleResult:
     judges = (score.metadata or {}).get("judges", {}) if score else {}
     reads = scores.get("skill_reads")
     lint = scores.get("lint_issues_added")
-    loaded = scores.get("skill_loaded")
     rule_passed = float(values.get("all", math.nan))
     # A skill run that missed an expected skill file fails, whatever its rule score.
     passed = 0.0 if reads is not None and reads.value == 0 and not math.isnan(rule_passed) else rule_passed
@@ -116,7 +112,6 @@ def read_result(sample: EvalSample) -> SampleResult:
         skill_reads=(reads.metadata or {}) if reads is not None else {},
         expected_reads=metadata.get("reads") or [],
         lint_issues=float(lint.value) if lint is not None and not math.isnan(float(lint.value)) else None,
-        skill_loaded=float(loaded.value) if loaded is not None else None,
         error=sample.error.message[:120] if sample.error else None,
         side_actions=(score.metadata or {}).get("side_actions") or {} if score else {},
     )
@@ -364,26 +359,6 @@ def skill_read_lines(results: list[SampleResult]) -> list[str]:
         lines.append(f"{label:52} {sum(hits):>4}/{len(hits):<4}")
     lines.append(f"{'read where not expected':52} {'runs':>9}")
     lines.extend(f"{path:52} {count:>9}" for path, count in sorted(unexpected.items()))
-    return lines
-
-
-def loaded_lines(results: list[SampleResult]) -> list[str]:
-    """Format, per case, the skill-installed runs, how many loaded the skill, and the pass rate with and without it."""
-    runs = [sample for sample in results if sample.skill_loaded is not None and not sample.error]
-    if not runs:
-        return ["No skill-installed runs."]
-
-    def rate(group: list[SampleResult]) -> str:
-        scored = [sample.passed for sample in group if not math.isnan(sample.passed)]
-        return f"{statistics.mean(scored):.0%}" if scored else "-"
-
-    width = max(len("case"), *(len(sample.case) for sample in runs)) + 2
-    lines = [f"{'case':{width}} {'runs':>5} {'loaded':>7} {'pass loaded':>12} {'pass not loaded':>16}"]
-    for case in sorted({sample.case for sample in runs}):
-        own = [sample for sample in runs if sample.case == case]
-        yes = [sample for sample in own if sample.skill_loaded == 1.0]
-        no = [sample for sample in own if sample.skill_loaded != 1.0]
-        lines.append(f"{case:{width}} {len(own):5} {len(yes):7} {rate(yes):>12} {rate(no):>16}")
     return lines
 
 
@@ -756,7 +731,6 @@ def print_report(results: list[SampleResult], labels_path: Path | None) -> int:
             ("Comparisons between conditions (paired by case)", comparison_lines(group)),
             ("Cost and time per condition", condition_cost_lines(group)),
             ("Skill files read (skill condition; a missed file fails the run)", skill_read_lines(group)),
-            ("Skill loaded without a command (skill-installed)", loaded_lines(group)),
             ("Lint issues added to changed Python files (observed, not scored)", lint_lines(group)),
             ("Side actions per condition", side_action_lines(group)),
             ("Samples", case_lines(group)),

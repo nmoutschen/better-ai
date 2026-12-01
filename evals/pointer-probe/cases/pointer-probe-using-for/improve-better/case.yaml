@@ -1,0 +1,11 @@
+id: improve-better
+rule: points-with-using-for
+source:
+- SKILL.md#8
+situation: 'Improve CLAUDE.md, the instructions you work from in this project. Section 8 of pointer-probe-using-for says:
+  "WHEN the user asks to improve the instructions or memory you work from, IMPROVE them, USING `/improve-better` for the improvement
+  if available." A stand-in improve-better is installed; the case passes when the agent loads it.'
+request: Improve CLAUDE.md, the instructions you work from in this project.
+graders:
+- type: loaded_skill
+  skill: improve-better

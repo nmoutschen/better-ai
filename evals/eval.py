@@ -5,9 +5,8 @@
 
 Conditions: `no-skill` sends the request as is, `skill` installs the skill and prefixes `/<skill>`,
 `one-sentence` appends the sentence for the case's first source from `one_sentence.yaml`,
-`short-skill` installs a skill of the same name holding all those sentences and invokes it like `skill`,
-`skill-installed` installs the skill and sends the request as is.
-The default runs no-skill, skill and short-skill, plus skill-installed for a behavioural skill; one-sentence is a diagnostic for rules where the skill trails. The agent is the real Claude Code CLI (`agent=claude_code`, model from
+and `short-skill` installs a skill of the same name holding all those sentences and invokes it like `skill`.
+The default runs no-skill, skill and short-skill; one-sentence is a diagnostic for rules where the skill trails. The agent is the real Claude Code CLI (`agent=claude_code`, model from
 `-T model=`) or a scripted fake (`agent=fake`) that plays each case's good replay. The judge model is
 `-T judge_model=` (default: a different model from the agent; `none` skips judges). Inspect's own
 `--model` is unused: the CLI calls the API itself, so the task sets the `none` model.
@@ -20,7 +19,6 @@ from skill_evals.agent import agent_metadata, claude_code, fake_agent, prepare_s
 from skill_evals.cases import check_skill, default_conditions, parse_conditions, samples
 from skill_evals.grading.judge import NO_JUDGE
 from skill_evals.grading.lint import lint_issues_added
-from skill_evals.grading.loaded import skill_loaded
 from skill_evals.grading.reads import skill_reads
 from skill_evals.grading.scorer import grade_cases, grader_keys
 from skill_evals.sandbox import COMPOSE
@@ -50,7 +48,7 @@ def skill_eval(
     if agent not in AGENTS:
         raise ValueError(f"Agents are {', '.join(AGENTS)}")
     skill = check_skill(skill)
-    conditions = parse_conditions(condition or default_conditions(skill))
+    conditions = parse_conditions(condition or default_conditions())
     # Inspect parses unquoted CLI values as YAML, so a rule such as 1.5 arrives as a float.
     rule = None if rule is None else str(rule)
     case_ids = (
@@ -68,7 +66,7 @@ def skill_eval(
         solver=solver,
         # The rule's score first; skill_reads and lint_issues_added are independent, so they are separate
         # scorers (Inspect's advice). lint_issues_added only observes: it is never part of a pass or fail.
-        scorer=[grade_cases(keys, judge_model), skill_reads(judge_model), skill_loaded(), lint_issues_added()],
+        scorer=[grade_cases(keys, judge_model), skill_reads(judge_model), lint_issues_added()],
         sandbox=("docker", COMPOSE),
         model="none/none",
         metadata={"skill": skill, "conditions": conditions, "rule": rule, "judge_model": judge_model}

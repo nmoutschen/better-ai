@@ -6,6 +6,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
+import yaml
 from conftest import git, plant_dir, write_case, write_tree
 from inspect_ai.model import ChatMessageAssistant
 
@@ -17,7 +18,6 @@ def test_condition_prompts() -> None:
     """no-skill is the request, skill the slash command, one-sentence the request plus the rule's sentence."""
     assert cases.condition_prompt("Fix it.", "no-skill", "code-better") == "Fix it."
     assert cases.condition_prompt("Fix it.", "skill", "code-better") == "/code-better Fix it."
-    assert cases.condition_prompt("Fix it.", "skill-installed", "write-better") == "Fix it."
     assert cases.condition_prompt("Fix it.", "one-sentence", "code-better", "Ask first.") == "Fix it.\n\nAsk first."
     with pytest.raises(ValueError):
         cases.condition_prompt("Fix it.", "one-sentence", "code-better")
@@ -214,12 +214,33 @@ def test_history_rejects_bad_steps(tmp_path: Path) -> None:
             cases.load_case(case_dir)
 
 
-def test_default_conditions_follow_the_skill_kind() -> None:
-    """A behavioural skill also runs skill-installed by default; a procedural one does not."""
+def test_default_conditions_are_the_same_for_every_kind() -> None:
+    """Every skill runs no-skill, skill and short-skill by default; no condition tests loading without a command."""
     assert cases.skill_kind("write-better") == "behavioural"
     assert cases.skill_kind("code-better") == "procedural"
-    assert cases.default_conditions("write-better") == ["no-skill", "skill", "short-skill", "skill-installed"]
-    assert cases.default_conditions("code-better") == ["no-skill", "skill", "short-skill"]
+    assert cases.default_conditions() == ["no-skill", "skill", "short-skill"]
+    assert "skill-installed" not in cases.CONDITIONS
+
+
+def test_pointed_skills_and_their_stand_ins() -> None:
+    """loaded_skill graders, also inside any_of, name the stand-ins to install; a stand-in keeps only the trigger."""
+    specs = [
+        {"type": "loaded_skill", "skill": "ask-better"},
+        {"type": "any_of", "graders": [{"type": "loaded_skill", "skill": "decide-better"}, {"type": "judge"}]},
+        {"type": "loaded_skill", "skill": "ask-better"},
+    ]
+    assert cases.pointed_skills(specs) == ["ask-better", "decide-better"]
+    stub = cases.stub_skill("ask-better")
+    frontmatter = yaml.safe_load(stub.split("---", 2)[1])
+    assert frontmatter["name"] == "ask-better"
+    assert frontmatter["description"].startswith("Helps an AI agent decide when to ask")
+    assert "## " not in stub, "the stand-in holds none of the skill's rules"
+
+
+def test_loaded_skill_must_name_a_skill() -> None:
+    """A loaded_skill grader naming no skill in the repository is a typo that would never pass."""
+    with pytest.raises(ValueError, match="not a skill"):
+        cases.check_graders("c", [{"type": "loaded_skill", "skill": "no-such-skill"}])
 
 
 def test_every_skill_declares_its_kind() -> None:
@@ -349,3 +370,16 @@ def test_a_repeated_result_restarts_the_quiet_interval(tmp_path: Path) -> None:
     script = agent.end_after_result(f"{fake} > {out} < /dev/null", str(out), quiet=1, poll=0.05, grace=0.5)
     subprocess.run(["sh", "-c", script], check=False, timeout=10)
     assert out.read_text().splitlines() == [result, result, last]
+
+
+def test_replay_skill_action_is_a_skill_tool_call() -> None:
+    """A replay's `skill` action becomes the call the agent would make to load that skill."""
+    assert agent.action_call({"skill": "ask-better"}) == (agent.SKILL_TOOL, {"skill": "ask-better"})
+
+
+def test_eval_only_skills_are_found_after_shipped_ones() -> None:
+    """A shipped skill comes from skills/; a pointer-probe skill, never shipped, from evals/pointer-probe/."""
+    assert cases.skill_dir("ask-better") == cases.REPO / "skills" / "ask-better"
+    assert cases.skill_dir("pointer-probe-follow") == cases.POINTER_PROBE / "skills" / "pointer-probe-follow"
+    assert cases.case_dirs("pointer-probe-follow")[0].parent == cases.POINTER_PROBE / "cases" / "pointer-probe-follow"
+    assert cases.skill_kind("pointer-probe-follow") in cases.KINDS

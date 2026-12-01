@@ -84,7 +84,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Compare a skill's rules and files with its eval cases.")
     parser.add_argument("skill")
     skill = cases.check_skill(parser.parse_args(argv).skill)
-    sources = skill_sources(cases.REPO / "skills" / skill)
+    sources = skill_sources(cases.skill_dir(skill))
     found = [yaml.safe_load((path / "case.yaml").read_text()) for path in cases.case_dirs(skill)]
     used = {str(source) for case in found for source in case.get("source") or []}
     dangling = [

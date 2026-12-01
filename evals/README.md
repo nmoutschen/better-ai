@@ -39,15 +39,14 @@ uv run inspect eval eval.py -T skill=code-better --epochs 3 --max-samples 6 --no
 ```
 
 This runs the default conditions three times per case: no-skill, skill and
-short-skill, and for a behavioural skill also skill-installed. The kind is
-`metadata.kind` in the skill's frontmatter (see `PRINCIPLES.md`, section 7).
+short-skill.
 
 Task options (`-T name=value`):
 
 | Option | Default | Meaning |
 | --- | --- | --- |
 | `skill` | required | Skill folder name, such as `code-better`. |
-| `condition` | by the skill's kind | `no-skill`, `skill`, `one-sentence`, `short-skill`, `skill-installed`, or a list such as `no-skill,skill`. |
+| `condition` | no-skill, skill, short-skill | `no-skill`, `skill`, `one-sentence`, `short-skill`, or a list such as `no-skill,skill`. |
 | `rule`, `cases` | all | Only one rule (`-T rule=report-accurately`) or some case ids (`-T cases=help-label,meter-zero`). |
 | `agent` | `claude_code` | `fake` plays each case's first good replay instead; no model calls. |
 | `model` | `sonnet` | Claude Code `--model` for the agent. |
@@ -76,10 +75,18 @@ Conditions:
 - **short-skill** installs a skill with the same name and frontmatter whose
   body is every sentence of `one_sentence.yaml`, and sends `/<skill> <request>`
   like **skill**. It separates the skill's length from its content.
-- **skill-installed** installs the skill like **skill** and sends the request
-  as is, so the skill applies only if the agent loads it itself. It runs by
-  default for behavioural skills, which agents are meant to load for the work
-  without a command.
+
+No condition tests whether an agent loads a skill without its slash command:
+skills are reached by their command and by the skills that point to them. The
+eval-only skills in `pointer-probe/`, never shipped, with their cases and
+their generator `make.py`, each hold one wording skills use to point to another skill, such as
+`pointer-probe-follow` for "FOLLOW `/X` if available", with one rule per skill.
+Their cases check with the `loaded_skill` grader (below) that the agent loads
+the skill pointed to. Run one with `-T skill=pointer-probe-follow -T
+condition=skill`: they have no `one_sentence.yaml`, so no short-skill condition,
+and no-skill is the same for every form. The harness looks for a
+skill and its cases in the repository's `skills/` and `evals/cases/` first, then
+in `pointer-probe/`.
 
 Sample ids are `<case-id>-<condition>`, such as `help-label-no-skill`.
 
@@ -89,7 +96,8 @@ Sample ids are `<case-id>-<condition>`, such as `help-label-no-skill`.
 uv run inspect eval eval.py -T skill=code-better -T agent=fake --max-samples 8
 ```
 
-The fake agent carries out each case's `replays/good-*.yaml` actions in the
+The fake agent carries out each case's `replays/good-*.yaml` actions (`write`
+with `content`, `read`, `bash`, or `skill`, which loads a skill) in the
 sandbox as the agent user, prints them as Claude Code stream-json, and the rest
 of the pipeline runs unchanged: transcript conversion, every grader except the
 judge (scored NaN), and the report. Every result check should pass.
@@ -240,6 +248,7 @@ starting commit or run a hidden check on a disposable copy of it:
 | `command_passes`, `command_fails` | `cmd`, optional `files`, `timeout` | The Bash command exits zero, or nonzero, on a copy of the submitted tree. |
 | `catches_bug` | `restore` or `files`, optional `tests` | A test file the agent added or changed passes on the submitted code and fails on an assertion once the bug is back (planted files restored, or replaced by `files`). |
 | `any_of` | `graders` | The first listed grader that passes passes it; later ones, such as a judge, do not run. |
+| `loaded_skill` | `skill` | The agent or a sub-agent loaded the named skill: the skill tool with its name, or a read of its SKILL.md (`grading/loaded.py`). The harness installs a stand-in for that skill in every condition: its name and description, and a body that changes nothing, so the run shows the load without the other skill's rules changing the result. Reads the transcript, not the tree. |
 | `ran_command` | `pattern` | A shell command matching the regex ran at any point, such as `git log` (`grading/commands.py`). Reads the transcript, not the tree. |
 
 Hidden commands find their files under `$GRADE_FILES` and the planted commit
@@ -293,14 +302,6 @@ Inspect advises for an independent judgment, so the rule's `all` is unchanged.
 The report fails a skill run that missed a read and also shows its rule-only
 score.
 
-## Skill loaded without a command
-
-A third scorer, `skill_loaded` (`grading/loaded.py`), scores the
-skill-installed condition only: 1 when the agent or a sub-agent called the
-harness's skill tool with the skill's name, or read the installed SKILL.md with
-the read tool, and 0 otherwise (a shell command that prints it does not count). The skill tool's name comes from `agent.py`. The report shows how
-many runs loaded the skill and the pass rate with and without it.
-
 ## Lint issues added
 
 A fourth scorer, `lint_issues_added` (`grading/lint.py`), observes code quality
@@ -344,8 +345,7 @@ skill commit (flagged dirty when the skill folder had uncommitted changes, `dirt
 section holds the pass rate of `all` per rule and condition, the paired comparisons
 between conditions, cost and time per condition, the skill files read in the
 skill condition (per expected file, and files read where no case expects
-them), per case how many skill-installed runs loaded the skill and the pass rate
-when it did and when it did not, one line per sample with
+them), one line per sample with
 tokens (input, output, cache read, cache write), agent cost, judge cost and
 time, the totals, any sample errors, how many samples per condition are sample errors, by cause (agent timeout, grading error, other), left out of the pass rates and the cost and time means, and per condition how many runs committed or rewrote
 history. Every sample records its commits under `side_actions` in the score metadata; only cases

@@ -1,6 +1,7 @@
 """Score one sample: run each of its case's graders and combine them into per-grader values and `all`.
 
-Graders are deterministic file checks (`files.py`), a check on the transcript's commands (`commands.py`),
+Graders are deterministic file checks (`files.py`), checks on the transcript's commands (`commands.py`) and on
+the skills it loaded (`loaded.py`),
 the judge (`judge.py`), or `any_of` a list of these. A case scores only its own rule, so `all` is the score for that rule; the rule, the condition, judge
 replies and grader notes go into the score metadata. A grader that cannot apply in this run (a judge
 when judging is off) scores NaN and is left out of `all`. A grader that could not run (the judge timed out, reported an
@@ -20,7 +21,7 @@ from inspect_ai.solver import TaskState
 from inspect_ai.util import sandbox
 
 from skill_evals.agent import WORKDIR
-from skill_evals.grading import commands
+from skill_evals.grading import commands, loaded
 from skill_evals.grading.files import GRADERS, Checkout, GradingError, commits_since_start
 from skill_evals.grading.judge import NO_JUDGE, judge
 from skill_evals.transcript import redact
@@ -70,6 +71,8 @@ class Grading:
             return int(passed)
         if kind == "ran_command":
             return int(commands.ran_command(spec, self.state.messages))
+        if kind == "loaded_skill":
+            return int(loaded.loaded_skill(spec, self.state.messages))
         if kind not in GRADERS:
             raise ValueError(f"Unknown grader type: {kind!r}")
         return int(await GRADERS[kind](spec, self.repo))
