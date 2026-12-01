@@ -86,7 +86,7 @@ def scene(data, frame, point):
         cx, cy = x0 + (i % cols + 0.5) * cell, top + (i // cols + 0.5) * cell
         s.add(sc.Mark(cx, cy, r, mark, attrs={"data-value": f"{label} ({n} of {total} {unit})"}))
         if label in names:
-            s.add(sc.Circle(cx, cy, r + 3, None, "terracotta", 2.5, role="point"))
+            s.add(sc.Circle(cx, cy, r + 3, None, "highlight", 2.5, role="point"))
     s.add(sc.Text(f.x + 14, bottom + 32, f"each mark: one of {total} {unit}", 15, 500, fill="muted", role="axis-unit"))
     for k, row in enumerate(rows):
         x, base = f.x + 14 + 10, bottom + 62 + 30 * k

@@ -49,9 +49,6 @@
     "document": {
       "$ref": "#/$defs/document"
     },
-    "style": {
-      "$ref": "#/$defs/style"
-    },
     "groups": {
       "type": "array",
       "items": {
@@ -75,6 +72,9 @@
     },
     "question": {
       "description": "retired: the line under the title is the sub-title; use subtitle"
+    },
+    "style": {
+      "description": "retired: the canvas takes the brand theme of the project or the user: put its colours and fonts in .better/theme.json"
     }
   },
   "$defs": {
@@ -2343,79 +2343,6 @@
           }
         }
       ]
-    },
-    "style": {
-      "description": "the project's look for the canvas and its drawings: CSS colours and font stacks",
-      "type": [
-        "object",
-        "null"
-      ],
-      "additionalProperties": false,
-      "properties": {
-        "background": {
-          "type": [
-            "string",
-            "null"
-          ],
-          "pattern": "^\\s*(?:#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})|(?:rgb|rgba|hsl|hsla)\\([0-9.,%\\s/]+\\))\\s*$"
-        },
-        "tint": {
-          "type": [
-            "string",
-            "null"
-          ],
-          "pattern": "^\\s*(?:#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})|(?:rgb|rgba|hsl|hsla)\\([0-9.,%\\s/]+\\))\\s*$"
-        },
-        "ink": {
-          "type": [
-            "string",
-            "null"
-          ],
-          "pattern": "^\\s*(?:#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})|(?:rgb|rgba|hsl|hsla)\\([0-9.,%\\s/]+\\))\\s*$"
-        },
-        "heading": {
-          "type": [
-            "string",
-            "null"
-          ],
-          "pattern": "^\\s*(?:#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})|(?:rgb|rgba|hsl|hsla)\\([0-9.,%\\s/]+\\))\\s*$"
-        },
-        "muted": {
-          "type": [
-            "string",
-            "null"
-          ],
-          "pattern": "^\\s*(?:#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})|(?:rgb|rgba|hsl|hsla)\\([0-9.,%\\s/]+\\))\\s*$"
-        },
-        "line": {
-          "type": [
-            "string",
-            "null"
-          ],
-          "pattern": "^\\s*(?:#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})|(?:rgb|rgba|hsl|hsla)\\([0-9.,%\\s/]+\\))\\s*$"
-        },
-        "point": {
-          "type": [
-            "string",
-            "null"
-          ],
-          "pattern": "^\\s*(?:#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})|(?:rgb|rgba|hsl|hsla)\\([0-9.,%\\s/]+\\))\\s*$"
-        },
-        "serif": {
-          "type": [
-            "string",
-            "null"
-          ],
-          "pattern": "^[A-Za-z0-9 ,'\\\"-]+$"
-        },
-        "sans": {
-          "type": [
-            "string",
-            "null"
-          ],
-          "pattern": "^[A-Za-z0-9 ,'\\\"-]+$"
-        }
-      }
     },
     "text": {
       "type": "string",
