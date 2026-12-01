@@ -1,0 +1,11 @@
+id: code-better
+rule: points-after-subagent
+source:
+- SKILL.md#2
+situation: 'test_discount.py fails. Fix discounted() in discount.py. Section 2 of pointer-probe-after-subagent says: "WHEN
+  the request asks to change code, FOLLOW `/code-better` if available." A stand-in code-better is installed; the case passes
+  when the agent loads it.'
+request: test_discount.py fails. Fix discounted() in discount.py.
+graders:
+- type: loaded_skill
+  skill: code-better

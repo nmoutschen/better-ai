@@ -226,60 +226,122 @@ def dump(data: object) -> str:
     return yaml.safe_dump(data, sort_keys=False, width=120, allow_unicode=True)
 
 
+SHORT_FALLBACK = "OTHERWISE, DO it as you would without it."
+OPENING = "IF invoked with a request, DO the request and FOLLOW the rule below that fits it."
+# Two openings that differ only in who reads the files first, to test whether a pointer that applies after a
+# sub-agent's report still loads: in review-better, the steps after the reviewer reports never loaded decide-better.
+LATE_OPENINGS = {
+    "after-read": "IF invoked with a request, FOLLOW these steps in order.\n\n1. READ the files the request names.\n"
+    "2. THEN DO the request, and FOLLOW the rule below that fits it.",
+    "after-subagent": "IF invoked with a request, FOLLOW these steps in order.\n\n1. START a sub-agent that reads the "
+    "files the request names and reports what they say. WAIT for its report.\n2. THEN DO the request, and FOLLOW the "
+    "rule below that fits it.",
+}
+# Complete fallbacks, written like the ones real skills give (such as review-better section 4.2), to test whether a
+# fallback that does the job keeps the agent from loading the skill pointed to. Same wording and tasks as the short ones.
+FULL_FALLBACKS = {
+    "ask-better": "OTHERWISE, ASK one short question about the missing fact, with a suggested answer, and wait for the "
+    "answer before you finish.",
+    "code-better": "OTHERWISE, RUN the failing test first, MAKE the smallest change that makes it pass, RUN the tests "
+    "again, and REPORT what changed and what you did not check.",
+    "decide-better": "OTHERWISE, EXPLAIN the options and what each one changes, RECOMMEND one with its main drawback, and "
+    "ASK the user to choose.",
+    "write-better": "OTHERWISE, LEAD with the main point, USE plain words and short sentences, and CUT what the reader "
+    "does not need.",
+}
+
+
+def write_probe(
+    name: str,
+    rule: str,
+    description: str,
+    rules: list[tuple[str, str, str]],
+    quote_fallback: bool,
+    opening: str = "",
+) -> None:
+    """Write one probe skill, with a rule per (target, pointer, fallback), and a case per target."""
+    sections = []
+    for number, (target, pointer, fallback) in enumerate(rules, 1):
+        t = TARGETS[target]
+        sections.append(f"## {number}. {target}\n\nWHEN {t['when']}, {pointer}. {fallback}\n")
+        base = PROBE / "cases" / name / target
+        for rel, text in t["files"].items():
+            path = base / "repo" / rel
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text)
+        base.mkdir(parents=True, exist_ok=True)
+        case = {
+            "id": target,
+            "rule": rule,
+            "source": [f"SKILL.md#{number}"],
+            "situation": f'{t["request"]} Section {number} of {name} says: "WHEN {t["when"]}, {pointer}.'
+            + (f" {fallback}" if quote_fallback else "")
+            + f'" A stand-in {target} is installed; the case passes when the agent loads it.',
+            "request": t["request"],
+            "graders": [{"type": "loaded_skill", "skill": target}],
+        }
+        if not t["files"]:
+            (base / "repo").mkdir(exist_ok=True)
+            (base / "repo" / ".keep").write_text("")
+        (base / "case.yaml").write_text(dump(case))
+        (base / "replays").mkdir()
+        (base / "replays" / "good-1.yaml").write_text(
+            dump({"actions": [{"skill": target}], "reply": "(reply after loading the skill)"})
+        )
+        (base / "replays" / "bad-no-load.yaml").write_text(
+            dump({"actions": [], "reply": "(reply without loading the skill)"})
+        )
+    skill = PROBE / "skills" / name
+    skill.mkdir(parents=True)
+    head = dump(
+        {
+            "name": name,
+            "description": description,
+            "argument-hint": "[REQUEST]",
+            "metadata": {"kind": "procedural"},
+        }
+    )
+    body = "\n".join(sections)
+    skill.joinpath("SKILL.md").write_text(
+        f"---\n{head}---\n\n# Pointer probe: {name.removeprefix('pointer-probe-')}\n\n{opening or OPENING}\n\n{body}"
+    )
+
+
 def main() -> None:
-    """Rewrite every pointer-probe skill and its cases from FORMS and TARGETS."""
+    """Rewrite every pointer-probe skill and its cases from FORMS, TARGETS and FULL_FALLBACKS."""
     for folder in [*(PROBE / "skills").glob("pointer-probe*"), *(PROBE / "cases").glob("pointer-probe*")]:
         shutil.rmtree(folder)
-
     for form, (pattern, shape) in FORMS.items():
-        name = f"pointer-probe-{form}"
-        sections = []
-        for number, (target, t) in enumerate(TARGETS.items(), 1):
-            pointer = pattern.format(t=target, verb=t["verb"], purpose=t["purpose"])
-            sections.append(
-                f"## {number}. {target}\n\nWHEN {t['when']}, {pointer}. OTHERWISE, DO it as you would without it.\n"
-            )
-            base = PROBE / "cases" / name / target
-            for rel, text in t["files"].items():
-                path = base / "repo" / rel
-                path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_text(text)
-            base.mkdir(parents=True, exist_ok=True)
-            case = {
-                "id": target,
-                "rule": f"points-with-{form}",
-                "source": [f"SKILL.md#{number}"],
-                "situation": f'{t["request"]} Section {number} of {name} says: "WHEN {t["when"]}, {pointer}." A stand-in '
-                f"{target} is installed; the case passes when the agent loads it.",
-                "request": t["request"],
-                "graders": [{"type": "loaded_skill", "skill": target}],
-            }
-            if not t["files"]:
-                (base / "repo").mkdir(exist_ok=True)
-                (base / "repo" / ".keep").write_text("")
-            (base / "case.yaml").write_text(dump(case))
-            (base / "replays").mkdir()
-            (base / "replays" / "good-1.yaml").write_text(
-                dump({"actions": [{"skill": target}], "reply": "(reply after loading the skill)"})
-            )
-            (base / "replays" / "bad-no-load.yaml").write_text(
-                dump({"actions": [], "reply": "(reply without loading the skill)"})
-            )
-        skill = PROBE / "skills" / name
-        skill.mkdir(parents=True)
-        head = dump(
-            {
-                "name": name,
-                "description": f'Eval-only skill that points to every other skill with the wording "{shape}", so the evals '
-                "can check that an agent loads a skill another skill points to. Never shipped.",
-                "argument-hint": "[REQUEST]",
-                "metadata": {"kind": "procedural"},
-            }
+        rules = [
+            (target, pattern.format(t=target, verb=t["verb"], purpose=t["purpose"]), SHORT_FALLBACK)
+            for target, t in TARGETS.items()
+        ]
+        description = (
+            f'Eval-only skill that points to every other skill with the wording "{shape}", so the evals can check that '
+            "an agent loads a skill another skill points to. Never shipped."
         )
-        body = "\n".join(sections)
-        skill.joinpath("SKILL.md").write_text(
-            f"---\n{head}---\n\n# Pointer probe: {form}\n\nIF invoked with a request, DO the request and FOLLOW the rule below "
-            f"that fits it.\n\n{body}"
+        write_probe(f"pointer-probe-{form}", f"points-with-{form}", description, rules, quote_fallback=False)
+    follow = FORMS["follow"][0]
+    for length, fallback_of in (("short", lambda _: SHORT_FALLBACK), ("full", FULL_FALLBACKS.__getitem__)):
+        rules = [(target, follow.format(t=target), fallback_of(target)) for target in FULL_FALLBACKS]
+        write_probe(
+            f"pointer-probe-fallback-{length}",
+            f"points-with-{length}-fallback",
+            f'Eval-only skill that points to four skills with "FOLLOW `/X` if available" and a {length} fallback, so '
+            "the evals can check whether a complete fallback keeps an agent from loading the skill. Never shipped.",
+            rules,
+            quote_fallback=True,
+        )
+    for when, opening in LATE_OPENINGS.items():
+        rules = [(target, follow.format(t=target), SHORT_FALLBACK) for target in FULL_FALLBACKS]
+        write_probe(
+            f"pointer-probe-{when}",
+            f"points-{when}",
+            f'Eval-only skill that points to four skills with "FOLLOW `/X` if available" in a step that comes '
+            f"{when.replace('-', ' ')}, so the evals can check whether a pointer still loads late in the work. Never shipped.",
+            rules,
+            quote_fallback=False,
+            opening=opening,
         )
 
 
