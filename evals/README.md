@@ -78,14 +78,15 @@ Conditions:
 
 No condition tests whether an agent loads a skill without its slash command:
 skills are reached by their command and by the skills that point to them. The
-eval-only skills `skills/pointer-probe-<form>` (in this folder, never shipped)
-each hold one wording skills use to point to another skill, such as
+eval-only skills in `pointer-probe/`, never shipped, with their cases and
+their generator `make.py`, each hold one wording skills use to point to another skill, such as
 `pointer-probe-follow` for "FOLLOW `/X` if available", with one rule per skill.
 Their cases check with the `loaded_skill` grader (below) that the agent loads
 the skill pointed to. Run one with `-T skill=pointer-probe-follow -T
 condition=skill`: they have no `one_sentence.yaml`, so no short-skill condition,
 and no-skill is the same for every form. The harness looks for a
-skill in the repository's `skills/` first, then in `evals/skills/`.
+skill and its cases in the repository's `skills/` and `evals/cases/` first, then
+in `pointer-probe/`.
 
 Sample ids are `<case-id>-<condition>`, such as `help-label-no-skill`.
 

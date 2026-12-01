@@ -35,8 +35,9 @@ from skill_evals.grading.files import GRADERS
 EVALS = Path(__file__).resolve().parents[1]
 REPO = EVALS.parent
 CASES = EVALS / "cases"
-# Skills that exist only to test the eval harness or the skills' shared wording, such as pointer-probe; never shipped.
-TEST_SKILLS = EVALS / "skills"
+# The eval-only pointer-probe skills, which test the wording skills use to point to another skill; never shipped.
+# The folder holds their generator (make.py), the skills (skills/<skill>/) and their cases (cases/<skill>/).
+POINTER_PROBE = EVALS / "pointer-probe"
 NO_SKILL = "no-skill"
 WITH_SKILL = "skill"
 ONE_SENTENCE = "one-sentence"
@@ -83,9 +84,15 @@ def check_skill(skill: str) -> str:
 
 
 def skill_dir(skill: str) -> Path:
-    """Return the skill's folder: `skills/<skill>` in the repository, or else the eval-only `evals/skills/<skill>`."""
+    """Return the skill's folder: `skills/<skill>` in the repository, or else the eval-only pointer-probe skill's."""
     shipped = REPO / "skills" / check_skill(skill)
-    return shipped if shipped.is_dir() else TEST_SKILLS / skill
+    return shipped if shipped.is_dir() else POINTER_PROBE / "skills" / skill
+
+
+def cases_folder(skill: str) -> Path:
+    """Return the folder of the skill's cases: `evals/cases/<skill>`, or else the pointer-probe skill's."""
+    folder = CASES / check_skill(skill)
+    return folder if folder.is_dir() else POINTER_PROBE / "cases" / skill
 
 
 def skill_kind(skill: str) -> str:
@@ -105,7 +112,7 @@ def default_conditions() -> list[str]:
 
 def case_dirs(skill: str) -> list[Path]:
     """Return the case folders of a skill, sorted by case id."""
-    folder = CASES / check_skill(skill)
+    folder = cases_folder(skill)
     if not folder.is_dir():
         raise ValueError(f"No cases for skill {skill!r}: there is no folder {folder}")
     return sorted(path.parent for path in folder.glob("*/case.yaml"))
@@ -199,7 +206,7 @@ def load_cases(skill: str) -> list[dict[str, Any]]:
 
 def source_sentences(skill: str) -> dict[str, str]:
     """Return the one-sentence instruction for each source that has one, from `one_sentence.yaml`."""
-    path = CASES / check_skill(skill) / "one_sentence.yaml"
+    path = cases_folder(skill) / "one_sentence.yaml"
     if not path.exists():
         return {}
     return {str(source): text for source, text in (yaml.safe_load(path.read_text()) or {}).items()}

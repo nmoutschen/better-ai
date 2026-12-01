@@ -211,9 +211,9 @@ async def claude_cli(
 
 
 def skill_folder(skill: str) -> str:
-    """Return the skill's folder relative to the repository: skills/<skill>, or evals/skills/<skill> for a test skill."""
+    """Return the skill's folder relative to the repository: skills/<skill>, or the pointer-probe skill's folder."""
     shipped = f"skills/{skill}"
-    return shipped if (REPO / shipped).is_dir() else f"evals/skills/{skill}"
+    return shipped if (REPO / shipped).is_dir() else f"evals/pointer-probe/skills/{skill}"
 
 
 def skill_commit(skill: str) -> str:

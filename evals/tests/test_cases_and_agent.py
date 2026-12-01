@@ -378,7 +378,8 @@ def test_replay_skill_action_is_a_skill_tool_call() -> None:
 
 
 def test_eval_only_skills_are_found_after_shipped_ones() -> None:
-    """A shipped skill comes from skills/; a pointer-probe skill, which is never shipped, from evals/skills/."""
+    """A shipped skill comes from skills/; a pointer-probe skill, never shipped, from evals/pointer-probe/."""
     assert cases.skill_dir("ask-better") == cases.REPO / "skills" / "ask-better"
-    assert cases.skill_dir("pointer-probe-follow") == cases.TEST_SKILLS / "pointer-probe-follow"
+    assert cases.skill_dir("pointer-probe-follow") == cases.POINTER_PROBE / "skills" / "pointer-probe-follow"
+    assert cases.case_dirs("pointer-probe-follow")[0].parent == cases.POINTER_PROBE / "cases" / "pointer-probe-follow"
     assert cases.skill_kind("pointer-probe-follow") in cases.KINDS

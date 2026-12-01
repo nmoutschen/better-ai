@@ -220,7 +220,7 @@ jobs:
         run: uv run pytest -q
       - name: Cases
         run: |
-          for skill in cases/*/; do
+          for skill in cases/*/ pointer-probe/cases/*/; do
             skill=$(basename "$skill")
             uv run python -m tools.validate_cases "$skill"
             uv run python -m tools.check_coverage "$skill"

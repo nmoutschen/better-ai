@@ -1,11 +1,11 @@
 """Write the pointer-probe skills and cases: every wording skills use to point to another skill, for every skill.
 
-One eval-only skill per wording, evals/skills/pointer-probe-<form>/, holds one rule per target skill, each tied to
-a situation. Its cases, evals/cases/pointer-probe-<form>/<target>/, plant that situation and pass when the agent
+One eval-only skill per wording, evals/pointer-probe/skills/pointer-probe-<form>/, holds one rule per target skill,
+each tied to a situation. Its cases, evals/pointer-probe/cases/pointer-probe-<form>/<target>/, plant that situation and pass when the agent
 loads the target (a stand-in is installed). Rerun it after changing FORMS or TARGETS; it rewrites every
 pointer-probe skill and case folder.
 
-    uv run python -m tools.make_pointer_probes
+    uv run python pointer-probe/make.py
 """
 
 import shutil
@@ -13,7 +13,7 @@ from pathlib import Path
 
 import yaml
 
-EVALS = Path(__file__).resolve().parents[1]
+PROBE = Path(__file__).resolve().parent
 
 # How the skills word a pointer, as found by grep across skills/ (2026-12-01).
 FORMS = {
@@ -228,7 +228,7 @@ def dump(data: object) -> str:
 
 def main() -> None:
     """Rewrite every pointer-probe skill and its cases from FORMS and TARGETS."""
-    for folder in [*(EVALS / "skills").glob("pointer-probe*"), *(EVALS / "cases").glob("pointer-probe*")]:
+    for folder in [*(PROBE / "skills").glob("pointer-probe*"), *(PROBE / "cases").glob("pointer-probe*")]:
         shutil.rmtree(folder)
 
     for form, (pattern, shape) in FORMS.items():
@@ -239,7 +239,7 @@ def main() -> None:
             sections.append(
                 f"## {number}. {target}\n\nWHEN {t['when']}, {pointer}. OTHERWISE, DO it as you would without it.\n"
             )
-            base = EVALS / "cases" / name / target
+            base = PROBE / "cases" / name / target
             for rel, text in t["files"].items():
                 path = base / "repo" / rel
                 path.parent.mkdir(parents=True, exist_ok=True)
@@ -265,7 +265,7 @@ def main() -> None:
             (base / "replays" / "bad-no-load.yaml").write_text(
                 dump({"actions": [], "reply": "(reply without loading the skill)"})
             )
-        skill = EVALS / "skills" / name
+        skill = PROBE / "skills" / name
         skill.mkdir(parents=True)
         head = dump(
             {
