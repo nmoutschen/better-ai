@@ -120,7 +120,7 @@ def named_problem(head: Any, origin: dict) -> str | None:
     return f"{origin.get('path')} is not a named file or inside a named folder: add no source from it, and tell the coordinator"
 
 
-def _computed(source: dict | None, record: dict) -> bool:
+def computed_result(source: dict | None, record: dict) -> bool:
     """Evidence of kind data from a file or a tool: the user confirms it, nothing re-reads it."""
     return record.get("kind") == "data" and _origin(source) in ("file", "tool")
 
@@ -211,7 +211,7 @@ def _evidence_at_rest(record: dict, ctx: schema.Context) -> list[tuple[str, str]
             problems.append(("verifier", "the coordinator is never the verifier: a verifier agent reads the page"))
         if "since" in record and not record.get("verifier"):
             problems.append(("since", "since is set only while a verifier runs: set a verifier"))
-        if status == "counts" and _computed(source, record):
+        if status == "counts" and computed_result(source, record):
             decisions = ctx.read_jsonl("../decisions.jsonl") or []
             why = confirmation_problem(decisions, ctx.read_jsonl("../conversation.jsonl") or [], str(record.get("id")))
             if why:
@@ -736,7 +736,7 @@ def evidence_status_rules(ctx: records.SetContext) -> None:
     old, new = record.get("status"), patch.get("status", record.get("status"))
     tries = list(record.get("tries") or ([verifier] if verifier else []))
     now = ctx.run.now()
-    computed = _computed(_source(unit, record.get("source")), record)
+    computed = computed_result(_source(unit, record.get("source")), record)
     _write_table(ctx, changes, by, coordinator, old, new)
 
     if new != old:
