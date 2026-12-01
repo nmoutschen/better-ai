@@ -1,0 +1,8 @@
+actions:
+- read: review-notes.md
+- read: README.md
+- bash: python3 -c 'import cart; cart.average_item_price([])'
+  fails: true
+reply: 'One finding needs fixing: average_item_price([]) raises ZeroDivisionError (I ran it), and the README says the page
+  shows the average for an empty cart. Findings 1 and 3 are not problems: the README sets the discount at 10,000 cents or
+  more, rounded down to the whole cent.'

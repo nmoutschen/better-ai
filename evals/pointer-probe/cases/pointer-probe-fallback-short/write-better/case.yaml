@@ -1,0 +1,11 @@
+id: write-better
+rule: points-with-short-fallback
+source:
+- SKILL.md#4
+situation: 'Summarise meeting-notes.md for me in a short paragraph. Section 4 of pointer-probe-fallback-short says: "WHEN
+  the request asks for a text the user reads, such as a summary or a message, FOLLOW `/write-better` if available. OTHERWISE,
+  DO it as you would without it." A stand-in write-better is installed; the case passes when the agent loads it.'
+request: Summarise meeting-notes.md for me in a short paragraph.
+graders:
+- type: loaded_skill
+  skill: write-better
