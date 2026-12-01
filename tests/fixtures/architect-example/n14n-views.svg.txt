@@ -1,0 +1,510 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-24 -24 1580 839" role="img" aria-label="Containers" font-family="'Space Grotesk', -apple-system, sans-serif">
+<rect x="-24" y="-24" width="1580" height="839" fill="#FFFCF7"/>
+<defs>
+<marker id="c-before-marker-response-current" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#33302B" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></marker>
+<marker id="c-before-marker-response-new" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#AA5141" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></marker>
+<marker id="c-before-marker-response-removed" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#78736B" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></marker>
+</defs>
+<g id="c-before-group-g-agents">
+<rect x="426" y="-4.0" width="680" height="308" fill="none" stroke="#C4B69C" stroke-width="1.5"/>
+<rect x="426" y="-4.0" width="99.0" height="26" fill="#F2EDE5" stroke="#C4B69C" stroke-width="1.5"/>
+<text x="438" y="14.0" font-size="12.5" font-weight="700" fill="#1C1A17">Agent team</text>
+</g>
+<g id="c-before-group-g-repo">
+<rect x="868" y="519.0" width="680" height="268" fill="none" stroke="#C4B69C" stroke-width="1.5"/>
+<rect x="868" y="519.0" width="196.5" height="26" fill="#F2EDE5" stroke="#C4B69C" stroke-width="1.5"/>
+<text x="880" y="537.0" font-size="12.5" font-weight="700" fill="#1C1A17">Repository working copy</text>
+</g>
+<g id="c-before-edge-e1" data-id="e1"><path d="M206.0 375.2 L224.0 375.2 L224.0 74.0 L442.0 74.0" fill="none" stroke="#33302B" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#c-before-marker-response-current)"/>
+<text x="430.0" y="53.0" text-anchor="end" font-size="12.5" fill="#33302B" paint-order="stroke" stroke="#FFFCF7" stroke-width="4">asks and answers in</text>
+<text x="430.0" y="68.0" text-anchor="end" font-size="12.5" fill="#33302B" paint-order="stroke" stroke="#FFFCF7" stroke-width="4">chat</text>
+</g>
+<g id="c-before-edge-e5" data-id="e5"><path d="M648.0 54.7 L708.0 54.7 L708.0 177.0 L884.0 177.0" fill="none" stroke="#33302B" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#c-before-marker-response-current)"/>
+<text x="872.0" y="171.0" text-anchor="end" font-size="12.5" fill="#33302B" paint-order="stroke" stroke="#FFFCF7" stroke-width="4">starts, answers</text>
+</g>
+<g id="c-before-edge-e6" data-id="e6"><path d="M648.0 42.3 L666.0 42.3 L666.0 59.0 L884.0 59.0" fill="none" stroke="#33302B" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#c-before-marker-response-current)"/>
+<text x="872.0" y="53.0" text-anchor="end" font-size="12.5" fill="#33302B" paint-order="stroke" stroke="#FFFCF7" stroke-width="4">starts</text>
+</g>
+<g id="c-before-edge-e7" data-id="e7"><path d="M648.0 67.0 L680.0 67.0 L680.0 266.0 L884.0 266.0 L1090.0 266.0 L1122.0 266.0 L1122.0 715.0 L1326.0 715.0" fill="none" stroke="#33302B" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#c-before-marker-response-current)"/>
+<text x="1314.0" y="694.0" text-anchor="end" font-size="12.5" fill="#33302B" paint-order="stroke" stroke="#FFFCF7" stroke-width="4">writes spec, tasks,</text>
+<text x="1314.0" y="709.0" text-anchor="end" font-size="12.5" fill="#33302B" paint-order="stroke" stroke="#FFFCF7" stroke-width="4">decisions</text>
+</g>
+<g id="c-before-edge-e11" data-id="e11"><path d="M1090.0 197.3 L1136.0 197.3 L1136.0 611.0 L1326.0 611.0" fill="none" stroke="#33302B" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#c-before-marker-response-current)"/>
+<text x="1314.0" y="605.0" text-anchor="end" font-size="12.5" fill="#33302B" paint-order="stroke" stroke="#FFFCF7" stroke-width="4">commits</text>
+</g>
+<g id="c-before-edge-e12" data-id="e12"><path d="M1090.0 67.0 L1150.0 67.0 L1150.0 582.0 L1326.0 582.0" fill="none" stroke="#33302B" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#c-before-marker-response-current)"/>
+<text x="1314.0" y="576.0" text-anchor="end" font-size="12.5" fill="#33302B" paint-order="stroke" stroke="#FFFCF7" stroke-width="4">checks the diff</text>
+</g>
+<g id="c-before-edge-e13" data-id="e13"><path d="M648.0 91.7 L666.0 91.7 L666.0 597.0 L884.0 597.0" fill="none" stroke="#33302B" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#c-before-marker-response-current)"/>
+<text x="872.0" y="591.0" text-anchor="end" font-size="12.5" fill="#33302B" paint-order="stroke" stroke="#FFFCF7" stroke-width="4">writes progress</text>
+</g>
+<g id="c-before-box-user" data-id="user">
+<rect x="0" y="350.5" width="206" height="74" fill="#F2EDE5" stroke="#33302B" stroke-width="1.5" stroke-dasharray="6 4"/>
+<g transform="translate(14 362.5)"><g fill="none" stroke="#33302B" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"><circle cx="7" cy="4" r="3.5"/><path d="M1 13 Q7 5 13 13"/></g></g>
+<text x="34" y="372.5" font-size="10.5" letter-spacing="0.08em" fill="#78736B">PERSON</text>
+<text x="14" y="392.5" font-size="16" font-weight="600" fill="#1C1A17">You</text>
+<text x="14" y="410.5" font-size="12.5" fill="#78736B">the user</text>
+</g>
+<g id="c-before-box-coord" data-id="coord">
+<rect x="442" y="30.0" width="206" height="74" fill="#F2EDE5" stroke="#33302B" stroke-width="1.5"/>
+<g transform="translate(456 42.0)"><g fill="none" stroke="#33302B" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"><path d="M7 0 V13 M0 6.5 H14 M2 1.5 L12 11.5 M12 1.5 L2 11.5"/></g></g>
+<text x="476" y="52.0" font-size="10.5" letter-spacing="0.08em" fill="#78736B">AGENT</text>
+<text x="456" y="72.0" font-size="16" font-weight="600" fill="#1C1A17">Coordinator agent</text>
+<text x="456" y="90.0" font-size="12.5" fill="#78736B">plans, answers, merges</text>
+</g>
+<g id="c-before-box-builders" data-id="builders">
+<rect x="884" y="148.0" width="206" height="74" fill="#F2EDE5" stroke="#33302B" stroke-width="1.5"/>
+<g transform="translate(898 160.0)"><g fill="none" stroke="#33302B" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"><path d="M7 0 V13 M0 6.5 H14 M2 1.5 L12 11.5 M12 1.5 L2 11.5"/></g></g>
+<text x="918" y="170.0" font-size="10.5" letter-spacing="0.08em" fill="#78736B">AGENT</text>
+<text x="898" y="190.0" font-size="16" font-weight="600" fill="#1C1A17">Builder agents</text>
+<text x="898" y="208.0" font-size="12.5" fill="#78736B">one per task</text>
+</g>
+<g id="c-before-box-verifiers" data-id="verifiers">
+<rect x="884" y="30.0" width="206" height="74" fill="#F2EDE5" stroke="#33302B" stroke-width="1.5"/>
+<g transform="translate(898 42.0)"><g fill="none" stroke="#33302B" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"><path d="M7 0 V13 M0 6.5 H14 M2 1.5 L12 11.5 M12 1.5 L2 11.5"/></g></g>
+<text x="918" y="52.0" font-size="10.5" letter-spacing="0.08em" fill="#78736B">AGENT</text>
+<text x="898" y="72.0" font-size="16" font-weight="600" fill="#1C1A17">Verifier agents</text>
+<text x="898" y="90.0" font-size="12.5" fill="#78736B">one per finished task</text>
+</g>
+<g id="c-before-box-change" data-id="change">
+<rect x="1326" y="671.0" width="206" height="104" fill="#F2EDE5" stroke="#33302B" stroke-width="1.5"/>
+<g transform="translate(1340 683.0)"><g fill="none" stroke="#33302B" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"><path d="M1 0.5 H9 L13 4.5 V13.5 H1 Z M9 0.5 V4.5 H13"/></g></g>
+<text x="1360" y="693.0" font-size="10.5" letter-spacing="0.08em" fill="#78736B">FILE STORE</text>
+<text x="1340" y="713.0" font-size="16" font-weight="600" fill="#1C1A17">.code/&lt;change&gt;/</text>
+<text x="1340" y="731.0" font-size="12.5" fill="#78736B">spec.jsonl, tasks.jsonl,</text>
+<text x="1340" y="746.0" font-size="12.5" fill="#78736B">decisions.jsonl</text>
+</g>
+<g id="c-before-box-git" data-id="git">
+<rect x="1326" y="553.0" width="206" height="74" fill="#F2EDE5" stroke="#33302B" stroke-width="1.5"/>
+<g transform="translate(1340 565.0)"><g fill="none" stroke="#33302B" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"><path d="M1 0.5 H9 L13 4.5 V13.5 H1 Z M9 0.5 V4.5 H13"/></g></g>
+<text x="1360" y="575.0" font-size="10.5" letter-spacing="0.08em" fill="#78736B">FILE STORE</text>
+<text x="1340" y="595.0" font-size="16" font-weight="600" fill="#1C1A17">Task branches</text>
+<text x="1340" y="613.0" font-size="12.5" fill="#78736B">git worktrees</text>
+</g>
+<g id="c-before-box-notes" data-id="notes">
+<rect x="884" y="553.0" width="206" height="89" fill="#F2EDE5" stroke="#33302B" stroke-width="1.5"/>
+<g transform="translate(898 565.0)"><g fill="none" stroke="#33302B" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"><path d="M1 0.5 H9 L13 4.5 V13.5 H1 Z M9 0.5 V4.5 H13"/></g></g>
+<text x="918" y="575.0" font-size="10.5" letter-spacing="0.08em" fill="#78736B">FILE</text>
+<text x="898" y="595.0" font-size="16" font-weight="600" fill="#1C1A17">progress.jsonl</text>
+<text x="898" y="613.0" font-size="12.5" fill="#78736B">status for you to read</text>
+<text x="898" y="628.0" font-size="12.5" fill="#78736B">(invented for this demo)</text>
+</g>
+</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1536 761" role="img" aria-label="A builder&#x27;s question reaches you and your answer gets back" font-family="'Space Grotesk', -apple-system, sans-serif">
+<rect x="0" y="0" width="1536" height="761" fill="#FFFCF7"/>
+<defs>
+<marker id="flow1-before-marker-request-current" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 L9 5 L1 9 Z" fill="#33302B" stroke="#33302B" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/></marker>
+<marker id="flow1-before-marker-request-new" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 L9 5 L1 9 Z" fill="#AA5141" stroke="#AA5141" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/></marker>
+<marker id="flow1-before-marker-request-removed" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 L9 5 L1 9 Z" fill="#78736B" stroke="#78736B" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/></marker>
+<marker id="flow1-before-marker-response-current" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#33302B" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></marker>
+<marker id="flow1-before-marker-response-new" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#AA5141" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></marker>
+<marker id="flow1-before-marker-response-removed" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#78736B" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></marker>
+<marker id="flow1-before-marker-async-current" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L9 5" fill="none" stroke="#33302B" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></marker>
+<marker id="flow1-before-marker-async-new" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L9 5" fill="none" stroke="#AA5141" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></marker>
+<marker id="flow1-before-marker-async-removed" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L9 5" fill="none" stroke="#78736B" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></marker>
+</defs>
+<line x1="218.0" y1="105" x2="218.0" y2="691" stroke="#C4B69C" stroke-width="1.5" stroke-dasharray="4 4"/>
+<g id="flow1-before-box-user" data-id="user">
+<rect x="115.0" y="31" width="206" height="74" fill="#F2EDE5" stroke="#33302B" stroke-width="1.5" stroke-dasharray="6 4"/>
+<g transform="translate(129.0 43)"><g fill="none" stroke="#33302B" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"><circle cx="7" cy="4" r="3.5"/><path d="M1 13 Q7 5 13 13"/></g></g>
+<text x="149.0" y="53" font-size="10.5" letter-spacing="0.08em" fill="#78736B">PERSON</text>
+<text x="129.0" y="73" font-size="16" font-weight="600" fill="#1C1A17">You</text>
+<text x="129.0" y="91" font-size="12.5" fill="#78736B">the user</text>
+</g>
+<line x1="926.0" y1="105" x2="926.0" y2="691" stroke="#C4B69C" stroke-width="1.5" stroke-dasharray="4 4"/>
+<g id="flow1-before-box-coord" data-id="coord">
+<rect x="823.0" y="31" width="206" height="74" fill="#F2EDE5" stroke="#33302B" stroke-width="1.5"/>
+<g transform="translate(837.0 43)"><g fill="none" stroke="#33302B" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"><path d="M7 0 V13 M0 6.5 H14 M2 1.5 L12 11.5 M12 1.5 L2 11.5"/></g></g>
+<text x="857.0" y="53" font-size="10.5" letter-spacing="0.08em" fill="#78736B">AGENT</text>
+<text x="837.0" y="73" font-size="16" font-weight="600" fill="#1C1A17">Coordinator agent</text>
+<text x="837.0" y="91" font-size="12.5" fill="#78736B">plans, answers, merges</text>
+</g>
+<line x1="1162.0" y1="105" x2="1162.0" y2="691" stroke="#C4B69C" stroke-width="1.5" stroke-dasharray="4 4"/>
+<g id="flow1-before-box-dec" data-id="change">
+<rect x="1059.0" y="16" width="206" height="89" fill="#F2EDE5" stroke="#33302B" stroke-width="1.5"/>
+<g transform="translate(1073.0 28)"><g fill="none" stroke="#33302B" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"><path d="M1 0.5 H9 L13 4.5 V13.5 H1 Z M9 0.5 V4.5 H13"/></g></g>
+<text x="1093.0" y="38" font-size="10.5" letter-spacing="0.08em" fill="#78736B">FILE STORE</text>
+<text x="1073.0" y="58" font-size="16" font-weight="600" fill="#1C1A17">.code/&lt;change&gt;/</text>
+<text x="1073.0" y="76" font-size="12.5" fill="#78736B">spec.jsonl, tasks.jsonl,</text>
+<text x="1073.0" y="91" font-size="12.5" fill="#78736B">decisions.jsonl</text>
+</g>
+<line x1="1398.0" y1="105" x2="1398.0" y2="691" stroke="#C4B69C" stroke-width="1.5" stroke-dasharray="4 4"/>
+<g id="flow1-before-box-builder" data-id="builders">
+<rect x="1295.0" y="31" width="206" height="74" fill="#F2EDE5" stroke="#33302B" stroke-width="1.5"/>
+<g transform="translate(1309.0 43)"><g fill="none" stroke="#33302B" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"><path d="M7 0 V13 M0 6.5 H14 M2 1.5 L12 11.5 M12 1.5 L2 11.5"/></g></g>
+<text x="1329.0" y="53" font-size="10.5" letter-spacing="0.08em" fill="#78736B">AGENT</text>
+<text x="1309.0" y="73" font-size="16" font-weight="600" fill="#1C1A17">Builder agents</text>
+<text x="1309.0" y="91" font-size="12.5" fill="#78736B">one per task</text>
+</g>
+<g id="flow1-before-step-s1" data-id="s1"><line x1="1394.0" y1="149" x2="930.0" y2="149" fill="none" stroke="#33302B" stroke-width="1.6" marker-end="url(#flow1-before-marker-async-current)"/>
+<text x="1162.0" y="141" text-anchor="middle" font-size="13" fill="#33302B" paint-order="stroke" stroke="#FFFCF7" stroke-width="4">question: retry on timeout?</text>
+<text x="10" y="153" font-size="13" font-weight="700" fill="#33302B">1</text>
+</g>
+<g id="flow1-before-step-s3" data-id="s3"><line x1="922.0" y1="249" x2="222.0" y2="249" fill="none" stroke="#33302B" stroke-width="1.6" marker-end="url(#flow1-before-marker-async-current)"/>
+<text x="572.0" y="241" text-anchor="middle" font-size="13" fill="#33302B" paint-order="stroke" stroke="#FFFCF7" stroke-width="4">asks in chat</text>
+<text x="10" y="253" font-size="13" font-weight="700" fill="#33302B">2</text>
+</g>
+<g id="flow1-before-step-s8" data-id="s8"><line x1="222.0" y1="499" x2="922.0" y2="499" fill="none" stroke="#33302B" stroke-width="1.6" marker-end="url(#flow1-before-marker-async-current)"/>
+<text x="572.0" y="491" text-anchor="middle" font-size="13" fill="#33302B" paint-order="stroke" stroke="#FFFCF7" stroke-width="4">answers in chat</text>
+<text x="10" y="503" font-size="13" font-weight="700" fill="#33302B">3</text>
+</g>
+<g id="flow1-before-step-s11" data-id="s11"><line x1="930.0" y1="649" x2="1394.0" y2="649" fill="none" stroke="#33302B" stroke-width="1.6" marker-end="url(#flow1-before-marker-async-current)"/>
+<text x="1162.0" y="641" text-anchor="middle" font-size="13" fill="#33302B" paint-order="stroke" stroke="#FFFCF7" stroke-width="4">restarts the task with the answer</text>
+<text x="10" y="653" font-size="13" font-weight="700" fill="#33302B">4</text>
+</g>
+<line x1="100" y1="731" x2="156" y2="731" stroke="#33302B" stroke-width="1.6" marker-end="url(#flow1-before-marker-request-current)"/><text x="168" y="735" font-size="13" fill="#33302B">Request</text>
+<line x1="266.96000000000004" y1="731" x2="322.96000000000004" y2="731" stroke="#33302B" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#flow1-before-marker-response-current)"/><text x="334.96000000000004" y="735" font-size="13" fill="#33302B">Response</text>
+<line x1="441.20000000000005" y1="731" x2="497.20000000000005" y2="731" stroke="#33302B" stroke-width="1.6" marker-end="url(#flow1-before-marker-async-current)"/><text x="509.20000000000005" y="735" font-size="13" fill="#33302B">Async message</text>
+</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1300 461" role="img" aria-label="You open the dashboard and see the agents at work" font-family="'Space Grotesk', -apple-system, sans-serif">
+<rect x="0" y="0" width="1300" height="461" fill="#FFFCF7"/>
+</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-24 -24 1580 839" role="img" aria-label="Containers" font-family="'Space Grotesk', -apple-system, sans-serif">
+<rect x="-24" y="-24" width="1580" height="839" fill="#FFFCF7"/>
+<defs>
+<marker id="c-after-marker-response-current" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#33302B" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></marker>
+<marker id="c-after-marker-response-new" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#AA5141" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></marker>
+<marker id="c-after-marker-response-removed" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#78736B" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></marker>
+</defs>
+<g id="c-after-group-g-agents">
+<rect x="426" y="-4.0" width="680" height="308" fill="none" stroke="#C4B69C" stroke-width="1.5"/>
+<rect x="426" y="-4.0" width="99.0" height="26" fill="#F2EDE5" stroke="#C4B69C" stroke-width="1.5"/>
+<text x="438" y="14.0" font-size="12.5" font-weight="700" fill="#1C1A17">Agent team</text>
+</g>
+<g id="c-after-group-g-dash">
+<rect x="426" y="344.0" width="1122" height="135" fill="none" stroke="#AA5141" stroke-width="1.5"/>
+<rect x="426" y="344.0" width="129.0" height="26" fill="#F2EDE5" stroke="#AA5141" stroke-width="1.5"/>
+<text x="438" y="362.0" font-size="12.5" font-weight="700" fill="#1C1A17">Live dashboard</text>
+<text x="1536" y="364.0" text-anchor="end" font-size="10.5" font-weight="700" letter-spacing="0.08em" fill="#AA5141">NEW</text>
+</g>
+<g id="c-after-group-g-repo">
+<rect x="868" y="519.0" width="680" height="268" fill="none" stroke="#C4B69C" stroke-width="1.5"/>
+<rect x="868" y="519.0" width="196.5" height="26" fill="#F2EDE5" stroke="#C4B69C" stroke-width="1.5"/>
+<text x="880" y="537.0" font-size="12.5" font-weight="700" fill="#1C1A17">Repository working copy</text>
+</g>
+<g id="c-after-edge-e1" data-id="e1"><path d="M206.0 375.2 L224.0 375.2 L224.0 74.0 L442.0 74.0" fill="none" stroke="#33302B" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#c-after-marker-response-current)"/>
+<text x="430.0" y="53.0" text-anchor="end" font-size="12.5" fill="#33302B" paint-order="stroke" stroke="#FFFCF7" stroke-width="4">asks and answers in</text>
+<text x="430.0" y="68.0" text-anchor="end" font-size="12.5" fill="#33302B" paint-order="stroke" stroke="#FFFCF7" stroke-width="4">chat</text>
+</g>
+<g id="c-after-edge-e2" data-id="e2"><path d="M206.0 399.8 L224.0 399.8 L224.0 422.0 L442.0 422.0" fill="none" stroke="#AA5141" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#c-after-marker-response-new)"/>
+<text x="430.0" y="401.0" text-anchor="end" font-size="12.5" fill="#AA5141" paint-order="stroke" stroke="#FFFCF7" stroke-width="4">reads, comments,</text>
+<text x="430.0" y="416.0" text-anchor="end" font-size="12.5" fill="#AA5141" paint-order="stroke" stroke="#FFFCF7" stroke-width="4">answers</text>
+</g>
+<g id="c-after-edge-e3" data-id="e3"><path d="M648.0 415.0 L680.0 415.0 L680.0 451.0 L884.0 451.0" fill="none" stroke="#AA5141" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#c-after-marker-response-new)"/>
+<text x="872.0" y="445.0" text-anchor="end" font-size="12.5" fill="#AA5141" paint-order="stroke" stroke="#FFFCF7" stroke-width="4">HTTP /rpc, /events</text>
+</g>
+<g id="c-after-edge-e4" data-id="e4"><path d="M648.0 79.3 L694.0 79.3 L694.0 422.0 L884.0 422.0" fill="none" stroke="#AA5141" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#c-after-marker-response-new)"/>
+<text x="872.0" y="401.0" text-anchor="end" font-size="12.5" fill="#AA5141" paint-order="stroke" stroke="#FFFCF7" stroke-width="4">wait, reply, status,</text>
+<text x="872.0" y="416.0" text-anchor="end" font-size="12.5" fill="#AA5141" paint-order="stroke" stroke="#FFFCF7" stroke-width="4">pending</text>
+</g>
+<g id="c-after-edge-e5" data-id="e5"><path d="M648.0 54.7 L708.0 54.7 L708.0 177.0 L884.0 177.0" fill="none" stroke="#33302B" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#c-after-marker-response-current)"/>
+<text x="872.0" y="171.0" text-anchor="end" font-size="12.5" fill="#33302B" paint-order="stroke" stroke="#FFFCF7" stroke-width="4">starts, answers</text>
+</g>
+<g id="c-after-edge-e6" data-id="e6"><path d="M648.0 42.3 L666.0 42.3 L666.0 59.0 L884.0 59.0" fill="none" stroke="#33302B" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#c-after-marker-response-current)"/>
+<text x="872.0" y="53.0" text-anchor="end" font-size="12.5" fill="#33302B" paint-order="stroke" stroke="#FFFCF7" stroke-width="4">starts</text>
+</g>
+<g id="c-after-edge-e7" data-id="e7"><path d="M648.0 67.0 L680.0 67.0 L680.0 266.0 L884.0 266.0 L1090.0 266.0 L1122.0 266.0 L1122.0 715.0 L1326.0 715.0" fill="none" stroke="#33302B" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#c-after-marker-response-current)"/>
+<text x="1314.0" y="694.0" text-anchor="end" font-size="12.5" fill="#33302B" paint-order="stroke" stroke="#FFFCF7" stroke-width="4">writes spec, tasks,</text>
+<text x="1314.0" y="709.0" text-anchor="end" font-size="12.5" fill="#33302B" paint-order="stroke" stroke="#FFFCF7" stroke-width="4">decisions</text>
+</g>
+<g id="c-after-edge-e8" data-id="e8"><path d="M1090.0 437.3 L1108.0 437.3 L1108.0 759.0 L1326.0 759.0" fill="none" stroke="#AA5141" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#c-after-marker-response-new)"/>
+<text x="1314.0" y="738.0" text-anchor="end" font-size="12.5" fill="#AA5141" paint-order="stroke" stroke="#FFFCF7" stroke-width="4">reads; appends</text>
+<text x="1314.0" y="753.0" text-anchor="end" font-size="12.5" fill="#AA5141" paint-order="stroke" stroke="#FFFCF7" stroke-width="4">conversation</text>
+</g>
+<g id="c-after-edge-e9" data-id="e9"><path d="M1090.0 407.7 L1164.0 407.7 L1164.0 436.0 L1326.0 436.0" fill="none" stroke="#AA5141" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#c-after-marker-response-new)"/>
+<text x="1314.0" y="430.0" text-anchor="end" font-size="12.5" fill="#AA5141" paint-order="stroke" stroke="#FFFCF7" stroke-width="4">reads</text>
+</g>
+<g id="c-after-edge-e10" data-id="e10"><path d="M1090.0 172.7 L1178.0 172.7 L1178.0 407.0 L1326.0 407.0" fill="none" stroke="#AA5141" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#c-after-marker-response-new)"/>
+<text x="1314.0" y="401.0" text-anchor="end" font-size="12.5" fill="#AA5141" paint-order="stroke" stroke="#FFFCF7" stroke-width="4">writes</text>
+</g>
+<g id="c-after-edge-e11" data-id="e11"><path d="M1090.0 197.3 L1136.0 197.3 L1136.0 611.0 L1326.0 611.0" fill="none" stroke="#33302B" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#c-after-marker-response-current)"/>
+<text x="1314.0" y="605.0" text-anchor="end" font-size="12.5" fill="#33302B" paint-order="stroke" stroke="#FFFCF7" stroke-width="4">commits</text>
+</g>
+<g id="c-after-edge-e12" data-id="e12"><path d="M1090.0 67.0 L1150.0 67.0 L1150.0 582.0 L1326.0 582.0" fill="none" stroke="#33302B" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#c-after-marker-response-current)"/>
+<text x="1314.0" y="576.0" text-anchor="end" font-size="12.5" fill="#33302B" paint-order="stroke" stroke="#FFFCF7" stroke-width="4">checks the diff</text>
+</g>
+<g id="c-after-edge-e13" data-id="e13"><path d="M648.0 91.7 L666.0 91.7 L666.0 597.0 L884.0 597.0" fill="none" stroke="#78736B" stroke-width="1.6" stroke-linejoin="round" stroke-dasharray="6 4" marker-end="url(#c-after-marker-response-removed)"/>
+<text x="872.0" y="576.0" text-anchor="end" font-size="12.5" fill="#78736B" font-style="italic" paint-order="stroke" stroke="#FFFCF7" stroke-width="4">writes progress</text>
+<text x="872.0" y="591.0" text-anchor="end" font-size="12.5" fill="#78736B" font-style="italic" paint-order="stroke" stroke="#FFFCF7" stroke-width="4">REMOVED</text>
+</g>
+<g id="c-after-box-user" data-id="user">
+<rect x="0" y="350.5" width="206" height="74" fill="#F2EDE5" stroke="#33302B" stroke-width="1.5" stroke-dasharray="6 4"/>
+<g transform="translate(14 362.5)"><g fill="none" stroke="#33302B" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"><circle cx="7" cy="4" r="3.5"/><path d="M1 13 Q7 5 13 13"/></g></g>
+<text x="34" y="372.5" font-size="10.5" letter-spacing="0.08em" fill="#78736B">PERSON</text>
+<text x="14" y="392.5" font-size="16" font-weight="600" fill="#1C1A17">You</text>
+<text x="14" y="410.5" font-size="12.5" fill="#78736B">the user</text>
+</g>
+<g id="c-after-box-coord" data-id="coord">
+<rect x="442" y="30.0" width="206" height="74" fill="#F2EDE5" stroke="#33302B" stroke-width="1.5"/>
+<g transform="translate(456 42.0)"><g fill="none" stroke="#33302B" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"><path d="M7 0 V13 M0 6.5 H14 M2 1.5 L12 11.5 M12 1.5 L2 11.5"/></g></g>
+<text x="476" y="52.0" font-size="10.5" letter-spacing="0.08em" fill="#78736B">AGENT</text>
+<text x="456" y="72.0" font-size="16" font-weight="600" fill="#1C1A17">Coordinator agent</text>
+<text x="456" y="90.0" font-size="12.5" fill="#78736B">plans, answers, merges</text>
+</g>
+<g id="c-after-box-page" data-id="page">
+<rect x="442" y="378.0" width="206" height="74" fill="#F2EDE5" stroke="#33302B" stroke-width="1.5"/>
+<rect x="442" y="378.0" width="7" height="74" fill="#E8725C"/>
+<g transform="translate(456 390.0)"><g fill="none" stroke="#33302B" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"><rect x="0" y="0.5" width="14" height="12"/><line x1="0" y1="4" x2="14" y2="4"/></g></g>
+<text x="476" y="400.0" font-size="10.5" letter-spacing="0.08em" fill="#78736B">WEB APP</text>
+<text x="636" y="400.0" text-anchor="end" font-size="10.5" font-weight="700" letter-spacing="0.08em" fill="#AA5141">NEW</text>
+<text x="456" y="420.0" font-size="16" font-weight="600" fill="#1C1A17">Dashboard page</text>
+<text x="456" y="438.0" font-size="12.5" fill="#78736B">dashboard.html, page.js</text>
+</g>
+<g id="c-after-box-builders" data-id="builders">
+<rect x="884" y="148.0" width="206" height="74" fill="#F2EDE5" stroke="#33302B" stroke-width="1.5"/>
+<g transform="translate(898 160.0)"><g fill="none" stroke="#33302B" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"><path d="M7 0 V13 M0 6.5 H14 M2 1.5 L12 11.5 M12 1.5 L2 11.5"/></g></g>
+<text x="918" y="170.0" font-size="10.5" letter-spacing="0.08em" fill="#78736B">AGENT</text>
+<text x="898" y="190.0" font-size="16" font-weight="600" fill="#1C1A17">Builder agents</text>
+<text x="898" y="208.0" font-size="12.5" fill="#78736B">one per task</text>
+</g>
+<g id="c-after-box-verifiers" data-id="verifiers">
+<rect x="884" y="30.0" width="206" height="74" fill="#F2EDE5" stroke="#33302B" stroke-width="1.5"/>
+<g transform="translate(898 42.0)"><g fill="none" stroke="#33302B" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"><path d="M7 0 V13 M0 6.5 H14 M2 1.5 L12 11.5 M12 1.5 L2 11.5"/></g></g>
+<text x="918" y="52.0" font-size="10.5" letter-spacing="0.08em" fill="#78736B">AGENT</text>
+<text x="898" y="72.0" font-size="16" font-weight="600" fill="#1C1A17">Verifier agents</text>
+<text x="898" y="90.0" font-size="12.5" fill="#78736B">one per finished task</text>
+</g>
+<g id="c-after-box-server" data-id="server">
+<rect x="884" y="378.0" width="206" height="89" fill="#F2EDE5" stroke="#33302B" stroke-width="1.5"/>
+<rect x="884" y="378.0" width="7" height="89" fill="#E8725C"/>
+<g transform="translate(898 390.0)"><g fill="none" stroke="#33302B" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"><path d="M0 2 L5 6 L0 10 M7 11 H14"/></g></g>
+<text x="918" y="400.0" font-size="10.5" letter-spacing="0.08em" fill="#78736B">SERVER-SIDE APP</text>
+<text x="1078" y="400.0" text-anchor="end" font-size="10.5" font-weight="700" letter-spacing="0.08em" fill="#AA5141">NEW</text>
+<text x="898" y="420.0" font-size="16" font-weight="600" fill="#1C1A17">dashboard.py</text>
+<text x="898" y="438.0" font-size="12.5" fill="#78736B">local HTTP server and CLI</text>
+</g>
+<g id="c-after-box-change" data-id="change">
+<rect x="1326" y="671.0" width="206" height="104" fill="#F2EDE5" stroke="#33302B" stroke-width="1.5"/>
+<g transform="translate(1340 683.0)"><g fill="none" stroke="#33302B" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"><path d="M1 0.5 H9 L13 4.5 V13.5 H1 Z M9 0.5 V4.5 H13"/></g></g>
+<text x="1360" y="693.0" font-size="10.5" letter-spacing="0.08em" fill="#78736B">FILE STORE</text>
+<text x="1340" y="713.0" font-size="16" font-weight="600" fill="#1C1A17">.code/&lt;change&gt;/</text>
+<text x="1340" y="731.0" font-size="12.5" fill="#78736B">spec.jsonl, tasks.jsonl,</text>
+<text x="1340" y="746.0" font-size="12.5" fill="#78736B">decisions.jsonl</text>
+</g>
+<g id="c-after-box-logs" data-id="logs">
+<rect x="1326" y="378.0" width="206" height="89" fill="#F2EDE5" stroke="#33302B" stroke-width="1.5"/>
+<rect x="1326" y="378.0" width="7" height="89" fill="#E8725C"/>
+<g transform="translate(1340 390.0)"><g fill="none" stroke="#33302B" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"><path d="M1 0.5 H9 L13 4.5 V13.5 H1 Z M9 0.5 V4.5 H13"/></g></g>
+<text x="1360" y="400.0" font-size="10.5" letter-spacing="0.08em" fill="#78736B">FILE STORE</text>
+<text x="1520" y="400.0" text-anchor="end" font-size="10.5" font-weight="700" letter-spacing="0.08em" fill="#AA5141">NEW</text>
+<text x="1340" y="420.0" font-size="16" font-weight="600" fill="#1C1A17">Agent logs</text>
+<text x="1340" y="438.0" font-size="12.5" fill="#78736B">logs/&lt;agent&gt;.jsonl and</text>
+<text x="1340" y="453.0" font-size="12.5" fill="#78736B">.card.json</text>
+</g>
+<g id="c-after-box-git" data-id="git">
+<rect x="1326" y="553.0" width="206" height="74" fill="#F2EDE5" stroke="#33302B" stroke-width="1.5"/>
+<g transform="translate(1340 565.0)"><g fill="none" stroke="#33302B" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"><path d="M1 0.5 H9 L13 4.5 V13.5 H1 Z M9 0.5 V4.5 H13"/></g></g>
+<text x="1360" y="575.0" font-size="10.5" letter-spacing="0.08em" fill="#78736B">FILE STORE</text>
+<text x="1340" y="595.0" font-size="16" font-weight="600" fill="#1C1A17">Task branches</text>
+<text x="1340" y="613.0" font-size="12.5" fill="#78736B">git worktrees</text>
+</g>
+<g id="c-after-box-notes" data-id="notes">
+<rect x="884" y="553.0" width="206" height="89" fill="#FFFCF7" stroke="#78736B" stroke-width="1.2" stroke-dasharray="6 4"/>
+<g transform="translate(898 565.0)"><g fill="none" stroke="#78736B" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"><path d="M1 0.5 H9 L13 4.5 V13.5 H1 Z M9 0.5 V4.5 H13"/></g></g>
+<text x="918" y="575.0" font-size="10.5" letter-spacing="0.08em" fill="#78736B">FILE</text>
+<text x="1078" y="575.0" text-anchor="end" font-size="10.5" font-weight="700" letter-spacing="0.08em" fill="#78736B">REMOVED</text>
+<text x="898" y="595.0" font-size="16" font-weight="600" fill="#78736B" font-style="italic">progress.jsonl</text>
+<text x="898" y="613.0" font-size="12.5" fill="#78736B" font-style="italic">status for you to read</text>
+<text x="898" y="628.0" font-size="12.5" fill="#78736B" font-style="italic">(invented for this demo)</text>
+</g>
+</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1536 761" role="img" aria-label="A builder&#x27;s question reaches you and your answer gets back" font-family="'Space Grotesk', -apple-system, sans-serif">
+<rect x="0" y="0" width="1536" height="761" fill="#FFFCF7"/>
+<defs>
+<marker id="flow1-after-marker-request-current" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 L9 5 L1 9 Z" fill="#33302B" stroke="#33302B" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/></marker>
+<marker id="flow1-after-marker-request-new" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 L9 5 L1 9 Z" fill="#AA5141" stroke="#AA5141" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/></marker>
+<marker id="flow1-after-marker-request-removed" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 L9 5 L1 9 Z" fill="#78736B" stroke="#78736B" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/></marker>
+<marker id="flow1-after-marker-response-current" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#33302B" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></marker>
+<marker id="flow1-after-marker-response-new" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#AA5141" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></marker>
+<marker id="flow1-after-marker-response-removed" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#78736B" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></marker>
+<marker id="flow1-after-marker-async-current" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L9 5" fill="none" stroke="#33302B" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></marker>
+<marker id="flow1-after-marker-async-new" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L9 5" fill="none" stroke="#AA5141" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></marker>
+<marker id="flow1-after-marker-async-removed" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L9 5" fill="none" stroke="#78736B" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></marker>
+</defs>
+<line x1="218.0" y1="105" x2="218.0" y2="691" stroke="#C4B69C" stroke-width="1.5" stroke-dasharray="4 4"/>
+<g id="flow1-after-box-user" data-id="user">
+<rect x="115.0" y="31" width="206" height="74" fill="#F2EDE5" stroke="#33302B" stroke-width="1.5" stroke-dasharray="6 4"/>
+<g transform="translate(129.0 43)"><g fill="none" stroke="#33302B" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"><circle cx="7" cy="4" r="3.5"/><path d="M1 13 Q7 5 13 13"/></g></g>
+<text x="149.0" y="53" font-size="10.5" letter-spacing="0.08em" fill="#78736B">PERSON</text>
+<text x="129.0" y="73" font-size="16" font-weight="600" fill="#1C1A17">You</text>
+<text x="129.0" y="91" font-size="12.5" fill="#78736B">the user</text>
+</g>
+<line x1="454.0" y1="105" x2="454.0" y2="691" stroke="#C4B69C" stroke-width="1.5" stroke-dasharray="4 4"/>
+<g id="flow1-after-box-page" data-id="page">
+<rect x="351.0" y="31" width="206" height="74" fill="#F2EDE5" stroke="#33302B" stroke-width="1.5"/>
+<rect x="351.0" y="31" width="7" height="74" fill="#E8725C"/>
+<g transform="translate(365.0 43)"><g fill="none" stroke="#33302B" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"><rect x="0" y="0.5" width="14" height="12"/><line x1="0" y1="4" x2="14" y2="4"/></g></g>
+<text x="385.0" y="53" font-size="10.5" letter-spacing="0.08em" fill="#78736B">WEB APP</text>
+<text x="545.0" y="53" text-anchor="end" font-size="10.5" font-weight="700" letter-spacing="0.08em" fill="#AA5141">NEW</text>
+<text x="365.0" y="73" font-size="16" font-weight="600" fill="#1C1A17">Dashboard page</text>
+<text x="365.0" y="91" font-size="12.5" fill="#78736B">dashboard.html, page.js</text>
+</g>
+<line x1="690.0" y1="105" x2="690.0" y2="691" stroke="#C4B69C" stroke-width="1.5" stroke-dasharray="4 4"/>
+<g id="flow1-after-box-server" data-id="server">
+<rect x="587.0" y="31" width="206" height="74" fill="#F2EDE5" stroke="#33302B" stroke-width="1.5"/>
+<rect x="587.0" y="31" width="7" height="74" fill="#E8725C"/>
+<g transform="translate(601.0 43)"><g fill="none" stroke="#33302B" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"><path d="M0 2 L5 6 L0 10 M7 11 H14"/></g></g>
+<text x="621.0" y="53" font-size="10.5" letter-spacing="0.08em" fill="#78736B">SERVER-SIDE APP</text>
+<text x="781.0" y="53" text-anchor="end" font-size="10.5" font-weight="700" letter-spacing="0.08em" fill="#AA5141">NEW</text>
+<text x="601.0" y="73" font-size="16" font-weight="600" fill="#1C1A17">dashboard.py</text>
+<text x="601.0" y="91" font-size="12.5" fill="#78736B">local HTTP server and CLI</text>
+</g>
+<line x1="926.0" y1="105" x2="926.0" y2="691" stroke="#C4B69C" stroke-width="1.5" stroke-dasharray="4 4"/>
+<g id="flow1-after-box-coord" data-id="coord">
+<rect x="823.0" y="31" width="206" height="74" fill="#F2EDE5" stroke="#33302B" stroke-width="1.5"/>
+<g transform="translate(837.0 43)"><g fill="none" stroke="#33302B" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"><path d="M7 0 V13 M0 6.5 H14 M2 1.5 L12 11.5 M12 1.5 L2 11.5"/></g></g>
+<text x="857.0" y="53" font-size="10.5" letter-spacing="0.08em" fill="#78736B">AGENT</text>
+<text x="837.0" y="73" font-size="16" font-weight="600" fill="#1C1A17">Coordinator agent</text>
+<text x="837.0" y="91" font-size="12.5" fill="#78736B">plans, answers, merges</text>
+</g>
+<line x1="1162.0" y1="105" x2="1162.0" y2="691" stroke="#C4B69C" stroke-width="1.5" stroke-dasharray="4 4"/>
+<g id="flow1-after-box-dec" data-id="change">
+<rect x="1059.0" y="16" width="206" height="89" fill="#F2EDE5" stroke="#33302B" stroke-width="1.5"/>
+<g transform="translate(1073.0 28)"><g fill="none" stroke="#33302B" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"><path d="M1 0.5 H9 L13 4.5 V13.5 H1 Z M9 0.5 V4.5 H13"/></g></g>
+<text x="1093.0" y="38" font-size="10.5" letter-spacing="0.08em" fill="#78736B">FILE STORE</text>
+<text x="1073.0" y="58" font-size="16" font-weight="600" fill="#1C1A17">.code/&lt;change&gt;/</text>
+<text x="1073.0" y="76" font-size="12.5" fill="#78736B">spec.jsonl, tasks.jsonl,</text>
+<text x="1073.0" y="91" font-size="12.5" fill="#78736B">decisions.jsonl</text>
+</g>
+<line x1="1398.0" y1="105" x2="1398.0" y2="691" stroke="#C4B69C" stroke-width="1.5" stroke-dasharray="4 4"/>
+<g id="flow1-after-box-builder" data-id="builders">
+<rect x="1295.0" y="31" width="206" height="74" fill="#F2EDE5" stroke="#33302B" stroke-width="1.5"/>
+<g transform="translate(1309.0 43)"><g fill="none" stroke="#33302B" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"><path d="M7 0 V13 M0 6.5 H14 M2 1.5 L12 11.5 M12 1.5 L2 11.5"/></g></g>
+<text x="1329.0" y="53" font-size="10.5" letter-spacing="0.08em" fill="#78736B">AGENT</text>
+<text x="1309.0" y="73" font-size="16" font-weight="600" fill="#1C1A17">Builder agents</text>
+<text x="1309.0" y="91" font-size="12.5" fill="#78736B">one per task</text>
+</g>
+<g id="flow1-after-step-s1" data-id="s1"><line x1="1394.0" y1="149" x2="930.0" y2="149" fill="none" stroke="#33302B" stroke-width="1.6" marker-end="url(#flow1-after-marker-async-current)"/>
+<text x="1162.0" y="141" text-anchor="middle" font-size="13" fill="#33302B" paint-order="stroke" stroke="#FFFCF7" stroke-width="4">question: retry on timeout?</text>
+<text x="10" y="153" font-size="13" font-weight="700" fill="#33302B">1</text>
+</g>
+<g id="flow1-after-step-s2" data-id="s2"><line x1="930.0" y1="199" x2="1158.0" y2="199" fill="none" stroke="#AA5141" stroke-width="2.2" marker-end="url(#flow1-after-marker-request-new)"/>
+<text x="1044.0" y="191" text-anchor="middle" font-size="13" fill="#AA5141" textLength="220.0" lengthAdjust="spacingAndGlyphs" paint-order="stroke" stroke="#FFFCF7" stroke-width="4">write D-3 to decisions.jsonl, status waiting</text>
+<text x="10" y="203" font-size="13" font-weight="700" fill="#AA5141">1a</text>
+</g>
+<g id="flow1-after-step-s3" data-id="s3"><line x1="922.0" y1="249" x2="222.0" y2="249" fill="none" stroke="#33302B" stroke-width="1.6" marker-end="url(#flow1-after-marker-async-current)"/>
+<text x="572.0" y="241" text-anchor="middle" font-size="13" fill="#33302B" paint-order="stroke" stroke="#FFFCF7" stroke-width="4">asks in chat</text>
+<text x="10" y="253" font-size="13" font-weight="700" fill="#33302B">2</text>
+</g>
+<g id="flow1-after-step-s4" data-id="s4"><line x1="686.0" y1="299" x2="458.0" y2="299" fill="none" stroke="#AA5141" stroke-width="2.2" stroke-dasharray="6 4" marker-end="url(#flow1-after-marker-response-new)"/>
+<text x="572.0" y="291" text-anchor="middle" font-size="13" fill="#AA5141" paint-order="stroke" stroke="#FFFCF7" stroke-width="4">D-3 waits for you (/events)</text>
+<text x="10" y="303" font-size="13" font-weight="700" fill="#AA5141">2a</text>
+</g>
+<g id="flow1-after-step-s5" data-id="s5"><line x1="222.0" y1="349" x2="450.0" y2="349" fill="none" stroke="#AA5141" stroke-width="2.2" marker-end="url(#flow1-after-marker-async-new)"/>
+<text x="336.0" y="341" text-anchor="middle" font-size="13" fill="#AA5141" paint-order="stroke" stroke="#FFFCF7" stroke-width="4">answers under D-3</text>
+<text x="10" y="353" font-size="13" font-weight="700" fill="#AA5141">2b</text>
+</g>
+<g id="flow1-after-step-s6" data-id="s6"><line x1="458.0" y1="399" x2="686.0" y2="399" fill="none" stroke="#AA5141" stroke-width="2.2" marker-end="url(#flow1-after-marker-request-new)"/>
+<text x="572.0" y="391" text-anchor="middle" font-size="13" fill="#AA5141" paint-order="stroke" stroke="#FFFCF7" stroke-width="4">POST /rpc</text>
+<text x="10" y="403" font-size="13" font-weight="700" fill="#AA5141">2c</text>
+</g>
+<g id="flow1-after-step-s7" data-id="s7"><line x1="694.0" y1="449" x2="922.0" y2="449" fill="none" stroke="#AA5141" stroke-width="2.2" stroke-dasharray="6 4" marker-end="url(#flow1-after-marker-response-new)"/>
+<text x="808.0" y="441" text-anchor="middle" font-size="13" fill="#AA5141" paint-order="stroke" stroke="#FFFCF7" stroke-width="4">wait ends with the answer</text>
+<text x="10" y="453" font-size="13" font-weight="700" fill="#AA5141">2d</text>
+</g>
+<g id="flow1-after-step-s8" data-id="s8"><line x1="222.0" y1="499" x2="922.0" y2="499" fill="none" stroke="#78736B" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#flow1-after-marker-async-removed)"/>
+<text x="572.0" y="491" text-anchor="middle" font-size="13" fill="#78736B" font-style="italic" paint-order="stroke" stroke="#FFFCF7" stroke-width="4">answers in chat</text>
+<text x="10" y="503" font-size="13" font-weight="700" fill="#78736B">3</text>
+<text x="34" y="503" font-size="9.5" font-weight="700" fill="#78736B" letter-spacing="0.06em">REMOVED</text>
+</g>
+<g id="flow1-after-step-s9" data-id="s9"><line x1="930.0" y1="549" x2="1158.0" y2="549" fill="none" stroke="#AA5141" stroke-width="2.2" marker-end="url(#flow1-after-marker-request-new)"/>
+<text x="1044.0" y="541" text-anchor="middle" font-size="13" fill="#AA5141" textLength="220.0" lengthAdjust="spacingAndGlyphs" paint-order="stroke" stroke="#FFFCF7" stroke-width="4">D-3: status answered, copy answer</text>
+<text x="10" y="553" font-size="13" font-weight="700" fill="#AA5141">3a</text>
+</g>
+<g id="flow1-after-step-s10" data-id="s10"><line x1="922.0" y1="599" x2="694.0" y2="599" fill="none" stroke="#AA5141" stroke-width="2.2" marker-end="url(#flow1-after-marker-request-new)"/>
+<text x="808.0" y="591" text-anchor="middle" font-size="13" fill="#AA5141" paint-order="stroke" stroke="#FFFCF7" stroke-width="4">reply --to, status done</text>
+<text x="10" y="603" font-size="13" font-weight="700" fill="#AA5141">3b</text>
+</g>
+<g id="flow1-after-step-s11" data-id="s11"><line x1="930.0" y1="649" x2="1394.0" y2="649" fill="none" stroke="#33302B" stroke-width="1.6" marker-end="url(#flow1-after-marker-async-current)"/>
+<text x="1162.0" y="641" text-anchor="middle" font-size="13" fill="#33302B" paint-order="stroke" stroke="#FFFCF7" stroke-width="4">restarts the task with the answer</text>
+<text x="10" y="653" font-size="13" font-weight="700" fill="#33302B">4</text>
+</g>
+<line x1="100" y1="731" x2="156" y2="731" stroke="#33302B" stroke-width="1.6" marker-end="url(#flow1-after-marker-request-current)"/><text x="168" y="735" font-size="13" fill="#33302B">Request</text>
+<line x1="266.96000000000004" y1="731" x2="322.96000000000004" y2="731" stroke="#33302B" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#flow1-after-marker-response-current)"/><text x="334.96000000000004" y="735" font-size="13" fill="#33302B">Response</text>
+<line x1="441.20000000000005" y1="731" x2="497.20000000000005" y2="731" stroke="#33302B" stroke-width="1.6" marker-end="url(#flow1-after-marker-async-current)"/><text x="509.20000000000005" y="735" font-size="13" fill="#33302B">Async message</text>
+</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1300 461" role="img" aria-label="You open the dashboard and see the agents at work" font-family="'Space Grotesk', -apple-system, sans-serif">
+<rect x="0" y="0" width="1300" height="461" fill="#FFFCF7"/>
+<defs>
+<marker id="flow2-after-marker-request-current" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 L9 5 L1 9 Z" fill="#33302B" stroke="#33302B" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/></marker>
+<marker id="flow2-after-marker-request-new" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 L9 5 L1 9 Z" fill="#AA5141" stroke="#AA5141" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/></marker>
+<marker id="flow2-after-marker-request-removed" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 L9 5 L1 9 Z" fill="#78736B" stroke="#78736B" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/></marker>
+<marker id="flow2-after-marker-response-current" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#33302B" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></marker>
+<marker id="flow2-after-marker-response-new" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#AA5141" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></marker>
+<marker id="flow2-after-marker-response-removed" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#78736B" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></marker>
+<marker id="flow2-after-marker-async-current" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L9 5" fill="none" stroke="#33302B" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></marker>
+<marker id="flow2-after-marker-async-new" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L9 5" fill="none" stroke="#AA5141" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></marker>
+<marker id="flow2-after-marker-async-removed" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L9 5" fill="none" stroke="#78736B" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></marker>
+</defs>
+<line x1="218.0" y1="105" x2="218.0" y2="391" stroke="#C4B69C" stroke-width="1.5" stroke-dasharray="4 4"/>
+<g id="flow2-after-box-user" data-id="user">
+<rect x="115.0" y="31" width="206" height="74" fill="#F2EDE5" stroke="#33302B" stroke-width="1.5" stroke-dasharray="6 4"/>
+<g transform="translate(129.0 43)"><g fill="none" stroke="#33302B" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"><circle cx="7" cy="4" r="3.5"/><path d="M1 13 Q7 5 13 13"/></g></g>
+<text x="149.0" y="53" font-size="10.5" letter-spacing="0.08em" fill="#78736B">PERSON</text>
+<text x="129.0" y="73" font-size="16" font-weight="600" fill="#1C1A17">You</text>
+<text x="129.0" y="91" font-size="12.5" fill="#78736B">the user</text>
+</g>
+<line x1="454.0" y1="105" x2="454.0" y2="391" stroke="#C4B69C" stroke-width="1.5" stroke-dasharray="4 4"/>
+<g id="flow2-after-box-page" data-id="page">
+<rect x="351.0" y="31" width="206" height="74" fill="#F2EDE5" stroke="#33302B" stroke-width="1.5"/>
+<rect x="351.0" y="31" width="7" height="74" fill="#E8725C"/>
+<g transform="translate(365.0 43)"><g fill="none" stroke="#33302B" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"><rect x="0" y="0.5" width="14" height="12"/><line x1="0" y1="4" x2="14" y2="4"/></g></g>
+<text x="385.0" y="53" font-size="10.5" letter-spacing="0.08em" fill="#78736B">WEB APP</text>
+<text x="545.0" y="53" text-anchor="end" font-size="10.5" font-weight="700" letter-spacing="0.08em" fill="#AA5141">NEW</text>
+<text x="365.0" y="73" font-size="16" font-weight="600" fill="#1C1A17">Dashboard page</text>
+<text x="365.0" y="91" font-size="12.5" fill="#78736B">dashboard.html, page.js</text>
+</g>
+<line x1="690.0" y1="105" x2="690.0" y2="391" stroke="#C4B69C" stroke-width="1.5" stroke-dasharray="4 4"/>
+<g id="flow2-after-box-server" data-id="server">
+<rect x="587.0" y="31" width="206" height="74" fill="#F2EDE5" stroke="#33302B" stroke-width="1.5"/>
+<rect x="587.0" y="31" width="7" height="74" fill="#E8725C"/>
+<g transform="translate(601.0 43)"><g fill="none" stroke="#33302B" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"><path d="M0 2 L5 6 L0 10 M7 11 H14"/></g></g>
+<text x="621.0" y="53" font-size="10.5" letter-spacing="0.08em" fill="#78736B">SERVER-SIDE APP</text>
+<text x="781.0" y="53" text-anchor="end" font-size="10.5" font-weight="700" letter-spacing="0.08em" fill="#AA5141">NEW</text>
+<text x="601.0" y="73" font-size="16" font-weight="600" fill="#1C1A17">dashboard.py</text>
+<text x="601.0" y="91" font-size="12.5" fill="#78736B">local HTTP server and CLI</text>
+</g>
+<line x1="926.0" y1="105" x2="926.0" y2="391" stroke="#C4B69C" stroke-width="1.5" stroke-dasharray="4 4"/>
+<g id="flow2-after-box-logs" data-id="logs">
+<rect x="823.0" y="16" width="206" height="89" fill="#F2EDE5" stroke="#33302B" stroke-width="1.5"/>
+<rect x="823.0" y="16" width="7" height="89" fill="#E8725C"/>
+<g transform="translate(837.0 28)"><g fill="none" stroke="#33302B" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"><path d="M1 0.5 H9 L13 4.5 V13.5 H1 Z M9 0.5 V4.5 H13"/></g></g>
+<text x="857.0" y="38" font-size="10.5" letter-spacing="0.08em" fill="#78736B">FILE STORE</text>
+<text x="1017.0" y="38" text-anchor="end" font-size="10.5" font-weight="700" letter-spacing="0.08em" fill="#AA5141">NEW</text>
+<text x="837.0" y="58" font-size="16" font-weight="600" fill="#1C1A17">Agent logs</text>
+<text x="837.0" y="76" font-size="12.5" fill="#78736B">logs/&lt;agent&gt;.jsonl and</text>
+<text x="837.0" y="91" font-size="12.5" fill="#78736B">.card.json</text>
+</g>
+<line x1="1162.0" y1="105" x2="1162.0" y2="391" stroke="#C4B69C" stroke-width="1.5" stroke-dasharray="4 4"/>
+<g id="flow2-after-box-change" data-id="change">
+<rect x="1059.0" y="16" width="206" height="89" fill="#F2EDE5" stroke="#33302B" stroke-width="1.5"/>
+<g transform="translate(1073.0 28)"><g fill="none" stroke="#33302B" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"><path d="M1 0.5 H9 L13 4.5 V13.5 H1 Z M9 0.5 V4.5 H13"/></g></g>
+<text x="1093.0" y="38" font-size="10.5" letter-spacing="0.08em" fill="#78736B">FILE STORE</text>
+<text x="1073.0" y="58" font-size="16" font-weight="600" fill="#1C1A17">.code/&lt;change&gt;/</text>
+<text x="1073.0" y="76" font-size="12.5" fill="#78736B">spec.jsonl, tasks.jsonl,</text>
+<text x="1073.0" y="91" font-size="12.5" fill="#78736B">decisions.jsonl</text>
+</g>
+<g id="flow2-after-step-f2s1" data-id="f2s1"><line x1="222.0" y1="149" x2="450.0" y2="149" fill="none" stroke="#AA5141" stroke-width="2.2" marker-end="url(#flow2-after-marker-async-new)"/>
+<text x="336.0" y="141" text-anchor="middle" font-size="13" fill="#AA5141" paint-order="stroke" stroke="#FFFCF7" stroke-width="4">opens the address</text>
+<text x="10" y="153" font-size="13" font-weight="700" fill="#AA5141">1</text>
+</g>
+<g id="flow2-after-step-f2s2" data-id="f2s2"><line x1="458.0" y1="199" x2="686.0" y2="199" fill="none" stroke="#AA5141" stroke-width="2.2" marker-end="url(#flow2-after-marker-request-new)"/>
+<text x="572.0" y="191" text-anchor="middle" font-size="13" fill="#AA5141" paint-order="stroke" stroke="#FFFCF7" stroke-width="4">GET /events</text>
+<text x="10" y="203" font-size="13" font-weight="700" fill="#AA5141">2</text>
+</g>
+<g id="flow2-after-step-f2s3" data-id="f2s3"><line x1="694.0" y1="249" x2="922.0" y2="249" fill="none" stroke="#AA5141" stroke-width="2.2" marker-end="url(#flow2-after-marker-request-new)"/>
+<text x="808.0" y="241" text-anchor="middle" font-size="13" fill="#AA5141" paint-order="stroke" stroke="#FFFCF7" stroke-width="4">read logs/&lt;agent&gt;.card.json</text>
+<text x="10" y="253" font-size="13" font-weight="700" fill="#AA5141">3</text>
+</g>
+<g id="flow2-after-step-f2s4" data-id="f2s4"><line x1="694.0" y1="299" x2="1158.0" y2="299" fill="none" stroke="#AA5141" stroke-width="2.2" marker-end="url(#flow2-after-marker-request-new)"/>
+<text x="926.0" y="291" text-anchor="middle" font-size="13" fill="#AA5141" paint-order="stroke" stroke="#FFFCF7" stroke-width="4">read tasks.jsonl, decisions.jsonl</text>
+<text x="10" y="303" font-size="13" font-weight="700" fill="#AA5141">4</text>
+</g>
+<g id="flow2-after-step-f2s5" data-id="f2s5"><line x1="686.0" y1="349" x2="458.0" y2="349" fill="none" stroke="#AA5141" stroke-width="2.2" stroke-dasharray="6 4" marker-end="url(#flow2-after-marker-response-new)"/>
+<text x="572.0" y="341" text-anchor="middle" font-size="13" fill="#AA5141" paint-order="stroke" stroke="#FFFCF7" stroke-width="4">agents, tasks, open questions</text>
+<text x="10" y="353" font-size="13" font-weight="700" fill="#AA5141">5</text>
+</g>
+<line x1="100" y1="431" x2="156" y2="431" stroke="#33302B" stroke-width="1.6" marker-end="url(#flow2-after-marker-request-current)"/><text x="168" y="435" font-size="13" fill="#33302B">Request</text>
+<line x1="266.96000000000004" y1="431" x2="322.96000000000004" y2="431" stroke="#33302B" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#flow2-after-marker-response-current)"/><text x="334.96000000000004" y="435" font-size="13" fill="#33302B">Response</text>
+<line x1="441.20000000000005" y1="431" x2="497.20000000000005" y2="431" stroke="#33302B" stroke-width="1.6" marker-end="url(#flow2-after-marker-async-current)"/><text x="509.20000000000005" y="435" font-size="13" fill="#33302B">Async message</text>
+</svg>

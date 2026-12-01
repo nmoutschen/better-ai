@@ -1,8 +1,9 @@
 """Brand themes: the colours and fonts of every skill's pages and of show-better's drawings.
 
 A theme is one JSON file. A project's `.better/theme.json`, in the nearest folder at or above the working directory that
-holds `.better/` or `.git`, wins over the user's `$XDG_CONFIG_HOME/better-ai/theme.json` (`~/.config/better-ai/theme.json`
-when XDG_CONFIG_HOME is not set). With neither, the theme is n14n, the values of page.css and DESIGN.md.
+holds `.better/` or `.git`, wins over the user's own theme: `~/.better/theme.json`, else
+`$XDG_CONFIG_HOME/better-ai/theme.json` (`~/.config/better-ai/theme.json` when XDG_CONFIG_HOME is not set). With none of
+them, the theme is n14n, the values of page.css and DESIGN.md.
 
     {"colours": {"background": "#FFFFFF", ... every role in ROLES ...},
      "fonts": {"sans": {"family": "Acme Sans", "regular": "fonts/AcmeSans-Regular.ttf",
@@ -162,9 +163,12 @@ def project_root(start: Path) -> Path | None:
     return None
 
 
-def global_path(environ: dict[str, str]) -> Path | None:
-    base = environ.get("XDG_CONFIG_HOME") or (str(Path(environ["HOME"]) / ".config") if environ.get("HOME") else None)
-    return Path(base) / "better-ai" / "theme.json" if base else None
+def user_paths(environ: dict[str, str]) -> list[Path]:
+    """Where the user's own theme may be, first match wins: ~/.better/theme.json, then the XDG config folder's."""
+    home = environ.get("HOME")
+    base = environ.get("XDG_CONFIG_HOME") or (str(Path(home) / ".config") if home else None)
+    out = [Path(home) / ".better" / "theme.json"] if home else []
+    return out + ([Path(base) / "better-ai" / "theme.json"] if base else [])
 
 
 def locate(cwd: Path, environ: dict[str, str]) -> Path | None:
@@ -172,8 +176,7 @@ def locate(cwd: Path, environ: dict[str, str]) -> Path | None:
     root = project_root(Path(cwd).resolve())
     if root is not None and (root / ".better" / "theme.json").is_file():
         return root / ".better" / "theme.json"
-    user = global_path(environ)
-    return user if user is not None and user.is_file() else None
+    return next((path for path in user_paths(environ) if path.is_file()), None)
 
 
 def _refuse(path: Path, where: str, reason: str) -> Refused:

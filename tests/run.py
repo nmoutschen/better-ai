@@ -58,12 +58,14 @@ def child(name, result_file):
 
 
 def main():
-    # A user's own brand theme (~/.config/better-ai/theme.json) must not reach the tests: they draw with n14n unless a
-    # test writes a theme of its own. The modules run as children, which inherit this.
+    # A user's own brand theme (~/.better/theme.json, ~/.config/better-ai/theme.json) must not reach the tests: they
+    # draw with n14n unless a test writes a theme of its own. The modules run as children, which inherit this. The tests
+    # give git its identity themselves, so an empty home does not stop them.
     if not os.environ.get("BETTER_AI_TEST_CONFIG"):
         os.environ["BETTER_AI_TEST_CONFIG"] = os.environ["XDG_CONFIG_HOME"] = tempfile.mkdtemp(
             prefix="better-ai-config-"
         )
+        os.environ["HOME"] = tempfile.mkdtemp(prefix="better-ai-home-")
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--jobs", type=int, default=os.cpu_count() or 1, help="modules run at once (default: CPUs)")
     parser.add_argument("--child", help=argparse.SUPPRESS)

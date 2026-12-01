@@ -155,19 +155,29 @@ class SharedComponents(unittest.TestCase):
         for kind, expected in (("working", table["--highlight-text"]), ("done", done)):
             colour = re.search(r"(?<![-\w])color:var\((--[a-z-]+)\)", rule(PAGE_CSS, f".progress.{kind}")).group(1)
             self.assertEqual(table[colour], expected, f".progress.{kind} word")
-        # the research board's dots, rings and legend
+
+        # the research board's dots, rings and legend, each colour a role, by the value DESIGN.md gives it
+        def value(colour):
+            return table[colour[4:-1]] if colour.startswith("var(") else hex6(colour)
+
         script = (SRC / "research" / "board.js").read_text(encoding="utf-8")
         fill = {
-            k: hex6(v)
-            for k, v in re.findall(r'(\w+): "(#[0-9A-Fa-f]{6})"', script.split("const FILL", 1)[1].split("};", 1)[0])
+            k: value(v)
+            for k, v in re.findall(
+                r'(\w+): "(#[0-9A-Fa-f]{6}|var\(--[a-z0-9-]+\))"', script.split("const FILL", 1)[1].split("};", 1)[0]
+            )
         }
         self.assertEqual(fill["working"], working)
         self.assertEqual(fill["error"], blocked)
-        ring = re.search(r'const ring = q\.view === "in progress" \?.*?stroke="(#[0-9A-Fa-f]{6})"', script).group(1)
-        self.assertEqual(hex6(ring), working, "the in-progress ring")
+        ring = re.search(
+            r'const ring = q\.view === "in progress" \?.*?stroke="(#[0-9A-Fa-f]{6}|var\(--[a-z0-9-]+\))"', script
+        ).group(1)
+        self.assertEqual(value(ring), working, "the in-progress ring")
         for view in ("not found", "unclear"):
-            line = re.search(rf'q\.view === "{view}" \? hollow\("(#[0-9A-Fa-f]{{6}})"', script).group(1)
-            self.assertEqual(hex6(line), blocked, view)
+            line = re.search(
+                rf'q\.view === "{view}" \? hollow\("(#[0-9A-Fa-f]{{6}}|var\(--[a-z0-9-]+\))"', script
+            ).group(1)
+            self.assertEqual(value(line), blocked, view)
         legend = (SRC / "research" / "board.html").read_text(encoding="utf-8")
         for label, expected in (
             ("contested", blocked),
@@ -176,7 +186,9 @@ class SharedComponents(unittest.TestCase):
             ("agent on it", working),
         ):
             item = re.search(r"<li>((?:(?!</li>).)*?)" + label + r"</li>", legend, re.S).group(1)
-            colours = {hex6(c) for c in re.findall(r'(?:fill|stroke)="(#[0-9A-Fa-f]{6})"', item)} - {hex6("#33302B")}
+            colours = {
+                value(c) for c in re.findall(r'(?:fill|stroke)="(#[0-9A-Fa-f]{6}|var\(--[a-z0-9-]+\))"', item)
+            } - {hex6("#33302B")}
             self.assertEqual(colours, {expected}, f"legend: {label}")
 
     def test_design_md_documents_each_component(self):

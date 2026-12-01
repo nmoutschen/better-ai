@@ -12,7 +12,7 @@ const mins = s => s < 90 ? "under 2 min" : `${Math.round(s / 60)} min`;
 // A question's status is one of the schema's words; one this table lacks still counts as to do.
 const STATE = { "answered": ["answered", "ok"], "in progress": ["working", "working"], "open": ["to do", "plain"], "proposed": ["proposed", "plain"],
   "contested": ["contested", "error"], "not found": ["not found", "error"], "unclear": ["unclear", "error"] };
-const FILL = { ok: "#6B7F5E", working: "#E8725C", plain: "#C4B69C", error: "#9A3B2A" };
+const FILL = { ok: "var(--done-fill)", working: "var(--highlight)", plain: "var(--border)", error: "var(--error)" };
 const SIZE = { high: 10, medium: 7, low: 4.5 };  // dot radius by priority; a question without one is drawn as medium
 const CLOSED = new Set(["answered", "contested", "not found"]);
 let D = null, LAYOUT = "", OPEN = null, REPLIES = -1, SCROLLED = false, CLOSED_PAGE = false;  // OPEN: what the open pop-up shows, as {kind, id}
@@ -82,22 +82,22 @@ function drawMap(d) {
   if (!d.qs.length) { $("content").innerHTML = ""; return showEmpty(true); }
   showEmpty(false);
   const {seeds, pos, maxd, rad, w} = layout(d), out = [];
-  for (let k = 1; k <= maxd; k++) out.push(`<circle cx="${CX}" cy="${CY}" r="${rad(k).toFixed(0)}" fill="none" stroke="#F2EDE5" stroke-width="1.5"/>`);
+  for (let k = 1; k <= maxd; k++) out.push(`<circle cx="${CX}" cy="${CY}" r="${rad(k).toFixed(0)}" fill="none" stroke="var(--surface)" stroke-width="1.5"/>`);
   if (seeds.length > 1) seeds.forEach((s, i) => { const a = -Math.PI / 2 + i * w;
-    out.push(`<line x1="${(CX + 55 * Math.cos(a)).toFixed(0)}" y1="${(CY + 55 * Math.sin(a)).toFixed(0)}" x2="${(CX + (RMAX + 14) * Math.cos(a)).toFixed(0)}" y2="${(CY + (RMAX + 14) * Math.sin(a)).toFixed(0)}" stroke="#F2EDE5" stroke-width="1.5"/>`); });
+    out.push(`<line x1="${(CX + 55 * Math.cos(a)).toFixed(0)}" y1="${(CY + 55 * Math.sin(a)).toFixed(0)}" x2="${(CX + (RMAX + 14) * Math.cos(a)).toFixed(0)}" y2="${(CY + (RMAX + 14) * Math.sin(a)).toFixed(0)}" stroke="var(--surface)" stroke-width="1.5"/>`); });
   d.qs.forEach(q => { const [x1, y1, a] = pos[q.id], p = q.parent && pos[q.parent];
     const [x0, y0] = p ? p : [CX + 46 * Math.cos(a), CY + 46 * Math.sin(a)];
-    out.push(`<line x1="${x0.toFixed(0)}" y1="${y0.toFixed(0)}" x2="${x1.toFixed(0)}" y2="${y1.toFixed(0)}" stroke="#DDD6CA" stroke-width="1.5"/>`); });
+    out.push(`<line x1="${x0.toFixed(0)}" y1="${y0.toFixed(0)}" x2="${x1.toFixed(0)}" y2="${y1.toFixed(0)}" stroke="var(--rule)" stroke-width="1.5"/>`); });
   const center = has(d.brief.short) ? d.brief.short : "";
-  out.push(`<circle cx="${CX}" cy="${CY}" r="44" fill="#5C4033"/>` + (center ? wrap(center, 14, 2).map((t, i, l) =>
-    `<text x="${CX}" y="${CY + 5 + (i - (l.length - 1) / 2) * 15}" text-anchor="middle" style="fill:#FFFCF7;font-weight:700;font-size:13px">${esc(t)}</text>`).join("") : ""));
+  out.push(`<circle cx="${CX}" cy="${CY}" r="44" fill="var(--primary)"/>` + (center ? wrap(center, 14, 2).map((t, i, l) =>
+    `<text x="${CX}" y="${CY + 5 + (i - (l.length - 1) / 2) * 15}" text-anchor="middle" style="fill:var(--on-primary);font-weight:700;font-size:13px">${esc(t)}</text>`).join("") : ""));
   d.qs.forEach(q => {
     const [x, y, a, dp] = pos[q.id], [word, cls] = stateOf(q), r = SIZE[q.prio] || SIZE.medium;  // size is priority; the pop-up and tooltip name it
-    // Hollow marks: proposed (sand), not found (terracotta), unclear (terracotta, dashed). Filled: the rest, by colour.
-    const hollow = (stroke, dash) => `<circle class="dot" cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" r="${r - 1}" fill="#FFFCF7" stroke="${stroke}" stroke-width="2.5"${dash ? ' stroke-dasharray="3 2"' : ""}/>`;
-    const dot = q.view === "proposed" ? hollow("#78736B") : q.view === "not found" ? hollow("#9A3B2A") : q.view === "unclear" ? hollow("#9A3B2A", true)
+    // Hollow marks: proposed (muted), not found (error), unclear (error, dashed). Filled: the rest, by colour.
+    const hollow = (stroke, dash) => `<circle class="dot" cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" r="${r - 1}" fill="var(--background)" stroke="${stroke}" stroke-width="2.5"${dash ? ' stroke-dasharray="3 2"' : ""}/>`;
+    const dot = q.view === "proposed" ? hollow("var(--muted)") : q.view === "not found" ? hollow("var(--error)") : q.view === "unclear" ? hollow("var(--error)", true)
       : `<circle class="dot filled" cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" r="${r}" fill="${FILL[cls]}"/>`;
-    const ring = q.view === "in progress" ? `<circle cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" r="${r + 4}" fill="none" stroke="#E8725C" stroke-dasharray="3 2"/>` : "";
+    const ring = q.view === "in progress" ? `<circle cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" r="${r + 4}" fill="none" stroke="var(--highlight)" stroke-dasharray="3 2"/>` : "";
     const mark = q._errors ? `<text class="bang" x="${(x + r + 3).toFixed(0)}" y="${(y - r).toFixed(0)}">!</text>` : "";
     const right = x >= CX, far = dp > 1 ? `<text class="far" x="${(x + (r + 4) * (right ? 1 : -1)).toFixed(0)}" y="${(y + 4).toFixed(0)}" text-anchor="${right ? "start" : "end"}">${esc(q.label)}</text>` : "";
     const who = q.view === "in progress" && has(q.owner) ? `, ${q.owner} on it` : "";
