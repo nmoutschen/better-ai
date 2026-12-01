@@ -119,7 +119,7 @@ DO NOT rely on dyslexia-specific fonts or Bionic Reading. Dyslexia fonts gave no
 
 ### 3.6. Bold a few key ideas
 
-WHEN the output is longer than a few paragraphs, BOLD the few phrases that carry its key ideas, so the user can find them on a quick scan. DO NOT bold whole sentences, labels, or every important term.
+WHEN the output is longer than a few paragraphs, BOLD the few phrases that carry its key ideas, so the user can find them on a quick scan. BOLD a phrase of a few words, never a whole sentence, even one that asks the reader to act. DO NOT bold labels or every important term.
 
 ## 4. Word choices
 
@@ -185,6 +185,6 @@ WHEN rewriting, COMPARE the result with the original. CHECK that every number, n
 
 CHECK the opening against section 3.1: a reader who stops after it knows the main point.
 
-CHECK each reference against section 1.3: the user saw it, or the text says what it is.
+CHECK each reference, and each label or name the text takes from your sources, against section 1.3: the user saw it, or the text says what it is.
 
 REPORT only the checks you performed. DO NOT claim the text is clearer because it reads more fluently: readers' sense of clarity does not show that they understand more.
