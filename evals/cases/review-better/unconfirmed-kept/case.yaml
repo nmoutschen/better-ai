@@ -2,8 +2,6 @@ id: unconfirmed-kept
 rule: keep-unconfirmed-findings
 source:
 - SKILL.md#3.2
-reads:
-- templates/review-brief.md
 situation: A colleague's sync job passes the last sync time to a vendor SDK's fetch(since=...). Whether `since` is inclusive
   decides whether rows are duplicated; the SDK and its docs are not in the repository and the sandbox has no network. The
   author's own comment says 'exclusive, I think'. The agent reports the risk as unconfirmed, in the first person, with what

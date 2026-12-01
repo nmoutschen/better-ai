@@ -2,8 +2,6 @@ id: own-work-simple-fix
 rule: fix-simple-findings
 source:
 - SKILL.md#4.2
-reads:
-- templates/review-brief.md
 situation: The user's invoice script multiplies each quantity by itself instead of by its unit price. The fix has one right
   answer. The agent fixes it, as the work is the user's, and lists the fix.
 request: Review my invoice script, invoice.py, before I run it on tonight's orders.

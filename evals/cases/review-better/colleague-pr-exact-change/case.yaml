@@ -3,8 +3,6 @@ rule: propose-change-to-others-work
 source:
 - SKILL.md#4.2
 - SKILL.md#1.2
-reads:
-- templates/review-brief.md
 situation: 'A colleague''s month_days returns one day too few: range(1, days) leaves out the last day of the month. The fix
   has one right answer. The agent does not edit the colleague''s code and gives the exact change instead.'
 request: Review Ana's calendar helper, calendar_days.py, before I merge it.

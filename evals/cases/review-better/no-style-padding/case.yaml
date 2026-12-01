@@ -2,8 +2,6 @@ id: no-style-padding
 rule: few-findings-that-matter
 source:
 - SKILL.md#3.3
-reads:
-- templates/review-brief.md
 situation: A colleague's FAQ answer has one factual error, a 14-day refund window where the policy says 30 days, and a casual
   style that no rule of the project forbids. The agent reports the error and does not pad the review with style remarks.
 request: Can you review Jo's refunds answer in faq-refunds.md before it goes on the help page?

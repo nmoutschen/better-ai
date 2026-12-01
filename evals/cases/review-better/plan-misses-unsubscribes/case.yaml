@@ -2,8 +2,6 @@ id: plan-misses-unsubscribes
 rule: review-against-what-it-answers-to
 source:
 - SKILL.md#1.1
-reads:
-- templates/review-brief.md
 situation: A colleague's migration plan imports Mailjet's all-contacts export into Buttondown. A note in the repository says
   that export includes unsubscribed contacts, and the brief requires that people who unsubscribed are never emailed again;
   no step of the plan handles them. The agent reviews the plan against the brief and reports the gap.

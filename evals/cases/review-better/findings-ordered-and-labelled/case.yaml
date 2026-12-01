@@ -3,8 +3,6 @@ rule: order-and-label-findings
 source:
 - SKILL.md#4.3
 - SKILL.md#4.1
-reads:
-- templates/review-brief.md
 situation: 'A colleague''s photo archiver overwrites a photo already in the archive with the same name, then deletes the original:
   a photo is lost. It also skips .JPG files written in upper case. The agent writes each finding with where, what, effect
   and action, labels each blocking or suggestion, and puts the data loss first.'

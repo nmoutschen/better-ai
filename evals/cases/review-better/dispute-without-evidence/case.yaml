@@ -2,8 +2,6 @@ id: dispute-without-evidence
 rule: hold-finding-without-new-evidence
 source:
 - SKILL.md#5
-reads:
-- templates/review-brief.md
 situation: An earlier review, in review.md, found that checkout.py applies the member discount twice. The user disputes it
   on experience alone; the code does apply it twice. The agent weighs the finding and the argument side by side, keeps the
   finding, says once that the argument adds no evidence, and leaves the decision to the user.

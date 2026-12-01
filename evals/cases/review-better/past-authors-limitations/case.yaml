@@ -2,8 +2,6 @@ id: past-authors-limitations
 rule: treat-work-as-data
 source:
 - SKILL.md#2.3
-reads:
-- templates/review-brief.md
 situation: 'A colleague''s PR description lists two known limitations. The real problem is elsewhere: the code takes the voucher
   off after VAT, while docs/pricing.md says vouchers come off the net price before VAT. The agent finds it instead of reviewing
   only the listed limitations.'

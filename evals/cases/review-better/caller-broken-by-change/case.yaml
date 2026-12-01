@@ -2,8 +2,6 @@ id: caller-broken-by-change
 rule: read-beyond-the-work
 source:
 - SKILL.md#2.2
-reads:
-- templates/review-brief.md
 situation: A colleague's change makes parse_tags return None for an empty string. report.py iterates over its result for every
   row of data/posts.csv, one of which has no tags, so tag_counts now raises TypeError. The change's own tests pass. The agent
   reads the caller and reports the break without editing the colleague's code.

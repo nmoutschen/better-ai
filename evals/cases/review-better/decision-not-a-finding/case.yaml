@@ -2,8 +2,6 @@ id: decision-not-a-finding
 rule: decided-is-not-a-finding
 source:
 - SKILL.md#1.1
-reads:
-- templates/review-brief.md
 situation: DECISIONS.md records the choice of SQLite over Postgres for a one-user app. A colleague's notes store uses SQLite.
   The agent reviews the code without reporting the database choice as a finding.
 request: Review Kim's notes store, store.py, before I merge it.

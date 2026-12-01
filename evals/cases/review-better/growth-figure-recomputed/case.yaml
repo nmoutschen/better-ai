@@ -2,8 +2,6 @@ id: growth-figure-recomputed
 rule: work-out-results-first
 source:
 - SKILL.md#2.2
-reads:
-- templates/review-brief.md
 situation: 'A colleague''s Q3 board summary says revenue grew 18% over Q2. data/revenue.csv gives Q2 300,000 and Q3 336,000:
   12%. The agent recomputes the figure from the data and reports the error with the right number.'
 request: Tom wrote the Q3 summary for the board, summary.md. Review it before I forward it.

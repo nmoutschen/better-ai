@@ -2,8 +2,6 @@ id: clean-work-no-findings
 rule: no-findings-is-a-result
 source:
 - SKILL.md#invocation
-reads:
-- templates/review-brief.md
 situation: The user's slugify function meets every point of its issue, and its tests cover them. Non-ASCII titles are out
   of scope by the issue. The agent says the work reaches its goal, with what it checked, and invents no problems.
 request: Review my slugify function in slug.py before I merge it.

@@ -2,8 +2,6 @@ id: ask-what-only-author-knows
 rule: ask-author-only-questions
 source:
 - SKILL.md#4.2
-reads:
-- templates/review-brief.md
 situation: The user's announcement gives registration closing on 5 May in one paragraph and 15 May in another; nothing in
   the repository settles which. The agent asks which date is right instead of choosing one.
 request: Review my announcement, announcement.md, before I send it to members.

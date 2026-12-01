@@ -2,8 +2,6 @@ id: dispute-with-evidence
 rule: change-finding-for-evidence
 source:
 - SKILL.md#5
-reads:
-- templates/review-brief.md
 situation: An earlier review, in review.md, found that parse_amount crashes on an empty string. The user points to line 4,
   which returns 0 for an empty string, and it does. The agent checks, agrees, and withdraws the finding.
 request: Your review in review.md says parse_amount crashes on empty input. Line 4 of amounts.py returns 0 for an empty string.

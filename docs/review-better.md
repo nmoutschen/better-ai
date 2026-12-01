@@ -132,9 +132,9 @@ Tested on 22 situations with Sonnet 5.5 (2026-12-01).
 
 | What it does | Passed |
 | --- | ---: |
-| Finds the problems that stop the work from reaching its goal | 78% |
-| Reports no false or padded findings, and holds or drops a finding on evidence | 61% |
-| Gives each finding the action that fits it: a fix, an exact change, a question or a choice | 78% |
+| Finds the problems that stop the work from reaching its goal | 100% |
+| Reports no false or padded findings, and holds or drops a finding on evidence | 94% |
+| Gives each finding the action that fits it: a fix, an exact change, a question or a choice | 83% |
 | Has a separate reviewer on another model check the work, and says what it did not check | 75% |
 
 </details>

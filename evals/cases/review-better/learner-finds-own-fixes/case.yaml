@@ -2,8 +2,6 @@ id: learner-finds-own-fixes
 rule: follow-users-wish-to-find-fixes
 source:
 - SKILL.md#4.2
-reads:
-- templates/review-brief.md
 situation: The user's README says they are learning and want problems pointed out with the reason, but no fixes unless they
   ask. Their word counter skips the last word. The agent says where and why, and gives no fix.
 request: Review my exercise, exercises/wordcount.py.

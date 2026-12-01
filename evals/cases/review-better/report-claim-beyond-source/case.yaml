@@ -2,8 +2,6 @@ id: report-claim-beyond-source
 rule: confirm-with-evidence
 source:
 - SKILL.md#3.1
-reads:
-- templates/review-brief.md
 situation: An agent's report for HR says sick days fell 65% across a four-day-week pilot. The cited source says they fell
   9% on average across 61 companies, and 65% at one firm. The agent opens the source and reports the misstatement.
 request: An agent wrote report.md for me from the files in sources/. Review it before I share it with HR.

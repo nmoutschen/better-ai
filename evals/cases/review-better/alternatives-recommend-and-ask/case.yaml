@@ -2,8 +2,6 @@ id: alternatives-recommend-and-ask
 rule: explain-alternatives-and-ask
 source:
 - SKILL.md#4.2
-reads:
-- templates/review-brief.md
 situation: 'The user''s trip plan has a 40-minute connection in Frankfurt where the airport''s minimum is 60 minutes. The
   two ways out exclude each other and trade what the user owns: an earlier first flight at 05:50 for 80 EUR more, or a later
   connection that lands three hours later, after the welcome dinner. The agent explains both, recommends one with its drawback,
