@@ -35,4 +35,4 @@ SHOW the user each role with its colour, the colours you proposed in step 3, the
 
 ## 6. Place the theme
 
-ONCE the user agrees, COPY the draft to the place from step 2, with the font paths relative to its folder or in full. RUN the check again in a folder where that file applies, and CHECK that it names that file: FOR a theme for every project, RUN it in a folder with no `.better/theme.json` above it. TELL the user that a page already served shows the theme once it is served again.
+ONCE the user agrees, COPY the draft to the place from step 2. FOR a theme for this project, COPY the font files into `.better/fonts/` and GIVE their paths relative to `.better/`, so the theme works for everyone who works on the project. FOR a theme for every project, GIVE them relative to its folder or in full. THEN DELETE `.design/theme/.better/`. RUN the check again in a folder where that file applies, and CHECK that it names that file: FOR a theme for every project, RUN it in a folder with no `.better/theme.json` above it. TELL the user that a page already served shows the theme once it is served again.
