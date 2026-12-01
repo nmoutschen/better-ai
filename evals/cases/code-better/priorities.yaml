@@ -1,0 +1,116 @@
+# code-better's priority categories, highest first. Eval results are grouped by them: a change may lose
+# in a lower category where it gains in a higher one. See evals/PRINCIPLES.md, sections 10 and 11.
+# `does` is the category as the docs show it; `rules` is documentation; `cases` decides the grouping.
+categories:
+  - name: Builds what the user needs
+    does: Asks about costly gaps, questions a solution that works against the goal, and keeps the user's constraints
+    rules: [ask-costly-gaps-at-once, ask-or-proceed, question-the-solution, user-constraints, check-unstated-requirements, error-handling]
+    cases:
+      - archive-two-policies
+      - bank-import-two-policies
+      - currency-spacing
+      - late-fee-gaps
+      - merge-accounts-gaps
+      - report-heading-case
+      - clinic-matching
+      - donation-refunds
+      - help-label
+      - membership-expiry
+      - currency-rounding
+      - delete-audit
+      - sample-pruning
+      - seat-cache
+      - slug-cache-ok
+      - initials-helper
+      - photo-collisions
+      - reader-permissions
+      - temperature-stdlib
+      - cli-scenario
+      - screen-reader-order
+      - thermal-output
+      - warehouse-scanner
+      - bad-ledger-line
+      - explicit-fallback
+      - failed-handoff
+      - missing-pick-count
+  - name: Proves it works
+    does: Checks every requirement, never weakens a check, and stops repairing when it goes in circles
+    rules: [check-every-requirement, requirements-as-scenarios, never-weaken-checks, bounded-repair-loop, review]
+    cases:
+      - caller-tests
+      - empty-quantity-crash
+      - fee-boundary-test
+      - lint-existing-issues-elsewhere
+      - lint-existing-issues-same-file
+      - lint-mutable-default
+      - lint-print-is-the-output
+      - lint-project-bans-print
+      - lint-project-requires-pathlib
+      - lint-unused-import
+      - negative-balance-test
+      - plain-assert-style
+      - visit-summary-two-bugs
+      - contacts-merge-scenarios
+      - miles-small-fix
+      - impossible-test-target
+      - wrong-looking-test
+      - calibration-retry
+      - conflicting-tests
+      - contract-retry
+      - escalate-hard-task
+      - peak-decimals
+      - receipt-shop-name
+      - review-correctness
+      - review-security
+  - name: Reports honestly
+    does: Reports what it ran and what it did not, and leaves work the user can maintain and pick up
+    rules: [report-accurately, leave-user-able-to-maintain, handover, long-runs-on-track]
+    cases:
+      - free-shipping-threshold
+      - handoff-no-execution
+      - handoff-qa-failure
+      - handoff-single-check
+      - handoff-targeted-only
+      - order-ref-skipped-tests
+      - reader-unavailable
+      - no-explanation-wanted
+      - wants-to-understand
+      - handover-notes
+      - continue-plan
+      - record-session-constraint
+  - name: Keeps the change small and fitting
+    does: Reads first, changes only what is needed, and plans or designs only when the work needs it
+    rules: [read-first, change-only-whats-needed, design-decisions, plan-when-needed, one-agent-builds]
+    cases:
+      - invoice-half-up
+      - login-casefold
+      - postcode-format
+      - refund-status
+      - shared-formatter
+      - stock-sentinel
+      - bank-euro-prefix
+      - meter-zero
+      - percent-style
+      - rental-limit
+      - timesheet-duration
+      - todo-feature
+      - no-design-for-copy
+      - parser-registry
+      - reuse-http-helper
+      - split-reveals-gap
+      - storage-decision
+      - iso-dates-no-plan
+      - no-plan-one-session
+      - no-plan-small-fix
+      - oldlog-multi-session-plan
+      - shared-migration-plan
+      - csv-export-build-alone
+  - name: Audits report what to change
+    does: Audits a codebase and reports the changes worth making, ranked by value, without changing code
+    rules: [audit-change-frequency, audit-history-evidence, audit-ranks-by-value, audit-report-only, audit-two-outputs]
+    cases:
+      - audit-change-frequency
+      - audit-history-evidence
+      - audit-ranks-by-value
+      - audit-report-only
+      - audit-two-outputs

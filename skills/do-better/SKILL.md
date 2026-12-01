@@ -1,6 +1,6 @@
 ---
 name: do-better
-description: Helps an AI agent correct work that does not meet the user's intent, including defects the agent finds itself in work it already delivered.
+description: Helps an AI agent correct work that does not meet the user's intent, including defects the agent finds itself in work it already delivered. Use it whenever the user says earlier work is wrong, not what they asked for or not good enough, with or without saying what is wrong, such as "still wrong", "this isn't what I asked for" or "do better on X", and when you find a defect in work you already handed over.
 argument-hint: "[WHAT IS WRONG]"
 metadata:
   kind: behavioural

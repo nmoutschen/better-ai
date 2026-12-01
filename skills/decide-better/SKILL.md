@@ -66,6 +66,8 @@ USE the criteria the user has stated, in this conversation, their guides or thei
 
 SHOW how each option meets each criterion, such as a table with options as rows and criteria as columns, with the evidence or the number in each cell. MARK what is unknown as unknown.
 
+COMPARE only on the criteria from section 3.2. A fact that meets none of them, such as a cost when the user named only time, does NOT go in the comparison and does NOT weigh in your view.
+
 ### 4.2. Give your view with its drawback
 
 GIVE your recommendation, its main reason and its main drawback, in that order, and SHOW how it follows from the comparison. IF the comparison does not separate the options, SAY so instead of picking one.
