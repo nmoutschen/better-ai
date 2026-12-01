@@ -12,6 +12,7 @@ the judge grades, and `PLAN.md` for the plan behind it.
 ```
 evals/
   eval.py                 Inspect task: one sample per case and condition
+  browsecomp_plus.py      Inspect task for the BrowseComp-Plus pilot (benchmarks/browsecomp-plus/README.md)
   skill_evals/
     cases.py              case folders -> samples, condition prompts
     agent.py              runs Claude Code (or the scripted fake) in the sandbox

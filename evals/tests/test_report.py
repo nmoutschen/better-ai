@@ -560,7 +560,7 @@ def test_main_prints_the_pr_table_and_writes_the_chart(
 ) -> None:
     """`--pr --chart` prints the table of each skill and writes its chart; the full report is not printed."""
     monkeypatch.setattr(report, "read_results", lambda paths: scored())
-    monkeypatch.setattr(report, "load_priorities", lambda skill: CATEGORIES)
+    monkeypatch.setattr(report, "load_priorities", lambda skill, file=None: CATEGORIES)
     chart = tmp_path / "chart.svg"
     assert report.main(["x.eval", "--pr", "--chart", str(chart)]) == 0
     printed = capsys.readouterr().out
@@ -593,7 +593,7 @@ def test_before_without_runs_of_the_group_stops(monkeypatch: pytest.MonkeyPatch)
     other = [run("a1", "skill", 1)]
     other[0].agent_model = "opus"
     monkeypatch.setattr(report, "read_results", lambda paths: scored() if paths == [Path("x.eval")] else other)
-    monkeypatch.setattr(report, "load_priorities", lambda skill: CATEGORIES)
+    monkeypatch.setattr(report, "load_priorities", lambda skill, file=None: CATEGORIES)
     with pytest.raises(SystemExit, match="no runs"):
         report.main(["x.eval", "--pr", "--before", "old.eval"])
 
@@ -602,3 +602,13 @@ def test_tested_on_counts_only_cases_with_scored_runs() -> None:
     """A case whose every run errored is not counted as tested."""
     runs = [*scored(), result(case="z", passed=math.nan, error="429", started="2026")]
     assert report.tested_on(runs)[0] == 4
+
+
+def test_load_priorities_reads_another_file_without_case_folders(tmp_path: Path) -> None:
+    """A benchmark's priorities name its questions, which have no case folders; duplicates still fail."""
+    path = tmp_path / "priorities.yaml"
+    path.write_text("categories:\n  - {name: A, does: d, cases: [q1, q2]}\n")
+    assert report.load_priorities("research-better", file=path)[0]["cases"] == ["q1", "q2"]
+    path.write_text("categories:\n  - {name: A, does: d, cases: [q1]}\n  - {name: B, does: d, cases: [q1]}\n")
+    with pytest.raises(SystemExit):
+        report.load_priorities("research-better", file=path)

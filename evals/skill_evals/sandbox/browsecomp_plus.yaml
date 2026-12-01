@@ -1,0 +1,29 @@
+# The sandbox of compose.yaml, plus the BrowseComp-Plus search server on the same internal network. The server has
+# no route out: its tokenizer is in its image and its index is mounted read-only from BROWSECOMP_PLUS_DATA.
+services:
+  default:
+    extends: {file: compose.yaml, service: default}
+    environment:
+      NO_PROXY: localhost,127.0.0.1,search
+      no_proxy: localhost,127.0.0.1,search
+    depends_on:
+      proxy: {condition: service_started}
+      search: {condition: service_healthy}
+  proxy:
+    extends: {file: compose.yaml, service: proxy}
+  search:
+    build: browsecomp_plus
+    image: better-ai-evals-browsecomp-plus-search:046949032b03
+    networks: [inner]
+    volumes:
+      - ${BROWSECOMP_PLUS_DATA:?set BROWSECOMP_PLUS_DATA to the folder that holds indexes/bm25}/indexes/bm25:/index:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('localhost', 8000), 2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 60
+
+networks:
+  inner:
+    internal: true
+  outer: {}

@@ -276,13 +276,16 @@ def record_run(state: TaskState, run: Run, prompt: str) -> None:
 
 
 @solver
-def claude_code(model: str = "sonnet", timeout: int = 1800) -> Solver:
-    """Run the real Claude Code CLI on the sample's prompt in /work, with the web and scheduling tools disallowed."""
+def claude_code(model: str = "sonnet", timeout: int = 1800, extra_args: tuple[str, ...] = ()) -> Solver:
+    """Run the real Claude Code CLI on the sample's prompt in /work, with the web and scheduling tools disallowed.
+
+    `extra_args` go to the CLI after the fixed ones, such as the MCP server of a benchmark's search tool.
+    """
 
     async def solve(state: TaskState, generate: Generate) -> TaskState:
         prompt = state.input_text
         args = ["-p", prompt, "--output-format", "stream-json", "--verbose", "--model", model]
-        args += ["--permission-mode", "bypassPermissions", f"--disallowedTools={DISALLOWED_TOOLS}"]
+        args += ["--permission-mode", "bypassPermissions", f"--disallowedTools={DISALLOWED_TOOLS}", *extra_args]
         stdout, stderr, timed_out = await claude_cli(sandbox(), AGENT_USER, args, cwd=WORKDIR, timeout=timeout)
         run = parse_stream(stdout, secrets())
         record_run(state, run, prompt)
