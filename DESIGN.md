@@ -56,7 +56,7 @@ Light only. Every colour a page uses is one of these roles. Write it as `var(--n
 
 ### Themes
 
-A brand theme replaces every colour role and, optionally, the two typefaces. It is a JSON file: a project's `.better/theme.json` wins over the user's `~/.config/better-ai/theme.json` (`$XDG_CONFIG_HOME/better-ai/theme.json`). `src/better_ai/page/theme.py` reads it; `better.pyz theme` shows which file applies and the pairs of colours above that fall under 4.5:1.
+A brand theme replaces every colour role and, optionally, the two typefaces. It is a JSON file: a project's `.better/theme.json` wins over the user's own: `~/.better/theme.json`, else `~/.config/better-ai/theme.json` (`$XDG_CONFIG_HOME/better-ai/theme.json`). `src/better_ai/page/theme.py` reads it; `better.pyz theme` shows which file applies and the pairs of colours above that fall under 4.5:1.
 
 ```json
 {"colours": {"background": "#FFFFFF", "surface": "#F1F4F9", "field": "#FFFFFF", "primary": "#12306B",

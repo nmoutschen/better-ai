@@ -13,7 +13,7 @@ READ the user's design language, brand guide or style sheet. IF there is none, A
 
 ## 2. Decide where it applies
 
-ASK the user whether the theme is for this project or for every project. A theme for this project is `.better/theme.json` at the project root. A theme for every project is `~/.config/better-ai/theme.json`, or `$XDG_CONFIG_HOME/better-ai/theme.json` WHEN that is set. A project's theme wins over the user's.
+ASK the user whether the theme is for this project or for every project. A theme for this project is `.better/theme.json` at the project root. A theme for every project is `~/.better/theme.json`. A project's theme wins over the user's.
 
 ## 3. Give every role a colour
 
@@ -35,4 +35,4 @@ SHOW the user each role with its colour, the colours you proposed in step 3, the
 
 ## 6. Place the theme
 
-ONCE the user agrees, COPY the draft to the place from step 2. FOR a theme for this project, COPY the font files into `.better/fonts/` and GIVE their paths relative to `.better/`, so the theme works for everyone who works on the project. FOR a theme for every project, GIVE them relative to its folder or in full. THEN DELETE `.design/theme/.better/`. RUN the check again in a folder where that file applies, and CHECK that it names that file: FOR a theme for every project, RUN it in a folder with no `.better/theme.json` above it. TELL the user that a page already served shows the theme once it is served again.
+ONCE the user agrees, COPY the draft to the place from step 2. FOR a theme for this project, COPY the font files into `.better/fonts/` and GIVE their paths relative to `.better/`, so the theme works for everyone who works on the project. FOR a theme for every project, GIVE them relative to its folder or in full. THEN DELETE `.design/theme/.better/`. RUN the check again in a folder where that file applies, and CHECK that it names that file: FOR a theme for every project, RUN it in a new empty folder outside any project, such as a temporary one. TELL the user that a page already served shows the theme once it is served again.

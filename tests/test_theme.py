@@ -28,8 +28,8 @@ from test_show_spec import fields as demo_fields  # noqa: E402
 from test_show_spec import repository  # noqa: E402
 
 from better_ai import page  # noqa: E402
-from better_ai.page import fonts, theme  # noqa: E402
 from better_ai.architect import diagram  # noqa: E402
+from better_ai.page import fonts, theme  # noqa: E402
 from better_ai.show import canvas, registry, spec  # noqa: E402
 from better_ai.show import commands as show_commands  # noqa: E402
 from better_ai.show import scene as sc  # noqa: E402
@@ -249,6 +249,18 @@ class Locate(Base):
     def test_without_xdg_the_global_theme_is_under_home_dot_config(self):
         theirs = self.write_theme(self.root / "home" / ".config" / "better-ai")
         self.assertEqual(theme.locate(self.project, {"HOME": str(self.root / "home")}), theirs)
+
+    def test_a_theme_in_home_dot_better_applies_to_every_project(self):
+        home = self.root / "home"
+        theirs = self.write_theme(home / ".better")
+        self.write_theme(home / ".config" / "better-ai")
+        self.assertEqual(theme.locate(self.project, {"HOME": str(home)}), theirs)
+
+    def test_the_project_theme_wins_over_home_dot_better(self):
+        home = self.root / "home"
+        self.write_theme(home / ".better")
+        mine = self.project_theme()
+        self.assertEqual(theme.locate(self.project, {"HOME": str(home)}), mine)
 
     def test_no_theme_anywhere_is_n14n(self):
         self.assertIsNone(theme.locate(self.project, self.env()))
