@@ -1,6 +1,6 @@
 ---
 name: ask-better
-description: Helps an AI agent decide when to ask the user a question and how to ask it. Finds the gaps only the user can fill, avoids asking about what the agent can find or decide itself, and raises conflicting instructions instead of resolving them silently.
+description: Helps an AI agent decide when to ask the user a question and how to ask it. Finds the gaps only the user can fill, avoids asking about what the agent can find or decide itself, and raises conflicting instructions instead of resolving them silently. Use it before starting a task whose request leaves out something only the user knows, such as which items it means, what a term means to them or the format they need, or that conflicts with a project instruction, a test or the request's own goal; and before asking the user any question.
 argument-hint: "[REQUEST]"
 metadata:
   kind: behavioural

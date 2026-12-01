@@ -1,0 +1,55 @@
+# write-better's priority categories, highest first. Eval results are grouped by them: a change may lose
+# in a lower category where it gains in a higher one. See evals/PRINCIPLES.md, sections 10 and 11.
+# `does` is the category as the docs show it; `rules` is documentation; `cases` decides the grouping.
+categories:
+  - name: Keeps the facts
+    does: Keeps every fact and limit, and adds nothing the source does not say
+    rules: [keep-every-fact, add-nothing-when-rewriting, keep-limits-next-to-claims, keep-premise-correction, recommend-only-if-original-does, state-uncertainty-first-person, correct-wrong-belief]
+    cases:
+      - budget-memo-facts
+      - onboarding-email-no-additions
+      - warranty-limits-in-place
+      - answer-premise-kept
+      - options-no-recommendation
+      - forecast-uncertainty
+      - wrong-belief-reply
+  - name: Puts what the reader needs first
+    does: Leads with the answer and what the reader needs to act, and cuts what they do not need
+    rules: [main-point-first, state-recommendation-first, start-with-last-and-next, explain-references, state-assumed-goal, steps-for-doing, cut-padding, follow-users-guide]
+    cases:
+      - incident-point-first
+      - vendor-recommendation-first
+      - back-from-leave
+      - status-for-pm
+      - load-test-goal-stated
+      - printer-setup-steps
+      - faq-padding
+      - writing-guide-in-repo
+  - name: Uses words the reader follows
+    does: Uses plain, specific and neutral words and sentences the reader can follow
+    rules: [use-known-words, plain-sentences, say-it-literally, be-specific, one-term-per-concept, choose-voice-by-actor, varied-examples, neutral-tone, neutral-people-words]
+    cases:
+      - lab-letter-plain-words
+      - middle-dot-fragments
+      - idioms-literal
+      - vague-to-specific
+      - workspace-term
+      - postmortem-owners-active
+      - refund-policy-examples
+      - launch-tone
+      - people-neutral
+  - name: Leaves good text alone
+    does: Leaves clear text as it is, and reviews without rewriting when asked to review
+    rules: [keep-clear-text, review-without-rewriting, rewrite-previous-output]
+    cases:
+      - clear-notice-kept
+      - release-notes-review
+      - call-summary-no-argument
+  - name: Easy to scan
+    does: Makes long text easy to scan, with headings, tables, a few bold ideas and text the user can edit
+    rules: [navigable-headings, show-relations, bold-few-key-ideas, publish-live-text]
+    cases:
+      - travel-policy-headings
+      - phone-plans-table
+      - annual-report-bold
+      - timetable-live-text
