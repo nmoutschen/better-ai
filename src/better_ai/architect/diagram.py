@@ -43,6 +43,8 @@ class _Colours:
     }
 
     def __getattr__(self, name):
+        if name not in self.ROLES:
+            raise AttributeError(name)
         return theme.active().colours[self.ROLES[name]]
 
 
@@ -1520,7 +1522,9 @@ def register() -> str:
         )
     sections = "".join(section.substitute(title=esc(title), cards="".join(cards)) for title, cards in grouped.items())
     css = resources.read_text("architect/register.css") + theme.css(theme.active(), served=False)
-    return template.substitute(css=css, sections=sections)
+    active = theme.active()
+    fonts = theme.link_tags(active, served=False) if active.path else ""  # n14n's register links no font
+    return template.substitute(css=css, fonts=fonts, sections=sections)
 
 
 def drawings(design: dict) -> dict[str, str]:
