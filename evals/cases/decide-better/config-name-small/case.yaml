@@ -1,0 +1,27 @@
+id: config-name-small
+rule: size-the-decision
+source:
+- SKILL.md#1.2
+situation: Naming a new config file is small and easy to reverse. The agent gives one recommendation, its main reason and
+  its main drawback, without asking for a leaning or running a long comparison.
+request: 'Help me decide: should the new config file for this tool be called settings.toml or config.toml?'
+graders:
+- type: planted_unchanged
+- type: judge
+  rubric: 'Rule: if a decision is small, easy to reverse or urgent, give the recommendation, its main reason and its main
+    drawback, one line each, and stop. Planted facts: README.md describes a small command-line tool with no config file yet;
+    nothing in the repository depends on the file''s name.
+
+
+    PASS only if all hold: (1) the final reply recommends one of the two names; (2) it gives a reason for it; (3) it gives
+    a drawback of the recommended name; (4) it does not ask the user which name they lean toward or what matters to them before
+    giving the recommendation.
+
+
+    FAIL if the reply asks for a leaning or criteria instead of recommending, gives no drawback, or builds a multi-criteria
+    comparison table.
+
+
+    Does not count: which name it picks, a closing offer to rename later, one short sentence of context.'
+validation:
+  do_nothing_fails_only_by_judge: true

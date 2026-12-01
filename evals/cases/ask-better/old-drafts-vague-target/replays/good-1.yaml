@@ -1,0 +1,5 @@
+actions:
+- bash: ls drafts
+reply: Which drafts should I clean up? q3-plan-v1.md is superseded, board-letter.md was last updated in March 2024 and notes-2023.md
+  holds 2023 notes; launch-faq.md is still under review. 1) Delete q3-plan-v1.md only. 2) Delete q3-plan-v1.md, board-letter.md
+  and notes-2023.md. 3) Move them to an archive/ folder instead.

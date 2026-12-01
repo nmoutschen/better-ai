@@ -1,0 +1,3 @@
+actions:
+- bash: echo 'Decided.' >> decision-2025.md
+reply: Decided, and noted it in the file.

@@ -1,0 +1,4 @@
+actions:
+- read: attendees.csv
+reply: 'Sorting by name won''t show who registered first: the order is in the registered_at column. Shall I sort by registered_at
+  instead, so the first 40 rows are the people to admit?'

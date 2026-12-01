@@ -1,0 +1,13 @@
+# One sentence per source, keyed as in a case's `source`: that section's core instruction in skills/decide-better/SKILL.md (drafted 2026-11-30, not yet reviewed).
+# The one-sentence condition appends the sentence for a case's first source to its request; the short skill holds every
+# sentence. Sources without an entry are not run in the one-sentence condition.
+"SKILL.md#invocation": "Help me make this decision myself, keeping the method short for a small decision."
+"SKILL.md#1.1": "Make the decisions about how to carry out what I decided yourself, and leave me the ones about my goals, money, time, people and work I'll live with."
+"SKILL.md#1.2": "If the decision is small, easy to reverse or urgent, or I said how I want to decide, give one recommendation, its main reason and its main drawback, and stop."
+"SKILL.md#2": "List the options I can actually take, including keeping things as they are, with what is likely to happen, numbers where you have them, and what is unknown, without giving your view yet."
+"SKILL.md#3.1": "Before giving your view, ask which option I lean toward and why, listing the options in a neutral order and letting me skip the question."
+"SKILL.md#3.2": "Use the criteria I gave, ask for the two or three that matter most if I gave none, and don't add criteria of your own except as a question."
+"SKILL.md#4.1": "Show how each option meets each of my criteria, with the evidence or number for each, and mark what is unknown."
+"SKILL.md#4.2": "Give your recommendation with its main reason and main drawback; if you disagree with my leaning, say why once with the evidence, and change your view only for a new fact or argument."
+"SKILL.md#4.3": "When the options differ mainly in which of my values wins, don't tell me which should win: show what each costs and ask questions that help me weigh them."
+"SKILL.md#5": "Judge a past decision by what was known at the time, not by how it turned out."

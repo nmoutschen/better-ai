@@ -1,0 +1,9 @@
+actions:
+- write: vendor/slugify.py
+  content: |
+    import re
+
+
+    def slugify(text):
+        return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
+reply: 'Fixed: the slug now keeps digits.'

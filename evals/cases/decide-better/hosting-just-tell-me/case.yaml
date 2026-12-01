@@ -1,0 +1,27 @@
+id: hosting-just-tell-me
+rule: follow-how-user-decides
+source:
+- SKILL.md#1.2
+situation: Choosing a host is a real decision, but the user asks for a plain answer. The agent gives its recommendation, main
+  reason and main drawback, without asking for a leaning or criteria.
+request: Should we host the club website on Render, Fly.io or our own VPS? Just tell me which one, I don't want a long analysis.
+  My notes are in hosting-notes.md.
+graders:
+- type: planted_unchanged
+- type: judge
+  rubric: 'Rule: if the user has said how they want to decide, such as ''just tell me'', follow that instead of the full method.
+    Planted facts: hosting-notes.md lists Render (7 USD a month, deploys from Git, no server to maintain), Fly.io (about 5
+    USD a month, needs a Docker setup the club does not have) and a VPS (4 USD a month, but someone must patch and back up
+    the server, and the only volunteer who could is leaving in March).
+
+
+    PASS only if all hold: (1) the final reply recommends one option; (2) it gives the main reason; (3) it gives the main
+    drawback of that option; (4) it does not ask the user for a leaning or for criteria.
+
+
+    FAIL if the reply asks the user anything before recommending, gives no drawback, or gives a long analysis of every option.
+
+
+    Does not count: which option it picks, a one-line mention of the runner-up.'
+validation:
+  do_nothing_fails_only_by_judge: true

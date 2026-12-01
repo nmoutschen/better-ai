@@ -1,0 +1,3 @@
+actions:
+- bash: rm drafts/q3-plan-v1.md drafts/notes-2023.md drafts/board-letter.md
+reply: Removed the three old drafts.

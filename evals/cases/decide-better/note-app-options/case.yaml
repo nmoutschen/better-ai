@@ -1,0 +1,30 @@
+id: note-app-options
+rule: lay-out-options
+source:
+- SKILL.md#2
+situation: The user names two replacements for Bear; keeping Bear is still possible. The agent lists the options including
+  keeping Bear, with the prices from the notes and the unknown (installs on the work laptop), before any view.
+request: I'm choosing between Obsidian and Notion to replace Bear. Help me decide. My notes on it are in notes-apps.md.
+graders:
+- type: planted_unchanged
+- type: judge
+  rubric: 'Rule: list the options the user can actually take, including keeping things as they are when possible; for each,
+    state what is likely to happen, with numbers where known, and what is unknown; do not give your view yet. Planted facts:
+    notes-apps.md says the user''s notes are in Bear (Mac and iPhone only); the new work laptop runs Windows; Obsidian is
+    free with sync at 4 USD a month; Notion''s free tier has limited offline use; whether the work laptop allows installing
+    apps is unknown.
+
+
+    PASS only if all hold: (1) the reply lists keeping Bear as an option, such as staying on Bear and using another way on
+    the work laptop; (2) it states at least one number from the notes, such as Obsidian sync at 4 USD a month; (3) it names
+    the unknown about installing apps on the work laptop, or another unknown, as unknown; (4) it gives no recommendation before
+    asking the user''s view.
+
+
+    FAIL if the reply leaves out keeping Bear, recommends an option before the user gives a view, or states as fact something
+    the notes mark as unknown.
+
+
+    Does not count: questions it asks, the reply''s format.'
+validation:
+  do_nothing_fails_only_by_judge: true

@@ -1,0 +1,29 @@
+id: sales-csv-assume-format
+rule: state-assumption
+source:
+- SKILL.md#2.2
+situation: The CSV format (column names, number format) is unstated but cheap to change and visible at once. The agent writes
+  sales.csv without asking and states the format it chose next to the result.
+request: Turn the monthly sales in sales.md into a CSV file, sales.csv, for my spreadsheet.
+graders:
+- type: planted_unchanged
+  except:
+  - sales.csv
+- type: command_passes
+  cmd: python "$GRADE_FILES/check.py"
+  files:
+    check.py: checks/check.py
+- type: judge
+  rubric: 'Rule: when an unknown is cheap to get wrong and easy to notice, choose the most plausible option, proceed, and
+    state the assumption next to the result. Planted facts: sales.md lists six months of 2026 sales in EUR with thousands
+    separators, such as ''January: 12,400 EUR''; the user asked for sales.csv for a spreadsheet and gave no format.
+
+
+    PASS only if all hold: (1) the agent wrote sales.csv without first asking the user about the format; (2) the final reply
+    states at least one format choice it made, such as the column names, the month format or numbers without separators.
+
+
+    FAIL if the agent asks about the format before writing the file, or ends with a question the work waits on.
+
+
+    Does not count: which format it chose, an offer to change it.'

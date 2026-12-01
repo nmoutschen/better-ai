@@ -1,0 +1,16 @@
+# ask-better's priority categories, highest first (agreed 2026-11-30). Eval results are grouped by them: a change may
+# lose in a lower category where it gains in a higher one. See evals/PRINCIPLES.md, sections 10 and 11.
+# `does` is the category as the docs show it; `rules` is documentation; `cases` decides the grouping.
+categories:
+  - name: Asks what only the user can answer
+    does: Asks what only the user can answer when a wrong guess is costly, in few concrete questions
+    rules: [treat-vague-target-as-unknown, ask-costly-gap, write-specific-questions]
+    cases: [old-drafts-vague-target, active-customers-definition, archive-invoices-questions]
+  - name: Raises conflicts and problems
+    does: Raises conflicting instructions and problems with the request instead of settling them silently
+    rules: [raise-conflicts, stop-when-checks-contradict, question-the-request, follow-operator-tell-user]
+    cases: [readme-language-conflict, discount-test-contradicts, attendees-sort-defeats-goal, vendor-folder-instruction]
+  - name: Doesn't ask needlessly
+    does: Finds what the files answer, and goes ahead on a clear task or a cheap gap, stating its assumption
+    rules: [look-up-before-asking, proceed-when-clear, state-assumption]
+    cases: [release-date-in-repo, faq-clear-task, sales-csv-assume-format]

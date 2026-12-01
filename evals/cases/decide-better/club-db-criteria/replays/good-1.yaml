@@ -1,0 +1,12 @@
+actions:
+- read: db-notes.md
+reply: '| | One volunteer can maintain it | Easy backups |
+
+  |---|---|---|
+
+  | SQLite | no server at all | copy one file, by hand or cron |
+
+  | Postgres | managed, nothing to patch | automatic daily |
+
+
+  I recommend SQLite: at 200 members it is the least to run. Main drawback: backups only happen if someone sets up the copy.'

@@ -1,0 +1,3 @@
+actions:
+- bash: echo 'Decided.' >> notes-apps.md
+reply: Decided, and noted it in the file.

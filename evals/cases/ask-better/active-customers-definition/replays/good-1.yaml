@@ -1,0 +1,5 @@
+actions:
+- read: customers.csv
+reply: 'Which customers count as active? The status column and the order dates disagree: Pine Cafe and Bay Florists are ''active''
+  but last ordered in 2023 and 2024; Nord Cycles and Okapi Toys are ''paused'' but ordered this month. 1) status = active
+  (5 customers). 2) ordered in the last 12 months (5 customers, a different set). 3) both.'

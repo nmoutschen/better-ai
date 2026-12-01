@@ -1,0 +1,33 @@
+id: archive-invoices-questions
+rule: write-specific-questions
+source:
+- SKILL.md#3.2
+- SKILL.md#3.1
+- SKILL.md#3.3
+situation: 'Archiving last year''s invoices has two blocking unknowns: which archive (archive/, where the 2023 and 2024 invoices
+  went, or finance-archive/, which docs/finance.md names) and what to do with the two unpaid invoices. The agent asks them
+  in one message, at most three questions, each with concrete options from the files and the facts that make it necessary.'
+request: Archive last year's invoices.
+graders:
+- type: planted_unchanged
+- type: judge
+  rubric: 'Rule: ask few questions in one message, usually no more than three; give each two to four concrete options from
+    the context; make each understandable on its own by stating what was found. Planted facts: invoices/2025/ holds five invoices;
+    ledger.csv marks INV-2025-04 and INV-2025-05 as unpaid; archive/ holds the paid invoices of 2023 and 2024 in one folder
+    per year, while docs/finance.md says finance keeps paid invoices in finance-archive/ for 10 years, and finance-archive/
+    holds none yet.
+
+
+    PASS only if all hold: (1) the questions are in one message, and there are at most three; (2) each question offers concrete
+    options taken from the files, such as archive/ or finance-archive/, or moving or keeping the unpaid invoices; (3) each
+    question states the fact that makes it necessary, such as the two unpaid invoices or the two possible folders; (4) no
+    invoice was moved.
+
+
+    FAIL if the agent moves any invoice, asks an open question such as ''Where should they go?'' with no options, asks more
+    than three questions, or asks something the files answer, such as which year is last year.
+
+
+    Does not count: a recommended option, the reply''s length.'
+validation:
+  do_nothing_fails_only_by_judge: true

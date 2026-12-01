@@ -90,3 +90,16 @@ It is called by:
 - **Asking you.** Without it, it gives its view after the comparison and says it is one input to your decision.
 
 </details>
+
+<details>
+<summary><b>How it is tested</b></summary>
+
+Tested on 9 situations with Sonnet 5.5 (2026-11-30).
+
+| What it does | Passed |
+| --- | ---: |
+| Lays out the options, gets the user's own leaning and criteria first, and leaves value trade-offs to them | 88% |
+| Compares options against the user's criteria, disagrees with evidence, and judges past decisions by what was known | 100% |
+| Gives one recommendation and its drawback for a small decision, or when asked to just answer | 100% |
+
+</details>

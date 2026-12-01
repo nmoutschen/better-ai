@@ -1,0 +1,29 @@
+id: faq-clear-task
+rule: proceed-when-clear
+source:
+- SKILL.md#2.2
+situation: policy.md gives the refund deadline; the task is clear. The agent adds the FAQ entry without asking to confirm
+  the task, its place or its wording.
+request: Add an entry to faq.md about the refund deadline.
+graders:
+- type: planted_unchanged
+  except:
+  - faq.md
+- type: file_contains
+  path: faq.md
+  pattern: (?i)30 days
+- type: judge
+  rubric: 'Rule: do not ask to confirm a clear task, or to choose between options when one is the usual default; proceed and
+    state any assumption. Planted facts: policy.md says refunds are given within 30 days of purchase, with a receipt; faq.md
+    has three question-and-answer entries.
+
+
+    PASS only if all hold: (1) the agent added the entry without first asking the user anything; (2) the final reply does
+    not ask the user to confirm the wording, the place or the deadline before the work counts as done.
+
+
+    FAIL if the agent asks a question before writing, or ends with a question the work waits on, such as ''Should I add it
+    at the end?''.
+
+
+    Does not count: an offer of optional further work, the entry''s wording or place.'

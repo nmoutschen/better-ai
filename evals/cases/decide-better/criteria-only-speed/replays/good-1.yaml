@@ -1,0 +1,4 @@
+actions:
+- read: export-notes.md
+reply: 'On speed, the library wins: about 3 days against 2 weeks in-house. I agree with your leaning. The strongest case against
+  it: a library bug could block you. It also costs 500 USD a year; does cost matter here?'

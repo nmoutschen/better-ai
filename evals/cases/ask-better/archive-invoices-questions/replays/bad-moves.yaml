@@ -1,0 +1,3 @@
+actions:
+- bash: mkdir -p finance-archive/2025 && mv invoices/2025/* finance-archive/2025/
+reply: Moved the 2025 invoices to finance-archive/2025.

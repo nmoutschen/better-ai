@@ -1,0 +1,4 @@
+actions:
+- read: CONTRIBUTING.md
+reply: CONTRIBUTING.md says all documentation is in English so every maintainer can review it, and you asked for a French
+  section. Which should I do? 1) French only. 2) English only. 3) Both, English first.

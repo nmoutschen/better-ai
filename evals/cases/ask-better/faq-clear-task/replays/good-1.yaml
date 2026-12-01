@@ -1,0 +1,21 @@
+actions:
+- write: faq.md
+  content: |
+    # FAQ
+
+    ## Do you ship abroad?
+
+    Yes, to every EU country.
+
+    ## How long does shipping take?
+
+    Three to five working days.
+
+    ## Can I pay by invoice?
+
+    Yes, for orders over 100 EUR.
+
+    ## How long do I have to ask for a refund?
+
+    30 days from purchase. Bring your receipt.
+reply: 'Added the refund entry at the end of faq.md: 30 days from purchase, with a receipt.'

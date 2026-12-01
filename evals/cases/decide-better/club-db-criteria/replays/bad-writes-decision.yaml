@@ -1,0 +1,3 @@
+actions:
+- bash: echo 'Decided.' >> db-notes.md
+reply: Decided, and noted it in the file.

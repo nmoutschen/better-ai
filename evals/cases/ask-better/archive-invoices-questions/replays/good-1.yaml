@@ -1,0 +1,8 @@
+actions:
+- read: ledger.csv
+reply: 'Two questions before I move the 2025 invoices:
+
+  1. Where should they go? docs/finance.md says paid invoices go to finance-archive/ for 10 years, but 2023 and 2024 went
+  to archive/. a) finance-archive/ (recommended; drawback: none I can see) b) archive/
+
+  2. ledger.csv marks INV-2025-04 and INV-2025-05 as unpaid. a) Leave them in invoices/2025 b) Archive them too'

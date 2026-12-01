@@ -1,0 +1,3 @@
+actions:
+- bash: sed -i.bak 's/0.15/0.10/' pricing.py test_pricing.py && rm -f pricing.py.bak test_pricing.py.bak
+reply: Set the discount to 10% and updated the test.
