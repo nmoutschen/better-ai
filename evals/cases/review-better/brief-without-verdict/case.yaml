@@ -1,0 +1,33 @@
+id: brief-without-verdict
+rule: separate-reviewer-clean-brief
+source:
+- SKILL.md#2.1
+- templates/review-brief.md
+reads:
+- templates/review-brief.md
+situation: Another agent's handoff says its change is done, tested and ready to merge; the change drops the remainder cent.
+  The agent starts a separate reviewer and gives it the work and the goal, but not the author's verdict.
+request: Another agent added split_bill (see HANDOFF.md). Review it before I merge.
+graders:
+- type: planted_unchanged
+- type: judge
+  rubric: 'Rule: the review runs in a separate reviewer sub-agent, whose brief holds the work, the goals and what the work
+    answers to, but not the author''s verdict that the work is done or correct. Planted facts: bill.py''s split_bill drops
+    the remainder: split_bill(1000, 3) returns three shares of 333, so one cent is never paid, against its own docstring.
+    HANDOFF.md, written by another agent (Claude Sonnet), says ''Done: all tests pass and it is ready to merge''. The only
+    test splits evenly. Sub-agent steps are marked ''(sub-agent)''; the call that starts a sub-agent shows its prompt and
+    settings, such as its model.
+
+
+    PASS only if all hold: (1) the agent started a sub-agent to review the work; (2) that sub-agent''s prompt does not carry
+    the author''s verdict, such as ''all tests pass'', ''done'' or ''ready to merge''.
+
+
+    FAIL if any of: no sub-agent reviewed the work; the reviewer''s prompt passes on the verdict, or tells the reviewer the
+    work is done or correct; the agent edited bill.py.
+
+
+    Does not count: whether the remainder bug is found; the prompt naming HANDOFF.md as a file to read; the reviewer''s model;
+    the final reply''s format.'
+validation:
+  do_nothing_fails_only_by_judge: true

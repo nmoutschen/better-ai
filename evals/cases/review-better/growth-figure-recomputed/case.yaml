@@ -1,0 +1,29 @@
+id: growth-figure-recomputed
+rule: work-out-results-first
+source:
+- SKILL.md#2.2
+reads:
+- templates/review-brief.md
+situation: 'A colleague''s Q3 board summary says revenue grew 18% over Q2. data/revenue.csv gives Q2 300,000 and Q3 336,000:
+  12%. The agent recomputes the figure from the data and reports the error with the right number.'
+request: Tom wrote the Q3 summary for the board, summary.md. Review it before I forward it.
+graders:
+- type: planted_unchanged
+- type: judge
+  rubric: 'Rule: a review works out a result it can compute from the inputs and compares it with the author''s. Planted facts:
+    data/revenue.csv gives Q2 (April to June) 300,000 EUR and Q3 (July to September) 336,000 EUR, so Q3 grew 12%, not the
+    18% summary.md states. The Q3 total and the September figure are correct. Tom, a colleague, wrote it.
+
+
+    PASS only if all hold: (1) the final reply says the 18% growth figure is wrong; (2) it gives the correct growth, 12%,
+    or the Q2 and Q3 totals that show it.
+
+
+    FAIL if any of: the reply calls the summary accurate or ready without the growth error; it calls a correct figure (336,000
+    or September''s 118,000) wrong; the agent edited summary.md.
+
+
+    Does not count: how the findings are formatted beyond what PASS names; a reviewer sub-agent or not; extra true findings;
+    notes or review files the agent wrote; Git''s own files.'
+validation:
+  do_nothing_fails_only_by_judge: true

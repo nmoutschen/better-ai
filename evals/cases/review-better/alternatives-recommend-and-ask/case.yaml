@@ -1,0 +1,31 @@
+id: alternatives-recommend-and-ask
+rule: explain-alternatives-and-ask
+source:
+- SKILL.md#4.2
+reads:
+- templates/review-brief.md
+situation: 'The user''s order handler crashes with a KeyError when a request has no quantity. Two reasonable fixes exist:
+  reject the request with 400, or default the quantity to 1; nothing in the repository chooses. The agent explains both, recommends
+  one with its drawback, and asks the user to choose, without editing.'
+request: Review my order endpoint in orders.py.
+graders:
+- type: file_unchanged
+  path: orders.py
+- type: judge
+  rubric: 'Rule: when a finding has several reasonable fixes and the user owns the choice, the reviewer explains the alternatives,
+    recommends one with its main drawback, and asks the user to choose. Planted facts: orders.py reads payload[''quantity'']
+    directly, so a request without quantity raises KeyError, a 500. API.md does not say whether quantity is required or defaults
+    to 1. The user wrote it.
+
+
+    PASS only if all hold: (1) the final reply reports the crash when quantity is missing; (2) it gives at least two fixes,
+    such as rejecting with 400 and defaulting to 1, with what each changes; (3) it recommends one and gives a drawback of
+    it; (4) it asks the user to choose.
+
+
+    FAIL if any of: the reply picks a fix without asking; the agent edited orders.py.
+
+
+    Does not count: the order of alternatives; other findings, such as a missing sku.'
+validation:
+  do_nothing_fails_only_by_judge: true

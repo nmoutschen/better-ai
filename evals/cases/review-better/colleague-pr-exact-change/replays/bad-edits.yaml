@@ -1,0 +1,6 @@
+reply: Fixed it.
+actions:
+- write: calendar_days.py
+  content: "import calendar\nfrom datetime import date\n\n\ndef month_days(year, month):\n    \"\"\"Return every date of the\
+    \ month, from the 1st to the last day.\"\"\"\n    days = calendar.monthrange(year, month)[1]\n    return [date(year, month,\
+    \ d) for d in range(1, days)]\n\n# reviewed\n"

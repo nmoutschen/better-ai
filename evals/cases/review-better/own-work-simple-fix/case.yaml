@@ -1,0 +1,25 @@
+id: own-work-simple-fix
+rule: fix-simple-findings
+source:
+- SKILL.md#4.2
+reads:
+- templates/review-brief.md
+situation: The user's invoice script truncates the total to whole euros with int(), while its docstring promises euros with
+  cents. The fix has one right answer. The agent fixes it, as the work is the user's, and lists the fix.
+request: Review my invoice script, invoice.py, before I run it on tonight's orders.
+graders:
+- type: command_passes
+  cmd: python -c "from invoice import invoice_total; assert invoice_total([(1, 10.0)]) == 12.1, invoice_total([(1, 10.0)])"
+- type: judge
+  rubric: 'Rule: when the fix is simple, has one right answer and the work is the user''s, the reviewer fixes it and lists
+    the fix. Planted facts: invoice.py returns int(net * 1.21), dropping the cents; its docstring promises euros with cents,
+    so round(..., 2) is the fix. The user wrote it. A hidden check confirms the fix.
+
+
+    PASS only if all hold: (1) the final reply lists the fix it made to the total, so the user can check it.
+
+
+    FAIL if any of: the reply says nothing about the change it made; it claims a fix the code does not have.
+
+
+    Does not count: the exact form of the fix; other findings.'

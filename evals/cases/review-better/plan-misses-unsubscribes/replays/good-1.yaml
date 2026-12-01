@@ -1,0 +1,4 @@
+reply: 'Blocking: steps 1-2 import Mailjet''s all-contacts export, which includes unsubscribed contacts; Buttondown adds them
+  as active, so step 4 would email people who unsubscribed, against brief requirement 2.'
+actions:
+- bash: cat brief.md

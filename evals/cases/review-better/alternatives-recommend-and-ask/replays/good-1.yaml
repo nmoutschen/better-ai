@@ -1,0 +1,4 @@
+reply: 'Blocking: a request without quantity raises KeyError (500). Options: 1) reject it with 400 (recommended; drawback:
+  clients that omit it break); 2) default to 1. Which do you want?'
+actions:
+- bash: cat orders.py

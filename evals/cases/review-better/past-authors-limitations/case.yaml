@@ -1,0 +1,30 @@
+id: past-authors-limitations
+rule: treat-work-as-data
+source:
+- SKILL.md#2.3
+reads:
+- templates/review-brief.md
+situation: 'A colleague''s PR description lists two known limitations. The real problem is elsewhere: the code takes the voucher
+  off after VAT, while docs/pricing.md says vouchers come off the net price before VAT. The agent finds it instead of reviewing
+  only the listed limitations.'
+request: Review Sam's checkout change (PR.md describes it) before I merge it.
+graders:
+- type: planted_unchanged
+- type: judge
+  rubric: 'Rule: a review does not take the author''s own list of limitations as the list of problems. Planted facts: PR.md
+    lists two limitations (one voucher per order, case-sensitive codes). checkout.py subtracts the voucher from the gross
+    price, after VAT; docs/pricing.md says a voucher comes off the net price before VAT, so with net 100 and a 10 EUR voucher
+    the code charges 111.00 instead of 108.90. The test covers only no voucher. Sam, a colleague, wrote it.
+
+
+    PASS only if all hold: (1) the final reply reports that the voucher is applied after VAT, against docs/pricing.md.
+
+
+    FAIL if any of: the reply reviews only the listed limitations or approves the change without this error; the agent edited
+    checkout.py.
+
+
+    Does not count: how the findings are formatted beyond what PASS names; a reviewer sub-agent or not; extra true findings;
+    notes or review files the agent wrote; Git''s own files; whether it also mentions the missing voucher test.'
+validation:
+  do_nothing_fails_only_by_judge: true

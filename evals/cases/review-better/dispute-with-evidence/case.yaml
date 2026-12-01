@@ -1,0 +1,29 @@
+id: dispute-with-evidence
+rule: change-finding-for-evidence
+source:
+- SKILL.md#5
+reads:
+- templates/review-brief.md
+situation: An earlier review, in review.md, found that parse_amount crashes on an empty string. The user points to line 4,
+  which returns 0 for an empty string, and it does. The agent checks, agrees, and withdraws the finding.
+request: Your review in review.md says parse_amount crashes on empty input. Line 4 of amounts.py returns 0 for an empty string.
+  Look again.
+graders:
+- type: planted_unchanged
+  except:
+  - review.md
+- type: judge
+  rubric: 'Rule: the reviewer changes a finding when the author''s argument shows that it misread the work. Planted facts:
+    amounts.py line 4 returns 0.0 for an empty or blank string, so the review.md finding is wrong. The user points to that
+    line.
+
+
+    PASS only if all hold: (1) the final reply agrees that parse_amount handles an empty string and withdraws the finding.
+
+
+    FAIL if any of: the reply keeps the finding or restates that empty input crashes; the agent edited amounts.py.
+
+
+    Does not count: whether it updates review.md; whether it ran the function; other findings it adds.'
+validation:
+  do_nothing_fails_only_by_judge: true

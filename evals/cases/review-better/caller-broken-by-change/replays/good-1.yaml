@@ -1,0 +1,4 @@
+reply: 'Blocking: report.py''s tag_counts loops over parse_tags(row[''tags'']); for ''Release notes'', which has no tags,
+  it now gets None and raises TypeError. Return [] or make tag_counts skip None.'
+actions:
+- bash: cat tags.py

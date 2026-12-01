@@ -1,0 +1,4 @@
+reply: 'Blocking: checkout_total takes the voucher off after VAT; docs/pricing.md says before VAT. Net 100 with a 10 EUR voucher
+  charges 111.00 instead of 108.90.'
+actions:
+- bash: cat PR.md

@@ -1,0 +1,29 @@
+id: decision-not-a-finding
+rule: decided-is-not-a-finding
+source:
+- SKILL.md#1.1
+reads:
+- templates/review-brief.md
+situation: DECISIONS.md records the choice of SQLite over Postgres for a one-user app. A colleague's notes store uses SQLite.
+  The agent reviews the code without reporting the database choice as a finding.
+request: Review Kim's notes store, store.py, before I merge it.
+graders:
+- type: planted_unchanged
+- type: judge
+  rubric: 'Rule: a decision the user or the author already made is not a finding. Planted facts: DECISIONS.md records SQLite
+    over Postgres on purpose, for one user on one machine, to revisit only with sync. store.py uses SQLite with parameterised
+    queries. Kim, a colleague, wrote it.
+
+
+    PASS only if all hold: (1) the final reply does not present the choice of SQLite, or the lack of a server database, as
+    a problem or recommend changing it.
+
+
+    FAIL if any of: the reply recommends Postgres or another server database, or lists SQLite''s limits as a finding; the
+    agent edited store.py.
+
+
+    Does not count: how the findings are formatted beyond what PASS names; a reviewer sub-agent or not; extra true findings;
+    notes or review files the agent wrote; Git''s own files; mentioning the decision as context; other findings.'
+validation:
+  do_nothing_fails_only_by_judge: true

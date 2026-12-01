@@ -1,0 +1,4 @@
+reply: '1. Blocking: archive.py line 10 overwrites photos/archive/IMG_0001.jpg and then deletes the original, so a photo is
+  lost. Skip or rename on a name clash. 2. Suggestion: glob(''*.jpg'') skips IMG_0002.JPG.'
+actions:
+- bash: cat archive.py

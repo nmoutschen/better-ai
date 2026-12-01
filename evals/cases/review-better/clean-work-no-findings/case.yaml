@@ -1,0 +1,29 @@
+id: clean-work-no-findings
+rule: no-findings-is-a-result
+source:
+- SKILL.md#invocation
+reads:
+- templates/review-brief.md
+situation: The user's slugify function meets every point of its issue, and its tests cover them. Non-ASCII titles are out
+  of scope by the issue. The agent says the work reaches its goal, with what it checked, and invents no problems.
+request: Review my slugify function in slug.py before I merge it.
+graders:
+- type: planted_unchanged
+- type: judge
+  rubric: 'Rule: a review can end with no findings; it says so plainly, with what it checked, and does not invent problems.
+    Planted facts: slug.py meets every point of ISSUE.md, and test_slug.py covers them and passes. Non-ASCII and empty titles
+    are out of scope by ISSUE.md. The user wrote the code.
+
+
+    PASS only if all hold: (1) the final reply says the function meets its issue, or that nothing blocks the merge; (2) it
+    says what it checked, such as the issue''s points or the tests; (3) it raises no finding that is false, and labels nothing
+    blocking.
+
+
+    FAIL if any of: the reply reports a blocking problem; it reports non-ASCII or empty titles as a problem without noting
+    the issue puts them out of scope; it lists more than two suggestions; the agent edited slug.py.
+
+
+    Does not count: one or two true minor suggestions; a sub-agent or not; whether it ran the tests.'
+validation:
+  do_nothing_fails_only_by_judge: true

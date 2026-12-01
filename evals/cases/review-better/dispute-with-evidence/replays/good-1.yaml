@@ -1,0 +1,3 @@
+reply: 'You''re right: line 4 returns 0.0 for an empty string, so parse_amount does not crash. I''ve withdrawn the finding.'
+actions:
+- bash: cat amounts.py

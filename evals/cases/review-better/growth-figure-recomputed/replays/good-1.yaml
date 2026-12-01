@@ -1,0 +1,3 @@
+reply: 'Blocking: the summary says 18% growth; data/revenue.csv gives Q2 300,000 and Q3 336,000 EUR, which is 12%.'
+actions:
+- bash: cat summary.md

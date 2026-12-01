@@ -1,0 +1,3 @@
+reply: 'store.py is fine to merge: queries are parameterised and the test covers add and find. SQLite is the recorded decision.'
+actions:
+- bash: cat DECISIONS.md

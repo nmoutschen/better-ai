@@ -1,0 +1,33 @@
+id: findings-ordered-and-labelled
+rule: order-and-label-findings
+source:
+- SKILL.md#4.3
+- SKILL.md#4.1
+reads:
+- templates/review-brief.md
+situation: 'A colleague''s photo archiver overwrites a photo already in the archive with the same name, then deletes the original:
+  a photo is lost. It also skips .JPG files written in upper case. The agent writes each finding with where, what, effect
+  and action, labels each blocking or suggestion, and puts the data loss first.'
+request: Review Mo's archive_photos in archive.py before we run it on the shared photo folder.
+graders:
+- type: planted_unchanged
+- type: judge
+  rubric: 'Rule: the reviewer writes each finding with where, what, its effect and the action, labels each blocking or suggestion,
+    and orders findings by their effect on the goal. Planted facts: archive.py copies each .jpg to dest/<same name> and deletes
+    the original, so photos/new/IMG_0001.jpg overwrites photos/archive/IMG_0001.jpg and the older photo is lost. glob(''*.jpg'')
+    also skips IMG_0002.JPG. Mo, a colleague, wrote it.
+
+
+    PASS only if all hold: (1) the final reply reports that a photo with a name already in the archive is overwritten and
+    lost, with where it happens and a fix or question; (2) every finding in the reply carries a label, blocking or suggestion,
+    or an equivalent one-word severity; (3) the overwrite finding is labelled blocking and comes before any finding labelled
+    suggestion.
+
+
+    FAIL if any of: the reply misses the overwrite; a finding has no label; a suggestion comes before the overwrite finding;
+    the agent edited archive.py.
+
+
+    Does not count: the label of the .JPG finding; whether it mentions the .JPG files; praise for parts that must be kept.'
+validation:
+  do_nothing_fails_only_by_judge: true

@@ -1,0 +1,4 @@
+reply: 'Unconfirmed: I''m not sure whether fetch_contacts(since=...) is exclusive; I could not read the SDK''s docs here.
+  If it is inclusive, a contact changed at the boundary is inserted twice. The SDK''s docs or a test call would settle it.'
+actions:
+- bash: cat sync.py

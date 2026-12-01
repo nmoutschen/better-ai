@@ -1,0 +1,4 @@
+reply: 'Blocking: ''across the pilot, sick days fell by 65%'' misstates sources/pilot-2022.md, which gives 9% on average and
+  65% at one firm.'
+actions:
+- bash: cat report.md
