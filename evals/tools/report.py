@@ -544,9 +544,12 @@ class CategoryRow:
         return "=" if points == 0 else f"▲ +{points}" if points > 0 else f"▼ −{-points}"
 
 
-def load_priorities(skill: str, cases_dir: Path = CASES_DIR) -> list[dict[str, Any]]:
-    """Read `cases/<skill>/priorities.yaml` and check that each category names existing cases, each case once."""
-    path = cases_dir / skill / PRIORITIES_FILE
+def load_priorities(skill: str, cases_dir: Path = CASES_DIR, file: Path | None = None) -> list[dict[str, Any]]:
+    """Read `cases/<skill>/priorities.yaml` and check that each category names existing cases, each case once.
+
+    `file` reads another priorities file instead, such as a benchmark's, whose cases are its questions, not case folders.
+    """
+    path = file or cases_dir / skill / PRIORITIES_FILE
     if not path.exists():
         raise SystemExit(f"{path} is missing: ask the maintainer for {skill}'s priority order and write it there")
     categories = (yaml.safe_load(path.read_text()) or {}).get("categories") or []
@@ -555,7 +558,7 @@ def load_priorities(skill: str, cases_dir: Path = CASES_DIR) -> list[dict[str, A
         if not category.get("name") or not category.get("does") or not category.get("cases"):
             raise SystemExit(f"{path}: every category needs a name, does and cases")
         for case in category["cases"]:
-            if not (cases_dir / skill / case / "case.yaml").exists():
+            if file is None and not (cases_dir / skill / case / "case.yaml").exists():
                 raise SystemExit(f"{path}: {category['name']} lists {case}, which is not a case of {skill}")
             if case in seen:
                 raise SystemExit(f"{path}: {case} is in both {seen[case]} and {category['name']}")
@@ -701,6 +704,9 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser.add_argument("--docs", action="store_true", help="print the docs table (evals/PRINCIPLES.md, 11)")
     parser.add_argument("--before", nargs="+", type=Path, help="logs of the skill before the change, for --pr")
     parser.add_argument("--chart", type=Path, help="with --pr, write the change chart to this SVG file")
+    parser.add_argument(
+        "--priorities", type=Path, help="a priorities file other than the skill's, such as a benchmark's"
+    )
     return parser.parse_args(argv)
 
 
@@ -761,7 +767,7 @@ def print_formatted(results: list[SampleResult], args: argparse.Namespace) -> in
         old = [r for r in before if r.skill == skill and r.agent_model == model] if before is not None else None
         if old == []:
             raise SystemExit(f"--before has no runs of {skill} on {model}")
-        columns, rows = category_rows(group, load_priorities(skill), old)
+        columns, rows = category_rows(group, load_priorities(skill, file=args.priorities), old)
         print("\n".join(pr_lines(columns, rows, group) if args.pr else docs_lines(columns, rows, group)))
         if args.pr and args.chart:
             args.chart.write_text(chart_svg(rows))
