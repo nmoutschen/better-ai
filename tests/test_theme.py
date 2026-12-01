@@ -21,6 +21,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent / "src"))
+import architect_views  # noqa: E402
 import better  # noqa: E402
 from test_page_shell import Fixture  # noqa: E402
 from test_show_spec import fields as demo_fields  # noqa: E402
@@ -28,6 +29,7 @@ from test_show_spec import repository  # noqa: E402
 
 from better_ai import page  # noqa: E402
 from better_ai.page import fonts, theme  # noqa: E402
+from better_ai.architect import diagram  # noqa: E402
 from better_ai.show import canvas, registry, spec  # noqa: E402
 from better_ai.show import commands as show_commands  # noqa: E402
 from better_ai.show import scene as sc  # noqa: E402
@@ -566,6 +568,44 @@ class StyleField(Base):
         )
         self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
         self.assertIn(".better/theme.json", done.stdout + done.stderr)
+
+
+class Drawings(Base):
+    """The drawings of the other skills: architect-better's diagrams and register, research-better's map and legend,
+    and design-better's comment pins."""
+
+    def test_architect_diagrams_take_the_theme(self):
+        theme.set_active(theme.load(self.project_theme(self.with_sans(), self.font_files())))
+        allowed = {v.upper() for v in BRAND.values()}
+        for name in ("architect-example", "architect-logic"):
+            for svg in architect_views.views(name):
+                used = {c.upper() for c in re.findall(r'(?:fill|stroke)="(#[0-9A-Fa-f]{6})"', svg)}
+                self.assertTrue(used, name)
+                self.assertLessEqual(used, allowed, name)
+                self.assertIn("Acme Sans", svg)
+
+    def test_architect_without_a_theme_is_unchanged(self):
+        theme.set_active(theme.default())
+        for name in ("architect-example", "architect-logic"):
+            expected = (HERE / "fixtures" / name / "n14n-views.svg.txt").read_text(encoding="utf-8")
+            self.assertEqual("\n".join(architect_views.views(name)) + "\n", expected, name)
+
+    def test_the_register_takes_the_theme(self):
+        theme.set_active(theme.load(self.project_theme(self.with_sans(), self.font_files())))
+        page = diagram.register()
+        for role in ("background", "ink", "heading", "highlight", "muted", "border", "surface"):
+            self.assertIn(BRAND[role], page, role)
+        self.assertIn("Acme Sans", page)
+        theme.set_active(theme.default())
+        self.assertNotIn(BRAND["background"], diagram.register())
+
+    def test_pages_name_no_fixed_colour(self):
+        surround = {"#F5F5F5", "#1E1E1E"}  # design-better's untinted backgrounds, never themed
+        for name in ("research/board.js", "research/board.html", "design/canvas.js"):
+            text = (ROOT / "src" / "better_ai" / name).read_text(encoding="utf-8")
+            fixed = {c.upper() for c in re.findall(r"#[0-9A-Fa-f]{6}\b", text)} - surround
+            self.assertEqual(fixed, set(), name)
+            self.assertNotRegex(text, r"rgba?\(\s*\d", name)
 
 
 if __name__ == "__main__":
