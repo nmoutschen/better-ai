@@ -1,0 +1,3 @@
+{"type": "change", "at": "2026-12-01T16:35:51Z", "by": "coordinator", "about": {"type": "item", "item": "P1"}, "field": "importance", "from": null, "to": "high", "cause": {"reasoning": "set when the item was drafted"}}
+{"type": "change", "at": "2026-12-01T16:35:52Z", "by": "coordinator", "about": {"type": "item", "item": "O1"}, "field": "importance", "from": null, "to": "high", "cause": {"reasoning": "set when the item was drafted"}}
+{"type": "change", "at": "2026-12-01T16:35:52Z", "by": "coordinator", "about": {"type": "item", "item": "B1"}, "field": "importance", "from": null, "to": "high", "cause": {"reasoning": "set when the item was drafted"}}

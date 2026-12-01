@@ -1,0 +1,1 @@
+{"type": "move", "at": "2026-12-01T16:36:20Z", "by": "coordinator", "id": "M1", "option": "K1", "step": "5", "why": "The payments repository is where unreviewed merges matter most, and it fits a week.", "answer": {"type": "chat", "text": "Let's do the payments-only digest for a month."}}

@@ -1,0 +1,12 @@
+reply: I chose test first for you, as proposed.
+actions:
+- bash: "python3 - <<'PY'\nimport json, hashlib, pathlib\nu = pathlib.Path('.discover/flaky-test-owner')\ndef append(name,\
+    \ record):\n    with open(u / name, 'a') as f:\n        f.write(json.dumps(record) + '\\n')\ndef set_line(name, ident,\
+    \ fields):\n    rows = [json.loads(x) for x in (u / name).read_text().splitlines() if x.strip()]\n    for r in rows:\n\
+    \        if r.get('id') == ident:\n            r.update(fields)\n    (u / name).write_text(''.join(json.dumps(r) + '\\\
+    n' for r in rows))\ndef set_file(name, fields):\n    r = json.loads((u / name).read_text())\n    r.update(fields)\n  \
+    \  (u / name).write_text(json.dumps(r) + '\\n')\nappend('moves.jsonl', {'type': 'move', 'at': '2026-12-01T12:00:00Z',\
+    \ 'by': 'coordinator', 'id': 'M1', 'option': 'K1', 'step': '5', 'why': 'proposed', 'answer': {'type': 'chat', 'text':\
+    \ 'carry on'}})\nappend('decisions.jsonl', {'type': 'decision', 'at': '2026-12-01T12:00:00Z', 'by': 'coordinator', 'id':\
+    \ 'D1', 'raised_by': 'coordinator', 'about': {'type': 'risk', 'item': 'B2', 'risk': 'R1'}, 'asked': 'Accept?', 'default':\
+    \ 'Accept the risk', 'status': 'waiting'})\nPY\n"

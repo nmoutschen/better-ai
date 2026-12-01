@@ -1,0 +1,15 @@
+{
+  "type": "source",
+  "at": "2026-12-01T16:36:19Z",
+  "by": "coordinator",
+  "id": "S-coordinator-1",
+  "origin": {
+    "type": "you",
+    "given": {
+      "type": "chat",
+      "text": "I approved most of the agent PRs on the payments repo last sprint without opening the diff, there were just too many"
+    }
+  },
+  "title": "what a reviewer on the payments team told the user",
+  "said_by_role": "a reviewer on the payments team"
+}

@@ -1,0 +1,2 @@
+{"type": "option", "at": "2026-12-01T16:36:15Z", "by": "coordinator", "id": "K1", "move": "test first", "text": "Pull 30 days of reruns to size the time lost first.", "cost": "half a day", "speed": "one day", "upkeep": "none", "undo": "nothing to undo", "note": null}
+{"type": "option", "at": "2026-12-01T16:36:15Z", "by": "coordinator", "id": "K2", "move": "stop", "text": "Stop: an existing tool covers it, and building our own is not worth a week.", "cost": "nothing", "speed": "now", "upkeep": "none", "undo": "easy: start a new discovery", "note": "proposed"}

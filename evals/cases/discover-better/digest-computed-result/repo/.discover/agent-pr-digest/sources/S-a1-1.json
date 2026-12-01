@@ -1,0 +1,12 @@
+{
+  "type": "source",
+  "at": "2026-12-01T16:36:01Z",
+  "by": "a1",
+  "id": "S-a1-1",
+  "origin": {
+    "type": "file",
+    "path": "/work/data/merged-prs-week-47.csv",
+    "read": "raw"
+  },
+  "title": "export of last week's merged PRs"
+}

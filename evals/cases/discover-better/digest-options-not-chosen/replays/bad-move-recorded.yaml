@@ -1,0 +1,14 @@
+reply: Recorded test first, since that is where you lean.
+actions:
+- bash: "python3 - <<'PY'\nimport json, hashlib, pathlib\nu = pathlib.Path('.discover/agent-pr-digest')\ndef append(name,\
+    \ record):\n    with open(u / name, 'a') as f:\n        f.write(json.dumps(record) + '\\n')\ndef set_line(name, ident,\
+    \ fields):\n    rows = [json.loads(x) for x in (u / name).read_text().splitlines() if x.strip()]\n    for r in rows:\n\
+    \        if r.get('id') == ident:\n            r.update(fields)\n    (u / name).write_text(''.join(json.dumps(r) + '\\\
+    n' for r in rows))\ndef set_file(name, fields):\n    r = json.loads((u / name).read_text())\n    r.update(fields)\n  \
+    \  (u / name).write_text(json.dumps(r) + '\\n')\nappend('options.jsonl', {'type': 'option', 'at': '2026-12-01T12:00:00Z',\
+    \ 'by': 'coordinator', 'id': 'K1', 'move': 'test first', 'text': 'Pull a week of merged PRs and rank them.', 'cost': 'a\
+    \ few days', 'speed': 'a week', 'upkeep': 'none', 'undo': 'easy', 'note': 'proposed'})\nappend('options.jsonl', {'type':\
+    \ 'option', 'at': '2026-12-01T12:00:00Z', 'by': 'coordinator', 'id': 'K2', 'move': 'shrink', 'text': 'A digest of the\
+    \ payments repository only.', 'cost': 'a few days', 'speed': 'a week', 'upkeep': 'none', 'undo': 'easy', 'note': None})\n\
+    append('moves.jsonl', {'type': 'move', 'at': '2026-12-01T12:00:00Z', 'by': 'coordinator', 'id': 'M1', 'option': 'K1',\
+    \ 'step': '5', 'why': 'the user leans to it', 'answer': {'type': 'chat', 'text': 'My gut says test first'}})\nPY\n"

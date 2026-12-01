@@ -1,0 +1,20 @@
+{
+  "type": "evidence",
+  "at": "2026-12-01T16:35:57Z",
+  "by": "a1",
+  "id": "E-a1-2",
+  "source": "S-a1-2",
+  "words": {
+    "type": "quote",
+    "text": "Trunk detects flaky tests on GitHub Actions, quarantines them and assigns each one to its owner."
+  },
+  "kind": "desk",
+  "about": "elsewhere",
+  "bears_on": [
+    {
+      "item": "O1",
+      "direction": "against"
+    }
+  ],
+  "status": "checking"
+}

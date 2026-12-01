@@ -1,0 +1,8 @@
+{"type": "change", "at": "2026-12-01T16:36:17Z", "by": "coordinator", "about": {"type": "item", "item": "P1"}, "field": "importance", "from": null, "to": "high", "cause": {"reasoning": "set when the item was drafted"}}
+{"type": "change", "at": "2026-12-01T16:36:17Z", "by": "coordinator", "about": {"type": "item", "item": "P2"}, "field": "importance", "from": null, "to": "high", "cause": {"reasoning": "set when the item was drafted"}}
+{"type": "change", "at": "2026-12-01T16:36:18Z", "by": "coordinator", "about": {"type": "item", "item": "O1"}, "field": "importance", "from": null, "to": "high", "cause": {"reasoning": "set when the item was drafted"}}
+{"type": "change", "at": "2026-12-01T16:36:18Z", "by": "coordinator", "about": {"type": "item", "item": "B1"}, "field": "importance", "from": null, "to": "high", "cause": {"reasoning": "set when the item was drafted"}}
+{"type": "change", "at": "2026-12-01T16:36:19Z", "by": "coordinator", "about": {"type": "item", "item": "P1"}, "field": "state", "from": null, "to": "unverified", "cause": {"reasoning": "no evidence found either way"}}
+{"type": "change", "at": "2026-12-01T16:36:19Z", "by": "coordinator", "about": {"type": "item", "item": "O1"}, "field": "state", "from": null, "to": "unverified", "cause": {"reasoning": "no evidence found either way"}}
+{"type": "change", "at": "2026-12-01T16:36:19Z", "by": "coordinator", "about": {"type": "item", "item": "B1"}, "field": "state", "from": null, "to": "unverified", "cause": {"reasoning": "no evidence found either way"}}
+{"type": "change", "at": "2026-12-01T16:36:20Z", "by": "coordinator", "about": {"type": "item", "item": "P2"}, "field": "state", "from": null, "to": "supported", "cause": {"evidence": ["E-coordinator-1"]}}

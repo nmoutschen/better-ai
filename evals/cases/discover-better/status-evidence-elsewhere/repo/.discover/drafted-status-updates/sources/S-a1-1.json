@@ -1,0 +1,12 @@
+{
+  "type": "source",
+  "at": "2026-12-01T16:36:04Z",
+  "by": "a1",
+  "id": "S-a1-1",
+  "origin": {
+    "type": "web",
+    "url": "https://www.atlassian.com/incident-management/incident-communication",
+    "read": "raw"
+  },
+  "title": "Incident communication"
+}

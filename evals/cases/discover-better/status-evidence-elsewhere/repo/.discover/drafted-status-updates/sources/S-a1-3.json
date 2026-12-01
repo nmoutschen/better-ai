@@ -1,0 +1,12 @@
+{
+  "type": "source",
+  "at": "2026-12-01T16:36:06Z",
+  "by": "a1",
+  "id": "S-a1-3",
+  "origin": {
+    "type": "web",
+    "url": "https://www.atlassian.com/software/statuspage/pricing",
+    "read": "raw"
+  },
+  "title": "Statuspage pricing"
+}
