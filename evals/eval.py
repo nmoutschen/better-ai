@@ -8,7 +8,8 @@ Conditions: `no-skill` sends the request as is, `skill` installs the skill and p
 and `short-skill` installs a skill of the same name holding all those sentences and invokes it like `skill`.
 The default runs no-skill, skill and short-skill; one-sentence is a diagnostic for rules where the skill trails. The agent is the real Claude Code CLI (`agent=claude_code`, model from
 `-T model=`) or a scripted fake (`agent=fake`) that plays each case's good replay. The judge model is
-`-T judge_model=` (default: a different model from the agent; `none` skips judges). Inspect's own
+`-T judge_model=` (default: a different model from the agent; `none` skips judges). `-T also_install=decide-better`
+installs other skills as they are, in every condition, such as a skill the skill under test points to. Inspect's own
 `--model` is unused: the CLI calls the API itself, so the task sets the `none` model.
 """
 
@@ -43,11 +44,19 @@ def skill_eval(
     model: str = "sonnet",
     judge_model: str | None = None,
     timeout: int = 1800,
+    also_install: str | list[str] | None = None,
 ) -> Task:
     """Build the eval for one skill: `condition` is a condition or a list, by default the skill kind's; `rule` and `cases` filter."""
     if agent not in AGENTS:
         raise ValueError(f"Agents are {', '.join(AGENTS)}")
     skill = check_skill(skill)
+    others = tuple(
+        check_skill(name.strip())
+        for name in (also_install.split(",") if isinstance(also_install, str) else also_install or [])
+        if name.strip()
+    )
+    if skill in others:
+        raise ValueError(f"also_install names the skill under test, {skill!r}")
     conditions = parse_conditions(condition or default_conditions())
     # Inspect parses unquoted CLI values as YAML, so a rule such as 1.5 arrives as a float.
     rule = None if rule is None else str(rule)
@@ -62,7 +71,7 @@ def skill_eval(
     solver = fake_agent() if agent == "fake" else claude_code(model, timeout)
     return Task(
         dataset=MemoryDataset(dataset, name=skill),
-        setup=prepare_sandbox(skill),
+        setup=prepare_sandbox(skill, others),
         solver=solver,
         # The rule's score first; skill_reads and lint_issues_added are independent, so they are separate
         # scorers (Inspect's advice). lint_issues_added only observes: it is never part of a pass or fail.
@@ -70,5 +79,5 @@ def skill_eval(
         sandbox=("docker", COMPOSE),
         model="none/none",
         metadata={"skill": skill, "conditions": conditions, "rule": rule, "judge_model": judge_model}
-        | agent_metadata(agent, model, skill),
+        | agent_metadata(agent, model, skill, others),
     )

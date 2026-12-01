@@ -243,8 +243,11 @@ async def install_skill(sandbox_env: SandboxEnvironment, skill: str, short: bool
 
 
 @solver
-def prepare_sandbox(skill: str) -> Solver:
-    """Commit the planted files as the agent user, install the full or short skill, and the stand-ins graders name."""
+def prepare_sandbox(skill: str, also_install: tuple[str, ...] = ()) -> Solver:
+    """Commit the planted files as the agent user, install the full or short skill, and the stand-ins graders name.
+
+    `also_install` names other skills to install as they are, in every condition, such as the skill a rule points to.
+    """
 
     async def solve(state: TaskState, generate: Generate) -> TaskState:
         sandbox_env = sandbox()
@@ -255,8 +258,10 @@ def prepare_sandbox(skill: str) -> Solver:
         state.store.set("start_commit", stdout.split()[-1])
         if state.metadata["condition"] in SKILL_CONDITIONS:
             await install_skill(sandbox_env, skill, short=state.metadata["condition"] == SHORT_SKILL)
+        for other in also_install:
+            await install_skill(sandbox_env, other)
         for other in pointed_skills(state.metadata["graders"]):
-            if other != skill:
+            if other != skill and other not in also_install:
                 await install_skill(sandbox_env, other, stub=True)
         return state
 
@@ -367,8 +372,8 @@ def fake_agent() -> Solver:
     return solve
 
 
-def agent_metadata(agent: str, model: str, skill: str) -> dict[str, Any]:
-    """Describe the agent for the task metadata."""
+def agent_metadata(agent: str, model: str, skill: str, also_install: tuple[str, ...] = ()) -> dict[str, Any]:
+    """Describe the agent for the task metadata, with the other skills installed and their commits."""
     version = "scripted" if agent == "fake" else CLAUDE_CODE_VERSION
     return {
         "agent": agent,
@@ -376,6 +381,7 @@ def agent_metadata(agent: str, model: str, skill: str) -> dict[str, Any]:
         "agent_version": version,
         "skill_commit": skill_commit(skill),
         "skill_dirty": skill_dirty(skill),
+        **({"also_installed": {other: skill_commit(other) for other in also_install}} if also_install else {}),
     }
 
 

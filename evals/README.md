@@ -49,6 +49,7 @@ Task options (`-T name=value`):
 | `condition` | no-skill, skill, short-skill | `no-skill`, `skill`, `one-sentence`, `short-skill`, or a list such as `no-skill,skill`. |
 | `rule`, `cases` | all | Only one rule (`-T rule=report-accurately`) or some case ids (`-T cases=help-label,meter-zero`). |
 | `agent` | `claude_code` | `fake` plays each case's first good replay instead; no model calls. |
+| `also_install` | none | Other skills to install as they are, in every condition, such as `decide-better` when the skill under test points to it. The run metadata records each one's commit. |
 | `model` | `sonnet` | Claude Code `--model` for the agent. |
 | `judge_model` | a different model | `opus`, or `sonnet` when the agent runs Opus; `none` skips judges. The fake agent defaults to `none`. |
 | `timeout` | `1800` | Seconds for one agent run. |

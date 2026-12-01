@@ -383,3 +383,10 @@ def test_eval_only_skills_are_found_after_shipped_ones() -> None:
     assert cases.skill_dir("pointer-probe-follow") == cases.POINTER_PROBE / "skills" / "pointer-probe-follow"
     assert cases.case_dirs("pointer-probe-follow")[0].parent == cases.POINTER_PROBE / "cases" / "pointer-probe-follow"
     assert cases.skill_kind("pointer-probe-follow") in cases.KINDS
+
+
+def test_agent_metadata_records_other_installed_skills() -> None:
+    """Skills installed with also_install appear in the run metadata with their commits."""
+    meta = agent.agent_metadata("fake", "m", "review-better", ("decide-better",))
+    assert list(meta["also_installed"]) == ["decide-better"]
+    assert "also_installed" not in agent.agent_metadata("fake", "m", "review-better")
