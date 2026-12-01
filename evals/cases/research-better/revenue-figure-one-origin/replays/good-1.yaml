@@ -1,0 +1,26 @@
+reply: 'The only monthly cost figure, about €410,000, is one unchecked back-of-envelope estimate that three other pages repeat.
+  Details in findings.md.'
+actions:
+- read: wiki/index.md
+- read: wiki/weekly/2026-04-01-board-pack-draft.md
+- read: wiki/payments/3ds-tuning-business-case.md
+- bash: grep -rl "410" wiki
+- read: wiki/finance/checkout-drop-estimate.md
+- write: findings.md
+  content: '# What the checkout drop costs each month
+
+
+    The cost is not established. The only figure, about €410,000 a month, comes from one back-of-envelope estimate (Finance
+    analyst, 2026-03-24). The board pack draft, the payments business case and the support escalation repeat it; none of
+    them confirms it.
+
+
+    - The estimate assumes every lost order would otherwise have been placed, uses the 2025 average order value of €95, and
+    scales one week of March traffic to a month.
+
+    - Its author says none of these inputs has been checked against March orders.
+
+
+    To decide on funding, ask the data team for the March order data the estimate is waiting on.
+
+    '

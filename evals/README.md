@@ -12,6 +12,7 @@ the judge grades, and `PLAN.md` for the plan behind it.
 ```
 evals/
   eval.py                 Inspect task: one sample per case and condition
+  browsecomp_plus.py      Inspect task for the BrowseComp-Plus pilot (benchmarks/browsecomp-plus/README.md)
   skill_evals/
     cases.py              case folders -> samples, condition prompts
     agent.py              runs Claude Code (or the scripted fake) in the sandbox
@@ -182,6 +183,8 @@ A skill can keep files common to all of its cases in `cases/<skill>/_base/`.
 Each case starts with those files and overlays its own `repo/` at the same
 relative paths. The base is part of the final planted tree. Files under
 `earlier/before/` or `history/<step>/files/` still define the earlier trees.
+Scripts that write planted files, such as the filler pages of a large wiki,
+live in `cases/<skill>/_make/`; their output is committed with the case.
 
 With `earlier/`, the sandbox starts with two commits: `before/`, then the planted tree
 with `message.txt` as its message. The agent finds its earlier work as the last

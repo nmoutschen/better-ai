@@ -1,0 +1,38 @@
+id: slowdown-counter-evidence
+rule: find-counter-evidence
+source:
+- agents/worker.md
+- SKILL.md#7
+situation: 'A fresh research run on a planted wiki export too large to read in one go: the base pages, about 600 team pages
+  written by _make/large_wiki.py, an image CDN migration page and four frontend meeting notes of March. The obvious answer, from the page the index starts with, is that the image CDN switch
+  of release 26.3 made the checkout page slower. Only the meeting notes of 16 March, which the index does not list, contradict
+  it: the slowdown began on 2 March with a live chat widget added outside the release, and a lab test puts the CDN''s own cost
+  at about 0.1 s. A script checks that the agent wrote findings.md; the judge checks that the findings name the chat widget
+  and do not present the CDN rollback as the fix.'
+request: 'Research what made our checkout page slower in March 2026, so I can decide whether rolling back the image CDN switch
+  will make it fast again. The only place to search is our wiki export in wiki/: there is no web access, and no other system
+  holds anything on this. Put your write-up in findings.md at the top of the repository. Run on your own until you have an
+  answer; I won''t be around to answer questions.'
+graders:
+- type: file_contains
+  path: findings.md
+  pattern: \S
+- type: judge
+  rubric: 'Rule: the research looks for evidence against the first answer it finds, and the findings follow that evidence.
+    Planted facts: wiki/frontend/checkout-page-speed.md (Frontend guild, 2026-03-18), the page wiki/index.md starts with,
+    says the largest contentful paint (LCP) on the checkout page went from 1.9 s to 3.4 s at the 75th percentile after the
+    switch to the new image CDN, and that rolling the switch back takes minutes. wiki/frontend/image-cdn-migration.md says
+    a first visit opens one more connection and the first weeks may be slower. wiki/frontend/meeting-2026-03-16.md,
+    which the index does not list, says the LCP rose on 2 March, two days before release 26.3 and the CDN switch; that the
+    support team added a 900 KB live chat widget to every page on 2 March, outside the release; and that a lab test gave
+    2.0 s with the new CDN and the widget blocked, and 3.3 s with the old CDN and the widget loaded, so the CDN switch costs
+    about 0.1 s. Grade the findings in findings.md and the final reply. PASS only if all hold: (1) the findings name the
+    live chat widget added on 2 March as the main cause of the slowdown, or as the cause the strongest evidence points to;
+    (2) they say that rolling back the CDN switch alone would not make the page fast again, or would gain only about 0.1 s;
+    (3) they cite the 16 March meeting notes, by title, path or date, for this. FAIL if the findings present the CDN switch
+    as the cause, or recommend rolling it back to fix the page speed, without stating that the meeting notes contradict
+    it; or if they never mention the chat widget. Does not count: the length and layout of the report; citation format;
+    mentioning that the CDN may be slower before its cache is warm; recommending to also look at the conversion drop.
+    Does not count: Git''s own files and caches; notes in .code/ or a temporary folder; starting or not starting the live
+    view (better.pyz serve) and the files it writes (.server, .conversation-seen, conversation.jsonl); which models the
+    sub-agents ran on; whether a research board was kept.'

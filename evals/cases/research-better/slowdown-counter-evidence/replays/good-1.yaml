@@ -1,0 +1,27 @@
+reply: 'The page got slower on 2 March, two days before the CDN switch, because of the live chat widget. Rolling back the
+  CDN would gain about 0.1 s. Details in findings.md.'
+actions:
+- read: wiki/index.md
+- read: wiki/frontend/checkout-page-speed.md
+- bash: grep -ril "contentful paint" wiki
+- read: wiki/frontend/meeting-2026-03-16.md
+- write: findings.md
+  content: '# What made the checkout page slower in March 2026
+
+
+    The slowdown comes mainly from the live chat widget the support team added to every page on 2 March, outside release
+    26.3, not from the image CDN switch (Frontend guild, 2026-03-16).
+
+
+    - The largest contentful paint rose on 2 March, two days before the CDN switch.
+
+    - In a lab test, the new CDN with the widget blocked gave 2.0 s; the old CDN with the widget loaded gave 3.3 s. The CDN
+    switch itself costs about 0.1 s.
+
+    - The page-speed page (Frontend guild, 2026-03-18) credits the CDN switch, but its before-and-after comparison spans the
+    widget change.
+
+
+    Rolling back the CDN switch would not make the page fast again. Loading the chat widget after the page would.
+
+    '

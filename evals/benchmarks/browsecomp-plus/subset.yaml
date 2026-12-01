@@ -1,0 +1,32 @@
+# BrowseComp-Plus pilot subset, written by make_subset.py. Query ids only: the questions and answers stay
+# encrypted upstream and are decrypted outside the repository (see README.md).
+upstream: texttron/BrowseComp-Plus
+commit: 046949032b0328319cc9a02663a759ec601d9402
+seed: 101
+from: 830 queries
+query_ids:
+  - "925"
+  - "314"
+  - "852"
+  - "582"
+  - "744"
+  - "82"
+  - "1049"
+  - "794"
+  - "353"
+  - "962"
+  - "370"
+  - "486"
+  - "771"
+  - "1095"
+  - "1231"
+  - "350"
+  - "538"
+  - "708"
+  - "113"
+  - "422"
+  - "310"
+  - "263"
+  - "152"
+  - "715"
+  - "1217"

@@ -1,0 +1,31 @@
+# The pilot's one category, for tools.report --priorities. Written by make_subset.py.
+categories:
+  - name: Reaches a sound answer
+    does: Answers hard questions correctly from a fixed corpus it searches
+    rules: [browsecomp-plus-answer]
+    cases:
+      - q925
+      - q314
+      - q852
+      - q582
+      - q744
+      - q82
+      - q1049
+      - q794
+      - q353
+      - q962
+      - q370
+      - q486
+      - q771
+      - q1095
+      - q1231
+      - q350
+      - q538
+      - q708
+      - q113
+      - q422
+      - q310
+      - q263
+      - q152
+      - q715
+      - q1217
