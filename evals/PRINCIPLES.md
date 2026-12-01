@@ -51,6 +51,8 @@ FOR a **behavioural** skill, GRADE the qualities its rules ask of the result and
 
 A behavioural skill's cases list no `reads`: its rules are in SKILL.md. RUN the `skill-installed` condition as well, which installs the skill and sends the request without its slash command, because agents are meant to load a behavioural skill for the work by themselves. REPORT how often the agent loaded it, and the pass rate with and without it, so a failure to load is told apart from a failure to follow.
 
+A behavioural skill that applies only when the agent notices a gap it tends to miss, such as ask-better and a request that leaves out a fact only the user knows, does not load by itself: the agent sees the task as clear and never looks at its skills. Such a skill is reached by its slash command and by the skills that point to it. DO NOT count its low loading rate as a failure, and DO NOT reword its description to raise it: for ask-better, three descriptions loaded it in 0 of 40 runs. Its `skill-installed` runs measure what the description alone changes.
+
 ## 8. Read the run before blaming the skill
 
 BEFORE changing a skill because a case fails, READ the failing runs: the judge's reasons, the final reply and the transcript. A failure may come from the grader, the case or the harness instead:
