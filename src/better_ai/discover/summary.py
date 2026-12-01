@@ -27,6 +27,7 @@ from ..paths import Unit
 from . import SKILL, derive
 from .brief import REMOVED
 from .brief import STATE as REDACT_STATE
+from .rules_evidence import CONFIRM, computed_result
 from .rules_moves import BRIEF_MOVES
 
 PAGE_EVENTS = ("choose", "add_evidence", "add_result", "remove", "edit", "redact")  # discover's own events
@@ -231,6 +232,12 @@ def _brief_text(d: Discovery, brief: dict) -> str | None:
         return None
 
 
+def _confirms(decision: dict, ident: Any) -> bool:
+    """A question about the evidence with the default that makes a computed result count."""
+    about = decision.get("about") if isinstance(decision.get("about"), dict) else {}
+    return about.get("type") == "evidence" and about.get("evidence") == ident and decision.get("default") == CONFIRM
+
+
 def warnings_of(d: Discovery, now: datetime) -> list[Warning_]:
     """Everything the design says `check` and `summary` warn about, in its order."""
     found: list[Warning_] = []
@@ -245,8 +252,22 @@ def warnings_of(d: Discovery, now: datetime) -> list[Warning_]:
                     f"{e.get('id')} counts but no change cites it: add a change for the items it bears on",
                 )
             )
+    sources = {s.get("id"): s for s in d.sources}
     for e in d.evidence:
-        if e.get("status") == "checking" and not e.get("verifier"):
+        if e.get("status") != "checking":
+            continue
+        if computed_result(sources.get(e.get("source")), e):
+            # a computed result has no verifier: the user confirms it, by a question about it (step 3)
+            if not any(_confirms(q, e.get("id")) for q in d.decisions):
+                found.append(
+                    Warning_(
+                        "result-without-question",
+                        e.get("id", ""),
+                        f'{e.get("id")} is a computed result: ask "Is the result of {e.get("id")} right?", with the '
+                        f'default "{CONFIRM}"',
+                    )
+                )
+        elif not e.get("verifier"):
             found.append(
                 Warning_(
                     "evidence-without-verifier",

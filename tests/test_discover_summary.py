@@ -257,6 +257,21 @@ class Warnings(Discovery):
         self.evidence(R.record(R.EVIDENCE, verifier="v1", since=ago(1), tries=["v1"]))
         self.quiet("evidence-without-verifier")
 
+    def test_s128_a_computed_result_needs_the_confirm_question_not_a_verifier(self):
+        origin = {"type": "file", "path": "/data/tickets/q3.csv", "read": "raw"}
+        put_json(self.unit, "sources/S-a1-2.json", R.record(R.SOURCE, id="S-a1-2", origin=origin))
+        words = {"type": "quote", "text": "wc -l q3.csv => 37"}
+        self.evidence(R.record(R.EVIDENCE, source="S-a1-2", kind="data", words=words, summary="s"))
+        self.quiet("evidence-without-verifier")
+        self.warns("result-without-question", "E-a1-1")
+        text = next(w["text"] for w in self.summary()[1] if w.get("code") == "result-without-question")
+        self.assertIn('ask "Is the result of E-a1-1 right?"', text)
+        about = {"type": "evidence", "evidence": "E-a1-1"}
+        asked = R.record(R.DECISION, about=about, asked="Is the result of E-a1-1 right?", default="Confirm this result")
+        put(self.unit, "decisions.jsonl", [asked])
+        self.quiet("result-without-question")
+        self.quiet("evidence-without-verifier")
+
     def test_a_reworded_quote_with_no_correction_yet(self):
         reworded = R.record(
             R.EVIDENCE, status="reworded", verifier="v1", tries=["v1"], reason="reworded", page_words="x y"
