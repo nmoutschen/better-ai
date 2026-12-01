@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="94" viewBox="0 0 680 94" font-family="-apple-system, Segoe UI, sans-serif" font-size="13">
+<rect width="680" height="94" fill="#FFFCF7"/>
+<line x1="385.0" y1="8" x2="385.0" y2="52" stroke="#33302B"/>
+<text x="240.0" y="68" text-anchor="middle" fill="#78736B">−20</text>
+<text x="385.0" y="68" text-anchor="middle" fill="#78736B">0</text>
+<text x="530.0" y="68" text-anchor="middle" fill="#78736B">+20</text>
+<text x="12" y="37.0" fill="#33302B">1 Reaches a sound answer</text>
+<line x1="308.9" y1="33.0" x2="519.1" y2="33.0" stroke="#33302B" stroke-width="3" stroke-linecap="round"/>
+<circle cx="414.0" cy="33.0" r="6" fill="#FFFCF7" stroke="#1C1A17" stroke-width="2"/>
+<text x="560" y="37.0" fill="#33302B">=</text>
+<text x="12" y="88" fill="#78736B">A 95% interval crossing zero means no clear change</text>
+</svg>
