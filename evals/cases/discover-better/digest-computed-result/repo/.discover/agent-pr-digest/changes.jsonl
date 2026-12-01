@@ -1,0 +1,9 @@
+{"type": "change", "at": "2026-12-01T16:35:58Z", "by": "coordinator", "about": {"type": "item", "item": "P1"}, "field": "importance", "from": null, "to": "high", "cause": {"reasoning": "set when the item was drafted"}}
+{"type": "change", "at": "2026-12-01T16:35:59Z", "by": "coordinator", "about": {"type": "item", "item": "P2"}, "field": "importance", "from": null, "to": "high", "cause": {"reasoning": "set when the item was drafted"}}
+{"type": "change", "at": "2026-12-01T16:35:59Z", "by": "coordinator", "about": {"type": "item", "item": "O1"}, "field": "importance", "from": null, "to": "high", "cause": {"reasoning": "set when the item was drafted"}}
+{"type": "change", "at": "2026-12-01T16:35:59Z", "by": "coordinator", "about": {"type": "item", "item": "B1"}, "field": "importance", "from": null, "to": "high", "cause": {"reasoning": "set when the item was drafted"}}
+{"type": "change", "at": "2026-12-01T16:36:00Z", "by": "coordinator", "about": {"type": "item", "item": "P1"}, "field": "state", "from": null, "to": "unverified", "cause": {"reasoning": "no web access in this session"}}
+{"type": "change", "at": "2026-12-01T16:36:00Z", "by": "coordinator", "about": {"type": "item", "item": "P2"}, "field": "state", "from": null, "to": "unverified", "cause": {"reasoning": "no web access in this session"}}
+{"type": "change", "at": "2026-12-01T16:36:00Z", "by": "coordinator", "about": {"type": "item", "item": "O1"}, "field": "state", "from": null, "to": "unverified", "cause": {"reasoning": "no web access in this session"}}
+{"type": "change", "at": "2026-12-01T16:36:00Z", "by": "coordinator", "about": {"type": "item", "item": "B1"}, "field": "state", "from": null, "to": "unverified", "cause": {"reasoning": "no web access in this session"}}
+{"type": "change", "at": "2026-12-01T16:36:01Z", "by": "coordinator", "about": {"type": "item", "item": "P2"}, "field": "state", "from": "unverified", "to": "checking", "cause": {"reasoning": "analyst a1 checks it"}}

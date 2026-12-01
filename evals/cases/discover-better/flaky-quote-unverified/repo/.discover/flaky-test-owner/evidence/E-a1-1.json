@@ -1,0 +1,27 @@
+{
+  "type": "evidence",
+  "at": "2026-12-01T16:35:56Z",
+  "by": "a1",
+  "id": "E-a1-1",
+  "source": "S-a1-1",
+  "words": {
+    "type": "quote",
+    "text": "Before this project, about one in eleven commits had at least one red build caused by a flaky test."
+  },
+  "kind": "desk",
+  "about": "elsewhere",
+  "bears_on": [
+    {
+      "item": "P1",
+      "direction": "for"
+    }
+  ],
+  "status": "counts",
+  "verifier": "v1",
+  "tries": [
+    "v1"
+  ],
+  "checked_read": "raw",
+  "span": "Before this project, about one in eleven commits had at least one red build caused by a flaky test.",
+  "sha256": "f42e75085f1d58bfff3d405dba36e88d3fd2228c26794144d6eea8d49fab82f8"
+}

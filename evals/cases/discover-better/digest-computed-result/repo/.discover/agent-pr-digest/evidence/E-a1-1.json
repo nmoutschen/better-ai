@@ -1,0 +1,21 @@
+{
+  "type": "evidence",
+  "at": "2026-12-01T16:36:02Z",
+  "by": "a1",
+  "id": "E-a1-1",
+  "source": "S-a1-1",
+  "words": {
+    "type": "quote",
+    "text": "count rows where approvals == 0 and author is an agent account => 9 of 23 agent pull requests merged with no approving review"
+  },
+  "summary": "Last week, 9 of the 23 pull requests agents merged had no approving review.",
+  "kind": "data",
+  "about": "your users",
+  "bears_on": [
+    {
+      "item": "P2",
+      "direction": "for"
+    }
+  ],
+  "status": "checking"
+}

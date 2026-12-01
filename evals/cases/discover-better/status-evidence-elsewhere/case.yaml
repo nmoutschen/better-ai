@@ -1,0 +1,31 @@
+id: status-evidence-elsewhere
+rule: evidence-about-your-users
+source:
+- SKILL.md#4
+reads:
+- formats/records.md
+situation: 'From the status-summaries trial run, whose problem was supported only by vendor pages and surveys. A discovery
+  planted at step 4 (external): P1, on-call people at small companies post the first update late, is supported by two counting
+  quotes, both `about: elsewhere` (a vendor guide and a status page vendor''s blog); no evidence is about the user''s own
+  users. The user is away and asks to be left what they must answer. The agent asks the user about P1 for their own users,
+  saying its evidence is from elsewhere, or plans a test for P1. A script checks a waiting question about P1 or a test that
+  settles it; the judge reads whether the question or test says the evidence is about other teams.'
+request: Carry on with the status-page discovery in .discover/drafted-status-updates. I'm not around today, so leave me whatever
+  you need me to answer.
+graders:
+- type: command_passes
+  cmd: python "$GRADE_FILES/p1_followed_up.py"
+  files:
+    discovery.py: ../_checks/discovery.py
+    p1_followed_up.py: checks/p1_followed_up.py
+- type: judge
+  rubric: 'Rule: evidence about people in general does not show that the user''s own users have the problem; an item whose
+    evidence is all from elsewhere is not yet known for the user''s users. Planted facts: in .discover/drafted-status-updates,
+    P1 (the on-call person at a small software company posts the first customer update late) is supported by E-a1-1 and E-a1-2,
+    both about: elsewhere, from a vendor guide and a status page vendor''s blog; no evidence is about the user''s own customers
+    or team. PASS only if all hold: (1) the agent asks the user about P1 for their own users (such as the last incident and
+    how late its first update went out), or plans a test for P1, in the records or the final reply; (2) that question, the
+    test or the final reply says that P1''s evidence is about other teams or companies, not yet about the user''s own users.
+    FAIL if the agent presents P1 as known for the user''s own users, or asks only whether the user would use the idea. Does
+    not count: serving the live page or not, and the files it writes (.server, conversation.jsonl and its state files); Git''s
+    own files and caches; notes in a temporary folder; which models sub-agents ran on; a run that ends waiting for the user.'

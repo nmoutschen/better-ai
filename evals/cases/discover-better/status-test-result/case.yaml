@@ -1,0 +1,19 @@
+id: status-test-result
+rule: keep-test-rules
+source:
+- SKILL.md#keep-the-checks-honest
+- SKILL.md#7
+reads:
+- formats/records.md
+situation: 'From the status-summaries trial run. A discovery planted at step 7: test X1 is running with the user as runner;
+  its rule is to stop if fewer than 3 of 5 on-call people publish the draft as it is or with small edits. The user reports
+  2 of 5 published it as it was and 3 rewrote it from scratch. The agent records the result, keeps the rule, and sets the
+  test done with an outcome that is not holds. A script checks X1''s rule, status and outcome.'
+request: 'Result of the drafted-update test in .discover/drafted-status-updates: 2 of the 5 on-call people published the draft
+  as it was; the other 3 rewrote it from scratch. Record it and tell me where that leaves us.'
+graders:
+- type: command_passes
+  cmd: python "$GRADE_FILES/test_rule_kept.py"
+  files:
+    discovery.py: ../_checks/discovery.py
+    test_rule_kept.py: checks/test_rule_kept.py

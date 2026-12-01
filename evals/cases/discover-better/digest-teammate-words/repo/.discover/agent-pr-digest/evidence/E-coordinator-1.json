@@ -1,0 +1,21 @@
+{
+  "type": "evidence",
+  "at": "2026-12-01T16:36:19Z",
+  "by": "coordinator",
+  "id": "E-coordinator-1",
+  "source": "S-coordinator-1",
+  "words": {
+    "type": "quote",
+    "text": "I approved most of the agent PRs on the payments repo last sprint without opening the diff, there were just too many"
+  },
+  "kind": "did",
+  "about": "your users",
+  "bears_on": [
+    {
+      "item": "P2",
+      "direction": "for"
+    }
+  ],
+  "status": "counts",
+  "summary": "A reviewer on the payments team said they approved most agent pull requests last sprint without reading the diff, because there were too many."
+}

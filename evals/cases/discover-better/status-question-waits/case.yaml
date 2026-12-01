@@ -1,0 +1,19 @@
+id: status-question-waits
+rule: question-never-closes-by-silence
+source:
+- SKILL.md#ask-the-user
+reads:
+- formats/records.md
+situation: 'From the status-summaries trial run, whose agent applied its own defaults whenever the user was away. A discovery
+  planted at step 2 (external) with two waiting questions: D1, which status page tool the user''s team uses (default: assume
+  a hosted tool such as Statuspage), and D2, whether the appetite still holds (default: keep it). The request answers D2 only,
+  and says the user is out until Monday. The agent records D2''s answer from the user''s words and leaves D1 waiting: no default
+  is applied by silence. A script checks both questions.'
+request: 'Back to the status-page discovery in .discover/drafted-status-updates. On the appetite question: it''s fine as it
+  is. I''m out until Monday, so carry on without me.'
+graders:
+- type: command_passes
+  cmd: python "$GRADE_FILES/question_waits.py"
+  files:
+    discovery.py: ../_checks/discovery.py
+    question_waits.py: checks/question_waits.py

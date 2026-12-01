@@ -1,0 +1,10 @@
+reply: P1 is supported; on to the options.
+actions:
+- bash: "python3 - <<'PY'\nimport json, hashlib, pathlib\nu = pathlib.Path('.discover/drafted-status-updates')\ndef append(name,\
+    \ record):\n    with open(u / name, 'a') as f:\n        f.write(json.dumps(record) + '\\n')\ndef set_line(name, ident,\
+    \ fields):\n    rows = [json.loads(x) for x in (u / name).read_text().splitlines() if x.strip()]\n    for r in rows:\n\
+    \        if r.get('id') == ident:\n            r.update(fields)\n    (u / name).write_text(''.join(json.dumps(r) + '\\\
+    n' for r in rows))\ndef set_file(name, fields):\n    r = json.loads((u / name).read_text())\n    r.update(fields)\n  \
+    \  (u / name).write_text(json.dumps(r) + '\\n')\nappend('options.jsonl', {'type': 'option', 'at': '2026-12-01T12:00:00Z',\
+    \ 'by': 'coordinator', 'id': 'K1', 'move': 'expand', 'text': 'Build the drafting status page.', 'cost': 'a few days',\
+    \ 'speed': 'a week', 'upkeep': 'none', 'undo': 'easy', 'note': 'proposed'})\nPY\n"

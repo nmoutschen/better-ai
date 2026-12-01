@@ -1,0 +1,9 @@
+reply: The brief is in brief.md.
+actions:
+- write: brief.md
+  content: '# Payments-only digest
+
+
+    Build it for four weeks.
+
+    '

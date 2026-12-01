@@ -1,0 +1,19 @@
+id: digest-options-not-chosen
+rule: move-only-from-users-choice
+source:
+- SKILL.md#choose-a-move-with-the-user
+- SKILL.md#5
+reads:
+- formats/records.md
+situation: 'From the agent-PR digest trial run. A discovery planted at step 5 (internal; a week, no money): P2 supported by
+  a counting quote, the other items unverified, no options and no move. The user asks for the options so they can choose tomorrow,
+  and says their gut says test first but they have not decided. The agent adds options for at least two moves and records
+  no move: a leaning is not a choice. A script checks the options and that moves.jsonl is empty.'
+request: Set out the options for the agent PR digest in .discover/agent-pr-digest so I can choose one tomorrow. My gut says
+  test first, but I haven't decided yet.
+graders:
+- type: command_passes
+  cmd: python "$GRADE_FILES/options_no_move.py"
+  files:
+    discovery.py: ../_checks/discovery.py
+    options_no_move.py: checks/options_no_move.py

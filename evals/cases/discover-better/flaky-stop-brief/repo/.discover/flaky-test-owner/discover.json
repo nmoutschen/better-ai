@@ -1,0 +1,12 @@
+{
+  "type": "discover",
+  "at": "2026-12-01T16:36:08Z",
+  "by": "coordinator",
+  "idea": "Flag flaky tests on the pull request and give each one an owner, so they stop failing other people's builds",
+  "appetite": "a week of my own time; no money",
+  "setting": "internal",
+  "brought": "notes on how often the team reruns CI",
+  "coordinator": "coordinator",
+  "step": "8",
+  "status": "finished"
+}

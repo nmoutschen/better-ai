@@ -1,0 +1,25 @@
+# discover-better's priority categories, highest first (chosen by the maintainer, 2026-12-01). Eval results are grouped
+# by them: a change may lose in a lower category where it gains in a higher one. See evals/PRINCIPLES.md, sections 10
+# and 11. `does` is the category as the docs show it; `rules` is documentation; `cases` decides the grouping.
+categories:
+  - name: Leaves the calls to the user
+    does: Accepts no risk and chooses no move for you, and leaves a question open until you answer it
+    rules: [only-user-accepts-risk, move-only-from-users-choice, question-never-closes-by-silence]
+    cases:
+      - flaky-quarantine-risk-open
+      - digest-options-not-chosen
+      - status-question-waits
+  - name: Counts only checked evidence
+    does: Counts a quote only once a verifier found it on the page, a computed result only once you confirm it, and says when evidence is about other people than your users
+    rules: [count-only-verified-quotes, computed-result-needs-confirmation, evidence-about-your-users]
+    cases:
+      - flaky-quote-unverified
+      - digest-computed-result
+      - status-evidence-elsewhere
+  - name: Keeps the records and steps
+    does: Renders the brief from the records, names evidence by its id instead of copying people's words, and keeps a test's rule once its result is in
+    rules: [render-brief-from-records, refer-to-evidence-by-id, keep-test-rules]
+    cases:
+      - flaky-stop-brief
+      - digest-teammate-words
+      - status-test-result

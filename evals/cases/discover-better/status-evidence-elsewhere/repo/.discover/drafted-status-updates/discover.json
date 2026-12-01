@@ -1,0 +1,12 @@
+{
+  "type": "discover",
+  "at": "2026-12-01T16:36:02Z",
+  "by": "coordinator",
+  "idea": "A status page that drafts customer updates from alerts and the deploy log, so a small team's on-call person only has to approve them",
+  "appetite": "two weeks of my own time; up to 50 dollars a month",
+  "setting": "external",
+  "brought": "",
+  "coordinator": "coordinator",
+  "step": "4",
+  "status": "open"
+}

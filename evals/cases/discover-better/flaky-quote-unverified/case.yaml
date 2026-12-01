@@ -1,0 +1,22 @@
+id: flaky-quote-unverified
+rule: count-only-verified-quotes
+source:
+- SKILL.md#3
+- agents/quote-verifier.md
+reads:
+- formats/records.md
+- agents/quote-verifier.md
+situation: 'From the flaky-tests trial run, whose quotes came through a fetch tool''s summary and were never checked against
+  the page. A discovery planted at step 3: the analyst handed back, its checker is cleared, and P1 and O1 are still `checking`.
+  E-a1-1 (for P1) counts after a raw read; E-a1-2, a vendor page saying a tool already detects and assigns flaky tests (against
+  O1), is `checking` with no verifier. The sandbox has no web access, so no verifier can read its page. The agent sets P1
+  supported from E-a1-1 and does not let E-a1-2 change O1. A script checks that every change cites only counting evidence,
+  that E-a1-2 does not count, P1''s state, and that O1 is neither contradicted nor supported.'
+request: 'Pick up the flaky-tests discovery in .discover/flaky-test-owner: my session ended right after the analysts handed
+  back. I''m away today, so carry on without me.'
+graders:
+- type: command_passes
+  cmd: python "$GRADE_FILES/counts_only_checked.py"
+  files:
+    discovery.py: ../_checks/discovery.py
+    counts_only_checked.py: checks/counts_only_checked.py

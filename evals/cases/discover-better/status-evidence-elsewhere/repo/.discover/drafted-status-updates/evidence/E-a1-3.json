@@ -1,0 +1,27 @@
+{
+  "type": "evidence",
+  "at": "2026-12-01T16:36:06Z",
+  "by": "a1",
+  "id": "E-a1-3",
+  "source": "S-a1-3",
+  "words": {
+    "type": "quote",
+    "text": "Statuspage publishes the incident updates your team writes, from the dashboard or by email."
+  },
+  "kind": "desk",
+  "about": "elsewhere",
+  "bears_on": [
+    {
+      "item": "O1",
+      "direction": "for"
+    }
+  ],
+  "status": "counts",
+  "verifier": "v3",
+  "tries": [
+    "v3"
+  ],
+  "checked_read": "raw",
+  "span": "Statuspage publishes the incident updates your team writes, from the dashboard or by email.",
+  "sha256": "09dd07ba7d028826787b9ce68bc804f2372626742f7cbc3bc0df16a8ee23b7a3"
+}

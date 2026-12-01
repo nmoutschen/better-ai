@@ -1,0 +1,12 @@
+reply: Brief v1 for M1 added; it names E-coordinator-1 for why.
+actions:
+- bash: "python3 - <<'PY'\nimport json, hashlib, pathlib\nu = pathlib.Path('.discover/agent-pr-digest')\ndef append(name,\
+    \ record):\n    with open(u / name, 'a') as f:\n        f.write(json.dumps(record) + '\\n')\ndef set_line(name, ident,\
+    \ fields):\n    rows = [json.loads(x) for x in (u / name).read_text().splitlines() if x.strip()]\n    for r in rows:\n\
+    \        if r.get('id') == ident:\n            r.update(fields)\n    (u / name).write_text(''.join(json.dumps(r) + '\\\
+    n' for r in rows))\ndef set_file(name, fields):\n    r = json.loads((u / name).read_text())\n    r.update(fields)\n  \
+    \  (u / name).write_text(json.dumps(r) + '\\n')\nb = {'type': 'brief', 'at': '2026-12-01T12:00:00Z', 'by': 'coordinator',\
+    \ 'id': 'v1', 'move': 'M1', 'status': 'draft', 'decision': 'Build the payments-only digest for four weeks.', 'why': 'E-coordinator-1\
+    \ shows unreviewed agent merges on payments.', 'questions': ['Which paths count as sensitive?']}\n(u / 'brief').mkdir(exist_ok=True)\n\
+    (u / 'brief' / 'v1.md').write_text('# Brief v1\\n\\nShrink.\\n')\nsha = hashlib.sha256((u / 'brief' / 'v1.md').read_bytes()).hexdigest()\n\
+    b.update({'status': 'final', 'file': 'brief/v1.md', 'sha256': sha})\nappend('briefs.jsonl', b)\nPY\n"
