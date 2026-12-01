@@ -52,9 +52,10 @@ GEOMETRY = ("x", "y", "w", "h", "width", "height", "top", "left")  # a component
 MARKUP = ("<svg", "<path")
 SCHEMA_FILE = Path(__file__).resolve().parent / "schemas" / "spec.schema.json"
 ID = "^[A-Za-z0-9][A-Za-z0-9_-]*$"
-COLOUR = r"^\s*(?:#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})|(?:rgb|rgba|hsl|hsla)\([0-9.,%\s/]+\))\s*$"
-FONT = r"^[A-Za-z0-9 ,'\"-]+$"
-STYLE_COLOURS = ("background", "tint", "ink", "heading", "muted", "line", "point")
+# A field that left the spec for a file of its own, with where it went.
+MOVED = {
+    "style": "the canvas takes the brand theme of the project or the user: put its colours and fonts in .better/theme.json"
+}
 
 
 # ---------------------------------------------------------------- the schema
@@ -92,8 +93,6 @@ def build_schema(kinds: dict | None = None) -> dict:
     chosen with `if`/`then`, so a refusal names one kind's field and never lists the others."""
     kinds = registry.KINDS if kinds is None else kinds
     retired = {name: {"description": f"retired: {registry.RETIRED[name]}"} for name in registry.RETIRED_FIELDS}
-    colour = {"type": ["string", "null"], "pattern": COLOUR}
-    font = {"type": ["string", "null"], "pattern": FONT}
     defs: dict[str, Any] = {
         "id": {"description": "a name other parts point to", "type": "string", "pattern": ID},
         "text": {"type": "string", "minLength": 1},
@@ -147,12 +146,6 @@ def build_schema(kinds: dict | None = None) -> dict:
                     },
                 },
             },
-        },
-        "style": {
-            "description": "the project's look for the canvas and its drawings: CSS colours and font stacks",
-            "type": ["object", "null"],
-            "additionalProperties": False,
-            "properties": {**dict.fromkeys(STYLE_COLOURS, colour), "serif": font, "sans": font},
         },
         "group": {
             "type": "object",
@@ -224,11 +217,11 @@ def build_schema(kinds: dict | None = None) -> dict:
             "source": {"type": ["string", "null"]},
             "lang": {"type": ["string", "null"]},
             "document": {"$ref": "#/$defs/document"},
-            "style": {"$ref": "#/$defs/style"},
             "groups": {"type": "array", "items": {"$ref": "#/$defs/group"}},
             "components": {"type": "array", "items": {"$ref": "#/$defs/component"}},
             "links": {"type": "array", "items": {"$ref": "#/$defs/link"}},
             **{k: retired[k] for k in registry.TOP_FIELDS},
+            **{k: {"description": f"retired: {v}"} for k, v in MOVED.items()},
         },
         "$defs": dict(sorted(defs.items())),
     }
@@ -503,6 +496,9 @@ def problems(record: dict, events: list | None = None) -> list[tuple[str, str]]:
     for name in registry.RETIRED_FIELDS:
         if record.get(name) is not None:
             add(name, f"{name!r} is retired", registry.RETIRED[name])
+    for name, where in MOVED.items():
+        if record.get(name) is not None:
+            add(name, f"{name!r} is retired", where)
     listed = record.get("components") if isinstance(record.get("components"), list) else []
     groups = record.get("groups") if isinstance(record.get("groups"), list) else []
     ids = [c.get("id") for c in listed if isinstance(c, dict)]

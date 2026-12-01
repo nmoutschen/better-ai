@@ -33,7 +33,22 @@ from better_ai.show import scene as sc  # noqa: E402
 KINDS = ("bars", "dotplot", "slope", "line", "multiples")
 SEED = 20261128
 SAMPLES = 300
-DATA_FILLS = {None, "umber", "sand", "linen", "moss-dark", "cream", "ink", "heading", "muted", "line", "terracotta"}
+DATA_FILLS = {
+    None,
+    "series-1",
+    "series-2",
+    "series-3",
+    "series-4",
+    "border",
+    "surface",
+    "background",
+    "on-primary",
+    "ink",
+    "heading",
+    "muted",
+    "rule",
+    "highlight",
+}
 ARROW_GLYPHS = "→←↑↓⇒⇐↗↘➔➜"
 
 
@@ -194,7 +209,7 @@ class Drawing(unittest.TestCase):
         out = []
         for s in scene.shapes:
             colours = [getattr(s, a, None) for a in ("fill", "stroke")]
-            if "terracotta" in colours:
+            if "highlight" in colours:
                 out.append(s)
         return out
 
@@ -406,7 +421,7 @@ class Dotplot(unittest.TestCase):
     def test_zero_baseline_and_ring_on_the_highlight(self):
         s = self.mod.scene(EXAMPLES["dotplot"], frame_of(self.mod), ["research"])
         self.assertEqual([t.text for t in texts(s) if t.role == "tick"][0], "0")
-        rings = [sh for sh in s.shapes if isinstance(sh, sc.Circle) and sh.stroke == "terracotta"]
+        rings = [sh for sh in s.shapes if isinstance(sh, sc.Circle) and sh.stroke == "highlight"]
         self.assertEqual(len(rings), 1)
         self.assertEqual(sc.problems(s), [])
 
@@ -446,7 +461,7 @@ class Slope(unittest.TestCase):
 
     def test_the_highlight_is_a_terracotta_line(self):
         s = self.mod.scene(EXAMPLES["slope"], frame_of(self.mod), ["research"])
-        lines = [sh for sh in s.shapes if isinstance(sh, sc.Line) and sh.stroke == "terracotta"]
+        lines = [sh for sh in s.shapes if isinstance(sh, sc.Line) and sh.stroke == "highlight"]
         self.assertEqual(len(lines), 1)
         self.assertEqual(lines[0].attrs["data-value"], "research-better: 62 to 55")
 
@@ -501,7 +516,7 @@ class Line(unittest.TestCase):
 
     def test_the_highlighted_series_is_a_terracotta_line(self):
         s = self.mod.scene(EXAMPLES["line"], frame_of(self.mod), ["runs"])
-        self.assertTrue([sh for sh in s.shapes if isinstance(sh, (sc.Line, sc.Path)) and sh.stroke == "terracotta"])
+        self.assertTrue([sh for sh in s.shapes if isinstance(sh, (sc.Line, sc.Path)) and sh.stroke == "highlight"])
 
     def test_check_refuses(self):
         base = EXAMPLES["line"]
@@ -553,7 +568,7 @@ class Multiples(unittest.TestCase):
 
     def test_the_highlight_outlines_its_panel(self):
         s = self.mod.scene(EXAMPLES["multiples"], frame_of(self.mod), ["write"])
-        outlines = [sh for sh in s.shapes if isinstance(sh, sc.Rect) and sh.stroke == "terracotta"]
+        outlines = [sh for sh in s.shapes if isinstance(sh, sc.Rect) and sh.stroke == "highlight"]
         self.assertEqual(len(outlines), 1)
 
     def test_check_refuses(self):
@@ -782,7 +797,7 @@ class Samples(unittest.TestCase):
         self.assertEqual("".join(line.rstrip("-") for line in lines), "W" * 40)
 
     def test_the_data_colours_are_the_palette_data_colours_only(self):
-        allowed = {"umber", "sand", "linen", "moss-dark", "terracotta-dark"}
+        allowed = {"series-1", "series-2", "series-3", "series-4", "highlight-text"}
         many = with_(
             EXAMPLES["line"],
             series=[{"label": f"s{k}", "values": [k, k + 1, k + 3, k + 2] + [k] * 8} for k in range(4)],

@@ -56,15 +56,15 @@ class SharedComponents(unittest.TestCase):
 
     def test_chip_colours_follow_the_colour_meanings(self):
         for kind, border, colour in (
-            ("ok", "--moss-dark", "--moss-dark"),
+            ("ok", "--done", "--done"),
             ("error", "--error", "--error"),
-            ("working", "--terracotta", "--terracotta-dark"),
-            ("wait", "--umber", "--umber"),
+            ("working", "--highlight", "--highlight-text"),
+            ("wait", "--primary", "--primary"),
         ):
             body = rule(PAGE_CSS, f".chip.{kind}")
             self.assertIn(f"border-color:var({border})", body.replace(" ", ""), f".chip.{kind} border")
             self.assertIn(f"color:var({colour})", body.replace(" ", ""), f".chip.{kind} text")
-        self.assertIn("var(--sand)", rule(PAGE_CSS, ".chip"), "a plain chip has a sand border")
+        self.assertIn("var(--border)", rule(PAGE_CSS, ".chip"), "a plain chip has a border-coloured border")
 
     def test_the_chip_uses_the_label_style_and_the_working_chip_pulses(self):
         body = rule(PAGE_CSS, ".chip").replace(" ", "")
@@ -144,15 +144,15 @@ class SharedComponents(unittest.TestCase):
         self.assertIn("page.css puts", section("Chip"))
 
     def test_every_state_colour_follows_the_colour_meanings(self):
-        """By value: moss-dark done, terracotta working, umber waiting for the user, error blocked."""
+        """By value: done done, highlight working, primary waiting for the user, error blocked."""
         table = {name: hex6(value) for name, value in design_table().items() if value.startswith("#")}
-        done, working, wait, blocked = (table[n] for n in ("--moss-dark", "--terracotta", "--umber", "--error"))
+        done, working, wait, blocked = (table[n] for n in ("--done", "--highlight", "--primary", "--error"))
         # the chip: its border carries the meaning
         for kind, expected in (("ok", done), ("working", working), ("wait", wait), ("error", blocked)):
             border = re.search(r"border-color:var\((--[a-z-]+)\)", rule(PAGE_CSS, f".chip.{kind}")).group(1)
             self.assertEqual(table[border], expected, f".chip.{kind}")
-        # the agent's progress word on a row: working terracotta-dark, done moss-dark (your turn is the umber .chip.wait)
-        for kind, expected in (("working", table["--terracotta-dark"]), ("done", done)):
+        # the agent's progress word on a row: working highlight-text, done done (your turn is the primary .chip.wait)
+        for kind, expected in (("working", table["--highlight-text"]), ("done", done)):
             colour = re.search(r"(?<![-\w])color:var\((--[a-z-]+)\)", rule(PAGE_CSS, f".progress.{kind}")).group(1)
             self.assertEqual(table[colour], expected, f".progress.{kind} word")
         # the research board's dots, rings and legend

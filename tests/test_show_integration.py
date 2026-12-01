@@ -66,7 +66,7 @@ def hot(scene):
     return [
         s
         for s in scene.shapes
-        if "terracotta" in (getattr(s, "stroke", None), getattr(s, "fill", None)) or getattr(s, "role", None) == "point"
+        if "highlight" in (getattr(s, "stroke", None), getattr(s, "fill", None)) or getattr(s, "role", None) == "point"
     ]
 
 
@@ -340,7 +340,7 @@ class Colours(unittest.TestCase):
         }
         s = module.scene(data, frame_of(module), [])
         used = {getattr(x, "stroke", None) for x in s.shapes} | {getattr(x, "fill", None) for x in s.shapes}
-        self.assertEqual(used & {"terracotta", "terracotta-dark"}, set())
+        self.assertEqual(used & {"highlight", "highlight-text"}, set())
         lines = [x for x in s.shapes if isinstance(x, sc.Path) and x.role == "value"]
         self.assertEqual(len({x.stroke for x in lines}), 4, "four series, four colours")
 
@@ -351,7 +351,7 @@ class Colours(unittest.TestCase):
                     for x in module.scene(data, frame_of(module), []).shapes:
                         if isinstance(x, sc.Mark):
                             continue
-                        self.assertNotIn("terracotta-dark", (getattr(x, "stroke", None), getattr(x, "fill", None)))
+                        self.assertNotIn("highlight-text", (getattr(x, "stroke", None), getattr(x, "fill", None)))
 
 
 if __name__ == "__main__":

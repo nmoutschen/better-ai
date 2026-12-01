@@ -59,7 +59,7 @@ def links(scene):
 
 
 def terracotta(scene):
-    return [s for s in scene.shapes if "terracotta" in (getattr(s, "fill", None), getattr(s, "stroke", None))]
+    return [s for s in scene.shapes if "highlight" in (getattr(s, "fill", None), getattr(s, "stroke", None))]
 
 
 def node(id_, label, note=None):
@@ -275,9 +275,9 @@ class DrawingRules(unittest.TestCase):
                 drawn = terracotta(draw(kind, EXAMPLES[kind], POINTS[kind]))
                 self.assertEqual(len(drawn), 1)
                 self.assertTrue(isinstance(drawn[0], sc.Rect))
-                self.assertEqual(drawn[0].fill in ("cream", "linen"), True)
+                self.assertEqual(drawn[0].fill in ("background", "surface"), True)
                 self.assertEqual(
-                    [t for t in texts(draw(kind, EXAMPLES[kind], POINTS[kind])) if t.fill == "terracotta"], []
+                    [t for t in texts(draw(kind, EXAMPLES[kind], POINTS[kind])) if t.fill == "highlight"], []
                 )
 
     def test_a_point_that_names_nothing_draws_no_terracotta(self):
@@ -285,8 +285,8 @@ class DrawingRules(unittest.TestCase):
             self.assertEqual(terracotta(draw(kind, EXAMPLES[kind], ["no such item"])), [], kind)
 
     def test_the_point_names_an_item_by_id_or_by_label(self):
-        by_id = [r for r in rects(draw("concept", CONCEPT, ["comp"])) if r.stroke == "terracotta"]
-        by_label = [r for r in rects(draw("concept", CONCEPT, ["Component"])) if r.stroke == "terracotta"]
+        by_id = [r for r in rects(draw("concept", CONCEPT, ["comp"])) if r.stroke == "highlight"]
+        by_label = [r for r in rects(draw("concept", CONCEPT, ["Component"])) if r.stroke == "highlight"]
         self.assertEqual(len(by_id), 1)
         self.assertEqual((by_id[0].x, by_id[0].y), (by_label[0].x, by_label[0].y))
 
@@ -384,14 +384,14 @@ class Concept(unittest.TestCase):
 class Route(unittest.TestCase):
     def test_the_path_is_drawn_in_terracotta_hop_by_hop(self):
         s = draw("route", ROUTE)
-        hot = [p for p in links(s) if p.stroke == "terracotta"]
+        hot = [p for p in links(s) if p.stroke == "highlight"]
         self.assertEqual(len(hot), 4)
         self.assertTrue(all(p.width == 3 for p in hot))
         self.assertEqual(len(links(s)) - len(hot), 2)
 
     def test_the_key_line_is_a_real_terracotta_line_with_the_hop_count(self):
         s = draw("route", ROUTE)
-        keys = [x for x in s.shapes if isinstance(x, sc.Line) and x.stroke == "terracotta"]
+        keys = [x for x in s.shapes if isinstance(x, sc.Line) and x.stroke == "highlight"]
         self.assertEqual(len(keys), 1)
         self.assertFalse(keys[0].arrow)
         words = [t for t in texts(s) if "4 hops" in t.text]
@@ -409,7 +409,7 @@ class Route(unittest.TestCase):
         )
         for data in (ROUTE, long):
             s = draw("route", data)
-            key = next(x for x in s.shapes if isinstance(x, sc.Line) and x.stroke == "terracotta" and not x.arrow)
+            key = next(x for x in s.shapes if isinstance(x, sc.Line) and x.stroke == "highlight" and not x.arrow)
             self.assertEqual(key.x1, 12)
             for _, b in s.boxes():
                 self.assertLessEqual(b.x + b.w, s.frame.w - 6 + 1e-6)
@@ -419,8 +419,8 @@ class Route(unittest.TestCase):
         self.assertTrue(any("1 hop" in t.text and "hops" not in t.text for t in texts(draw("route", data))))
 
     def test_nodes_in_the_path_are_not_outlined_unless_the_point_names_them(self):
-        self.assertEqual([r for r in rects(draw("route", ROUTE)) if r.stroke == "terracotta"], [])
-        named = [r for r in rects(draw("route", ROUTE, ["spec"])) if r.stroke == "terracotta"]
+        self.assertEqual([r for r in rects(draw("route", ROUTE)) if r.stroke == "highlight"], [])
+        named = [r for r in rects(draw("route", ROUTE, ["spec"])) if r.stroke == "highlight"]
         self.assertEqual(len(named), 1)
 
     def test_a_path_over_a_link_that_does_not_exist_is_refused(self):
@@ -473,7 +473,7 @@ class Flow(unittest.TestCase):
         s = draw("flow", FLOW)
         discs = [x for x in s.shapes if isinstance(x, sc.Circle)]
         self.assertEqual(len(discs), 4)
-        numbers = [t.text for t in texts(s) if t.fill == "cream"]
+        numbers = [t.text for t in texts(s) if t.fill == "on-primary"]
         self.assertEqual(numbers, ["1", "2", "3", "4"])
 
     def test_steps_run_forward_in_order(self):
@@ -501,14 +501,14 @@ class Flow(unittest.TestCase):
     def test_the_stop_box_carries_the_point_when_highlighted(self):
         plain = draw("flow", FLOW)
         self.assertEqual(terracotta(plain), [])
-        lit = [r for r in rects(draw("flow", FLOW, ["stop"])) if r.stroke == "terracotta"]
+        lit = [r for r in rects(draw("flow", FLOW, ["stop"])) if r.stroke == "highlight"]
         self.assertEqual(len(lit), 1)
-        self.assertEqual(lit[0].fill, "linen")
-        by_label = [r for r in rects(draw("flow", FLOW, ["Stop when a round finds"])) if r.stroke == "terracotta"]
+        self.assertEqual(lit[0].fill, "surface")
+        by_label = [r for r in rects(draw("flow", FLOW, ["Stop when a round finds"])) if r.stroke == "highlight"]
         self.assertEqual(len(by_label), 1)
 
     def test_a_step_can_carry_the_point(self):
-        lit = [r for r in rects(draw("flow", FLOW, ["fix"])) if r.stroke == "terracotta"]
+        lit = [r for r in rects(draw("flow", FLOW, ["fix"])) if r.stroke == "highlight"]
         self.assertEqual(len(lit), 1)
 
     def test_a_flow_needs_no_loop_and_no_stop(self):
@@ -590,9 +590,9 @@ class Lanes(unittest.TestCase):
 
     def test_naming_an_actor_outlines_all_its_steps(self):
         for name in ("you", "You"):
-            lit = [r for r in rects(draw("lanes", LANES, [name])) if r.stroke == "terracotta"]
+            lit = [r for r in rects(draw("lanes", LANES, [name])) if r.stroke == "highlight"]
             self.assertEqual(len(lit), 2, name)
-        agent = [r for r in rects(draw("lanes", LANES, ["agent"])) if r.stroke == "terracotta"]
+        agent = [r for r in rects(draw("lanes", LANES, ["agent"])) if r.stroke == "highlight"]
         self.assertEqual(len(agent), 3)
 
     def test_an_actor_has_no_note_to_lose(self):
@@ -600,7 +600,7 @@ class Lanes(unittest.TestCase):
         self.assertTrue(schema.validate_instance(with_(LANES, actors=actors), load("lanes").SCHEMA, {}))
 
     def test_the_steps_of_the_first_actor_carry_the_point(self):
-        lit = [r for r in rects(draw("lanes", LANES, ["s1", "s6"])) if r.stroke == "terracotta"]
+        lit = [r for r in rects(draw("lanes", LANES, ["s1", "s6"])) if r.stroke == "highlight"]
         self.assertEqual(len(lit), 2)
 
     def test_a_step_of_an_actor_that_does_not_exist_is_refused_with_the_ids(self):
@@ -678,7 +678,7 @@ class Turned(unittest.TestCase):
         lay, _, edges, _ = load("route").laid(data)
         self.assertFalse([k for k in lay.turned if edges[k].point])
         s = draw("route", data)
-        hot = [p for p in links(s) if p.stroke == "terracotta"]
+        hot = [p for p in links(s) if p.stroke == "highlight"]
         self.assertEqual(len(hot), 4)
         self.assertFalse([p for p in hot if p.role == "loop"])
 

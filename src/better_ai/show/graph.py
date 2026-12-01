@@ -31,7 +31,7 @@ from dataclasses import dataclass, field
 from . import scene as sc
 
 DIRECTIONS = ("down", "right")
-STYLES = ("ink", "sand")
+STYLES = ("ink", "border")
 
 LABEL_SIZE = 18  # a node's label, bold
 NOTE_SIZE = 14  # a node's second line
@@ -80,7 +80,7 @@ class Edge:
     beside: bool = False  # the target sits in the source's rank, right after it
     side: bool = False  # runs in its own channel beyond the nodes, from far side to far side
     point: bool = False  # drawn in terracotta
-    style: str = "ink"  # "ink" or "sand"
+    style: str = "ink"  # "ink" or "border"
     arrow: bool = True
 
 
@@ -924,7 +924,7 @@ def draw(lay, frame=None):
         b = lane.box
         x0, y0, x1, y1 = b.x + dx, b.y + dy, b.x + b.w + dx, b.y + b.h + dy
         corners = [(x0, y0), (x1, y0), (x1, y1), (x0, y1), (x0, y0)]
-        s.add(sc.Path(corners, stroke="line", width=1, fill="linen" if i % 2 else "cream", role="lane"))
+        s.add(sc.Path(corners, stroke="rule", width=1, fill="surface" if i % 2 else "background", role="lane"))
         x, y, anchor = lane.title
         s.add(sc.Text(x + dx, y + dy, lane.name, LANE_SIZE, 700, fill="heading", anchor=anchor))
 
@@ -936,7 +936,7 @@ def draw(lay, frame=None):
             value = {"data-value": f"{named[r.src].label}{middle}{named[r.dst].label}"}
         else:
             value = {}
-        s.add(sc.Path(pts, stroke="terracotta" if r.point else r.style, width=3 if r.point else 1.5, arrow=r.arrow,
+        s.add(sc.Path(pts, stroke="highlight" if r.point else r.style, width=3 if r.point else 1.5, arrow=r.arrow,
                       role="loop" if r.loop else None, attrs=value))  # fmt: skip
         if r.label_box is not None:
             b = r.label_box
@@ -945,14 +945,14 @@ def draw(lay, frame=None):
     for nid, b in lay.nodes.items():
         n = lay.specs[nid]
         x, y = b.x + dx, b.y + dy
-        s.add(sc.Rect(x, y, b.w, b.h, fill="cream", stroke="terracotta" if n.point else "sand",
+        s.add(sc.Rect(x, y, b.w, b.h, fill="background", stroke="highlight" if n.point else "border",
                       width=2 if n.point else 1, attrs={"data-value": n.label}))  # fmt: skip
         cx, cy = x + b.w / 2, y + b.h / 2
         anchor = "middle"
         if n.badge:
             r = _badge_r(n)
             s.add(sc.Circle(x + PAD + r, cy, r, fill="ink"))
-            s.add(sc.Text(x + PAD + r, cy + (sc.ASCENT - 0.5) * BADGE_SIZE, n.badge, BADGE_SIZE, 700, fill="cream",
+            s.add(sc.Text(x + PAD + r, cy + (sc.ASCENT - 0.5) * BADGE_SIZE, n.badge, BADGE_SIZE, 700, fill="on-primary",
                           anchor="middle"))  # fmt: skip
             cx, anchor = x + PAD + 2 * r + BADGE_GAP, "start"
         if n.note:

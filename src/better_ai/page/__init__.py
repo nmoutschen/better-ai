@@ -64,7 +64,7 @@ from typing import Any
 from .. import cli, paths, resources, schema
 from ..paths import Refused, Unit
 from ..skill import Skill
-from . import banner
+from . import banner, theme
 
 COMMON = "conversation.schema.json"
 LOG, SEEN, ADDRESS, TOKEN = "conversation.jsonl", ".conversation-seen", ".server", ".server-token"
@@ -914,10 +914,14 @@ def _json_for_html(value: Any) -> str:
     return json.dumps(value).replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
 
 
-def shell(spec: PageSpec) -> str:
+THEME_URL = "/theme.css"
+
+
+def shell(spec: PageSpec, served: bool = True) -> str:
     """The page: shell.html with the page's main section and bundled files, and constants escaped. Never record data."""
     title, agent = html.escape(spec.title), html.escape(spec.agent)
     empty = spec.empty or f"Nothing yet. Write to the {spec.agent} below."
+    active = theme.active()
     config = {"title": spec.title, "agent": spec.agent, "capabilities": list(spec.capabilities)}
     fills = {
         "%%TITLE%%": title,
@@ -930,6 +934,9 @@ def shell(spec: PageSpec) -> str:
         "%%BANNER%%": banner.html(spec.skill, spec.title, "", "Loading…"),
         "%%ICON%%": banner.icon_link(spec.skill),
         "%%ASIDE%%": resources.read_text(spec.aside) if spec.aside else "",
+        # The brand theme, after page.css; nothing at all for n14n, so the page is as it was.
+        "%%THEME%%": f'\n<link href="{THEME_URL}" rel="stylesheet">' if active.path else "",
+        "%%FONTS%%": theme.link_tags(active, served),
     }
     text = resources.read_text("page/shell.html")
     # One pass over the shell, so a value that holds a marker is not filled in again.
@@ -946,7 +953,10 @@ def static_page(spec: PageSpec, data: Mapping[str, Any]) -> str:
     """The page as one file that opens without a server: the shell with each style sheet and script it links written
     into it, and `data`, what the page would fetch from /data, in a JSON element with the id `page-data`. What the user
     writes in it stays in the page; nothing reaches the agent."""
-    text = shell(spec)
+    text = shell(spec, served=False)
+    styles = theme.css(theme.active(), served=False)
+    if styles:  # the theme's colours and font names; its font files stay on the agent's machine
+        text = text.replace(f'<link href="{THEME_URL}" rel="stylesheet">', f"<style>\n{styles}</style>", 1)
     for url in ("/page.css", *spec.css, "/page.js", *spec.js):
         body = resources.read_text(spec.table()[url])
         if url.endswith(".css"):
@@ -967,6 +977,24 @@ def static_page(spec: PageSpec, data: Mapping[str, Any]) -> str:
     )
 
 
+def use_theme(run: cli.Run) -> theme.Theme:
+    """The theme of this command, read now so that a theme that is not valid refuses before anything is written; its
+    pairs of colours under 4.5:1 are warnings on stderr. Read again by each command, even one run in the same process."""
+    theme.set_active(None)
+    active = theme.active()
+    theme.report(active, run.err)
+    return active
+
+
+@cli.verb("theme", help="name the brand theme that applies here, or n14n, and report its colour pairs under 4.5:1")
+def show_theme(args: argparse.Namespace, run: cli.Run) -> int:
+    active = use_theme(run)
+    run.out(f"theme: {active.path}" if active.path else "theme: n14n (no .better/theme.json here, and no user theme)")
+    for role, font in active.fonts.items():
+        run.out(f"{role}: {font.family}" + (f", linked from {font.url} in exports" if font.url else ""))
+    return cli.EXIT_DONE
+
+
 # show-better has its own `render`: it checks a canvas spec and prints text as well as a page.
 @cli.verb(
     "render",
@@ -977,6 +1005,7 @@ def static_page(spec: PageSpec, data: Mapping[str, Any]) -> str:
 )
 def render(args: argparse.Namespace, run: cli.Run) -> int:
     unit = _unit(args, run)
+    use_theme(run)
     spec = spec_of(run.skill)
     data = spec.static_data(unit, run) if spec.static_data else spec.load(unit)
     paths.write_atomic(unit, spec.rendered, with_old_note(unit, static_page(spec, data)).encode("utf-8"))
@@ -1117,6 +1146,13 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if path in self.assets:
             kind = CONTENT_TYPES[os.path.splitext(path)[1]]
             return self.send(200, resources.read_bytes(self.assets[path]), kind)
+        active = theme.active()
+        if path == THEME_URL and active.path:
+            return self.send(200, theme.css(active, served=True).encode(), CONTENT_TYPES[".css"])
+        fonts = theme.font_routes(active)
+        if path in fonts:
+            file, kind = fonts[path]
+            return self.send(200, file.read_bytes(), kind)
         if (path in ("/data", "/events", "/wait") or path in self.spec.downloads) and not self.has_token():
             return self.send(401, f"{OUT_OF_DATE}\n".encode(), "text/plain; charset=utf-8")
         if path in self.spec.downloads:
@@ -1241,6 +1277,7 @@ def serve(args: argparse.Namespace, run: cli.Run) -> int:
     """Check every record, then serve the page until the unit stops (or Ctrl+C). A record that is not valid is a warning
     on stderr: the page still opens and shows it."""
     unit = _unit(args, run)
+    use_theme(run)
     for guard in SERVE_GUARDS.get(run.skill.name, []):
         guard(unit)
     spec = spec_of(run.skill)

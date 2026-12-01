@@ -74,7 +74,7 @@ def paths(scene):
 
 
 def terracotta_shapes(scene):
-    return [s for s in scene.shapes if "terracotta" in (getattr(s, "fill", None), getattr(s, "stroke", None))]
+    return [s for s in scene.shapes if "highlight" in (getattr(s, "fill", None), getattr(s, "stroke", None))]
 
 
 def box_of(scene, label):
@@ -385,7 +385,7 @@ class Structure(unittest.TestCase):
     def test_reading_order_and_relations_differ_in_colour(self):
         s = draw("structure", STRUCTURE)
         arrows = [p for p in paths(s) if p.arrow]
-        self.assertEqual(sorted({p.stroke for p in arrows}), ["ink", "sand"])
+        self.assertEqual(sorted({p.stroke for p in arrows}), ["border", "ink"])
 
     def test_a_relation_back_up_the_column_is_a_loop(self):
         data = {**STRUCTURE, "relations": [{"from": "References", "to": "Introduction", "label": "cites"}]}
@@ -544,9 +544,9 @@ class Timeline(unittest.TestCase):
     def test_highlight_names_an_event_or_the_interval(self):
         s = draw("timeline", TIMELINE, ["Canvas chosen"])
         self.assertEqual(text_at(s, "Canvas chosen").weight, 700)
-        self.assertEqual(len([c for c in self.markers(s) if c.stroke == "terracotta"]), 1)
+        self.assertEqual(len([c for c in self.markers(s) if c.stroke == "highlight"]), 1)
         s = draw("timeline", TIMELINE, ["interval"])
-        self.assertEqual([p.stroke for p in paths(s) if p.role == "interval"], ["terracotta"])
+        self.assertEqual([p.stroke for p in paths(s) if p.role == "interval"], ["highlight"])
         self.assertEqual(terracotta_shapes(draw("timeline", TIMELINE)), [])
 
     def test_markers_carry_their_value(self):

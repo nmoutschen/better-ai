@@ -59,7 +59,7 @@ def check(data: dict, where: str = "data") -> list[tuple[str, str, str | None]]:
 def _underline(out, x, y, size, s, anchor="start", weight=700):
     w = text_width(s, size, weight)
     x1 = x if anchor == "start" else x - w
-    out.add(Line(x1, y, x1 + w, y, stroke="terracotta", width=3))
+    out.add(Line(x1, y, x1 + w, y, stroke="highlight", width=3))
 
 
 def _fit(s, size, width, weight=700, least=16.0):
@@ -97,7 +97,7 @@ def scene(data: dict, frame: Box, point: list[str]) -> Scene:
     cmp = data.get("compare")
     if cmp:
         y += 14
-        out.add(Line(left, y, w - left, y, stroke="line", width=1))
+        out.add(Line(left, y, w - left, y, stroke="rule", width=1))
         y += 22
         small = _fit(cmp["value"], SMALL, inner, least=20)
         out.add(

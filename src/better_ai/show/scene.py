@@ -4,7 +4,9 @@ A component returns a `Scene`: a frame and the shapes inside it. `to_svg` writes
 `problems` runs the geometry checks on the same shapes (the fuzz suite calls it on every kind's scene). Text has no
 width in an SVG, so `text_width` estimates it from a table of measured advance widths (`text_widths.py`).
 
-Colours are palette names only (`PALETTE`); `to_svg` writes their DESIGN.md values. All geometry is in canvas units.
+Colours are role names only (`PALETTE`); `to_svg` writes their values in the active theme (page/theme.py): n14n's, the
+values of DESIGN.md, unless a brand theme applies. Fonts are `sans` and `serif`, measured and named the same way. All
+geometry is in canvas units.
 """
 
 from __future__ import annotations
@@ -12,22 +14,11 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from xml.sax.saxutils import escape, quoteattr
 
+from ..page import theme
 from .text_widths import FIRST, WIDTHS
 
-PALETTE = {
-    "ink": "#33302B",
-    "heading": "#1C1A17",
-    "muted": "#78736B",
-    "cream": "#FFFCF7",
-    "linen": "#F2EDE5",
-    "sand": "#C4B69C",
-    "umber": "#5C4033",
-    "terracotta": "#E8725C",
-    "terracotta-dark": "#AA5141",
-    "moss-dark": "#66795A",
-    "line": "#DDD6CA",
-}
-FONTS = {"sans": "Space Grotesk, sans-serif", "serif": "Libre Baskerville, Georgia, serif"}
+PALETTE = theme.N14N  # the role names a shape may use, with their n14n values
+FONTS = theme.FONT_ROLES
 MARKS = ("yes", "partly", "no", "unknown")
 DIRECTIONS = ("down", "right", "up", "left")
 
@@ -116,8 +107,8 @@ class Rect:
     y: float
     w: float
     h: float
-    fill: str | None = "cream"
-    stroke: str | None = "sand"
+    fill: str | None = "background"
+    stroke: str | None = "border"
     width: float = 1
     dash: str | None = None
     role: str | None = None
@@ -133,7 +124,7 @@ class Circle:
     cx: float
     cy: float
     r: float
-    fill: str | None = "umber"
+    fill: str | None = "series-1"
     stroke: str | None = None
     width: float = 1
     role: str | None = None
@@ -182,7 +173,8 @@ class Scene:
 
 
 def _table(weight, font):
-    return WIDTHS[f"{font}{700 if weight >= 550 else 400}"]
+    """The advance widths of the active theme's font, or of n14n's, which text_widths.py holds."""
+    return theme.active().widths(font, weight) or WIDTHS[f"{font}{700 if weight >= 550 else 400}"]
 
 
 def text_width(text, size, weight=400, font="sans"):
@@ -226,7 +218,11 @@ def _n(v):
 
 
 def _c(name):
-    return "none" if name is None else PALETTE[name]
+    return "none" if name is None else theme.active().colours[name]
+
+
+def _family(font):
+    return theme.active().family(font)
 
 
 def _extra(shape):
@@ -247,7 +243,7 @@ def _marker(colour):
     return (
         f'<marker id="sb-arrow-{colour}" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="{ARROW}" '
         f'markerHeight="{ARROW}" markerUnits="userSpaceOnUse" orient="auto">'
-        f'<path d="M0 0 L10 5 L0 10 z" fill="{PALETTE[colour]}"/></marker>'
+        f'<path d="M0 0 L10 5 L0 10 z" fill="{_c(colour)}"/></marker>'
     )
 
 
@@ -261,45 +257,45 @@ def _mark_svg(m):
 
 def _mark_parts(m):
     cx, cy, r = m.cx, m.cy, m.r
-    cream = PALETTE["cream"]
+    back, fore = _c("background"), _c("on-primary")
     if m.mark == "unknown":
         return (
-            f'<circle cx="{_n(cx)}" cy="{_n(cy)}" r="{_n(r)}" fill="{cream}" stroke="{PALETTE["muted"]}" '
+            f'<circle cx="{_n(cx)}" cy="{_n(cy)}" r="{_n(r)}" fill="{back}" stroke="{_c("muted")}" '
             f'stroke-width="1.5" stroke-dasharray="3 2.5"/>'
-            f'<text x="{_n(cx)}" y="{_n(cy + 0.38 * r)}" font-family="{FONTS["sans"]}" font-size="{_n(1.1 * r)}" '
-            f'font-weight="700" fill="{PALETTE["muted"]}" text-anchor="middle">?</text>'
+            f'<text x="{_n(cx)}" y="{_n(cy + 0.38 * r)}" font-family="{_family("sans")}" font-size="{_n(1.1 * r)}" '
+            f'font-weight="700" fill="{_c("muted")}" text-anchor="middle">?</text>'
         )
     if m.mark == "yes":
         fill, glyph = (
-            "moss-dark",
+            "done",
             f'<path d="M{_n(cx - 0.4 * r)} {_n(cy)} l{_n(0.3 * r)} {_n(0.3 * r)} l{_n(0.5 * r)} {_n(-0.6 * r)}" '
-            f'fill="none" stroke="{cream}" stroke-width="{_n(0.18 * r)}" stroke-linecap="round" '
+            f'fill="none" stroke="{fore}" stroke-width="{_n(0.18 * r)}" stroke-linecap="round" '
             f'stroke-linejoin="round"/>',
         )
     elif m.mark == "no":
         k = 0.35 * r
         fill, glyph = (
-            "terracotta-dark",
+            "highlight-text",
             f'<path d="M{_n(cx - k)} {_n(cy - k)} L{_n(cx + k)} {_n(cy + k)} M{_n(cx + k)} {_n(cy - k)} '
-            f'L{_n(cx - k)} {_n(cy + k)}" fill="none" stroke="{cream}" stroke-width="{_n(0.16 * r)}" '
+            f'L{_n(cx - k)} {_n(cy + k)}" fill="none" stroke="{fore}" stroke-width="{_n(0.16 * r)}" '
             f'stroke-linecap="round"/>',
         )
     else:
         a, b = 0.42 * r, 0.3 * r
         fill, glyph = (
-            "sand",
+            "border",
             f'<path d="M{_n(cx - a)} {_n(cy)} C{_n(cx - 0.2 * r)} {_n(cy - b)} {_n(cx - 0.05 * r)} {_n(cy - b)} '
             f'{_n(cx)} {_n(cy)} S{_n(cx + 0.2 * r)} {_n(cy + b)} {_n(cx + a)} {_n(cy)}" fill="none" '
-            f'stroke="{PALETTE["heading"]}" stroke-width="{_n(0.16 * r)}" stroke-linecap="round"/>',
+            f'stroke="{_c("heading")}" stroke-width="{_n(0.16 * r)}" stroke-linecap="round"/>',
         )
-    return f'<circle cx="{_n(cx)}" cy="{_n(cy)}" r="{_n(r)}" fill="{PALETTE[fill]}"/>' + glyph
+    return f'<circle cx="{_n(cx)}" cy="{_n(cy)}" r="{_n(r)}" fill="{_c(fill)}"/>' + glyph
 
 
 def _shape_svg(s):
     x = _extra(s)
     if isinstance(s, Text):
         return (
-            f'<text x="{_n(s.x)}" y="{_n(s.y)}" font-family="{FONTS[s.font]}" font-size="{_n(s.size)}" '
+            f'<text x="{_n(s.x)}" y="{_n(s.y)}" font-family="{_family(s.font)}" font-size="{_n(s.size)}" '
             f'font-weight="{s.weight}" fill="{_c(s.fill)}" text-anchor="{s.anchor}"{x}>{escape(s.text)}</text>'
         )
     if isinstance(s, Rect):

@@ -353,7 +353,7 @@ def scene(data: dict, frame: Box, point: list[str]) -> Scene:
         out.add(
             Path(
                 [(X(ia), oy - 10), (X(ia), oy - 18), (X(ib), oy - 18), (X(ib), oy - 10)],
-                stroke="terracotta" if hot else "ink",
+                stroke="highlight" if hot else "ink",
                 width=3 if hot else 2,
                 role="interval",
             )
@@ -380,14 +380,14 @@ def scene(data: dict, frame: Box, point: list[str]) -> Scene:
         else:
             base = oy + base_b + level * PITCH
             end = base - 12
-        out.add(Line(x, oy, x, end, stroke="sand", width=1, role="stem"))
+        out.add(Line(x, oy, x, end, stroke="border", width=1, role="stem"))
         out.add(
             Circle(
                 x,
                 oy,
                 MARKER_R,
-                fill="umber",
-                stroke="terracotta" if hot else None,
+                fill="series-1",
+                stroke="highlight" if hot else None,
                 width=3,
                 role="point" if hot else "marker",
                 attrs={"data-value": f"{label}: {data['events'][i]['date']}"},

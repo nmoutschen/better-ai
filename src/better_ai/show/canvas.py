@@ -28,7 +28,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from .. import resources
-from ..page import banner
+from ..page import banner, theme
 from . import registry
 from . import scene as sc
 from . import spec as specs
@@ -713,6 +713,12 @@ def _about(event, ids: set) -> bool:
     )
 
 
+def _theme_css() -> str:
+    """The brand theme's colours and font names, after show.css; nothing for n14n."""
+    styles = theme.css(theme.active(), served=False)
+    return "\n" + styles if styles else ""
+
+
 def standalone(spec: dict, events: list[dict]) -> str:
     """The canvas alone as one html file, with no band or banner, with its styles, script and data inline, read-only: show/page.html with its
     marks filled in one pass, so a value that holds a mark is not filled again. A mark the template has and this does
@@ -726,7 +732,8 @@ def standalone(spec: dict, events: list[dict]) -> str:
         "LANG": html.escape(str(data["lang"])),
         "TITLE": html.escape(str(data["title"])),
         "ICON": banner.icon_link("show-better"),
-        "CSS": resources.read_text("page/page.css") + "\n" + resources.read_text("show/show.css"),
+        "FONTS": theme.link_tags(theme.active(), served=False, attributes=' media="print" onload="this.media=\'all\'"'),
+        "CSS": resources.read_text("page/page.css") + "\n" + resources.read_text("show/show.css") + _theme_css(),
         "MAIN": resources.read_text("show/main.html"),
         "DATA": json.dumps(data, ensure_ascii=False).replace("<", "\\u003c"),
         "SHOW_JS": resources.read_text("page/viewport.js") + "\n" + resources.read_text("show/show.js"),

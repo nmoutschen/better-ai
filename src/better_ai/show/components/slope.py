@@ -136,8 +136,8 @@ def _build(data, W, point, ph_min):
     lo, hi = min(vals), max(vals)
     span = (hi - lo) or 1
     Y = lambda v: bot - (v - lo) / span * (bot - top) if hi != lo else (top + bot) / 2  # noqa: E731
-    s.add(sc.Line(xa, top - 6, xa, bot + 6, stroke="line", width=1, role="axis"))
-    s.add(sc.Line(xb, top - 6, xb, bot + 6, stroke="line", width=1, role="axis"))
+    s.add(sc.Line(xa, top - 6, xa, bot + 6, stroke="rule", width=1, role="axis"))
+    s.add(sc.Line(xb, top - 6, xb, bot + 6, stroke="rule", width=1, role="axis"))
     ly = _dodge([Y(it["before"]) for it in items], lh, top, bot)
     ry = _dodge([Y(it["after"]) for it in items], rh, top, bot)
     for i, it in enumerate(items):
@@ -149,7 +149,7 @@ def _build(data, W, point, ph_min):
                 ya,
                 xb,
                 yb,
-                stroke="terracotta" if hl else "umber",
+                stroke="highlight" if hl else "series-1",
                 width=3 if hl else 2,
                 role="point" if hl else "value",
                 attrs={
@@ -164,7 +164,7 @@ def _build(data, W, point, ph_min):
         ):
             h = len(lines) * pitch - (pitch - S)
             if abs(yc - yy) > 1:
-                s.add(sc.Line(xa + sign * 2 if sign < 0 else xb + 2, yy, x + sign * 1, yc, stroke="sand", width=1))
+                s.add(sc.Line(xa + sign * 2 if sign < 0 else xb + 2, yy, x + sign * 1, yc, stroke="border", width=1))
             for j, line in enumerate(lines):
                 c.add_text(
                     s,

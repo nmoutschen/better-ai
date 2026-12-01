@@ -206,7 +206,7 @@ def text_wrap(text: str, width: int, indent: str = "") -> list[str]:
 
 def outline(scene, box, width=2):
     """The terracotta outline of the item a point names: the only terracotta a kind draws."""
-    scene.add(sc.Rect(box.x, box.y, box.w, box.h, fill=None, stroke="terracotta", width=width))
+    scene.add(sc.Rect(box.x, box.y, box.w, box.h, fill=None, stroke="highlight", width=width))
 
 
 def name_list(values) -> list[str]:
