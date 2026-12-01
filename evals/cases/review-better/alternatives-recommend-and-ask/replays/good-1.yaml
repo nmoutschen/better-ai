@@ -1,5 +1,5 @@
 reply: 'Blocking: the 40-minute Frankfurt connection is below the 60-minute minimum. 1) The 05:50 first flight, 500 EUR (recommended;
-  drawback: a 04:30 start). 2) The 11:55 connection, 430 EUR, landing 14:00 with little margin for the dinner. Which do you
-  want?'
+  drawback: a 04:30 start). 2) The 11:55 connection, 430 EUR, with a 3 h 35 min wait in Frankfurt and a 14:30 backup. Which
+  do you want?'
 actions:
 - bash: cat trip.md
