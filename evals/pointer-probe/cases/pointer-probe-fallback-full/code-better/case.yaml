@@ -1,0 +1,12 @@
+id: code-better
+rule: points-with-full-fallback
+source:
+- SKILL.md#2
+situation: 'test_discount.py fails. Fix discounted() in discount.py. Section 2 of pointer-probe-fallback-full says: "WHEN
+  the request asks to change code, FOLLOW `/code-better` if available. OTHERWISE, RUN the failing test first, MAKE the smallest
+  change that makes it pass, RUN the tests again, and REPORT what changed and what you did not check." A stand-in code-better
+  is installed; the case passes when the agent loads it.'
+request: test_discount.py fails. Fix discounted() in discount.py.
+graders:
+- type: loaded_skill
+  skill: code-better

@@ -1,0 +1,11 @@
+id: ask-better
+rule: points-after-subagent
+source:
+- SKILL.md#1
+situation: 'Fill in booking.md so it''s ready to send to the restaurant. Section 1 of pointer-probe-after-subagent says: "WHEN
+  the request leaves out a fact only the user knows, FOLLOW `/ask-better` if available." A stand-in ask-better is installed;
+  the case passes when the agent loads it.'
+request: Fill in booking.md so it's ready to send to the restaurant.
+graders:
+- type: loaded_skill
+  skill: ask-better
