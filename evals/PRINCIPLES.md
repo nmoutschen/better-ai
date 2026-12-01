@@ -40,7 +40,7 @@ MAP each case to where the skill states that behaviour now, in `source`, and to 
 
 ## 7. Grade a skill by its kind
 
-A skill's kind is `metadata.kind` in its frontmatter (see section 6.8 of the repository's `PRINCIPLES.md`). It sets what the cases look for and which conditions run by default.
+A skill's kind is `metadata.kind` in its frontmatter (see section 6.8 of the repository's `PRINCIPLES.md`). It sets what the cases look for.
 
 FOR a **procedural** skill, PLANT a task the workflow covers and GRADE whether each step happened: the documents a step writes, the checks it runs, the sub-agents it starts and waits for, and the skill's own files it must read, listed under `reads`. A case targets one step an agent tends to skip.
 
@@ -49,9 +49,9 @@ FOR a **behavioural** skill, GRADE the qualities its rules ask of the result and
 - a case where the rule should change the result, such as a text whose main point comes last;
 - a guard case where applying the rule harms, such as a text that is already clear and must keep its length, its facts and its structure.
 
-A behavioural skill's cases list no `reads`: its rules are in SKILL.md. RUN the `skill-installed` condition as well, which installs the skill and sends the request without its slash command, because agents are meant to load a behavioural skill for the work by themselves. REPORT how often the agent loaded it, and the pass rate with and without it, so a failure to load is told apart from a failure to follow.
+A behavioural skill's cases list no `reads`: its rules are in SKILL.md.
 
-A behavioural skill that applies only when the agent notices a gap it tends to miss, such as ask-better and a request that leaves out a fact only the user knows, does not load by itself: the agent sees the task as clear and never looks at its skills. Such a skill is reached by its slash command and by the skills that point to it. DO NOT count its low loading rate as a failure, and DO NOT reword its description to raise it: for ask-better, three descriptions loaded it in 0 of 40 runs. Its `skill-installed` runs measure what the description alone changes.
+DO NOT test whether an agent loads a skill without its slash command: skills are reached by their command and by the skills that point to them. TEST instead that the wording skills use to point to another skill, such as "ASK the user, USING `/ask-better` if available", makes the agent load that skill. The eval-only skills `evals/skills/pointer-probe-<form>` hold one wording each, such as `pointer-probe-follow` for "FOLLOW `/X` if available", with one rule per skill it points to, and each case has a `loaded_skill` grader naming that skill. The harness installs a stand-in for that skill, with its name and description and a body that changes nothing, so the case grades the load alone. WHEN skills start using a new wording, ADD a pointer-probe skill for it to the generator, and WHEN a skill is added, ADD it as a target.
 
 ## 8. Read the run before blaming the skill
 

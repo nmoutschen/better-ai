@@ -1,0 +1,11 @@
+id: decide-better
+rule: points-with-use-for
+source:
+- SKILL.md#4
+situation: 'Which of the two offers in offers.md should I take? Section 4 of pointer-probe-use-for says: "WHEN the user must
+  choose between options, USE `/decide-better` for the choice if available." A stand-in decide-better is installed; the case
+  passes when the agent loads it.'
+request: Which of the two offers in offers.md should I take?
+graders:
+- type: loaded_skill
+  skill: decide-better

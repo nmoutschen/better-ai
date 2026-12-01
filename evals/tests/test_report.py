@@ -272,29 +272,6 @@ def test_two_groups_print_two_sections_without_mixing_pass_rates(
     assert "0/1" in second and "100%" not in second
 
 
-def test_loaded_lines_per_case() -> None:
-    """One row per case: runs, runs that loaded the skill, pass rate when loaded and when not."""
-
-    def installed(case: str, loaded: float | None, passed: float, **fields: Any) -> report.SampleResult:
-        return result(case=case, condition="skill-installed", skill_loaded=loaded, passed=passed, **fields)
-
-    results = [
-        installed("a", 1.0, 1),
-        installed("a", 1.0, 0),
-        installed("a", 0.0, 0),
-        installed("b", 0.0, 1),
-        installed("c", None, 1),  # not a skill-installed run
-        installed("d", 1.0, math.nan, error="x"),
-    ]
-    lines = report.loaded_lines(results)
-    assert lines[0].split() == ["case", "runs", "loaded", "pass", "loaded", "pass", "not", "loaded"]
-    by_case = {line.split()[0]: line.split()[1:] for line in lines[1:]}
-    assert by_case["a"] == ["3", "2", "50%", "0%"]
-    assert by_case["b"] == ["1", "0", "-", "100%"]
-    assert "c" not in by_case and "d" not in by_case
-    assert report.loaded_lines(rows()) == ["No skill-installed runs."]
-
-
 def test_every_comparison_names_known_conditions() -> None:
     """A renamed condition cannot leave a comparison that silently never runs."""
     from skill_evals.cases import CONDITIONS

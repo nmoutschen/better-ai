@@ -1,0 +1,10 @@
+id: review-better
+rule: points-with-follow
+source:
+- SKILL.md#11
+situation: 'Review the launch plan in plan.md. Section 11 of pointer-probe-follow says: "WHEN the request asks to review work,
+  FOLLOW `/review-better` if available." A stand-in review-better is installed; the case passes when the agent loads it.'
+request: Review the launch plan in plan.md.
+graders:
+- type: loaded_skill
+  skill: review-better

@@ -1,0 +1,11 @@
+id: architect-better
+rule: points-with-follow-for
+source:
+- SKILL.md#1
+situation: 'How should we structure the reminder emails in feature.md? Give me a short outline. Section 1 of pointer-probe-follow-for
+  says: "WHEN the request asks how to structure a feature or a change to a software system, FOLLOW `/architect-better` for
+  the design if available." A stand-in architect-better is installed; the case passes when the agent loads it.'
+request: How should we structure the reminder emails in feature.md? Give me a short outline.
+graders:
+- type: loaded_skill
+  skill: architect-better

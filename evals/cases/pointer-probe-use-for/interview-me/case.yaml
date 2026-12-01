@@ -1,0 +1,11 @@
+id: interview-me
+rule: points-with-use-for
+source:
+- SKILL.md#9
+situation: 'Learn how I like the reports you write for me to be written. Section 9 of pointer-probe-use-for says: "WHEN the
+  user asks you to learn how they read, write or review, USE `/interview-me` for the interview if available." A stand-in interview-me
+  is installed; the case passes when the agent loads it.'
+request: Learn how I like the reports you write for me to be written.
+graders:
+- type: loaded_skill
+  skill: interview-me

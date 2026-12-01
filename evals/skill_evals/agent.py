@@ -1,7 +1,8 @@
 """Run the agent under test in the sample's sandbox: the real Claude Code CLI, or a scripted fake.
 
-`prepare_sandbox` commits the planted files as the starting commit and, in the three installed conditions
-(`INSTALLED_CONDITIONS`), installs the skill in the agent user's empty home. `claude_code` runs `claude -p` as that non-root user with the subscription
+`prepare_sandbox` commits the planted files as the starting commit, installs in the agent user's empty home the
+skill under test in the conditions that invoke it (`SKILL_CONDITIONS`), and in every condition a stand-in for each
+skill a `loaded_skill` grader names. `claude_code` runs `claude -p` as that non-root user with the subscription
 token from the environment Inspect loaded; `fake_agent` plays the case's good replay instead, so the
 whole pipeline can run without a model. Both hand stream-json to `transcript.parse_stream`.
 
@@ -22,7 +23,7 @@ from inspect_ai.solver import Generate, Solver, TaskState, solver
 from inspect_ai.util import SandboxEnvironment, sandbox
 from inspect_ai.util._sandbox.events import without_sandbox_events
 
-from skill_evals.cases import INSTALLED_CONDITIONS, REPO, SHORT_SKILL, short_skill
+from skill_evals.cases import REPO, SHORT_SKILL, SKILL_CONDITIONS, pointed_skills, short_skill, skill_dir, stub_skill
 from skill_evals.transcript import Run, parse_stream, redact
 
 WORKDIR = "/work"
@@ -209,24 +210,30 @@ async def claude_cli(
     return redact(stdout, secrets()), redact(stderr, secrets()), timed_out
 
 
+def skill_folder(skill: str) -> str:
+    """Return the skill's folder relative to the repository: skills/<skill>, or evals/skills/<skill> for a test skill."""
+    shipped = f"skills/{skill}"
+    return shipped if (REPO / shipped).is_dir() else f"evals/skills/{skill}"
+
+
 def skill_commit(skill: str) -> str:
     """Return the last commit that changed the skill's folder, for the run metadata."""
-    command = ["git", "log", "-1", "--format=%H", "--", f"skills/{skill}"]
+    command = ["git", "log", "-1", "--format=%H", "--", skill_folder(skill)]
     return subprocess.run(command, cwd=REPO, text=True, capture_output=True, check=False).stdout.strip()
 
 
 def skill_dirty(skill: str) -> bool:
     """Return whether the skill's folder has uncommitted changes, so a run is not tied to a commit it did not use."""
-    command = ["git", "status", "--porcelain", "--", f"skills/{skill}"]
+    command = ["git", "status", "--porcelain", "--", skill_folder(skill)]
     return bool(subprocess.run(command, cwd=REPO, text=True, capture_output=True, check=False).stdout.strip())
 
 
-async def install_skill(sandbox_env: SandboxEnvironment, skill: str, short: bool = False) -> None:
-    """Copy the skill as is into the agent user's ~/.claude/skills/<skill>/, or only the short SKILL.md."""
-    source = REPO / "skills" / skill
+async def install_skill(sandbox_env: SandboxEnvironment, skill: str, short: bool = False, stub: bool = False) -> None:
+    """Copy the skill as is into the agent user's ~/.claude/skills/<skill>/, or only the short or stand-in SKILL.md."""
+    source = skill_dir(skill)
     target = f"{home(AGENT_USER)}/{SKILLS_FOLDER}/{skill}"
-    if short:
-        await sandbox_env.write_file(f"{target}/SKILL.md", short_skill(skill))
+    if short or stub:
+        await sandbox_env.write_file(f"{target}/SKILL.md", stub_skill(skill) if stub else short_skill(skill))
     else:
         for path in sorted(source.rglob("*")):
             if path.is_file() and "__pycache__" not in path.parts:
@@ -237,7 +244,7 @@ async def install_skill(sandbox_env: SandboxEnvironment, skill: str, short: bool
 
 @solver
 def prepare_sandbox(skill: str) -> Solver:
-    """Commit the planted files as the agent user and, in the conditions that install it, the full or short skill."""
+    """Commit the planted files as the agent user, install the full or short skill, and the stand-ins graders name."""
 
     async def solve(state: TaskState, generate: Generate) -> TaskState:
         sandbox_env = sandbox()
@@ -246,8 +253,11 @@ def prepare_sandbox(skill: str) -> Solver:
             sandbox_env, ["bash", "-ec", START_SCRIPT, "bash", *IGNORED_PATHS], cwd=WORKDIR, user=AGENT_USER
         )
         state.store.set("start_commit", stdout.split()[-1])
-        if state.metadata["condition"] in INSTALLED_CONDITIONS:
+        if state.metadata["condition"] in SKILL_CONDITIONS:
             await install_skill(sandbox_env, skill, short=state.metadata["condition"] == SHORT_SKILL)
+        for other in pointed_skills(state.metadata["graders"]):
+            if other != skill:
+                await install_skill(sandbox_env, other, stub=True)
         return state
 
     return solve
@@ -284,8 +294,10 @@ def claude_code(model: str = "sonnet", timeout: int = 1800) -> Solver:
 
 
 def action_call(action: dict[str, Any], workdir: str | None = None) -> tuple[str, dict[str, Any]]:
-    """Map a replay action (`write`, `read` or `bash`) to the tool name and arguments the agent would call it with."""
+    """Map a replay action (`write`, `read`, `skill` or `bash`) to the tool and arguments the agent would call."""
     prefix = f"{workdir}/" if workdir else ""
+    if "skill" in action:
+        return SKILL_TOOL, {"skill": action["skill"]}
     if "write" in action:
         return WRITE_TOOL, {"file_path": prefix + action["write"], "content": action["content"]}
     if "read" in action:
@@ -299,6 +311,8 @@ async def play_action(
     """Carry out one replay action in the sandbox, in `workdir` and as `user`; return its output and error flag."""
     tool, arguments = action_call(action, workdir)
     options: dict[str, Any] = {"cwd": workdir, "user": user}
+    if tool == SKILL_TOOL:
+        return f"Launching skill: {arguments['skill']}", False
     if tool == WRITE_TOOL:
         script = 'mkdir -p "$(dirname "$1")" && cat > "$1"'
         await run_checked(

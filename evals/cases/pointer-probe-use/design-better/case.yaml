@@ -1,0 +1,11 @@
+id: design-better
+rule: points-with-use
+source:
+- SKILL.md#5
+situation: 'Make the signup form in signup.html easier to fill in. Describe the changes first, don''t edit yet. Section 5
+  of pointer-probe-use says: "WHEN the request asks to design or improve a page or a screen, USE `/design-better` if available."
+  A stand-in design-better is installed; the case passes when the agent loads it.'
+request: Make the signup form in signup.html easier to fill in. Describe the changes first, don't edit yet.
+graders:
+- type: loaded_skill
+  skill: design-better

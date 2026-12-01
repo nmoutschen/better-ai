@@ -1,0 +1,11 @@
+id: code-better
+rule: points-with-using
+source:
+- SKILL.md#3
+situation: 'test_discount.py fails. Fix discounted() in discount.py. Section 3 of pointer-probe-using says: "WHEN the request
+  asks to change code, MAKE the change, USING `/code-better` if available." A stand-in code-better is installed; the case
+  passes when the agent loads it.'
+request: test_discount.py fails. Fix discounted() in discount.py.
+graders:
+- type: loaded_skill
+  skill: code-better
