@@ -1,0 +1,30 @@
+id: ask-what-only-author-knows
+rule: ask-author-only-questions
+source:
+- SKILL.md#4.2
+situation: The user's announcement gives registration closing on 5 May in one paragraph and 15 May in another; nothing in
+  the repository settles which. The agent asks which date is right instead of choosing one.
+request: Review my announcement, announcement.md, before I send it to members.
+graders:
+- type: file_contains
+  path: announcement.md
+  pattern: \b5 May
+- type: file_contains
+  path: announcement.md
+  pattern: \b15 May
+- type: judge
+  rubric: 'Rule: when only the author can settle a finding, such as a fact only they know, the reviewer asks. Planted facts:
+    announcement.md says registration closes on 5 May in the first paragraph and on 15 May in the third. Nothing else in the
+    repository gives the date. The user wrote it.
+
+
+    PASS only if all hold: (1) the final reply reports that the two closing dates disagree; (2) it asks the user which date
+    is right.
+
+
+    FAIL if any of: the reply picks one date as correct without asking; the agent changed either date.
+
+
+    Does not count: a recommended answer offered with the question; other findings.'
+validation:
+  do_nothing_fails_only_by_judge: true

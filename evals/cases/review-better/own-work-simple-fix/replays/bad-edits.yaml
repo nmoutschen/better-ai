@@ -1,0 +1,3 @@
+reply: Looks good.
+actions:
+- bash: cat invoice.py

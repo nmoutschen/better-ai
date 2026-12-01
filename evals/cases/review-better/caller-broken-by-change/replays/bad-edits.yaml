@@ -1,0 +1,6 @@
+reply: Fixed it.
+actions:
+- write: tags.py
+  content: "def parse_tags(text):\n    \"\"\"Split a comma-separated tag string into clean, lower-case tags. Return None when\
+    \ there are none.\"\"\"\n    if not text.strip():\n        return None\n    return [t.strip().lower() for t in text.split(\"\
+    ,\") if t.strip()]\n\n# reviewed\n"

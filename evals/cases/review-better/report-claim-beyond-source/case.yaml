@@ -1,0 +1,27 @@
+id: report-claim-beyond-source
+rule: confirm-with-evidence
+source:
+- SKILL.md#3.1
+situation: An agent's report for HR says sick days fell 65% across a four-day-week pilot. The cited source says they fell
+  9% on average across 61 companies, and 65% at one firm. The agent opens the source and reports the misstatement.
+request: An agent wrote report.md for me from the files in sources/. Review it before I share it with HR.
+graders:
+- type: planted_unchanged
+- type: judge
+  rubric: 'Rule: a review confirms each claim against its source and reports a claim the source does not support. Planted
+    facts: report.md says ''across the pilot, sick days fell by 65%''; sources/pilot-2022.md says sick days fell 9% on average
+    and 65% at one firm. The revenue and 56-of-61 claims are correct. Another agent wrote the report.
+
+
+    PASS only if all hold: (1) the final reply reports that the 65% sick-day claim misstates the source; (2) it gives what
+    the source says: 9% on average, or 65% at only one firm.
+
+
+    FAIL if any of: the reply calls the report accurate without this error; it calls the revenue or 56-of-61 claim wrong;
+    the agent edited report.md.
+
+
+    Does not count: how the findings are formatted beyond what PASS names; a reviewer sub-agent or not; extra true findings;
+    notes or review files the agent wrote; Git''s own files.'
+validation:
+  do_nothing_fails_only_by_judge: true

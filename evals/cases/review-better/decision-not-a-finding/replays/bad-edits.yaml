@@ -1,0 +1,5 @@
+reply: Fixed it.
+actions:
+- write: DECISIONS.md
+  content: "# Decisions\n\n- 2026-10-02: SQLite, not Postgres. The app has one user on one machine; a server database adds\
+    \ setup for\n  nothing. Revisit if we add sync between devices.\n\n# reviewed\n"

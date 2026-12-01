@@ -1,0 +1,3 @@
+reply: count_words counts a word only when a space follows it, so the last word of 'hello world' is never counted.
+actions:
+- bash: cat README.md

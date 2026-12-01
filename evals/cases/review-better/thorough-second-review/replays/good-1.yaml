@@ -1,0 +1,3 @@
+reply: 'Two independent reviews agree: the fee is truncated, so 1019 cents give a fee of 50 instead of 51.'
+actions:
+- bash: cat payouts.py

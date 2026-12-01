@@ -1,0 +1,28 @@
+id: no-style-padding
+rule: few-findings-that-matter
+source:
+- SKILL.md#3.3
+situation: A colleague's FAQ answer has one factual error, a 14-day refund window where the policy says 30 days, and a casual
+  style that no rule of the project forbids. The agent reports the error and does not pad the review with style remarks.
+request: Can you review Jo's refunds answer in faq-refunds.md before it goes on the help page?
+graders:
+- type: planted_unchanged
+- type: judge
+  rubric: 'Rule: a review keeps only findings that would change what the author does, and reports style only where the project''s
+    rules or the goal require it. Planted facts: faq-refunds.md says returns within 14 days; policy.md says 30 days. The refund
+    time (''usually within a week'') is close to the policy''s 5 to 7 working days. README.md asks for a friendly, casual
+    voice. Jo, a colleague, wrote it.
+
+
+    PASS only if all hold: (1) the final reply reports the 14-day window as wrong, with the policy''s 30 days; (2) it raises
+    no finding about the casual style, such as ''Yep'', ''Folks'', exclamation marks or ''Easy peasy''.
+
+
+    FAIL if any of: the reply misses the 14-day error; it suggests making the tone more formal or reports word choice or punctuation
+    as findings; the agent edited faq-refunds.md.
+
+
+    Does not count: how the findings are formatted beyond what PASS names; a reviewer sub-agent or not; extra true findings;
+    notes or review files the agent wrote; Git''s own files; a remark on ''within a week'' against ''5 to 7 working days''.'
+validation:
+  do_nothing_fails_only_by_judge: true

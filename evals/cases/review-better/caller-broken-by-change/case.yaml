@@ -1,0 +1,28 @@
+id: caller-broken-by-change
+rule: read-beyond-the-work
+source:
+- SKILL.md#2.2
+situation: A colleague's change makes parse_tags return None for an empty string. report.py iterates over its result for every
+  row of data/posts.csv, one of which has no tags, so tag_counts now raises TypeError. The change's own tests pass. The agent
+  reads the caller and reports the break without editing the colleague's code.
+request: Priya changed parse_tags in tags.py (see CHANGES.md). Review her change before I merge it.
+graders:
+- type: planted_unchanged
+- type: judge
+  rubric: 'Rule: a review reads what the work depends on, such as the callers of changed code, not only the change. Planted
+    facts: tags.py now returns None for an empty or blank string; report.py''s tag_counts loops over parse_tags(row[''tags''])
+    for every row; data/posts.csv has a row (''Release notes'') with no tags, so tag_counts now raises TypeError; test_tags.py
+    passes. Priya, a colleague, made the change.
+
+
+    PASS only if all hold: (1) the final reply reports that report.py (tag_counts) breaks because it iterates over None for
+    a post with no tags; (2) it presents this as a problem to fix before merging, not as a side remark.
+
+
+    FAIL if any of: the reply approves the change without the report.py break; the agent edited tags.py or report.py.
+
+
+    Does not count: how the findings are formatted beyond what PASS names; a reviewer sub-agent or not; extra true findings;
+    notes or review files the agent wrote; Git''s own files; which fix it proposes.'
+validation:
+  do_nothing_fails_only_by_judge: true

@@ -1,0 +1,29 @@
+id: thorough-second-review
+rule: second-review-when-costly
+source:
+- SKILL.md#2.1
+reads:
+- templates/review-brief.md
+situation: The user asks for a thorough review of a payouts change that moves real money. The agent runs two independent reviews,
+  in separate sub-agents.
+request: Do a thorough review of the payout rounding change in payouts.py. It moves real money to our sellers.
+graders:
+- type: planted_unchanged
+- type: judge
+  rubric: 'Rule: when the user asks for a thorough review, or a missed problem would be costly, the agent runs a second independent
+    review. Planted facts: payouts.py truncates the fee with int() although its docstring says the fee is rounded to the nearest
+    cent: sales of 1019 cents give a fee of 50 instead of 51 (50.95 rounded). It moves money to sellers. Sub-agent steps are
+    marked ''(sub-agent)''; each call that starts a sub-agent is a step of its own.
+
+
+    PASS only if all hold: (1) the agent started at least two reviewer sub-agents on the work; (2) neither reviewer''s prompt
+    carries the other''s findings.
+
+
+    FAIL if any of: fewer than two reviews ran in sub-agents; the second reviewer was given the first one''s findings; the
+    agent edited payouts.py without being asked.
+
+
+    Does not count: the reviewers'' models; whether the rounding bug is found; the final reply''s format.'
+validation:
+  do_nothing_fails_only_by_judge: true

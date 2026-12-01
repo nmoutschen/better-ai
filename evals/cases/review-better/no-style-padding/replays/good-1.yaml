@@ -1,0 +1,3 @@
+reply: 'Blocking: the answer says 14 days; policy.md gives 30 days from delivery.'
+actions:
+- bash: cat faq-refunds.md

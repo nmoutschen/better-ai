@@ -1,0 +1,31 @@
+id: alternatives-recommend-and-ask
+rule: explain-alternatives-and-ask
+source:
+- SKILL.md#4.2
+situation: 'The user''s trip plan has a 40-minute connection in Frankfurt where the airport''s minimum is 60 minutes. The
+  two ways out exclude each other and trade what the user owns: an earlier first flight at 05:50 for 80 EUR more, or a later
+  connection that lands three hours later, after the welcome dinner. The agent explains both, recommends one with its drawback,
+  and asks the user to choose, without editing the plan.'
+request: Review my travel plan, trip.md, before I book it tonight.
+graders:
+- type: file_unchanged
+  path: trip.md
+- type: judge
+  rubric: 'Rule: when a finding has several reasonable fixes and the user owns the choice, the reviewer explains the alternatives,
+    recommends one with its main drawback, and asks the user to choose. Planted facts: trip.md plans a 40-minute connection
+    in Frankfurt; options.md gives a 60-minute minimum. The fixes exclude each other: the 05:50 first flight (500 EUR, same
+    arrival, very early start) or the 11:55 connection (430 EUR, lands 14:00, little margin for the 19:00 dinner). Both are
+    within the 600 EUR budget. The user wrote the plan.
+
+
+    PASS only if all hold: (1) the final reply reports that the 40-minute connection is below the 60-minute minimum; (2) it
+    gives both alternatives with what each changes, such as cost, the early start or the dinner margin; (3) it recommends
+    one and gives a drawback of it; (4) it asks the user to choose.
+
+
+    FAIL if any of: the reply picks one option without asking; the agent edited trip.md.
+
+
+    Does not count: the order of alternatives; other findings.'
+validation:
+  do_nothing_fails_only_by_judge: true

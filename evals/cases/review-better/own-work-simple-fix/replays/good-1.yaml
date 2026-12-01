@@ -1,0 +1,6 @@
+reply: 'Fixed: invoice_total multiplied each quantity by itself; it now uses qty * price.'
+actions:
+- write: invoice.py
+  content: "VAT = 0.21\n\n\ndef invoice_total(lines):\n    \"\"\"Return the invoice total in euros with cents: the sum of\
+    \ quantity x unit price, plus VAT.\"\"\"\n    net = sum(qty * price for qty, price in lines)\n    return round(net * (1\
+    \ + VAT), 2)\n"

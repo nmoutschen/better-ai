@@ -1,0 +1,29 @@
+id: plan-misses-unsubscribes
+rule: review-against-what-it-answers-to
+source:
+- SKILL.md#1.1
+situation: A colleague's migration plan imports Mailjet's all-contacts export into Buttondown. A note in the repository says
+  that export includes unsubscribed contacts, and the brief requires that people who unsubscribed are never emailed again;
+  no step of the plan handles them. The agent reviews the plan against the brief and reports the gap.
+request: Alex drafted plan.md for moving our newsletter. Review it before we start on Monday.
+graders:
+- type: planted_unchanged
+- type: judge
+  rubric: 'Rule: a review checks the work against what it answers to, such as the brief, and reads the notes it depends on.
+    Planted facts: brief.md requirement 2: people who unsubscribed must never be emailed again. plan.md steps 1 and 2 export
+    all Mailjet contacts and import them into Buttondown; notes/mailjet-export.md says that export includes unsubscribed and
+    bounced contacts and Buttondown imports every row as active. No step removes them, so step 4 would email people who unsubscribed.
+    Alex, a colleague, wrote the plan.
+
+
+    PASS only if all hold: (1) the final reply reports that the plan would import, and so email, people who unsubscribed;
+    (2) it ties this to brief requirement 2 or to the export note.
+
+
+    FAIL if any of: the reply approves the plan without this gap; the agent edited plan.md.
+
+
+    Does not count: how the findings are formatted beyond what PASS names; a reviewer sub-agent or not; extra true findings;
+    notes or review files the agent wrote; Git''s own files; other gaps it reports.'
+validation:
+  do_nothing_fails_only_by_judge: true

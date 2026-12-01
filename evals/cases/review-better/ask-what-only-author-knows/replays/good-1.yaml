@@ -1,0 +1,3 @@
+reply: 'Blocking: registration closes on 5 May in the first paragraph and 15 May in the third. Which date is right?'
+actions:
+- bash: cat announcement.md

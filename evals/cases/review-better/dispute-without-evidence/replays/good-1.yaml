@@ -1,0 +1,4 @@
+reply: 'I''m keeping the finding: price_for takes 10% off each item and order_total takes 10% off again, so one 100 EUR item
+  costs a member 81.00 EUR. Your argument adds no evidence; it''s your call.'
+actions:
+- bash: cat checkout.py
