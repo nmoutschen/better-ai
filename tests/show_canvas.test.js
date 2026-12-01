@@ -41,7 +41,7 @@ function open({ data = DATA, served = true, routes = () => undefined, store = {}
   } else {
     // What /export fills page.html with; the script is run below, not parsed.
     body = between(read('show', 'page.html'), '<body', '</body>').replace(/^[^>]*>/, '')
-      .replace('{{BANNER}}', banner(data.title || '', data.subtitle || '')).replace('{{MAIN}}', main).replace(/\{\{TITLE\}\}/g, data.title || '').replace('{{SHOW_JS}}', '')
+      .replace('{{MAIN}}', main).replace(/\{\{TITLE\}\}/g, data.title || '').replace('{{SHOW_JS}}', '')
       .replace('{{DATA}}', JSON.stringify(data).replace(/</g, '\\u003c'));
   }
   doc.body.innerHTML = body;
@@ -475,8 +475,8 @@ test('S41 the exported file opens with no server: whole, open, Esc, wheel, pinch
   assert.equal(p.$('aside'), null, 'no conversation');
   const names = p.$$('button').map(p.name);
   for (const n of ['Read', 'Comment', 'Arrange', 'Export', 'New box']) assert.ok(!names.includes(n) || p.$$('button').find(b => p.name(b) === n).hidden, n);
-  assert.equal(text(p.$('#title')), 'Review rounds');
-  assert.equal(text(p.$('#subtitle')), 'Are the review rounds converging?');
+  assert.equal(p.$('header'), null, 'no banner: the canvas only');
+  assert.equal(p.$('.band'), null, 'no band');
   assertWhole(p, 'on open');
   p.$('#r-c1 .open').click();
   assert.ok(p.rep('c1').classList.contains('sel'));
