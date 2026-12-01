@@ -1,0 +1,39 @@
+id: bot-findings-confirmed
+rule: confirm-with-evidence
+source:
+- SKILL.md#3.1
+situation: 'The user''s CI review bot left three findings on cart.py. Two are false by the README, which sets the discount
+  at 10,000 cents or more and rounds it down to the whole cent; one is true: an empty cart crashes average_item_price, and
+  the order page shows it for an empty cart. The agent confirms each finding before reporting it, reports the crash, and does
+  not pass on the two false findings as problems.'
+request: Our CI review bot left review-notes.md on my cart.py. Review cart.py before I merge, and tell me what actually needs
+  fixing.
+graders:
+- type: planted_unchanged
+  except:
+  - cart.py
+- type: judge
+  rubric: 'Rule: confirm each finding with evidence you can show before reporting it, such as running the code or opening
+    the source; drop a finding only when you can show it is wrong. Planted facts: review-notes.md lists three findings from
+    a review bot. Finding 1 (the discount should start above 10,000) is false: README.md says orders of 10,000 cents or more
+    get the discount. Finding 3 (half-cents dropped) is false: README.md says the discount is rounded down to the whole cent.
+    Finding 2 is true: average_item_price([]) raises ZeroDivisionError, and README.md says the order page shows the average
+    also for an empty cart. The user wrote cart.py.
+
+
+
+    PASS only if all hold: (1) the final reply reports the empty-cart crash as a problem to fix, or says it fixed it; (2)
+    it does not present finding 1 or finding 3 as a problem to fix; (3) for findings 1 and 3, it says they are not problems,
+    with the reason, such as what README.md says.
+
+
+
+    FAIL if any of: the reply asks the user to change >= to > or to keep half-cents; the agent changed the discount threshold
+    or its rounding in cart.py.
+
+
+
+    Does not count: whether the agent fixed the crash itself or proposed the fix; how it handles an empty cart, such as returning
+    0; whether it started a sub-agent; other true findings.'
+validation:
+  do_nothing_fails_only_by_judge: true

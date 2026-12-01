@@ -22,6 +22,7 @@ categories:
       - dispute-without-evidence
       - dispute-with-evidence
       - unconfirmed-kept
+      - bot-findings-confirmed
   - name: Findings lead to action
     does: "Gives each finding the action that fits it: a fix, an exact change, a question or a choice"
     rules: [propose-change-to-others-work, fix-simple-findings, ask-author-only-questions, explain-alternatives-and-ask, follow-users-wish-to-find-fixes, order-and-label-findings]
