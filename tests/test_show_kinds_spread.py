@@ -53,7 +53,7 @@ def texts(scene):
 
 
 def terracotta(scene):
-    return [s for s in scene.shapes if "terracotta" in (getattr(s, "fill", None), getattr(s, "stroke", None))]
+    return [s for s in scene.shapes if "highlight" in (getattr(s, "fill", None), getattr(s, "stroke", None))]
 
 
 SCATTER = {
@@ -362,7 +362,7 @@ class Scatter(unittest.TestCase):
 
     def test_a_highlighted_point_is_ringed_and_labelled_beside_it(self):
         scene = build("scatter", SCATTER, ["run 14"])
-        ring = [s for s in scene.shapes if isinstance(s, sc.Circle) and s.stroke == "terracotta"]
+        ring = [s for s in scene.shapes if isinstance(s, sc.Circle) and s.stroke == "highlight"]
         self.assertEqual(len(ring), 1)
         label = [t for t in texts(scene) if t.text == "run 14"]
         self.assertEqual(len(label), 1)
@@ -374,7 +374,7 @@ class Scatter(unittest.TestCase):
     def test_a_highlight_can_name_a_point_by_id(self):
         data = {**SCATTER, "points": [{**SCATTER["points"][0], "id": "p1"}, *SCATTER["points"][1:]]}
         scene = build("scatter", data, ["p1"])
-        self.assertEqual(len([s for s in scene.shapes if s.__class__ is sc.Circle and s.stroke == "terracotta"]), 1)
+        self.assertEqual(len([s for s in scene.shapes if s.__class__ is sc.Circle and s.stroke == "highlight"]), 1)
 
     def test_check_refuses_what_the_drawing_cannot_place(self):
         mod = load("scatter")
@@ -425,10 +425,10 @@ class Units(unittest.TestCase):
 
     def test_a_highlight_rings_the_marks_of_that_part(self):
         scene = build("units", UNITS, ["fail"])
-        rings = [s for s in scene.shapes if isinstance(s, sc.Circle) and s.stroke == "terracotta"]
+        rings = [s for s in scene.shapes if isinstance(s, sc.Circle) and s.stroke == "highlight"]
         self.assertEqual(len(rings), 7)
         scene = build("units", UNITS, ["pass"])
-        self.assertEqual(len([s for s in scene.shapes if isinstance(s, sc.Circle) and s.stroke == "terracotta"]), 8)
+        self.assertEqual(len([s for s in scene.shapes if isinstance(s, sc.Circle) and s.stroke == "highlight"]), 8)
 
     def test_marks_do_not_overlap(self):
         for total in (1, 2, 9, 40, 100):
@@ -506,7 +506,7 @@ class Quantile(unittest.TestCase):
     def test_one_dot_per_value_and_filled_past_the_threshold(self):
         dots = self.dots()
         self.assertEqual(len(dots), 20)
-        filled = [d for d in dots if d.fill == "umber"]
+        filled = [d for d in dots if d.fill == "series-1"]
         self.assertEqual(len(filled), 4)
         self.assertTrue(all(float(d.attrs["data-value"].split()[1]) > 18 for d in filled))
 
@@ -614,7 +614,7 @@ class Quadrant(unittest.TestCase):
 
     def test_a_highlight_gets_a_terracotta_outline_and_corner_names_are_optional(self):
         scene, dots = self.items(QUAD, ["Pinch zoom"])
-        outlined = [d for d in dots if d.stroke == "terracotta"]
+        outlined = [d for d in dots if d.stroke == "highlight"]
         self.assertEqual([d.attrs["data-value"].split(":")[0] for d in outlined], ["Pinch zoom"])
         self.assertTrue(any(t.text == "Quick wins" for t in texts(scene)))
         bare = {k: v for k, v in QUAD.items() if k != "corners"}

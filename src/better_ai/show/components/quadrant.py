@@ -161,7 +161,7 @@ def scene(data, frame, point):
     f, xa, ya = frame, data["x"], data["y"]
     names = set(point)
     left, top, right, bot = _plot(data, f)
-    s.add(sc.Rect(left, top, right - left, bot - top, "cream", "sand", 1, role="plot"))
+    s.add(sc.Rect(left, top, right - left, bot - top, "background", "border", 1, role="plot"))
 
     def X(v):
         return left + PAD + v * (right - left - 2 * PAD)
@@ -169,8 +169,8 @@ def scene(data, frame, point):
     def Y(v):
         return bot - PAD - v * (bot - top - 2 * PAD)
 
-    s.add(sc.Line(X(SPLIT), top, X(SPLIT), bot, "sand", 1, dash="5 4", role="grid"))
-    s.add(sc.Line(left, Y(SPLIT), right, Y(SPLIT), "sand", 1, dash="5 4", role="grid"))
+    s.add(sc.Line(X(SPLIT), top, X(SPLIT), bot, "border", 1, dash="5 4", role="grid"))
+    s.add(sc.Line(left, Y(SPLIT), right, Y(SPLIT), "border", 1, dash="5 4", role="grid"))
 
     def clear(p, line, span):
         """`p`, or the place a dot's radius and a unit off the split line at `line` when it is nearer than that (a
@@ -234,7 +234,9 @@ def scene(data, frame, point):
     for it, cx, cy, attrs in sorted(dots, key=lambda d: d[0]["label"] in names or d[0].get("id") in names):
         hot = it["label"] in names or it.get("id") in names
         c = s.add(
-            sc.Circle(cx, cy, R, "umber", "terracotta" if hot else None, 3, role="point" if hot else None, attrs=attrs)
+            sc.Circle(
+                cx, cy, R, "series-1", "highlight" if hot else None, 3, role="point" if hot else None, attrs=attrs
+            )
         )
         if hot:
             marked.append((c, it))

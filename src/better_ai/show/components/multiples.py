@@ -131,9 +131,9 @@ def _build(data, W, point, extra):
     for k, sr in enumerate(series):
         px = c.PAD + (k % cols) * (pw + GAP)
         py = y + (k // cols) * (ph + GAP)
-        s.add(sc.Rect(px, py, pw, ph, fill="cream", stroke="sand", role="panel"))
+        s.add(sc.Rect(px, py, pw, ph, fill="background", stroke="border", role="panel"))
         if c.ref(sr, point):
-            s.add(sc.Rect(px - 3, py - 3, pw + 6, ph + 6, fill=None, stroke="terracotta", width=2, role="point"))
+            s.add(sc.Rect(px - 3, py - 3, pw + 6, ph + 6, fill=None, stroke="highlight", width=2, role="point"))
         c.lines_block(s, px + 12, py + 10, titles[k], TITLE, weight=700, fill="heading")
         c.add_text(s, px + pw - 12, py + 10 + TITLE * 0.8, lasts[k], TITLE, weight=700, anchor="end", fill="heading")
         x0, x1 = px + 12 + tickw + 8, px + pw - 16
@@ -144,7 +144,7 @@ def _build(data, W, point, extra):
         for t in ticks:
             yy = Y(t)
             if t != ymin:
-                s.add(sc.Line(x0, yy, x1, yy, stroke="line", width=1, role="grid"))
+                s.add(sc.Line(x0, yy, x1, yy, stroke="rule", width=1, role="grid"))
             c.add_text(s, x0 - 6, yy + TS * 0.3, c.fmt(t), TS, fill="muted", anchor="end", role="tick")
         s.add(sc.Line(x0, top, x0, bot, stroke="ink", width=1, role="axis"))
         s.add(sc.Line(x0, bot, x1, bot, stroke="ink", width=1, role="axis"))
@@ -154,7 +154,7 @@ def _build(data, W, point, extra):
         s.add(
             sc.Path(
                 pts,
-                stroke="umber",
+                stroke="series-1",
                 width=2.5,
                 role="value",
                 attrs={
@@ -168,7 +168,7 @@ def _build(data, W, point, extra):
                 sc.Circle(
                     *pts[i],
                     3.5,
-                    fill="umber",
+                    fill="series-1",
                     role="value",
                     attrs={"data-value": f"{sr['label']}, {xs[i]}: {c.fmt(sr['values'][i])}", "data-label": xs[i]},
                 )

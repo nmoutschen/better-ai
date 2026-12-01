@@ -7,20 +7,20 @@
 .tools { flex:none; display:flex; gap:var(--space-edge); align-items:center; justify-content:space-between; margin:0 0 var(--space-item); }
 .zoombar { display:flex; gap:var(--space-control); }
 .zoombar .btn { min-width:36px; }
-.zoomwrap { flex:1; min-height:0; display:flex; border:1px solid var(--line); background:var(--cream); overflow:hidden; cursor:grab; touch-action:none; }
+.zoomwrap { flex:1; min-height:0; display:flex; border:1px solid var(--rule); background:var(--background); overflow:hidden; cursor:grab; touch-action:none; }
 .zoomwrap .map.drag { cursor:grabbing; }
 svg.map { display:block; width:100%; height:100%; }
 .map text { font-family:var(--sans); fill:var(--ink); }
 .map .rim { font-size:calc(13px * var(--z, 1)); font-weight:700; fill:var(--heading); }
-.map .far { display:none; font-size:calc(11.5px * var(--z, 1)); paint-order:stroke; stroke:var(--cream); stroke-width:calc(3px * var(--z, 1)); }
+.map .far { display:none; font-size:calc(11.5px * var(--z, 1)); paint-order:stroke; stroke:var(--background); stroke-width:calc(3px * var(--z, 1)); }
 .map.close .far, .map .q:hover .far { display:inline; }
 .map.close .rim { display:none; }
-/* Sand and terracotta marks fall under 3:1 on cream: a thin ink line keeps every dot visible. */
+/* Border and highlight marks fall under 3:1 on background: a thin ink line keeps every dot visible. */
 .map circle.dot.filled { stroke:var(--ink); stroke-width:.75; }
 .map .q { cursor:pointer; }
 .map .q:hover text, .map .q:focus text { text-decoration:underline; }
 .map .q:focus { outline:none; }
-.map .q:focus circle.dot { stroke:var(--umber); stroke-width:3; }
+.map .q:focus circle.dot { stroke:var(--primary); stroke-width:3; }
 .map .sel circle.dot { stroke:var(--heading); stroke-width:2.5; }
 .zoomwrap .empty { margin:auto; color:var(--muted); font-style:italic; }
 

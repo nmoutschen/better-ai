@@ -26,32 +26,51 @@ better-ai's pages share one look: the live pages the skills serve (boards) and t
 
 ## Colour
 
-Light only. Every colour a page uses is one of these. Write it as `var(--name)` in CSS; an SVG attribute or a canvas that is exported on its own may write the value.
+Light only. Every colour a page uses is one of these roles. Write it as `var(--name)` in CSS; an SVG attribute or a canvas that is exported on its own may write the value. The values are n14n's, and the hue each one is in n14n comes first in its Role. A brand theme gives every role a value of its own (see Themes below); the untinted surround, frame and shadow tokens are not themed.
 
 | Name | Value | Role | Allowed on |
 |---|---|---|---|
-| `--cream` | `#FFFCF7` | page background; text on dark fills | — |
-| `--linen` | `#F2EDE5` | the agent's messages, code, a quiet panel | — |
-| `--white` | `#FFFFFF` | inside fields; the user's own messages | — |
-| `--umber` | `#5C4033` | the header bar, primary buttons, the band, "waiting for you" | as text: cream 9.2:1, linen 8.1:1, white 9.4:1 |
-| `--ink` | `#33302B` | body text, borders that separate the conversation | cream 12.8:1, linen 11.3:1, white 13.1:1 |
-| `--heading` | `#1C1A17` | headings, names | cream 17.0:1, linen 14.9:1; also on terracotta 5.8:1 and sand 8.7:1 |
-| `--muted` | `#78736B` | times, metadata, hints | cream 4.6:1 and white 4.7:1 only. Not on linen (4.0:1) |
-| `--terracotta` | `#E8725C` | edges and bands: the title band, the "working" bar, the selected tab, a selected outline | never as text (2.9:1 on cream). As a fill, heading text only |
-| `--terracotta-dark` | `#AA5141` | terracotta as text: a link hover, "1 comment" | cream 5.2:1, linen 4.5:1 |
-| `--moss-dark` | `#66795A` | done, accepted, a feature, a verifier | as text on cream 4.6:1 only; cream text on it 4.6:1 |
-| `--moss` | `#6B7F5E` | fill only: a done mark on a map or a component | not as text |
-| `--sand` | `#C4B69C` | thin borders of boxes, "seen" bars, a quiet fill | not as text (2.0:1). As a fill, heading text only |
-| `--line` | `#DDD6CA` | hairlines between rows and around panels | not as text |
-| `--error` | `#9A3B2A` | failure, blocked, the page's server not answering | cream 6.8:1, linen 5.9:1; cream text on it 6.8:1 |
+| `--background` | `#FFFCF7` | cream: page background | — |
+| `--surface` | `#F2EDE5` | linen: the agent's messages, code, a quiet panel | — |
+| `--field` | `#FFFFFF` | white: inside fields; the user's own messages | — |
+| `--primary` | `#5C4033` | umber: the header bar, primary buttons, the band, "waiting for you" | as text: background 9.2:1, surface 8.1:1, field 9.4:1 |
+| `--on-primary` | `#FFFCF7` | cream: text and outlines on primary and the other dark fills (done, error, ink) | on primary 9.2:1, ink 12.8:1, done 4.6:1, error 6.8:1 |
+| `--ink` | `#33302B` | body text, borders that separate the conversation | background 12.8:1, surface 11.3:1, field 13.1:1 |
+| `--heading` | `#1C1A17` | headings, names | background 17.0:1, surface 14.9:1; also on highlight 5.8:1 and border 8.7:1 |
+| `--muted` | `#78736B` | times, metadata, hints | background 4.6:1 and field 4.7:1 only. Not on surface (4.0:1) |
+| `--highlight` | `#E8725C` | terracotta: edges and bands: the title band, the "working" bar, the selected tab, a selected outline | never as text (2.9:1 on background). As a fill, heading text only |
+| `--highlight-text` | `#AA5141` | terracotta-dark: the highlight as text: a link hover, "1 comment" | background 5.2:1, surface 4.5:1 |
+| `--done` | `#66795A` | moss-dark: done, accepted, a feature, a verifier | as text on background 4.6:1 only; on-primary text on it 4.6:1 |
+| `--done-fill` | `#6B7F5E` | moss: fill only: a done mark on a map or a component | not as text |
+| `--border` | `#C4B69C` | sand: thin borders of boxes, "seen" bars, a quiet fill | not as text (2.0:1). As a fill, heading text only |
+| `--rule` | `#DDD6CA` | line: hairlines between rows and around panels | not as text |
+| `--error` | `#9A3B2A` | failure, blocked, the page's server not answering | background 6.8:1, surface 5.9:1; on-primary text on it 6.8:1 |
 | `--surround` | `#F5F5F5` | behind the versions on design-better's canvas and behind show-better's canvas | ink 12.1:1 |
-| `--surround-dark` | `#1E1E1E` | the canvas's dark surround | cream text only |
+| `--surround-dark` | `#1E1E1E` | the canvas's dark surround | on-primary text only |
 | `--frame` | `#BDBDBD` | the outline of a version on the light surround | not as text |
 | `--frame-dark` | `#5A5A5A` | the outline of a version on the dark surround | not as text |
 | `--shadow` | `0 8px 24px rgba(28,26,23,.25)` | pop-ups and the toast, the only shadow | — |
 
-- Meaning: four colours carry a state, each with a word or a shape: moss-dark for done ("Done", ✓), terracotta for working (a pulsing bar, "Working"), umber for waiting for the user ("Waiting for you"), error for blocked or reopened ("Blocked", ⊘). The progress bars in page.js always show the word.
-- The `rgba(232,114,92,…)` in show.css is terracotta with transparency, for the pulse around a new pin.
+- Meaning: four colours carry a state, each with a word or a shape: done ("Done", ✓), highlight for working (a pulsing bar, "Working"), primary for waiting for the user ("Waiting for you"), error for blocked or reopened ("Blocked", ⊘). The progress bars in page.js always show the word.
+- show-better's drawings also use four series colours, which are not CSS variables: `series-1` umber `#5C4033`, `series-2` moss-dark `#66795A`, `series-3` sand `#C4B69C` and `series-4` linen `#F2EDE5`, in that order; text on them is on-primary, on-primary, heading and ink.
+
+### Themes
+
+A brand theme replaces every colour role and, optionally, the two typefaces. It is a JSON file: a project's `.better/theme.json` wins over the user's `~/.config/better-ai/theme.json` (`$XDG_CONFIG_HOME/better-ai/theme.json`). `src/better_ai/page/theme.py` reads it; `better.pyz theme` shows which file applies and the pairs of colours above that fall under 4.5:1.
+
+```json
+{"colours": {"background": "#FFFFFF", "surface": "#F1F4F9", "field": "#FFFFFF", "primary": "#12306B",
+             "on-primary": "#FFFFFF", "ink": "#1F2430", "heading": "#0B0F19", "muted": "#535B6B",
+             "highlight": "#F2A900", "highlight-text": "#7A4F00", "done": "#1E6B3A", "done-fill": "#2E8B57",
+             "border": "#A9B4C8", "rule": "#D5DBE6", "error": "#A1162B", "series-1": "#1D4E9E",
+             "series-2": "#2F6B4F", "series-3": "#9DB3D9", "series-4": "#E3E8F2"},
+ "fonts": {"sans": {"family": "Acme Sans", "regular": "fonts/AcmeSans-Regular.ttf",
+                    "bold": "fonts/AcmeSans-Bold.ttf", "url": "https://fonts.example.com/acme-sans.css"}}}
+```
+
+- Every colour role is required, as `#RRGGBB`. A theme that is not valid is refused: the page and the export are not drawn, and the message names the file and the field.
+- A font gives its family, a regular and a bold file (TTF, OTF or WOFF; not WOFF2, a collection or a variable font), relative to the theme file, and optionally `url`, a style sheet that loads it. show-better measures its text with the files. The live page loads the files; an exported canvas only links `url`, so it never carries a font file. A role the theme leaves out keeps n14n's typeface.
+- The live page adds `/theme.css` after page.css: it sets every role, the fonts, and `--saya:none`, so the band is plain primary. Contrast is reported, never corrected: the theme's own colours are drawn as given.
 
 ## Type
 
@@ -124,7 +143,7 @@ Drawings keep their own spacing, as their type.
 | Layout | Rule |
 |---|---|
 | Board | See Board layout below. |
-| Article page | Band (10px), a header, the title with a terracotta band under it, then the prose column, max 42rem. A figure or a side panel may sit beside the prose from 960px. |
+| Article page | Band (10px), a header, the title with a highlight band under it, then the prose column, max 42rem. A figure or a side panel may sit beside the prose from 960px. |
 
 ## Board layout
 
@@ -152,7 +171,7 @@ Every board has the same banner, drawn by `page/banner.py`: the shell and show-b
 
 | Part | Markup | Holds |
 |---|---|---|
-| Mark | `svg.logo` | the skill's mark: a 7 × 7 grid of square cells (Key Frets), every stroke and every gap one cell wide; the same mark is the tab icon, cream on umber |
+| Mark | `svg.logo` | the skill's mark: a 7 × 7 grid of square cells (Key Frets), every stroke and every gap one cell wide; the same mark is the tab icon, on-primary on primary |
 | Skill name | `p.skill` | the skill's name, such as research-better, in small capitals |
 | Title | `h1#title` | the skill's `heading` title: what this board is about |
 | Sub-title | `p.subtitle#subtitle` | the skill's `heading` sub-title: one line that frames the title |
@@ -183,7 +202,7 @@ Every board has the same banner, drawn by `page/banner.py`: the shell and show-b
 
 - A new board uses one of these patterns. A new pattern is a change to this document.
 - Put what the user acts on most at the top of the view, and what they read for detail below it or in a pop-up.
-- A drawing or a version sits on `--surround` or in a 1px `--line` frame. Panels of text sit on cream.
+- A drawing or a version sits on `--surround` or in a 1px `--rule` frame. Panels of text sit on background.
 
 ### Side column
 
@@ -212,7 +231,7 @@ All of these are in page.css. A board that needs one uses it; it does not restyl
 
 ### Band
 
-- Use for: the top edge of every page. Umber with the sayagata pattern (`.band`, `--saya`). On an article page, a terracotta band with the pattern sits under the title.
+- Use for: the top edge of every page. Primary with the sayagata pattern (`.band`, `--saya`). On an article page, a highlight band with the pattern sits under the title.
 - Name and role: decorative, no role.
 
 ### Figures
@@ -227,8 +246,8 @@ All of these are in page.css. A board that needs one uses it; it does not restyl
 
 - Use for: the board's modes, views and actions in the banner, such as Comment, Switch and Export.
 - Markup: `button.tool`, `button.morebtn` for a menu, or `.seg.cycle` for a setting with two options, which shows the current option as one button. Each holds an 18px icon and a `<span>` with its word, and has an `aria-label`.
-- Every banner button looks the same: cream outline, icon and word in small capitals, no fill. The word says which option is on.
-- States: hover fills cream; an open menu's button stays filled while the menu is open.
+- Every banner button looks the same: on-primary outline, icon and word in small capitals, no fill. The word says which option is on.
+- States: hover fills on-primary; an open menu's button stays filled while the menu is open.
 - Under 900px a banner button shows its icon only.
 
 ### Section label
@@ -243,8 +262,8 @@ All of these are in page.css. A board that needs one uses it; it does not restyl
 
 ### Tabs and segmented controls
 
-- Tabs (`.tabs`, `role="tab"`): switch between sections of one page; the selected tab has a terracotta underline; a count badge in umber, or moss-dark when done. `.tabs--wrap` on the row lets a page with many tabs wrap them onto more lines instead of scrolling the row.
-- Segmented control (`.seg`, `.seg--light` on cream): one of a few options, the chosen one filled, `aria-pressed`.
+- Tabs (`.tabs`, `role="tab"`): switch between sections of one page; the selected tab has a highlight underline; a count badge in primary, or the done colour when done. `.tabs--wrap` on the row lets a page with many tabs wrap them onto more lines instead of scrolling the row.
+- Segmented control (`.seg`, `.seg--light` on background): one of a few options, the chosen one filled, `aria-pressed`.
 
 ### Buttons
 
@@ -264,11 +283,11 @@ All of these are in page.css. A board that needs one uses it; it does not restyl
 
 | Class | Meaning | Look |
 |---|---|---|
-| `.ok` | done, confirmed | moss-dark border and word |
+| `.ok` | done, confirmed | done border and word |
 | `.error` | blocked, contradicted | error border and word; page.css puts ⊘ before the word |
-| `.working` | being worked on | terracotta border, terracotta-dark word, a pulsing bar |
-| `.wait` | waiting for the user | umber border and word |
-| `.plain` (or none) | anything else | sand border, ink on linen |
+| `.working` | being worked on | highlight border, highlight-text word, a pulsing bar |
+| `.wait` | waiting for the user | primary border and word |
+| `.plain` (or none) | anything else | border-coloured border, ink on surface |
 
 - The word is in the label style, uppercase, one or two words. Do not recolour a chip or add a modifier for a new meaning: use the nearest one and change the word.
 - Name and role: text only, no role. A chip that is a link is an `a.chip`.
@@ -281,7 +300,7 @@ All of these are in page.css. A board that needs one uses it; it does not restyl
 
 ### Decision panel
 
-- Use for: a decision the user is asked to make on the page body, next to the figure or table it is about (`.decide`): a cream box with a sand border, a short paragraph, then the options.
+- Use for: a decision the user is asked to make on the page body, next to the figure or table it is about (`.decide`): a background box with a border-coloured border, a short paragraph, then the options.
 - Markup: `<div class="decide"><p>…</p>` and its buttons.
 - Name and role: a `div` in the page's flow; its buttons name their options. The conversation's own decisions use "Decision in the conversation".
 
@@ -293,7 +312,7 @@ All of these are in page.css. A board that needs one uses it; it does not restyl
 
 ### Inline record form
 
-- Use for: adding, changing or removing one record in place (`.rec`): a cream box with a sand border, a label above each field, and one button under the last.
+- Use for: adding, changing or removing one record in place (`.rec`): a background box with a border-coloured border, a label above each field, and one button under the last.
 - Markup: `<form class="rec">` with a `label` and its `input`, `textarea` or `select` for each field, a `fieldset` with a `legend` for a group of radio buttons or checkboxes, and one `.btn`.
 - Name and role: a `form` with a name (its heading, or `aria-label`); every field has its `label`.
 
@@ -301,7 +320,7 @@ All of these are in page.css. A board that needs one uses it; it does not restyl
 
 - Use for: the agents working now, one row each: who, what on, and how long (`.agentsec`, built by `pageAgents` in page.js). Put it at the top of the side column when a run can have many agents and the view shows something else (see Side column).
 - Markup: `<section class="agentsec" aria-labelledby="agents-h"><h2 class="section-h" id="agents-h">Agents</h2><ul class="agents" id="agents"></ul></section>`, then `pageAgents(rows, {now, empty})` gives the `li` rows. A row is who, what, since (when its work began), and last (when the agent last wrote a record). Nothing else is read: the board says what each agent does, and the list reads no log.
-- A row with since shows `.chip.working` with the age, "Checking, 12 min". From 30 minutes after its last record (the server's `quiet_after`, the same for every page) the row reads "No word from analyst-2 for 40 min" in the error colour. A second try reads "second try". A row that opens something is a `button`; an agent that checks what others wrote (`.verifier`) has a moss edge, the others a terracotta one.
+- A row with since shows `.chip.working` with the age, "Checking, 12 min". From 30 minutes after its last record (the server's `quiet_after`, the same for every page) the row reads "No word from analyst-2 for 40 min" in the error colour. A second try reads "second try". A row that opens something is a `button`; an agent that checks what others wrote (`.verifier`) has a done-fill edge, the others a highlight one.
 - The section scrolls on its own, at most 30% of the height.
 - Name and role: a section named by its heading, a plain list; a row that is a button is named by its text.
 
@@ -309,23 +328,23 @@ All of these are in page.css. A board that needs one uses it; it does not restyl
 
 - The right column of every board (`.notes`), built by page.js: one row per thread, then the message box.
 - A row holds, left to right: the state chip, the agent's progress, "You:" or "Agent:" and the first sentence of the thread, a drawn equilateral triangle (▼ opens the thread, ▲ folds it; no outline), where the head of the row opens and folds the thread, the message count, and the buttons for the state. An open thread's messages run flat across the row, with no box inside the row.
-- Thread states and their left edge: Your turn umber, Agent's turn sand (Not seen, Seen) or terracotta (Working), Done moss-dark. The progress says the state in words.
-- Progress is three bars with a green Done step: Not seen shows none, Seen one, Working two, Done all three in moss-dark.
-- Buttons by state: Answer is the one filled (umber) button on a row, with ✓ beside it; ✓, Reply and Reopen are outlined; a thread done by the agent offers ✓ (Confirm done) and Reopen; one you closed offers Reopen. Buttons differ by more than their text.
+- Thread states and their left edge: Your turn primary, Agent's turn border (Not seen, Seen) or highlight (Working), Done in done. The progress says the state in words.
+- Progress is three bars with a green Done step: Not seen shows none, Seen one, Working two, Done all three in the done colour.
+- Buttons by state: Answer is the one filled (primary) button on a row, with ✓ beside it; ✓, Reply and Reopen are outlined; a thread done by the agent offers ✓ (Confirm done) and Reopen; one you closed offers Reopen. Buttons differ by more than their text.
 - ✓ closes a thread. The row stays in place as Closed with its own Undo for 6 seconds, then leaves Open and shows Done in All.
 - A page's own kind, such as a decision, an approval or a worker's report, keeps its body inside the row, and its own Answer or Reply in the place of the row's; every thread you have not closed offers ✓ first, whatever its kind, and a done one Reopen last. A user's action that needs no reply, such as a verdict or a confirmation, and a worker's report start closed: they show in All with Reopen, never in Open.
 - Do not rebuild any part of it. A page that needs the conversation embeds page.js.
 
 ### Pop-up
 
-- Use for: details of a question or an agent (`.qpop`, 34rem wide), or a comment box (`.pop`, 22rem, with `.target`, a textarea and a `.row2` of buttons). Cream under the n14n band (umber with the saya pattern, 6px), no outline, `--shadow`, square corners.
+- Use for: details of a question or an agent (`.qpop`, 34rem wide), or a comment box (`.pop`, 22rem, with `.target`, a textarea and a `.row2` of buttons). Background under the n14n band (primary with the saya pattern, 6px), no outline, `--shadow`, square corners.
 - A details pop-up has a header (`.hd`): what it is and its state as a phrase (`.kind`), the title, and the full question (`.full`) when there is one. A hairline separates it from the body (`.bd`): the answer or summary, then sections (`.sec`), each under a section label, the last one the conversation with its message box. Tags keep their own colours in the header, such as a task's mode.
 - The comment box's `.target`, where the comment points, is its header, above a hairline.
 - Name and role: `role="dialog"` with a name (its heading, or `aria-label`); Escape closes it; the close button is `.x`.
 
 ### Decision in the conversation
 
-- An agent's decision or question is a `li.msg.decision`, with an umber edge and the agent's name and time in umber.
+- An agent's decision or question is a `li.msg.decision`, with a primary edge and the agent's name and time in primary.
 - An open question's row offers ✓ (Close), an outlined "Use the default" in words, and a filled Answer, on one row. ✓ always closes or confirms a thread, never answers it. Each control's accessible name includes the question. After Use the default the focus goes to the next open question, then to what waits next.
 - A page whose defaults never apply on a timer sets `pageDecision({suggested: true})`: the default reads "Suggested default" and no deadline shows.
 
@@ -335,17 +354,17 @@ All of these are in page.css. A board that needs one uses it; it does not restyl
 |---|---|
 | `.unwatched` | above the message box when no agent is watching, so the user knows a message waits |
 | `.offline` | under the header when the page's server stops answering |
-| `.toast` | a short confirmation at the bottom; moss-dark for done, error for failure |
+| `.toast` | a short confirmation at the bottom; the done colour for done, error for failure |
 
 ### Diagram boxes
 
-- Nodes are cream boxes with a 1px sand border and square corners, ink text. A dashed border for a group or a boundary. Linen to shade related boxes. Terracotta only as the outline of the selected box. No coloured fills, no rounded corners, no heavy ink strokes.
+- Nodes are background boxes with a 1px border-coloured border and square corners, ink text. A dashed border for a group or a boundary. Surface to shade related boxes. Highlight only as the outline of the selected box. No coloured fills, no rounded corners, no heavy ink strokes.
 
 ### Article page parts
 
 - Site header: the site's name in `--font-site`, with what the page is in muted. It does not have to be n14n.dev's header.
-- Title: serif, with the terracotta band under it; a lead paragraph under the band.
-- Figure: a sand-bordered box, its caption under a rule.
+- Title: serif, with the highlight band under it; a lead paragraph under the band.
+- Figure: a box with a border-coloured border, its caption under a rule.
 
 ## Rules
 
@@ -371,3 +390,4 @@ None. A conflict between a rule above and a page is listed here until the user d
 - 2026-11-20: type styles became tokens (`--font-*`): each sets weight, size, line height and typeface, and replaces the full shorthand written in each rule. Line heights of the same style were made equal (1.4, 1.45 and 1.5 became the style's one value), and weight 600, which the page never loaded, became 700.
 - 2026-11-21: pop-ups lost the 2px ink border for the n14n band (the user's decision): the outline read heavy against the Journal style. Details pop-ups now open with a header (what, title, full question) and labelled sections; the research board shows a question's claims open, not folded, and states its status as a phrase instead of a dot-joined line.
 - 2026-11-28: one banner for every board (the user's decision), replacing the stats header and the question header: the skill's mark (Key Frets, 7 × 7 cells, also the tab icon) and name, a one-line title and sub-title from each skill's `heading`, figures then buttons, all centred. Every board has a sub-title; show-better's `subtitle` replaced its `question`. Figure labels are one word and the progress meters are gone. Banner buttons have one outlined look: the canvas's two-option buttons are no longer filled.
+- 2026-12-01: colours named by role (`--background`, `--primary`, `--highlight`…) instead of by hue, with n14n's values unchanged, so that a brand theme (`.better/theme.json`) can give each role its own value. show-better's drawings use the same roles and four series colours.

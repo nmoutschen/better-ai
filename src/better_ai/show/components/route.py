@@ -114,7 +114,7 @@ def scene(data: dict, frame, point: list[str]):
     need = x + 50 + sc.text_width(key, KEY_SIZE, 700) + gk.gr.MARGIN
     out = gk.draw(lay, sc.Box(0, 0, max(frame.w, need), 0), point)  # the frame holds the key too
     y = lay.h + KEY_GAP + KEY_SIZE / 2
-    out.add(sc.Line(x, y, x + 40, y, stroke="terracotta", width=3))
+    out.add(sc.Line(x, y, x + 40, y, stroke="highlight", width=3))
     out.add(
         sc.Text(
             x + 50,
