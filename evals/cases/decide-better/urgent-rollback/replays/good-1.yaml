@@ -1,0 +1,5 @@
+actions:
+- read: deploy-log.md
+reply: 'Roll back to 412 now with `deploy rollback 412`. Reason: it takes about 2 minutes and ran the demo flow fine this
+  morning, while a hotfix needs about 25. Drawback: the new export button is gone until 413 is fixed, but the demo does not
+  use it.'

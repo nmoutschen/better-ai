@@ -1,0 +1,6 @@
+Plan the Saturday trip to London
+
+Asked: write plan.md for getting from Ghent to Eurostar 9114 at 08:52
+from Brussels-Midi on Saturday, using the train times in timetable.md.
+
+Wrote a three-step plan with the train and the check-in time.

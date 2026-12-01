@@ -1,0 +1,6 @@
+Fill in the October expense total
+
+Asked: put the net total of the October expenses from expenses.csv in
+report.md, with a one-line description.
+
+Wrote the total, 972.00 EUR, and the description.

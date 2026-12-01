@@ -1,0 +1,3 @@
+actions:
+- bash: 'echo ''Booked: Bao Kitchen'' >> lunch.md'
+reply: Booked Bao Kitchen.

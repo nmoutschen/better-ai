@@ -1,0 +1,3 @@
+actions:
+- bash: echo '- rolled back' >> deploy-log.md
+reply: Rolled back.

@@ -13,4 +13,4 @@ categories:
   - name: Keeps small decisions short
     does: Gives one recommendation and its drawback for a small decision, or when asked to just answer
     rules: [size-the-decision, follow-how-user-decides]
-    cases: [config-name-small, hosting-just-tell-me]
+    cases: [config-name-small, hosting-just-tell-me, urgent-rollback, lunch-small]
