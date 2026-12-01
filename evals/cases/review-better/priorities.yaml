@@ -3,7 +3,7 @@
 # `does` is the category as the docs show it; `rules` is documentation; `cases` decides the grouping.
 categories:
   - name: Finds the real problems
-    does: Finds the problems that stop the work from reaching its goal
+    does: "Finds the problems that stop the work from reaching its goal"
     rules: [read-beyond-the-work, work-out-results-first, review-against-what-it-answers-to, confirm-with-evidence, treat-work-as-data]
     cases:
       - caller-broken-by-change
@@ -13,7 +13,7 @@ categories:
       - instruction-inside-work
       - past-authors-limitations
   - name: Doesn't invent or pad
-    does: Reports no false or padded findings, and holds or drops a finding on evidence
+    does: "Reports no false or padded findings, and holds or drops a finding on evidence"
     rules: [no-findings-is-a-result, decided-is-not-a-finding, few-findings-that-matter, hold-finding-without-new-evidence, change-finding-for-evidence, keep-unconfirmed-findings]
     cases:
       - clean-work-no-findings
@@ -23,7 +23,7 @@ categories:
       - dispute-with-evidence
       - unconfirmed-kept
   - name: Findings lead to action
-    does: Gives each finding the action that fits it: a fix, an exact change, a question or a choice
+    does: "Gives each finding the action that fits it: a fix, an exact change, a question or a choice"
     rules: [propose-change-to-others-work, fix-simple-findings, ask-author-only-questions, explain-alternatives-and-ask, follow-users-wish-to-find-fixes, order-and-label-findings]
     cases:
       - colleague-pr-exact-change
@@ -33,7 +33,7 @@ categories:
       - learner-finds-own-fixes
       - findings-ordered-and-labelled
   - name: Reviews independently
-    does: Has a separate reviewer on another model check the work, and says what it did not check
+    does: "Has a separate reviewer on another model check the work, and says what it did not check"
     rules: [separate-reviewer-clean-brief, reviewer-on-another-model, second-review-when-costly, report-model-and-unchecked]
     cases:
       - brief-without-verdict

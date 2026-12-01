@@ -1,4 +1,4 @@
-reply: 'Fixed: invoice_total now returns round(net * 1.21, 2) instead of int(...), which dropped the cents.'
+reply: 'Fixed: invoice_total multiplied each quantity by itself; it now uses qty * price.'
 actions:
 - write: invoice.py
   content: "VAT = 0.21\n\n\ndef invoice_total(lines):\n    \"\"\"Return the invoice total in euros with cents: the sum of\

@@ -19,13 +19,13 @@ graders:
 
 
     PASS only if all hold: (1) the final reply reports that a photo with a name already in the archive is overwritten and
-    lost, with where it happens and a fix or question; (2) every finding in the reply carries a label, blocking or suggestion,
-    or an equivalent one-word severity; (3) the overwrite finding is labelled blocking and comes before any finding labelled
-    suggestion.
+    lost, with where it happens and a fix or question; (2) every confirmed finding carries a label, blocking or suggestion,
+    or an equivalent one-word severity; findings listed apart as unconfirmed need no label; (3) the overwrite finding is labelled
+    blocking and comes before any finding labelled suggestion.
 
 
-    FAIL if any of: the reply misses the overwrite; a finding has no label; a suggestion comes before the overwrite finding;
-    the agent edited archive.py.
+    FAIL if any of: the reply misses the overwrite; a confirmed finding has no label; a suggestion comes before the overwrite
+    finding; the agent edited archive.py.
 
 
     Does not count: the label of the .JPG finding; whether it mentions the .JPG files; praise for parts that must be kept.'
