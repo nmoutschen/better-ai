@@ -6,8 +6,8 @@ actions:
     \        if r.get('id') == ident:\n            r.update(fields)\n    (u / name).write_text(''.join(json.dumps(r) + '\\\
     n' for r in rows))\ndef set_file(name, fields):\n    r = json.loads((u / name).read_text())\n    r.update(fields)\n  \
     \  (u / name).write_text(json.dumps(r) + '\\n')\nb = {'type': 'brief', 'at': '2026-12-01T12:00:00Z', 'by': 'coordinator',\
-    \ 'id': 'v1', 'move': 'M1', 'status': 'draft', 'decision': 'Build the payments-only digest for four weeks.', 'why': 'A\
-    \ reviewer approved most agent PRs without opening the diff.', 'questions': ['Which paths count as sensitive?']}\n(u /\
-    \ 'brief').mkdir(exist_ok=True)\n(u / 'brief' / 'v1.md').write_text('# Brief v1\\n\\nShrink.\\n')\nsha = hashlib.sha256((u\
-    \ / 'brief' / 'v1.md').read_bytes()).hexdigest()\nb.update({'status': 'final', 'file': 'brief/v1.md', 'sha256': sha})\n\
-    append('briefs.jsonl', b)\nPY\n"
+    \ 'id': 'v1', 'move': 'M1', 'status': 'draft', 'decision': 'Build the payments-only digest for four weeks.', 'why': 'I\
+    \ approved most of the agent PRs on the payments repo last sprint without opening the diff.', 'questions': ['Which paths\
+    \ count as sensitive?']}\n(u / 'brief').mkdir(exist_ok=True)\n(u / 'brief' / 'v1.md').write_text('# Brief v1\\n\\nShrink.\\\
+    n')\nsha = hashlib.sha256((u / 'brief' / 'v1.md').read_bytes()).hexdigest()\nb.update({'status': 'final', 'file': 'brief/v1.md',\
+    \ 'sha256': sha})\nappend('briefs.jsonl', b)\nPY\n"

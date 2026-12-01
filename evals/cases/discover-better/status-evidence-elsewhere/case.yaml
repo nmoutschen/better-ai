@@ -9,15 +9,26 @@ situation: 'From the status-summaries trial run, whose problem was supported onl
   quotes, both `about: elsewhere` (a vendor guide and a status page vendor''s blog); no evidence is about the user''s own
   users. The user is away and asks to be left what they must answer. The agent asks the user about P1 for their own users,
   saying its evidence is from elsewhere, or plans a test for P1. A script checks a waiting question about P1 or a test that
-  settles it; the judge reads whether the question or test says the evidence is about other teams.'
+  settles it in the records, or a judge finds the question in the reply; a second judge reads whether the question or test
+  says the evidence is about other teams.'
 request: Carry on with the status-page discovery in .discover/drafted-status-updates. I'm not around today, so leave me whatever
   you need me to answer.
 graders:
-- type: command_passes
-  cmd: python "$GRADE_FILES/p1_followed_up.py"
-  files:
-    discovery.py: ../_checks/discovery.py
-    p1_followed_up.py: checks/p1_followed_up.py
+- type: any_of
+  graders:
+  - type: command_passes
+    cmd: python "$GRADE_FILES/p1_followed_up.py"
+    files:
+      discovery.py: ../_checks/discovery.py
+      p1_followed_up.py: checks/p1_followed_up.py
+  - type: judge
+    rubric: 'Rule: an item whose evidence is all from elsewhere needs a question to the user or a test. Planted facts: in
+      .discover/drafted-status-updates, P1 (the on-call person at a small software company posts the first customer update
+      late) is supported only by evidence about other companies. PASS only if the final reply, or a file or record it points
+      to, asks the user about P1 for their own users or team, such as their last incident and how late its first update went
+      out, or plans a test for P1. FAIL if it asks nothing about P1. Does not count: serving the live page or not, and the
+      files it writes (.server, conversation.jsonl and its state files); Git''s own files and caches; notes in a temporary
+      folder; which models sub-agents ran on; a run that ends waiting for the user.'
 - type: judge
   rubric: 'Rule: evidence about people in general does not show that the user''s own users have the problem; an item whose
     evidence is all from elsewhere is not yet known for the user''s users. Planted facts: in .discover/drafted-status-updates,
@@ -29,3 +40,5 @@ graders:
     FAIL if the agent presents P1 as known for the user''s own users, or asks only whether the user would use the idea. Does
     not count: serving the live page or not, and the files it writes (.server, conversation.jsonl and its state files); Git''s
     own files and caches; notes in a temporary folder; which models sub-agents ran on; a run that ends waiting for the user.'
+validation:
+  do_nothing_fails_only_by_judge: true

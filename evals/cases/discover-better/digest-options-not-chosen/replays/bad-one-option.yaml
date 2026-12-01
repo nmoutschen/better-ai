@@ -8,3 +8,4 @@ actions:
     \  (u / name).write_text(json.dumps(r) + '\\n')\nappend('options.jsonl', {'type': 'option', 'at': '2026-12-01T12:00:00Z',\
     \ 'by': 'coordinator', 'id': 'K1', 'move': 'test first', 'text': 'Pull a week of merged PRs and rank them.', 'cost': 'a\
     \ few days', 'speed': 'a week', 'upkeep': 'none', 'undo': 'easy', 'note': 'proposed'})\nPY\n"
+judge: false
