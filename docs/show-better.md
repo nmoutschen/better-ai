@@ -75,7 +75,7 @@ It takes longer for longer content, and with each round of comments.
 <details>
 <summary><b>Your brand</b></summary>
 
-A theme file gives every colour role a value, and optionally a sans and a serif font: a regular and a bold TTF, OTF or WOFF file each, which the canvas measures its labels with. A project's `.better/theme.json` wins over your own `~/.config/better-ai/theme.json`. [DESIGN.md](../DESIGN.md#themes) lists the roles and shows a whole file.
+`/design-better` writes one for you from your brand or design language. A theme file gives every colour role a value, and optionally a sans and a serif font: a regular and a bold TTF, OTF or WOFF file each, which the canvas measures its labels with. A project's `.better/theme.json` wins over your own `~/.config/better-ai/theme.json`. [DESIGN.md](../DESIGN.md#themes) lists the roles and shows a whole file.
 
 - Run `better.pyz theme` to see which theme applies and which pairs of your colours fall under 4.5:1 contrast. Your colours are drawn as you give them.
 - A theme that is not valid is refused, with the file and the field named, so a canvas never goes out half in your brand.

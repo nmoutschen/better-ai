@@ -11,6 +11,7 @@ metadata:
 IF invoked with an interface or a design task as argument, FOLLOW the instructions below for that task.
 IF invoked without argument and the current conversation builds or changes an interface, AUDIT that interface with [modes/audit.md](modes/audit.md), THEN continue or correct the work.
 IF invoked without argument and there is no such interface, ASK the user which interface or design language to work on, and whether to design, audit or change it.
+IF the task is to give better-ai's own pages, such as show-better's canvases, the user's brand or design language, READ [modes/theme.md](modes/theme.md): it is MANDATORY. FOLLOW its steps instead of the Instructions and the next line; the General rules still apply.
 IF the task changes neither which screens exist, what they hold, their layout or flow, nor the design language, such as a clearer label or a fix inside one screen, FOLLOW only the [Design rules](#design-rules) for it, and USE `/code-better` to make the change, or IF it is not available, CHANGE only what the task needs and RUN the project's existing checks. In both cases, SKIP the Instructions.
 
 Being invoked does NOT mean a redesign, and does NOT mean anything gets built now. The work can end with a brief and questions for the user, or with a report that the interface already lets people do what they came for.
