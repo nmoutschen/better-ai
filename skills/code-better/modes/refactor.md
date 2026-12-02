@@ -31,6 +31,8 @@ From now on, WHEN a check fails, CHANGE the code, not the check. DO NOT edit, sk
 
 CHANGE the structure, dependency or data format. FOLLOW the codebase's existing patterns, and SAY why where you depart from them. CHANGE no behaviour, and LIST anything else worth changing as a proposed next step. DO the work yourself; USE sub-agents only to read. REMOVE edits left over from approaches you abandoned.
 
+REMOVE the code and the tests that only served what the refactor replaces. IN the code you write, PARSE structured data, such as JSON, HTML, CSV or a URL, with a parser, not with a regular expression or string replacement. TREAT this paragraph as a guide, not a rule.
+
 ## 4. Test the refactor
 
 RUN, on the final code:
