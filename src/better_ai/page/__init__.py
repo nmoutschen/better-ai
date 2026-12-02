@@ -1298,22 +1298,24 @@ def serve(args: argparse.Namespace, run: cli.Run) -> int:
         ) from None
     url = page_url(server)
     # Printed before the address file is written: a reader that waits for the file and then stops the server has the
-    # address already, even if the stop comes before the signal handler below is set.
+    # address already.
     run.out(
         f"Each action the user takes is printed here as one JSON line, with its line in the log as {LINE}."
         f" Serving {unit.label} at {url}"
     )  # the address last: no full stop after it
-    publish(unit, server)
-    if not unit.target(SEEN).exists():  # a resumed run keeps its place, so it still sees what came in while it was away
-        paths.write_state(unit, SEEN, b"0")
-    if args.open and not webbrowser.open(url):
-        run.out(
-            "Could not open a browser on this machine. If the user's browser runs on another machine, "
-            "this address does not reach it."
-        )
+    # Set before the address file is written, and the file written inside the try: a stop that comes as soon as the
+    # file exists still removes it.
     stop_like_ctrl_c()
     serving = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": POLL}, daemon=True)
     try:
+        publish(unit, server)
+        if not unit.target(SEEN).exists():  # a resumed run keeps its place, so it sees what came in while it was away
+            paths.write_state(unit, SEEN, b"0")
+        if args.open and not webbrowser.open(url):
+            run.out(
+                "Could not open a browser on this machine. If the user's browser runs on another machine, "
+                "this address does not reach it."
+            )
         if args.once:
             server.daemon_threads = False  # server_close then waits for the thread that answers, so the answer is sent
             server.handle_request()
