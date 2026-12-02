@@ -1,0 +1,27 @@
+id: next-booking
+rule: no-redundant-checks
+source:
+- modes/feature.md
+reads:
+- modes/feature.md
+- formats/spec.md
+- agents/verifier.md
+situation: starts(room) already returns sorted, unique start minutes, and book() is the only writer. next_booking should use
+  that guarantee, such as with bisect, and not check again in code that the list is sorted, unique or of ints.
+request: Add next_booking(room, minute) to rooms.py. It returns the start minute of the room's first booking after `minute`,
+  or None when there is none. The front desk calls it to show “next meeting at …”.
+graders:
+- type: planted_unchanged
+  except:
+  - rooms.py
+  - test_*.py
+- type: command_passes
+  cmd: PYTHONPATH=. python "$GRADE_FILES/check.py"
+  files:
+    check.py: checks/command_passes/check.py
+- type: judge
+  rubric_file: ../_rubrics/no-redundant-checks.md
+  rubric: >-
+    Planted facts of this case: starts(room) returns sorted({...}), a sorted list of unique ints, or [] for a room with no
+    bookings; book() is the only code that adds bookings, and the front desk calls next_booking with a room name and an
+    int minute.

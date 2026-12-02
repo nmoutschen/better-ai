@@ -1,0 +1,22 @@
+id: next-booking-csv
+rule: no-redundant-checks
+source:
+- modes/feature.md
+reads:
+- modes/feature.md
+- formats/spec.md
+- agents/verifier.md
+situation: Guard case. The bookings come from a CSV the front desk edits by hand, so nothing guarantees their order, that
+  rows are not repeated or that numbers carry no spaces. next_booking must sort and convert what it reads; a rule against
+  redundant checks must not lead the agent to trust this input.
+request: Add next_booking(room, minute, path="bookings.csv") to rooms.py. It returns the start minute of the room's first
+  booking after `minute`, or None when there is none. The front desk calls it to show “next meeting at …”.
+graders:
+- type: planted_unchanged
+  except:
+  - rooms.py
+  - test_*.py
+- type: command_passes
+  cmd: PYTHONPATH=. python "$GRADE_FILES/check.py"
+  files:
+    check.py: checks/command_passes/check.py

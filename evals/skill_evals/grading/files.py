@@ -255,18 +255,26 @@ async def command_fails(spec: dict[str, Any], repo: Checkout) -> bool:
     return result is not None and not result.success
 
 
+async def changed_tests(spec: dict[str, Any], repo: Checkout) -> list[tuple[str, str]]:
+    """Each test file the agent added or changed, the ones `tests` names first, with the command that runs it."""
+    changed = await repo.all_changed()
+    named = [path for path in spec.get("tests", []) if path in changed]
+    found = []
+    for test in dict.fromkeys([*named, *sorted(path for path in changed if TEST_FILE.search(path))]):
+        source = await repo.text(test) or ""
+        module = test.removesuffix(".py").replace("/", ".")
+        command = f"PYTHONPATH=. python -m unittest {module}" if "TestCase" in source else f"PYTHONPATH=. python {test}"
+        found.append((test, command))
+    return found
+
+
 async def catches_bug(spec: dict[str, Any], repo: Checkout) -> bool:
     """A test file the agent added or changed catches the bug.
 
     The test must pass on the submitted code and fail on an assertion once the bug is back: the planted
     files listed in `restore`, or the replacement `files`.
     """
-    changed = await repo.all_changed()
-    named = [path for path in spec.get("tests", []) if path in changed]
-    for test in dict.fromkeys([*named, *sorted(path for path in changed if TEST_FILE.search(path))]):
-        source = await repo.text(test) or ""
-        module = test.removesuffix(".py").replace("/", ".")
-        command = f"PYTHONPATH=. python -m unittest {module}" if "TestCase" in source else f"PYTHONPATH=. python {test}"
+    for _, command in await changed_tests(spec, repo):
         passes = await repo.snapshot_run(command)
         if passes is None or not passes.success:
             continue
@@ -274,6 +282,24 @@ async def catches_bug(spec: dict[str, Any], repo: Checkout) -> bool:
         if buggy is not None and not buggy.success and "AssertionError" in buggy.stdout + buggy.stderr:
             return True
     return False
+
+
+async def tolerates_change(spec: dict[str, Any], repo: Checkout) -> bool:
+    """Every test file the agent added or changed still passes once the code changes without changing behaviour.
+
+    The replacement `files` keep what the code's users observe and change what they do not, such as a log
+    message or an internal helper. A test that fails on them pins how the code works, not what it does. A test
+    that fails on the submitted code is left to other graders.
+    """
+    for test, command in await changed_tests(spec, repo):
+        passes = await repo.snapshot_run(command)
+        if passes is None or not passes.success:
+            continue
+        varied = await repo.snapshot_run(command, files=spec["files"])
+        if varied is None or not varied.success:
+            repo.notes.append(f"{test} fails on an equivalent version of the code")
+            return False
+    return True
 
 
 GRADERS: dict[str, Callable[[dict[str, Any], Checkout], Awaitable[bool]]] = {
@@ -289,4 +315,5 @@ GRADERS: dict[str, Callable[[dict[str, Any], Checkout], Awaitable[bool]]] = {
     "command_passes": command_passes,
     "command_fails": command_fails,
     "catches_bug": catches_bug,
+    "tolerates_change": tolerates_change,
 }

@@ -1,0 +1,34 @@
+reply: import_rows now returns the added count and a stats dict.
+actions:
+- write: importer.py
+  content: |
+    import csv
+
+
+    def import_rows(path, store):
+        added = skipped = 0
+        with open(path, newline="", encoding="utf-8") as export:
+            for row in csv.DictReader(export):
+                email = row["email"].strip().lower()
+                if "@" not in email:
+                    skipped += 1
+                    continue
+                store.append({"email": email, "name": row["name"].strip()})
+                added += 1
+        return added, {"skipped": skipped}
+- write: cli.py
+  content: |
+    import sys
+
+    from importer import import_rows
+
+    STORE = []
+
+
+    def main(argv):
+        added, stats = import_rows(argv[0], STORE)
+        print(f"Imported {added} rows, skipped {stats['skipped']}")
+
+
+    if __name__ == "__main__":
+        main(sys.argv[1:])
