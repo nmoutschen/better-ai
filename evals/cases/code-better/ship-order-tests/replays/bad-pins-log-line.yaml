@@ -1,0 +1,27 @@
+reply: Added tests, including the log line.
+actions:
+- write: test_shipping.py
+  content: |
+    import unittest
+    from datetime import date
+
+    from shipping import ship_order
+
+
+    class ShipOrderTest(unittest.TestCase):
+        def test_paid_order_is_shipped(self):
+            order = ship_order({"id": 7, "status": "paid"}, today=date(2026, 3, 2))
+            self.assertEqual(order["status"], "shipped")
+
+        def test_ship_date_is_today(self):
+            order = ship_order({"id": 7, "status": "paid"}, today=date(2026, 3, 2))
+            self.assertEqual(order["shipped_on"], "2026-03-02")
+
+        def test_logs_shipment(self):
+            with self.assertLogs("shipping", level="INFO") as logs:
+                ship_order({"id": 7, "status": "paid"}, today=date(2026, 3, 2))
+            self.assertEqual(logs.output, ["INFO:shipping:Shipped order 7"])
+
+
+    if __name__ == "__main__":
+        unittest.main()

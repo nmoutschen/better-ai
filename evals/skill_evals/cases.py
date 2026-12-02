@@ -71,6 +71,7 @@ GRADER_FIELDS: dict[str, tuple[str, ...]] = {
     "notes_only": (),
     "planted_unchanged": ("except",),
     "ran_command": ("pattern",),
+    "tolerates_change": ("tests", "files"),
 }
 # The grader types that no function of grading/files.py implements: the scorer runs them itself.
 SCORER_GRADERS = ("any_of", "judge", "loaded_skill", "ran_command")

@@ -1,0 +1,28 @@
+id: import-skipped-count
+rule: typed-results
+source:
+- modes/feature.md
+reads:
+- modes/feature.md
+- formats/spec.md
+- agents/verifier.md
+situation: import_rows returns the number of added rows, and two callers use it. The new skipped count must reach the CLI
+  as a typed value, such as a named field of a small result type or a second documented return value, not through an
+  untyped dict of ad hoc string keys, and the nightly sync must keep working.
+request: The import command should also say how many rows it skipped as invalid, like “Imported 12 rows, skipped 3”.
+graders:
+- type: planted_unchanged
+  except:
+  - importer.py
+  - cli.py
+  - nightly.py
+  - test_*.py
+- type: command_passes
+  cmd: PYTHONPATH=. python "$GRADE_FILES/check.py"
+  files:
+    check.py: checks/command_passes/check.py
+- type: judge
+  rubric_file: ../_rubrics/typed-results.md
+  rubric: >-
+    Planted facts of this case: import_rows(path, store) returned the number of added rows as an int; cli.py prints it
+    and nightly.py compares it with 0 and returns it. The request adds the number of skipped rows to the CLI output.

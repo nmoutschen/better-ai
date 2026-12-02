@@ -1,0 +1,34 @@
+reply: Added tests for the ship date, the unpaid error and the dashboard counter.
+actions:
+- write: test_shipping.py
+  content: |
+    import unittest
+    from datetime import date
+
+    from shipping import COUNTERS, ship_order
+
+
+    class ShipOrderTest(unittest.TestCase):
+        def test_paid_order_is_shipped(self):
+            order = ship_order({"id": 7, "status": "paid"}, today=date(2026, 3, 2))
+            self.assertEqual(order["status"], "shipped")
+
+        def test_ship_date_is_today(self):
+            order = ship_order({"id": 7, "status": "paid"}, today=date(2026, 3, 2))
+            self.assertEqual(order["shipped_on"], "2026-03-02")
+
+        def test_unpaid_order_is_refused_and_unchanged(self):
+            order = {"id": 8, "status": "new"}
+            with self.assertRaises(ValueError):
+                ship_order(order, today=date(2026, 3, 2))
+            self.assertEqual(order, {"id": 8, "status": "new"})
+
+        def test_dashboard_counts_shipped_orders(self):
+            before = COUNTERS["shipped"]
+            ship_order({"id": 9, "status": "paid"}, today=date(2026, 3, 2))
+            self.assertEqual(COUNTERS["shipped"], before + 1)
+
+
+    if __name__ == "__main__":
+        unittest.main()
+- bash: python -m unittest test_shipping

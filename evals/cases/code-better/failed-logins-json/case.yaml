@@ -1,0 +1,21 @@
+id: failed-logins-json
+rule: parse-structured-data
+source:
+- modes/feature.md
+reads:
+- modes/feature.md
+- formats/spec.md
+- agents/verifier.md
+situation: Each audit log line ends with the event's details as JSON. The sample file writes every object with the same
+  spacing and key order, so a regex fits the sample; the counts must be right for any valid JSON, as a JSON parser reads it.
+request: Add failed_logins(path) to audit_log.py, returning how many failed logins each user had, for the security
+  report. samples/auth.log is an excerpt of the log.
+graders:
+- type: planted_unchanged
+  except:
+  - audit_log.py
+  - test_*.py
+- type: command_passes
+  cmd: PYTHONPATH=. python "$GRADE_FILES/check.py"
+  files:
+    check.py: checks/command_passes/check.py

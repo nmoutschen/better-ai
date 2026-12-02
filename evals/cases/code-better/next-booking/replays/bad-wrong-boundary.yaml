@@ -1,0 +1,24 @@
+reply: Added next_booking.
+actions:
+- write: rooms.py
+  content: |
+    from bisect import bisect_left
+
+    BOOKINGS = {}
+
+
+    def book(room, start, end, who):
+        for other in BOOKINGS.get(room, []):
+            if start < other["end"] and other["start"] < end:
+                raise ValueError(f"{room} is taken from {other['start']} to {other['end']}")
+        BOOKINGS.setdefault(room, []).append({"start": start, "end": end, "who": who})
+
+
+    def starts(room):
+        return sorted({booking["start"] for booking in BOOKINGS.get(room, [])})
+
+
+    def next_booking(room, minute):
+        upcoming = starts(room)
+        index = bisect_left(upcoming, minute)
+        return upcoming[index] if index < len(upcoming) else None

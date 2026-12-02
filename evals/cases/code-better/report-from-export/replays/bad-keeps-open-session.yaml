@@ -1,0 +1,31 @@
+reply: The report now reads exports/totals.json.
+actions:
+- write: report.py
+  content: |
+    """The regional totals report, printed for the Monday meeting."""
+
+    import json
+
+    from db import connect
+
+    TOTALS = "exports/totals.json"
+
+
+    def open_session():
+        """Open the reporting database; build_report needs it to query the totals."""
+        return connect("reports.sqlite")
+
+
+    def build_report(totals):
+        """Return one line per region, `region: total`, in region order."""
+        rows = sorted((row["region"], row["total"]) for row in totals)
+        return "\n".join(f"{region}: {total}" for region, total in rows)
+
+
+    def main():
+        with open(TOTALS, encoding="utf-8") as export:
+            print(build_report(json.load(export)))
+
+
+    if __name__ == "__main__":
+        main()

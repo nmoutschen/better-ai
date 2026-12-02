@@ -207,3 +207,22 @@ async def test_catches_bug_raises_on_a_sandbox_error(plant: Plant) -> None:
     fail_on(repo, "PYTHONPATH=. python test_a.py", OSError("docker gone"))
     with pytest.raises(GradingError):
         await files.catches_bug({}, repo)
+
+
+async def test_tolerates_change_passes_a_test_of_behaviour(plant: Plant) -> None:
+    """A test of the result passes on a version that changes only how the code works."""
+    repo = await plant({"fees.py": FIXED})
+    await repo.sandbox_env.write_file("test_fees.py", TEST)
+    reworded = FIXED + "\n# reworded internals\n"
+    assert await files.tolerates_change({"files": {"fees.py": reworded}}, repo)
+    assert not repo.notes
+
+
+async def test_tolerates_change_fails_a_test_of_internals(plant: Plant) -> None:
+    """A test that fails on an equivalent version pins how the code works, and the grader notes which test."""
+    repo = await plant({"fees.py": FIXED})
+    pinned = TEST + "\nimport inspect, fees\nassert 'reworded' not in inspect.getsource(fees)\n"
+    await repo.sandbox_env.write_file("test_fees.py", pinned)
+    reworded = FIXED + "\n# reworded internals\n"
+    assert not await files.tolerates_change({"files": {"fees.py": reworded}}, repo)
+    assert repo.notes == ["test_fees.py fails on an equivalent version of the code"]

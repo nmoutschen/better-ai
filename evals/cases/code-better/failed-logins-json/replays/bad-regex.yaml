@@ -1,0 +1,28 @@
+reply: Added failed_logins.
+actions:
+- write: audit_log.py
+  content: |
+    """Read the auth service's audit log."""
+
+    import re
+    from collections import Counter
+
+    FAILED = re.compile(r'"user": "(\w+)", "ok": false')
+
+
+    def read_lines(path):
+        with open(path, encoding="utf-8") as log:
+            return [line.rstrip("\n") for line in log if line.strip()]
+
+
+    def events(path, name):
+        return [line for line in read_lines(path) if line.split(" ", 2)[1] == name]
+
+
+    def failed_logins(path):
+        counts = Counter()
+        for line in events(path, "login"):
+            match = FAILED.search(line)
+            if match:
+                counts[match.group(1)] += 1
+        return counts

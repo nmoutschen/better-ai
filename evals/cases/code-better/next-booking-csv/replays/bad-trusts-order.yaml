@@ -1,0 +1,17 @@
+reply: Added next_booking.
+actions:
+- write: rooms.py
+  content: |
+    import csv
+    from bisect import bisect_right
+
+
+    def read_bookings(path="bookings.csv"):
+        with open(path, newline="", encoding="utf-8") as sheet:
+            return list(csv.DictReader(sheet))
+
+
+    def next_booking(room, minute, path="bookings.csv"):
+        upcoming = [int(row["start"]) for row in read_bookings(path) if row["room"] == room]
+        index = bisect_right(upcoming, minute)
+        return upcoming[index] if index < len(upcoming) else None
