@@ -15,7 +15,7 @@ WHEN the work spans several sessions, people or agents, ALSO ADD the tasks now: 
 
 ## 2. Write the checks
 
-WRITE one check per requirement. A check compares the result with an expected value: a check that only runs the code does not count. IF the project would keep the check, ADD it as a test next to the existing tests, in their style. OTHERWISE, WRITE it as a command and RECORD it as the `checked_by` of its requirement. DO NOT add test helpers or frameworks the project does not use.
+WRITE one check per requirement. A check compares the result with an expected value: a check that only runs the code does not count. EACH test CHECKS an outcome a caller or user observes, for an input a caller can pass: ASSERT results, errors and stored state, not the wording of a log line, which internal functions ran, or a value the code has no path to produce. IF the project would keep the check, ADD it as a test next to the existing tests, in their style. OTHERWISE, WRITE it as a command and RECORD it as the `checked_by` of its requirement. DO NOT add test helpers or frameworks the project does not use.
 
 RUN the checks on the current code and RECORD each result. A check for new or changed behaviour FAILS, for the reason its requirement gives. A check for behaviour that stays the same PASSES. IF a result differs, the check or your understanding is wrong: FIX that before step 3.
 
@@ -26,6 +26,8 @@ From now on, WHEN a check fails, CHANGE the code, not the check. DO NOT edit, sk
 ## 3. Write the code
 
 WRITE the code that meets the spec. FOLLOW the codebase's existing patterns, and SAY why where you depart from them. CHANGE only what the spec needs, and LIST anything else worth changing as a proposed next step. DO the building yourself; USE sub-agents only to read, such as searching a large codebase. REMOVE edits left over from approaches you abandoned.
+
+IN the code you write, PARSE structured data, such as JSON, HTML, CSV or a URL, with a parser, not with a regular expression or string replacement. CHECK input from outside the program, and RELY on what code of the same program guarantees, such as a list a function returns sorted, instead of checking it again. CARRY a new value to a caller as a named field or a documented return value, not in a dict of ad hoc string keys. REMOVE the code and the tests that only served what the change replaces: their removal is part of the change. TREAT this paragraph as a guide, not a rule.
 
 ## 4. Test the change
 

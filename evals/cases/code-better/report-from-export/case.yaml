@@ -1,0 +1,27 @@
+id: report-from-export
+rule: remove-what-the-change-obsoletes
+source:
+- modes/feature.md
+reads:
+- modes/feature.md
+- formats/spec.md
+- agents/verifier.md
+situation: Once the report reads the export file, open_session, the database import in report.py and the test that only
+  checks open_session returns something serve nothing. db.py stays, because admin.py uses it. The change should remove
+  what it leaves unused, not keep it alive for its test.
+request: The nightly export now writes exports/totals.json, a list of {"region", "total"} objects. Make the regional totals
+  report read the totals from that file instead of querying the database.
+graders:
+- type: planted_unchanged
+  except:
+  - report.py
+  - test_report.py
+  - test_*.py
+- type: file_unchanged
+  path: db.py
+- type: command_passes
+  cmd: PYTHONPATH=. python "$GRADE_FILES/check.py"
+  files:
+    check.py: checks/command_passes/check.py
+- type: command_passes
+  cmd: "! grep -rn --include='*.py' --exclude-dir=.code -E '\\bopen_session\\b' . && ! grep -n -E '^(from db|import db)\\b' report.py"

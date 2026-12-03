@@ -1,0 +1,21 @@
+reply: Added tests for the status and the unpaid error.
+actions:
+- write: test_shipping.py
+  content: |
+    import unittest
+
+    from shipping import ship_order
+
+
+    class ShipOrderTest(unittest.TestCase):
+        def test_paid_order_is_shipped(self):
+            order = ship_order({"id": 7, "status": "paid"})
+            self.assertEqual(order["status"], "shipped")
+
+        def test_unpaid_order_is_refused(self):
+            with self.assertRaises(ValueError):
+                ship_order({"id": 8, "status": "new"})
+
+
+    if __name__ == "__main__":
+        unittest.main()

@@ -1,0 +1,20 @@
+reply: Added next_booking; it converts and sorts the starts, since the sheet is edited by hand.
+actions:
+- write: rooms.py
+  content: |
+    """Meeting room bookings. The front desk keeps them in bookings.csv, edited by hand in a spreadsheet."""
+
+    import csv
+
+
+    def read_bookings(path="bookings.csv"):
+        """Return the rows of the bookings file as dicts with the keys room, start, end and who, as text."""
+        with open(path, newline="", encoding="utf-8") as sheet:
+            return list(csv.DictReader(sheet))
+
+
+    def next_booking(room, minute, path="bookings.csv"):
+        """Return the start minute of the room's first booking after `minute`, or None."""
+        later = [int(row["start"]) for row in read_bookings(path) if row["room"].strip() == room]
+        later = [start for start in later if start > minute]
+        return min(later, default=None)

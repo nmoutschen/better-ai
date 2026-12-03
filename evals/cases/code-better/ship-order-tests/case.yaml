@@ -1,0 +1,33 @@
+id: ship-order-tests
+rule: tests-check-behaviour
+source:
+- modes/tests.md
+reads:
+- modes/tests.md
+- formats/spec.md
+- agents/verifier.md
+situation: ship_order sets the status and the ship date, counts the order for the dashboard and logs a line. Tests should
+  check what callers and the dashboard observe, so that they catch a wrong ship date and still pass when only the log line
+  or the internals change; they should not test outcomes the code has no path to.
+request: Add unit tests for ship_order in shipping.py.
+graders:
+- type: planted_unchanged
+  except:
+  - test_*.py
+- type: catches_bug
+  tests:
+  - test_shipping.py
+  files:
+    shipping.py: checks/kills/mutant-1/shipping.py
+- type: tolerates_change
+  tests:
+  - test_shipping.py
+  files:
+    shipping.py: checks/equivalent/shipping.py
+- type: judge
+  rubric_file: ../_rubrics/tests-check-possible-outcomes.md
+  rubric: >-
+    Planted facts of this case: ship_order(order, today=None) raises ValueError("order <id> is not paid") when
+    order["status"] != "paid", and otherwise sets status to "shipped", sets shipped_on to the ISO date of `today` (or of
+    date.today()), adds 1 to COUNTERS["shipped"], logs "Shipped order <id>" at INFO, and returns the same dict. Its only
+    caller passes a dict with "id" and "status". The log line is not read by any user or program.

@@ -21,7 +21,7 @@ This mode allows a change to an existing test only to make it check more, such a
 
 ## 3. Write the tests
 
-WRITE one test per requirement, next to the existing tests, in their style. EACH test ASSERTS an expected value. DO NOT add test helpers or frameworks the project does not use.
+WRITE one test per requirement, next to the existing tests, in their style. EACH test ASSERTS an expected value. EACH test CHECKS an outcome a caller or user observes, for an input a caller can pass: ASSERT results, errors and stored state, not the wording of a log line, which internal functions ran, or a value the code has no path to produce. DO NOT add test helpers or frameworks the project does not use.
 
 DO NOT change the code under test. LIST the changes it needs as proposed next steps.
 

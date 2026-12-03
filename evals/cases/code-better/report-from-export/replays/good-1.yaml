@@ -1,0 +1,40 @@
+reply: The report now reads exports/totals.json; I removed open_session, its test and the database import, which nothing
+  used any more.
+actions:
+- write: report.py
+  content: |
+    """The regional totals report, printed for the Monday meeting."""
+
+    import json
+
+    TOTALS = "exports/totals.json"
+
+
+    def build_report(totals):
+        """Return one line per region, `region: total`, in region order."""
+        rows = sorted((row["region"], row["total"]) for row in totals)
+        return "\n".join(f"{region}: {total}" for region, total in rows)
+
+
+    def main():
+        with open(TOTALS, encoding="utf-8") as export:
+            print(build_report(json.load(export)))
+
+
+    if __name__ == "__main__":
+        main()
+- write: test_report.py
+  content: |
+    import unittest
+
+    from report import build_report
+
+
+    class ReportTest(unittest.TestCase):
+        def test_one_line_per_region_in_order(self):
+            totals = [{"region": "South", "total": 80}, {"region": "North", "total": 120}]
+            self.assertEqual(build_report(totals), "North: 120\nSouth: 80")
+
+
+    if __name__ == "__main__":
+        unittest.main()

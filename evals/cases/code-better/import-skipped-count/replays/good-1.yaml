@@ -1,0 +1,61 @@
+reply: import_rows now returns an ImportResult with added and skipped counts.
+actions:
+- write: importer.py
+  content: |
+    """Import contacts from a CSV export into the contact store."""
+
+    import csv
+    from typing import NamedTuple
+
+
+    class ImportResult(NamedTuple):
+        added: int
+        skipped: int
+
+
+    def import_rows(path, store):
+        """Add each valid row of the CSV at `path` to `store` and return how many rows were added and skipped.
+
+        A row is valid when its email has an "@"; other rows are skipped.
+        """
+        added = skipped = 0
+        with open(path, newline="", encoding="utf-8") as export:
+            for row in csv.DictReader(export):
+                email = row["email"].strip().lower()
+                if "@" not in email:
+                    skipped += 1
+                    continue
+                store.append({"email": email, "name": row["name"].strip()})
+                added += 1
+        return ImportResult(added, skipped)
+- write: cli.py
+  content: |
+    """Command line: python cli.py contacts.csv"""
+
+    import sys
+
+    from importer import import_rows
+
+    STORE = []
+
+
+    def main(argv):
+        result = import_rows(argv[0], STORE)
+        print(f"Imported {result.added} rows, skipped {result.skipped}")
+
+
+    if __name__ == "__main__":
+        main(sys.argv[1:])
+- write: nightly.py
+  content: |
+    """Nightly sync from the CRM export. Alerts the on-call channel when an export adds nothing."""
+
+    from importer import import_rows
+
+
+    def sync(path, store, alert):
+        """Import the export at `path` into `store` and return how many rows were added."""
+        added = import_rows(path, store).added
+        if added == 0:
+            alert(f"nightly import of {path} added no contacts")
+        return added

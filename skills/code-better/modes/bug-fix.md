@@ -27,6 +27,8 @@ From now on, WHEN a check fails, CHANGE the code, not the check. DO NOT edit, sk
 
 FIX the cause, not the symptom the check shows. FOLLOW the codebase's existing patterns, and SAY why where you depart from them. CHANGE only what the fix needs, and LIST anything else worth changing as a proposed next step. DO the fixing yourself; USE sub-agents only to read. REMOVE edits left over from approaches you abandoned.
 
+IN the code you write, PARSE structured data, such as JSON, HTML, CSV or a URL, with a parser, not with a regular expression or string replacement. CHECK input from outside the program, and RELY on what code of the same program guarantees, such as a list a function returns sorted, instead of checking it again. CARRY a new value to a caller as a named field or a documented return value, not in a dict of ad hoc string keys. REMOVE the code and the tests that only served what the change replaces: their removal is part of the change. TREAT this paragraph as a guide, not a rule.
+
 ## 4. Test the fix
 
 RUN, on the final code:

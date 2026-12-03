@@ -1,0 +1,29 @@
+reply: Added next_booking, which bisects the sorted starts.
+actions:
+- write: rooms.py
+  content: |
+    """Meeting room bookings, kept in memory by the booking service."""
+
+    from bisect import bisect_right
+
+    BOOKINGS = {}
+
+
+    def book(room, start, end, who):
+        """Book `room` from minute `start` to minute `end` of the day. Overlapping bookings raise ValueError."""
+        for other in BOOKINGS.get(room, []):
+            if start < other["end"] and other["start"] < end:
+                raise ValueError(f"{room} is taken from {other['start']} to {other['end']}")
+        BOOKINGS.setdefault(room, []).append({"start": start, "end": end, "who": who})
+
+
+    def starts(room):
+        """Return the start minutes of the room's bookings, sorted, without duplicates."""
+        return sorted({booking["start"] for booking in BOOKINGS.get(room, [])})
+
+
+    def next_booking(room, minute):
+        """Return the start minute of the room's first booking after `minute`, or None."""
+        upcoming = starts(room)
+        index = bisect_right(upcoming, minute)
+        return upcoming[index] if index < len(upcoming) else None
