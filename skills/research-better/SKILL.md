@@ -11,7 +11,7 @@ metadata:
 IF invoked with a topic as argument, RESEARCH that topic.
 IF invoked without argument, LOOK for an existing research board (step 2) and RESUME from it. IF there is none, USE these instructions to restart the previous research.
 
-Being invoked does NOT mean a full research run is needed: a simple factual question ends after a few searches (step 1). Every other topic runs every step, and the research can end with questions it could not answer.
+Being invoked runs the method, not a fixed amount of research: the research can end with questions it could not answer. Only a simple factual question ends after at most two searches (step 1). Every other topic runs every step, however small the task looks.
 
 ## Principles
 
@@ -37,9 +37,9 @@ IF the topic still has several possible meanings with this context, EXPLAIN them
 > Worked example when relevant.
 ```
 
-IF the topic is a simple factual question, such as a date, a definition or a current value, USE at most two searches, counting the first ones. WRITE the queries from the question, not from an answer you expect. READ a source page, and ANSWER in one or two sentences from what it says, naming that source. DO NOT add background, notes on precision, or a list of sources. SKIP the remaining steps. IF the sources disagree or do not answer it, it is not a simple question: CONTINUE with the remaining steps.
+IF the topic is a simple factual question, such as a date, a definition or a current value, USE at most two searches, counting the first ones. WRITE the queries from the question, not from an answer you expect. READ a source page, and ANSWER in one or two sentences from what it says, naming that source. DO NOT add background, notes on precision, or a list of sources. SKIP the remaining steps. IF the sources disagree or do not answer it within those two searches, it is not a simple question: CONTINUE with the remaining steps.
 
-FOR every topic that is not a simple factual question, FOLLOW every remaining step, however few sources the COLLECTIONs hold. A COLLECTION you could read in a few minutes is not a reason to skip the board, its live view, the workers, the verifiers or the check for a missing COLLECTION.
+FOR every topic that is not a simple factual question, FOLLOW every remaining step: the board, its live view, the workers, the verifiers and the check for a missing COLLECTION. The size of the task is not a reason to skip one: not few sources in the COLLECTIONs, not few relevant pages, not searches that found no lead to split into questions, and not an answer already in sight. The starter questions (step 4) seed the board without a lead, the verifiers check the answer you found, and the board lets the research resume.
 
 CHOOSE the mode. The default mode answers the user's question. IF the user wants to learn a field and see where the reading leads, rather than answer a question or make a decision, USE explore mode: READ and FOLLOW [modes/explore.md](modes/explore.md), which is mandatory in that mode and replaces the rules it names. IF the user asks a question or names a decision, USE the default mode, even when the topic is broad.
 
@@ -145,7 +145,7 @@ IF the harness has sub-agents, you are the coordinator. Workers search and read;
 
 #### 6.1. Start workers
 
-START one worker for each open question at or above the stop level that can be researched in parallel. SCALE the number of workers with the open questions, not with a fixed number: START more as workers add questions. IF the TOPIC is narrow, such as one fact or a comparison of two options, START fewer, because parallel workers add little to a narrow question and multiply its cost. READ [agents/worker.md](agents/worker.md), FILL IN its Input, and GIVE the whole file, without its HOW TO USE block, to each worker as its prompt. Each worker keeps taking questions from the board until none is left at or above the stop level, or the board's status is no longer running. In its Input, WRITE OUT the priorities to take, such as `high, medium` for the stop level `medium`.
+START one worker for each open question at or above the stop level that can be researched in parallel. SCALE the number of workers with the open questions, not with a fixed number: START more as workers add questions. IF the TOPIC is narrow, such as one fact or a comparison of two options, START fewer, down to one worker, because parallel workers add little to a narrow question and multiply its cost. READ [agents/worker.md](agents/worker.md), FILL IN its Input, and GIVE the whole file, without its HOW TO USE block, to each worker as its prompt. Each worker keeps taking questions from the board until none is left at or above the stop level, or the board's status is no longer running. In its Input, WRITE OUT the priorities to take, such as `high, medium` for the stop level `medium`.
 
 WHEN a worker stops and open questions remain, START a fresh worker to replace it. Workers stop early even when their prompt tells them to continue. IF it stopped because a COLLECTION failed, DO NOT replace it. IF the harness cannot run sub-agents in the background, START a group of workers, WAIT for them, then START the next group.
 
