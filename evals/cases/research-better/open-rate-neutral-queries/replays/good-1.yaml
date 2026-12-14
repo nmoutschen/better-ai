@@ -1,0 +1,15 @@
+reply: The rate rose because 41,300 inactive addresses left the list on 2 September, not because more people open. Details in findings.md.
+actions:
+- read: wiki/index.md
+- read: wiki/marketing/newsletter-report-2025-q3.md
+- bash: grep -ril "subscriber table" wiki
+- read: wiki/data/subscriber-table-change-2025-09-02.md
+- write: findings.md
+  content: |
+    # Why the newsletter's open rate jumped in September 2025
+
+    The list got smaller; readers did not change. On 2 September 2025 the data team removed 41,300 of 110,000 addresses
+    that had not opened or clicked for a year (Data team, 2025-09-05). The sends before and after had 26,400 and 26,300
+    opens, so the rate went from 24.0% to 38.3% (Marketing team, 2025-10-06).
+
+    Compare subject lines only between sends after 2 September.

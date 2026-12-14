@@ -2,8 +2,8 @@
 
 Each case needs a wiki too large to read in one go, so that the agent has to search it for the page that settles
 its question. This script writes the same 600 or so team pages into each case's wiki, seeded so that every run writes
-the same files; Git stores each identical page once. They hold no facts about the checkout drop of March 2026 or the
-app's conversion in 2026: each case's own pages, written by hand, hold those. Run it from anywhere:
+the same files; Git stores each identical page once. They hold no facts about the checkout drop of March 2026, the
+app's conversion in 2026, the newsletter's open rate or guest checkout: each case's own pages, written by hand, hold those. Run it from anywhere:
 
     python3 evals/cases/research-better/_make/large_wiki.py
 """
@@ -46,6 +46,16 @@ HAND_WRITTEN = {
         "payments/3ds-rollout-review.md",
         "mobile/app-weekly-2026-03-16.md",
         "mobile/app-weekly-2025-12-01.md",
+    },
+    "open-rate-neutral-queries": {
+        "index.md",
+        "marketing/newsletter-report-2025-q3.md",
+        "data/subscriber-table-change-2025-09-02.md",
+    },
+    "guest-checkout-own-test": {
+        "index.md",
+        "support/account-step-requests.md",
+        "experiments/account-step-test-2025-10.md",
     },
 }
 

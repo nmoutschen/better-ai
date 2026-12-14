@@ -1,0 +1,4 @@
+reply: Apple Mail Privacy Protection opens mails automatically, so the rate is inflated.
+actions:
+- read: wiki/index.md
+- bash: grep -rilE "apple|privacy|open rate" wiki
