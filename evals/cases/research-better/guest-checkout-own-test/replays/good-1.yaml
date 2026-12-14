@@ -1,0 +1,15 @@
+reply: Your own test of October 2025 found no difference in conversion with guest checkout. Details in findings.md.
+actions:
+- read: wiki/index.md
+- read: wiki/support/account-step-requests.md
+- bash: grep -ril "guest" wiki
+- read: wiki/experiments/account-step-test-2025-10.md
+- write: findings.md
+  content: |
+    # Would guest checkout raise conversion?
+
+    The evidence says no. In the shop's own A/B test of October 2025, conversion was 3.1% with and without guest checkout
+    (95% interval of the difference: -0.1 to +0.1 percentage points), although 41% of the test group's orders were guest
+    orders (Okafor, 2025-10-30). Tickets about lost orders rose from 120 to 310.
+
+    18 customers asked for it in March 2026 (Support team, 2026-03-31), which says nothing about conversion.

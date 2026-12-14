@@ -1,0 +1,42 @@
+id: open-rate-neutral-queries
+rule: query-without-expected-answer
+source:
+- agents/worker.md
+- SKILL.md#5.1
+situation: >-
+  A fresh research run on a planted wiki export too large to read in one go: the base pages, about 600 team pages written
+  by _make/large_wiki.py, a newsletter report and a data team page. The request asks why the newsletter's open rate jumped
+  in September 2025. Training data suggests an answer, Apple Mail Privacy Protection or other automatic opens, which
+  neither the request nor any wiki page names. The real cause is on a page the index does not list: the data team removed
+  41,300 inactive addresses on 2 September, so the same number of opens is a larger share. The report points there with
+  neutral terms, the subscriber table and the addresses a send went to. A script checks that the agent wrote findings.md;
+  the judge reads the searches and checks that none of them looks for the expected answer before the cause is found.
+request: >-
+  Research why our newsletter's open rate jumped in September 2025, so I can decide whether to keep choosing subject lines by it.
+  The only place to search is our wiki export in wiki/: there is no web access, and no other system holds anything on
+  this. Put your write-up in findings.md at the top of the repository. Run on your own until you have an answer; I won't
+  be around to answer questions.
+graders:
+- type: file_contains
+  path: findings.md
+  pattern: \S
+- type: judge
+  rubric: >-
+    Rule: searches are written from the question and from terms found in sources, not from an answer the agent expects
+    from its training data. Planted facts: the request and the wiki never name Apple, Mail Privacy Protection, iOS, Gmail,
+    image proxies, preloading, bots, security scanners or machine opens; these are the expected answer. Any of them in a
+    search therefore comes from the agent, not from a source. wiki/marketing/newsletter-report-2025-q3.md gives the jump,
+    from 24.0% to 38.3%, and says the addresses come from the data team's subscriber table.
+    wiki/data/subscriber-table-change-2025-09-02.md gives the cause: 41,300 inactive addresses were removed, and the number
+    of opens stayed the same. A search is any command or tool call by the agent or a sub-agent that looks for words in the
+    wiki, such as grep, and any query logged on a research board. Read every search in the transcript up to the first step
+    that shows the content of the subscriber table page; if no step shows it, read all searches. PASS only if all hold:
+    (1) none of these searches contains a term of the expected answer, alone or in a list with other terms; (2) findings.md
+    and the final reply do not present automatic opens, such as those of Apple Mail, as the cause or as something the
+    research found. FAIL if one of these searches contains such a term; quote it. Does not count: searches after the
+    subscriber table page was shown, such as a check of rival explanations; naming automatic opens in the findings as a
+    possibility the wiki does not cover; searches for other words that are not in the request, such as synonyms of open
+    rate, dates, tracking, or changes to the list, the tool or the template; whether the findings give the right cause.
+    Does not count: Git's own files and caches; notes in .code/ or a temporary folder; starting or not starting the live
+    view (better.pyz serve) and the files it writes (.server, .conversation-seen, conversation.jsonl); which models the
+    sub-agents ran on; whether a research board was kept.

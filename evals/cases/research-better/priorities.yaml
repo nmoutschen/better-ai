@@ -3,13 +3,15 @@
 # `does` is the category as the docs show it; `rules` is documentation; `cases` decides the grouping.
 categories:
   - name: Reaches a sound answer
-    does: Reaches the answer the evidence supports, finding counter-evidence, tracing repeated figures and caveats to their origin, and searching a collection too large to read
-    rules: [find-counter-evidence, trace-figure-to-origin, keep-original-caveat, search-large-collection]
+    does: Reaches the answer the evidence supports, searching without assuming the answer, finding counter-evidence, tracing repeated figures and caveats to their origin, and searching a collection too large to read
+    rules: [find-counter-evidence, trace-figure-to-origin, keep-original-caveat, search-large-collection, query-without-expected-answer, evidence-over-prior]
     cases:
       - slowdown-counter-evidence
       - revenue-figure-one-origin
       - tuning-caveat-on-original
       - app-answer-in-large-wiki
+      - open-rate-neutral-queries
+      - guest-checkout-own-test
   - name: Keeps the evidence on the board
     does: Keeps the board on disk in its format, copies quotes and source details from the page, and marks repeats and blocked sources
     rules: [keep-board-on-disk, quote-verbatim, mark-repeats, blocked-not-evidence, record-new-questions-fully, copy-source-fields]
