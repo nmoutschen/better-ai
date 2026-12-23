@@ -2,6 +2,7 @@
 
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -12,6 +13,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent / "src"))
 
+import better  # noqa: E402
 from better import call  # noqa: E402
 from research_records import SKILL, example, made_board  # noqa: E402
 
@@ -187,11 +189,24 @@ class AddMany(Board):
 
     def test_a_broken_array_is_refused_whole(self):
         text = "[\n" + ",\n".join(json.dumps(self.claim(str(n))) for n in range(4)) + "\n]"
-        for broken in (text.replace("},\n", "}\n", 1), text.replace('"a step"', '"a "step"', 1), text[:-1]):
+        wrapped = (f"```json\n{text}\n```", "\ufeff" + text, '{"records": ' + text)
+        for broken in (text.replace("},\n", "}\n", 1), text.replace('"a step"', '"a "step"', 1), text[:-1], *wrapped):
             done = self.add("claim", broken)
             self.assertEqual((done.returncode, done.stdout), (1, ""))
             self.assertIn("stdin is not JSON", done.stderr)
         self.assertEqual(list((self.board / "claims").iterdir()), [])
+
+    def test_a_reader_that_closes_early_stops_no_write(self):
+        claims = "".join(json.dumps(self.claim(str(n))) + "\n" for n in range(10))
+        env = {**os.environ, "BETTER_AI_SKILL": SKILL}
+        argv = better.command("add", str(self.board), "claim", "--by", "w1")
+        read, write = os.pipe()
+        os.close(read)  # every print fails, as after `| head`
+        try:
+            subprocess.run(argv, input=claims, stdout=write, stderr=subprocess.PIPE, text=True, env=env, timeout=60)
+        finally:
+            os.close(write)
+        self.assertEqual(len(list((self.board / "claims").iterdir())), 10)
 
     def busy(self, times):
         """Add three log lines while another writer changes the log just before each of the first `times` writes."""

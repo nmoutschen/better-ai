@@ -101,7 +101,7 @@ WRITE for each question what evidence would answer it, in its `done_when` field,
 
 ### 5. Research loop
 
-IF the harness has sub-agents, the research loop is the workers' job (step 6). OTHERWISE, READ [agents/worker.md](agents/worker.md): it is MANDATORY. RUN its Loop, Adding questions and Rules yourself, as the only worker, with the changes in steps 5.1 to 5.3.
+IF the harness has sub-agents, the research loop is the workers' job (step 6). OTHERWISE, READ [agents/worker.md](agents/worker.md): it is MANDATORY. RUN its Loop, Adding questions and Rules yourself, as the only worker, with the system's temporary folder as its TEMP and the changes in steps 5.1 to 5.3.
 
 #### 5.1. Take a question
 

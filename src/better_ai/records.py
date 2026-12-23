@@ -49,6 +49,7 @@ import contextlib
 import functools
 import json
 import os
+import random
 import re
 import time
 from collections.abc import Callable
@@ -286,12 +287,13 @@ class Unread:
 def _batch(text: str) -> list[dict | Unread] | None:
     """The records of a JSON array or of JSON lines, or None when the text is one JSON value of another kind, or
     broken. The text is JSON lines when it is no JSON value itself and one of its lines, not indented, is an object:
-    the lines of one broken object printed over several lines are indented. A broken array is refused whole, since its
+    the lines of one broken object printed over several lines are indented. A broken array, or one with other text around it, is refused whole, since its
     last line can be an object: writing that one would make it twice when the array is fixed and sent again."""
     try:
         value = json.loads(text)
     except (ValueError, RecursionError):
-        if text.lstrip().startswith("["):
+        rows = [line.strip() for line in schema._lines(text)]
+        if text.lstrip().startswith("[") or any(row == "]" or row.endswith("[") for row in rows):
             return None
         pieces = [line for line in schema._lines(text) if line.strip()]
         values = [_line_value(line) for line in pieces]
@@ -587,31 +589,36 @@ def _patiently(write: Callable[[dict], Outcome], item: dict) -> Outcome:
     for _ in range(BATCH_TRIES - 1):
         with contextlib.suppress(Busy):
             return write(dict(item))
+        time.sleep(random.uniform(0.01, 0.05))  # noqa: S311  (writers that met once do not meet again in step)
     return write(dict(item))
 
 
 def _each(run: Run, unit: Unit, items: list[dict | Unread], write: Callable[[dict], Outcome]) -> int:
-    """Write each record of a batch and print one line for it, whatever happens to the others."""
+    """Write each record of a batch, whatever happens to the others, then print one line for each."""
     if not items:
         raise refusal(unit.label, "stdin holds no record", "pass at least one record")
+    lines: list[str] = []
     failed = 0
     warnings: dict[schema.Error, None] = {}  # each one once: every record of a file meets the file's other lines
-    for number, item in enumerate(items, 1):
-        try:
-            if isinstance(item, Unread):
-                raise Refused(item.reason)
-            outcome = _patiently(write, item)
-            problem = "; ".join(f"{e.field}: {e.message}" for e in outcome.errors)
-        except Refused as error:
-            problem = str(error)
-        except Busy:
-            problem = "busy: other writers kept changing its file; send this record again"
-        if problem:
-            failed += 1
-            run.out(f"{number}: not written: {problem}")
-        else:
-            warnings.update(dict.fromkeys(outcome.warnings))
-            run.out(f"{number}: {outcome.shown}")
+    try:
+        for number, item in enumerate(items, 1):
+            try:
+                if isinstance(item, Unread):
+                    raise Refused(item.reason)
+                outcome = _patiently(write, item)
+                problem = "; ".join(f"{e.field}: {e.message}" for e in outcome.errors)
+            except Refused as error:
+                problem = str(error)
+            except Busy:
+                problem = "busy: other writers kept changing its file; send this record again"
+            if problem:
+                failed += 1
+                lines.append(f"{number}: not written: {problem}")
+            else:
+                warnings.update(dict.fromkeys(outcome.warnings))
+                lines.append(f"{number}: {outcome.shown}")
+    finally:  # once all are written: a reader that closes early, such as `head`, stops no write
+        run.out("\n".join(lines))
     _warn(run, list(warnings))
     if not failed:
         return cli.EXIT_DONE
