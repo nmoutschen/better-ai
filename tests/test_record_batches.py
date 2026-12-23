@@ -190,6 +190,8 @@ class AddMany(Board):
     def test_a_broken_array_is_refused_whole(self):
         text = "[\n" + ",\n".join(json.dumps(self.claim(str(n))) for n in range(4)) + "\n]"
         wrapped = (f"```json\n{text}\n```", "\ufeff" + text, '{"records": ' + text)
+        rows = [json.dumps(self.claim(str(n))) for n in range(3)]
+        wrapped += (f'{{"records": [{rows[0]},\n{rows[1]}\n{rows[2]}\n]}}',)
         for broken in (text.replace("},\n", "}\n", 1), text.replace('"a step"', '"a "step"', 1), text[:-1], *wrapped):
             done = self.add("claim", broken)
             self.assertEqual((done.returncode, done.stdout), (1, ""))
@@ -203,10 +205,24 @@ class AddMany(Board):
         read, write = os.pipe()
         os.close(read)  # every print fails, as after `| head`
         try:
-            subprocess.run(argv, input=claims, stdout=write, stderr=subprocess.PIPE, text=True, env=env, timeout=60)
+            done = subprocess.run(argv, input=claims, stdout=write, stderr=-1, text=True, env=env, timeout=60)
         finally:
             os.close(write)
+        self.assertEqual((done.returncode, done.stderr), (0, ""))
         self.assertEqual(len(list((self.board / "claims").iterdir())), 10)
+
+    def test_a_batch_that_is_stopped_has_named_what_it_wrote(self):
+        source = self.root / "claims.json"
+        source.write_text(json.dumps([self.claim(str(n)) for n in range(400)]))
+        env = {**os.environ, "BETTER_AI_SKILL": SKILL}
+        argv = better.command("add", str(self.board), "claim", "--by", "w1")
+        with source.open() as stdin, subprocess.Popen(argv, stdin=stdin, stdout=-1, text=True, env=env) as process:
+            first = process.stdout.readline()
+            process.kill()
+            printed = [first, *process.stdout.read().splitlines()]
+        written = len(list((self.board / "claims").iterdir()))
+        self.assertLess(written, 400)
+        self.assertIn(written - len(printed), (0, 1))  # the one it was writing when it was stopped
 
     def busy(self, times):
         """Add three log lines while another writer changes the log just before each of the first `times` writes."""
