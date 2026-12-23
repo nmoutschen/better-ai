@@ -209,7 +209,9 @@ DO NOT carry internal information into an external COLLECTION. A COLLECTION is e
 
 ### Writing the board
 
-ADD each record of the board with `python3 <skill dir>/scripts/better.pyz add <board> <type> --by <your agent name>`, with its fields as JSON on stdin, or CHANGE it with `set`. ADD a line of a log with `--for <the log's agent name>` instead of `--by`. IF it refuses the record, FIX the record and RUN it again. IF it reports busy, RUN it again. DO NOT get past a refusal by editing the records by hand. IF you cannot run commands, MARK the research **not finished**, and NAME the records you did not add.
+ADD each record of the board with `python3 <skill dir>/scripts/better.pyz add <board> <type> --by <your agent name>`, with its fields as JSON on stdin, or CHANGE it with `python3 <skill dir>/scripts/better.pyz set <board> <id> --by <your agent name>`. ADD a line of a log with `--for <the log's agent name>` instead of `--by`. IF it refuses the record, FIX the record and RUN it again. IF it reports busy, RUN it again. DO NOT get past a refusal by editing the records by hand. IF you cannot run commands, MARK the research **not finished**, and NAME the records you did not add.
+
+WHEN you add or change several records, such as when you admit proposed questions, GIVE them to one `add` or `set`, and FIND records with `python3 <skill dir>/scripts/better.pyz list <board> <type>`, such as `list <board> question --status proposed`, as "Commands for many records" in [formats/board.md](formats/board.md) says. DO NOT write a script for either.
 
 ### Know what your retrieval tools return
 

@@ -1,12 +1,19 @@
 # Board records
 
-A board holds records of five types, `brief`, `decision`, `question`, `claim` and `source`, and a log for each agent. ADD each with `python3 <skill dir>/scripts/better.pyz add <board> <type> --by <your agent name>`, its fields as JSON on stdin; for a log line, use `--for <the log's agent name>` instead of `--by`. CHANGE one with `python3 <skill dir>/scripts/better.pyz set <board> <id>`, or `set <board> brief --by coordinator` for the brief, which only the coordinator changes. IF it refuses a record, FIX the record and RUN it again. This file shows the fields of each type: copy a line and replace the `<placeholders>`.
+A board holds records of five types, `brief`, `decision`, `question`, `claim` and `source`, and a log for each agent. ADD each with `python3 <skill dir>/scripts/better.pyz add <board> <type> --by <your agent name>`, its fields as JSON on stdin; for a log line, use `--for <the log's agent name>` instead of `--by`. CHANGE one with `python3 <skill dir>/scripts/better.pyz set <board> <id> --by <your agent name>`, or `set <board> brief --by coordinator` for the brief, which only the coordinator changes. IF it refuses a record, FIX the record and RUN it again. This file shows the fields of each type: copy a line and replace the `<placeholders>`.
+
+## Commands for many records
+
+- `add` and `set` take several records on stdin, as a JSON array or one JSON object a line. FOR `set`, leave the id off the command and give each record its `id`: `python3 <skill dir>/scripts/better.pyz set <board> --by <your agent name>`. Each record is checked and written on its own. The command prints `<n>: <id>` or `<n>: not written: <reason>` for each, and exits with code 1 if any was not written: SEND only those again. A flag, such as `--unset`, applies to every record.
+- `python3 <skill dir>/scripts/better.pyz take <board> <id> --by <your agent name>` makes an `open` question yours (`owner`, `in progress`) or an `unchecked` claim (`checker`, `checking`). Exit code 6: it is not free, so take another.
+- `python3 <skill dir>/scripts/better.pyz list <board> <type>` prints the ids of a type. `--status` and `--priority` filter, and can be repeated; `--agent` keeps what an agent added, owns or checks; `--question` and `--source` keep the records that name that one. `--group-by source` prints a line for each source. `--json` prints the records, and `--fields id,title,status` only those fields.
 
 ## Conventions
 
 - A field with no value is `null` where a field may be null (`limit`, `note`, `repeats`, `date` of a source, `replaced_by` of a claim) and left out everywhere else. Never give `"none"` or an empty string. A list is an array, `[]` when empty.
 - ADD the target before the pointer: a source before a claim that cites it, a question before the claims and questions that name it. Every ID a record names must exist.
 - Never delete a record others point to. Withdraw a claim (`status` `withdrawn`, `replaced_by` the claim that replaces it, or `null`), mark a source that copies another a duplicate (`status` `duplicate`, `replaced_by` the source to use), merge a question into another (`status` `merged`, `merged_into` the question that covers it).
+- Only the `owner` of a question, or the coordinator, changes its `owner`: the command refuses anyone else.
 - CHANGE only the records you added, the `owner`, `status`, `summary`, `gist` and `note` of a question you own, and your own log. The coordinator may change any record to verify, merge, withdraw or reprioritize.
 
 ## brief (the coordinator adds it)
@@ -48,7 +55,7 @@ The first line is a seed question that is proposed, open or out of scope, and th
 
 ## claim
 
-A verifier, not the agent that added the claim, sets everything after `status` `unchecked`. SET a claim `verified` with `set --raw <file>`, the file of the page text the verifier read: the command refuses unless each passage of the `span` occurs in that file and the `quote`'s words occur in one passage of the `span`, and it adds the file's `sha256`. GIVE no `sha256` yourself.
+ADD claims with `add --raw <file>`, the text of the page you read, saved outside the board, when you have it: the command refuses a quote whose words are not on that page. A verifier, not the agent that added the claim, sets everything after `status` `unchecked`. SET a claim `verified` with `set --raw <file>`, the file of the page text the verifier read: the command refuses unless each passage of the `span` occurs in that file and the `quote`'s words occur in one passage of the `span`, and it adds the file's `sha256`. GIVE no `sha256` yourself.
 
 ```
 {"type": "claim", "claim": "<one sentence>", "question": "<Q-...>", "source": "<S-...>", "quote": "<verbatim passage from the source>", "status": "unchecked"}

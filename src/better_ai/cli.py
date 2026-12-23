@@ -11,12 +11,13 @@
 
 `arguments` adds the verb's arguments to its argparse parser; the function gets the parsed `args` and a `Run` (the skill,
 the build info, `out`/`err` and the stdin text) and returns the exit code (None is 0). It may raise `Refused` (exit 1:
-nothing was written), `Busy` (4) or `TimedOut` (3); the message is printed as `<skill>: <message>`. A verb for one skill
+nothing was written), `Busy` (4), `Taken` (6) or `TimedOut` (3); the message is printed as `<skill>: <message>`. A verb for one skill
 only names it: `@verb(..., skills=("show-better",))`. The shared modules (`records`, `page`) and the skill's package
 register their verbs when they are imported, which `load` does for the running skill.
 
 Exit codes: 0 done, 1 refused or invalid (nothing written), 2 usage error (argparse), 3 `wait` timed out, 4 busy (the
-file changed during the command: run it again), 5 internal error. An internal error is one line,
+file changed during the command: run it again), 5 internal error, 6 the record to `take` is not free. `add` and `set` of
+several records exit 1 when any was not written, and say which. An internal error is one line,
 `bug in better.pyz <skill> <hash>: <what> ...; set BETTER_AI_TRACEBACK=1 for the full trace`, and the full traceback
 when that variable is 1.
 """
@@ -39,12 +40,16 @@ from ._entry import report_bug
 from .paths import Refused, Unit
 from .skill import Skill
 
-EXIT_DONE, EXIT_REFUSED, EXIT_USAGE, EXIT_TIMEOUT, EXIT_BUSY, EXIT_BUG = 0, 1, 2, 3, 4, 5
+EXIT_DONE, EXIT_REFUSED, EXIT_USAGE, EXIT_TIMEOUT, EXIT_BUSY, EXIT_BUG, EXIT_TAKEN = 0, 1, 2, 3, 4, 5, 6
 SHARED_VERB_MODULES = ("records", "page")  # imported if present; each registers its verbs
 
 
 class Busy(Exception):
     """The file changed while the command worked; nothing was written: run it again (exit 4)."""
+
+
+class Taken(Exception):
+    """The record to take is not free; nothing was written: take another (exit 6)."""
 
 
 class TimedOut(Exception):
@@ -168,6 +173,9 @@ def main(argv: list[str] | None = None, *, stdin: Any = None) -> int:
         except Busy as busy:
             run.err(f"{skill.name}: busy: {busy}")
             return EXIT_BUSY
+        except Taken as taken:
+            run.err(f"{skill.name}: {taken}")
+            return EXIT_TAKEN
         except TimedOut as late:
             run.err(f"{skill.name}: {late}")
             return EXIT_TIMEOUT

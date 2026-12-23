@@ -22,11 +22,43 @@
     },
     {
       "args": [
+        "take",
+        ".research/demo",
+        "Q-w1-1",
+        "--by",
+        "w1"
+      ],
+      "stdout_matches": "^Q-w1-1"
+    },
+    {
+      "args": [
+        "take",
+        ".research/demo",
+        "Q-w1-1",
+        "--by",
+        "w2"
+      ],
+      "exit": 6
+    },
+    {
+      "args": [
         "set",
         ".research/demo",
-        "Q-w1-1"
+        "--by",
+        "w1"
       ],
-      "stdin": "{\"status\": \"in progress\", \"owner\": \"w1\"}"
+      "stdin": "{\"id\": \"Q-w1-1\", \"note\": \"first\"}\n{\"id\": \"Q-w1-1\", \"note\": \"second\"}\n",
+      "stdout_matches": "^1: Q-w1-1\n2: Q-w1-1"
+    },
+    {
+      "args": [
+        "list",
+        ".research/demo",
+        "question",
+        "--status",
+        "in progress"
+      ],
+      "stdout_matches": "^Q-w1-1"
     },
     {
       "args": [

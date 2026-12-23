@@ -70,6 +70,31 @@ def claim_starts_unchecked(ctx: records.AddContext) -> None:
         )
 
 
+@records.add_guard("research-better", "claim")
+def quote_is_on_the_page(ctx: records.AddContext) -> None:
+    """With `--raw`, the text of the page the worker read, a claim whose quote does not occur in it is refused, so the
+    worker corrects it and no verifier has to. A quote that is not text is left to the schema."""
+    quote = ctx.record.get("quote")
+    if ctx.raw is not None and isinstance(quote, str):
+        quotes.check_quoted(ctx, quote, RAW_THEN)
+
+
+@records.set_step("research-better")
+def owner_is_not_replaced(ctx: records.SetContext) -> None:
+    """Only the owner of a question and the coordinator change or remove its `owner`."""
+    owner = ctx.record.get("owner")
+    if ctx.record.get("type") != "question" or not isinstance(owner, str):
+        return
+    if "owner" not in ctx.unsets and ctx.patch.get("owner", owner) == owner:
+        return
+    if ctx.by not in (owner, records.written_by(ctx.unit, "coordinator")):
+        raise paths.refusal(
+            ctx.unit.label,
+            f"{ctx.record.get('id')} is owned by {owner}, and only {owner} or the coordinator changes its owner",
+            "Take another question, or name yourself with --by if it is yours",
+        )
+
+
 @records.set_step("research-better")
 def verified_needs_the_page_read(ctx: records.SetContext) -> None:
     """A claim set `verified`, or a verified claim whose span, quote or source changes, needs `--raw`: the text of the page the

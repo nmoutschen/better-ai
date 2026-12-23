@@ -2,7 +2,7 @@
 
 A verifier saves the text it read to a file and passes it to `set` with `--raw <file>`. `check_read` refuses unless
 each passage of the span the verifier copied occurs in that file, and the quote occurs in one passage, and it returns the
-file's `sha256` for the record to keep. It makes no network call and reads no file but that one.
+file's `sha256` for the record to keep. `check_quoted` is the check of a quote alone, for `add --raw`. Both make no network call and reads no file but that one.
 """
 
 from __future__ import annotations
@@ -32,7 +32,7 @@ def _spaced(text: str) -> str:
     return re.sub(r"\s+", " ", unicodedata.normalize("NFC", text)).strip()
 
 
-def raw_text(ctx: records.SetContext, then: str) -> tuple[str, str]:
+def raw_text(ctx: records.AddContext | records.SetContext, then: str) -> tuple[str, str]:
     """The text of the file given with `--raw`, and its sha256. `then` says where to save the page when none was
     given. A file inside the unit is refused: the records themselves hold the quote."""
     if ctx.raw is None:
@@ -46,11 +46,23 @@ def raw_text(ctx: records.SetContext, then: str) -> tuple[str, str]:
         data = path.read_bytes()
     except OSError as error:
         raise paths.refusal(
-            ctx.unit.label, f"cannot read --raw {ctx.raw} ({error})", "give the file the verifier saved"
+            ctx.unit.label, f"cannot read --raw {ctx.raw} ({error})", "give the file you saved the page's text to"
         ) from None
     if inside:
         raise paths.refusal(ctx.unit.label, f"--raw {ctx.raw} is inside {ctx.unit.label}", then)
     return data.decode("utf-8", "replace"), hashlib.sha256(data).hexdigest()
+
+
+def check_quoted(ctx: records.AddContext, quote: str, then: str) -> None:
+    """Refuse unless the quote's words occur in the `--raw` file, compared as `check_read` compares them with the span.
+    `then` is as for `raw_text`."""
+    text, _ = raw_text(ctx, then)
+    if not quote_in_span(quote, text):
+        raise paths.refusal(
+            ctx.unit.label,
+            f"the quote does not occur in {ctx.raw}: {quote[:80]!r}",
+            "copy the quote from the saved page exactly, as one passage",
+        )
 
 
 def check_read(

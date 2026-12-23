@@ -129,6 +129,7 @@ ROOT = "(record)"
 SKIPPED_FOLDERS = {"__pycache__", "node_modules"}
 CLOCK_SLACK = timedelta(minutes=5)  # how far ahead of this machine's clock an `at` may be (a typed time is a guess)
 TIME = "%Y-%m-%dT%H:%M:%SZ"  # the form of every `at`
+ENTRY_ID = re.compile(r"\w[\w.-]{0,199}")  # an id that can be the name of its file, `<id>.json`
 OLD_FORMAT = "written in the format before this change: kept as is, not converted"
 
 
@@ -282,6 +283,23 @@ class Context:
                         found.setdefault(record["id"], set()).add(str(record.get("type")))
             self.cache[key] = found
         return self.cache[key]
+
+    def types_of(self, relative: str, ident: str) -> set[str] | None:
+        """The types of the record `ident` that a pointer names; None if the file or folder does not exist. In a folder,
+        the file named for the id is read first, and the others only when it does not hold the id."""
+        name = entry_name(ident) if relative.endswith("/") else None
+        if name is not None:
+            record = self.read_json(f"{relative}{name}")
+            if isinstance(record, dict) and record.get("id") == ident:
+                return {str(record.get("type"))}
+        known = self.ids(relative)
+        return None if known is None else known.get(ident, set())
+
+
+def entry_name(ident: str) -> str | None:
+    """The name of the file that holds the record `ident` in a folder of one file per record, or None when the id cannot
+    be a file name."""
+    return f"{ident}.json" if ENTRY_ID.fullmatch(ident) else None
 
 
 def _lines(text: str) -> list[str]:
@@ -604,10 +622,10 @@ class Validator:
         wanted = rule["type"] if isinstance(rule["type"], list) else [rule["type"]]
         if relative is None:
             return [Problem(at, shown, "cross")]
-        known = self.context.ids(relative)
+        known = self.context.types_of(relative, value)
         if known is None:
             return [Problem(at, f"dangling: {shown} does not exist", "cross")]
-        if not known.get(value, set()) & set(wanted):
+        if not known & set(wanted):
             kinds = " or ".join(wanted)
             return [Problem(at, f"dangling: {show(value)} is not a {kinds} record in {shown}", "cross")]
         if self.context.pointers is not None:

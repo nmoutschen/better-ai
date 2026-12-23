@@ -17,4 +17,4 @@ SKILL = Skill(
     ),
 )
 
-from . import board  # noqa: E402,F401  (registers the page and `render`; it needs SKILL above)
+from . import board, commands  # noqa: E402,F401  (register the page, `render`, `take` and `list`; board needs SKILL)
