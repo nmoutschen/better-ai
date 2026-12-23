@@ -6,6 +6,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -13,6 +14,8 @@ sys.path.insert(0, str(HERE.parent / "src"))
 
 from better import call  # noqa: E402
 from research_records import SKILL, example, made_board  # noqa: E402
+
+from better_ai import records  # noqa: E402
 
 STAMPED = ("type", "at", "by", "id")
 OPENED: list[str] | None = None  # the paths opened while a test records them
@@ -93,14 +96,14 @@ class OneRecordRead(Board):
             self.board,
             lambda: self.ok(self.run_("set", "C-w1-7", "--by", "v1", stdin={"status": "checking", "checker": "v1"})),
         )
-        records = [p for p in seen if p != "brief.json"]
-        self.assertEqual(records, ["claims/C-w1-7.json", "questions/Q-w1-1.json", "sources/S-w1-1.json"])
+        others = [p for p in seen if p != "brief.json"]
+        self.assertEqual(others, ["claims/C-w1-7.json", "questions/Q-w1-1.json", "sources/S-w1-1.json"])
         self.assertEqual(self.read("C-w1-7")["checker"], "v1")
 
     def test_add_opens_what_the_record_points_to_only(self):
         seen = opened(self.board, lambda: self.ok(self.add("claim", self.claim())))
-        records = [p for p in seen if p not in ("brief.json", "claims/C-w1-21.json")]
-        self.assertEqual(records, ["questions/Q-w1-1.json", "sources/S-w1-1.json"])
+        others = [p for p in seen if p not in ("brief.json", "claims/C-w1-21.json")]
+        self.assertEqual(others, ["questions/Q-w1-1.json", "sources/S-w1-1.json"])
 
     def test_set_on_a_jsonl_record_opens_no_folder_entry(self):
         waiting = {"raised_by": "coordinator", "about": {"type": "board"}, "asked": "Use it?", "status": "waiting"}
@@ -181,6 +184,40 @@ class AddMany(Board):
         done = self.add("source", text.replace('"title"', '"title', 1))
         self.assertEqual((done.returncode, done.stdout), (1, ""))
         self.assertIn("stdin is not JSON", done.stderr)
+
+    def test_a_broken_array_is_refused_whole(self):
+        text = "[\n" + ",\n".join(json.dumps(self.claim(str(n))) for n in range(4)) + "\n]"
+        for broken in (text.replace("},\n", "}\n", 1), text.replace('"a step"', '"a "step"', 1), text[:-1]):
+            done = self.add("claim", broken)
+            self.assertEqual((done.returncode, done.stdout), (1, ""))
+            self.assertIn("stdin is not JSON", done.stderr)
+        self.assertEqual(list((self.board / "claims").iterdir()), [])
+
+    def busy(self, times):
+        """Add three log lines while another writer changes the log just before each of the first `times` writes."""
+        self.ok(self.run_("add", "stop", "--for", "w1", stdin={"text": "first"}))
+        log, calls = self.board / "logs" / "w1.jsonl", []
+
+        def other_writer(_unit, _relative):
+            calls.append(1)
+            if len(calls) <= times:
+                os.utime(log, ns=(len(calls), len(calls)))
+
+        with mock.patch.object(records, "_before_write", other_writer):
+            done = self.run_("add", "stop", "--for", "w1", stdin=[{"text": t} for t in "abc"])
+        return done, [json.loads(line)["text"] for line in log.read_text().splitlines()]
+
+    def test_a_record_that_meets_another_writer_is_tried_again(self):
+        done, texts = self.busy(1)
+        self.ok(done)
+        self.assertEqual(texts, ["first", "a", "b", "c"])
+
+    def test_a_record_that_stays_busy_is_named_and_the_others_are_written(self):
+        done, texts = self.busy(records.BATCH_TRIES)
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("1: not written: busy", done.stdout)
+        self.assertNotIn("run the command again", done.stdout)
+        self.assertEqual(texts, ["first", "b", "c"])
 
     def test_an_empty_array_is_refused(self):
         self.assertEqual(self.add("claim", "[]").returncode, 1)

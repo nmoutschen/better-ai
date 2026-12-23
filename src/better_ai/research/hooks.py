@@ -75,6 +75,7 @@ def quote_is_on_the_page(ctx: records.AddContext) -> None:
     """With `--raw`, the text of the page the worker read, a claim whose quote does not occur in it is refused, so the
     worker corrects it and no verifier has to. A quote that is not text is left to the schema."""
     quote = ctx.record.get("quote")
+    ctx.raw_read = True
     if ctx.raw is not None and isinstance(quote, str):
         quotes.check_quoted(ctx, quote, RAW_THEN)
 

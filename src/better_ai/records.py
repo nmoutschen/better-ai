@@ -65,6 +65,7 @@ STAMPED = ("at", "by", "id")  # fields the command sets, which stdin may not hol
 DEADLINE = re.compile(r"\+(\d{1,9})m")  # the whole value: fullmatch
 TIME = schema.TIME
 BUSY = "the file changed while I worked; run the command again"
+BATCH_TRIES = 3  # times one record of a batch is tried while its file is busy
 TRIES = 1000  # numbers tried for a folder entry before giving up
 
 # ---------------------------------------------------------------- hooks a skill package registers
@@ -285,10 +286,13 @@ class Unread:
 def _batch(text: str) -> list[dict | Unread] | None:
     """The records of a JSON array or of JSON lines, or None when the text is one JSON value of another kind, or
     broken. The text is JSON lines when it is no JSON value itself and one of its lines, not indented, is an object:
-    the lines of one broken object printed over several lines are indented."""
+    the lines of one broken object printed over several lines are indented. A broken array is refused whole, since its
+    last line can be an object: writing that one would make it twice when the array is fixed and sent again."""
     try:
         value = json.loads(text)
     except (ValueError, RecursionError):
+        if text.lstrip().startswith("["):
+            return None
         pieces = [line for line in schema._lines(text) if line.strip()]
         values = [_line_value(line) for line in pieces]
         found = any(isinstance(v, dict) and line.startswith("{") for v, line in zip(values, pieces, strict=True))
@@ -577,6 +581,15 @@ def finish(run: Run, outcome: Outcome, *, new: bool) -> int:
     return cli.EXIT_DONE
 
 
+def _patiently(write: Callable[[dict], Outcome], item: dict) -> Outcome:
+    """Write one record of a batch, again if another writer changed its file meanwhile, so one busy moment does not
+    leave a record out. `write` may change the fields it is given, so each try gets a copy."""
+    for _ in range(BATCH_TRIES - 1):
+        with contextlib.suppress(Busy):
+            return write(dict(item))
+    return write(dict(item))
+
+
 def _each(run: Run, unit: Unit, items: list[dict | Unread], write: Callable[[dict], Outcome]) -> int:
     """Write each record of a batch and print one line for it, whatever happens to the others."""
     if not items:
@@ -587,12 +600,12 @@ def _each(run: Run, unit: Unit, items: list[dict | Unread], write: Callable[[dic
         try:
             if isinstance(item, Unread):
                 raise Refused(item.reason)
-            outcome = write(item)
+            outcome = _patiently(write, item)
             problem = "; ".join(f"{e.field}: {e.message}" for e in outcome.errors)
         except Refused as error:
             problem = str(error)
-        except Busy as error:
-            problem = f"busy: {error}"
+        except Busy:
+            problem = "busy: other writers kept changing its file; send this record again"
         if problem:
             failed += 1
             run.out(f"{number}: not written: {problem}")
@@ -941,7 +954,7 @@ class Found:
     record: dict
 
 
-def locate(unit: Unit, lay: Layout, ref: str, for_agent: str | None = None) -> Found:
+def _locate(unit: Unit, lay: Layout, ref: str, for_agent: str | None = None) -> Found:
     """The record `ref` names, an id or the type of a single-record file, or a refusal. An id is looked for in the file
     named for it, then in the JSONL files, and in every entry of the folders only when neither has it, so a write does
     not slow down as the unit grows. `check` reports an entry whose file is not named for its id."""
@@ -1066,7 +1079,7 @@ def set_(args: argparse.Namespace, run: Run) -> int:
                 "stdin holds several records, but the command names one",
                 f'run set {unit.label} without {args.ref}, and give each record its "id"',
             )
-        found = locate(unit, lay, args.ref, for_agent)
+        found = _locate(unit, lay, args.ref, for_agent)
         fields = _fields(text, unit, empty_ok=bool(args.unset))
         return finish(run, change(run, unit, lay, args.ref, found, fields, how), new=False)
 
@@ -1075,7 +1088,7 @@ def set_(args: argparse.Namespace, run: Run) -> int:
         if not isinstance(ref, str):
             raise refusal(unit.label, 'the record has no "id"', "give the id of the record to change")
         fields = {k: v for k, v in given.items() if k != "id"}
-        return change(run, unit, lay, ref, locate(unit, lay, ref, for_agent), fields, how)
+        return change(run, unit, lay, ref, _locate(unit, lay, ref, for_agent), fields, how)
 
     return _each(run, unit, [_fields(text, unit)] if items is None else items, one)
 

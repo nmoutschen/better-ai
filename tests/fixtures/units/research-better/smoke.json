@@ -52,6 +52,15 @@
     },
     {
       "args": [
+        "set",
+        ".research/demo",
+        "Q-w1-1"
+      ],
+      "stdin": "{\"note\": null}",
+      "stdout_matches": "^Q-w1-1"
+    },
+    {
+      "args": [
         "list",
         ".research/demo",
         "question",

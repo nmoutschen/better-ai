@@ -726,6 +726,7 @@ class SkillTextCommands(unittest.TestCase):
     def test_commands_are_named_by_their_common_names(self):
         """Every `better.pyz` command line in the text uses a verb the contract names."""
         verbs = {"create", "add", "set", "check", "serve", "wait", "reply", "status", "pending", "render"}
+        verbs |= {"take", "list"}  # research-better's own
         pattern = re.compile(r"scripts/better\.pyz (\S+)")
         for path in self.files():
             for verb in pattern.findall(path.read_text()):

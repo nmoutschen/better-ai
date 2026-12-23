@@ -54,7 +54,7 @@ def take(args: argparse.Namespace, run: Run) -> int:
     by = paths.check_by(args.by)
     lay = records.layout(unit, schema.docs_for(run.info.package))
     for _ in range(TRIES):
-        found = records.locate(unit, lay, args.id)
+        found = records._locate(unit, lay, args.id)
         record = found.record
         how = TAKING.get(str(record.get("type")))
         if how is None:
@@ -171,9 +171,10 @@ def _records(run: Run, unit: Unit, forms: list[records.Form]) -> Iterator[Listed
                 continue
         for relative, data in sorted(files, key=lambda f: _natural(f[0])):
             for place, value in _values(relative, data):
-                if value is None:
-                    run.err(f"warning: {unit.label}/{place} cannot be read as a record")
-                elif value.get("type") in types:
+                label = value.get("type") if value is not None else None
+                if not isinstance(label, str):
+                    run.err(f"warning: {unit.label}/{place} cannot be read as a record with a type")
+                elif value is not None and label in types:
                     yield Listed(value, place)
 
 

@@ -222,6 +222,14 @@ class AddRaw(Claims):
         self.assertEqual(self.add(QUOTE, self.root / "none.txt").returncode, 1)
         self.assertEqual(self.claims(), 1)
 
+    def test_a_missing_quote_is_named_by_the_schema(self):
+        claim = {"claim": "x", "question": "Q-w1-1", "source": "S-w1-1", "status": "unchecked"}
+        for fields in (claim, claim | {"quote": 3}):
+            args = ["add", self.board, "claim", "--by", "w1", "--raw", str(self.page)]
+            done = call(SKILL, *args, stdin=json.dumps(fields))
+            self.assertEqual(done.returncode, 1)
+            self.assertIn("quote: ", done.stdout)
+
     def test_a_type_with_no_quote_takes_no_raw(self):
         done = call(SKILL, "add", self.board, "stop", "--for", "w1", "--raw", str(self.page), stdin='{"text": "x"}')
         self.assertEqual(done.returncode, 1)

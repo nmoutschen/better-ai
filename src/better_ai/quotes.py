@@ -2,7 +2,8 @@
 
 A verifier saves the text it read to a file and passes it to `set` with `--raw <file>`. `check_read` refuses unless
 each passage of the span the verifier copied occurs in that file, and the quote occurs in one passage, and it returns the
-file's `sha256` for the record to keep. `check_quoted` is the check of a quote alone, for `add --raw`. Both make no network call and reads no file but that one.
+file's `sha256` for the record to keep. `check_quoted` checks a quote alone, for `add --raw`. Neither makes a network
+call or reads another file.
 """
 
 from __future__ import annotations

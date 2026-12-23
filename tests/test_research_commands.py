@@ -185,6 +185,14 @@ class List(Board):
         self.assertIn("C-w1-1.json", done.stderr)
         self.assertIn("C-w1-2.json", done.stderr)
 
+    def test_a_record_without_a_type_is_named(self):
+        record = self.read("C-w1-1")
+        del record["type"]
+        (self.board / "claims" / "C-w1-1.json").write_text(json.dumps(record))
+        done = self.ok(self.run_("list", "claim"))
+        self.assertNotIn("C-w1-1", done.stdout.split())
+        self.assertIn("C-w1-1.json", done.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()
