@@ -96,8 +96,8 @@ def problems(skill: str, text: str):
             positional.append(token)
         i += 1
     wanted = shape["positional"]
-    low = len(wanted)
-    high = 99 if any(a.nargs == "+" for a in wanted) else low
+    low = sum(a.nargs != "?" for a in wanted)
+    high = 99 if any(a.nargs == "+" for a in wanted) else len(wanted)
     if not low <= len(positional) <= high:
         out.append(f"{len(positional)} positional arguments, the verb takes {low} to {high}")
     for n, value in enumerate(positional):
@@ -174,6 +174,7 @@ class CommandLines(unittest.TestCase):
             "render <unit> --format text|md",
             "set <unit> <ref> --for x",
             "set <unit> <ref> --by me",
+            "set <unit> --by me",
             "serve <unit> --linger 5 --once",
         ]
         for text in good:

@@ -24,7 +24,9 @@ PAGE = "Release notes\n\nIn October we've added an address\nconfirmation step be
 SPAN = "In October we've added an address confirmation step before payment."
 
 
-class ResearchRaw(unittest.TestCase):
+class Claims(unittest.TestCase):
+    """A board with one claim that v1 is checking."""
+
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.root = Path(self.tmp.name)
@@ -62,6 +64,8 @@ class ResearchRaw(unittest.TestCase):
             self.assertIn(word, done.stderr)
         self.assertEqual(self.claim()["status"], "checking")
 
+
+class ResearchRaw(Claims):
     def test_verified_with_the_page_keeps_its_sha256(self):
         done = self.verify()
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
@@ -186,6 +190,42 @@ class ResearchRaw(unittest.TestCase):
         done = call(SKILL, "add", self.board, "claim", "--by", "w1", stdin=json.dumps(claim))
         self.assertEqual(done.returncode, 1)
         self.assertIn("unchecked", done.stderr)
+
+
+class AddRaw(Claims):
+    """`add claim --raw <file>`: the quote is checked against the saved page before the claim is written."""
+
+    def add(self, quote, raw=None, kind="claim"):
+        claim = {"claim": "x", "question": "Q-w1-1", "source": "S-w1-1", "quote": quote, "status": "unchecked"}
+        args = ["add", self.board, kind, "--by", "w1", "--raw", str(raw or self.page)]
+        return call(SKILL, *args, stdin=json.dumps(claim))
+
+    def claims(self):
+        return len(list((self.board / "claims").iterdir()))
+
+    def test_a_quote_the_page_wraps_over_two_lines_is_accepted(self):
+        done = self.add(QUOTE)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertNotIn("sha256", json.loads((self.board / "claims" / "C-w1-2.json").read_text()))
+
+    def test_a_quote_that_is_not_on_the_page_is_refused(self):
+        for quote in ("we added an address step", "we've added an address ... before payment"):
+            done = self.add(quote)
+            self.assertEqual(done.returncode, 1, quote)
+            self.assertIn("quote does not occur", done.stderr)
+        self.assertEqual(self.claims(), 1)
+
+    def test_a_missing_file_and_one_inside_the_board_are_refused(self):
+        inside = self.board / "page.txt"
+        inside.write_text(PAGE)
+        self.assertEqual(self.add(QUOTE, inside).returncode, 1)
+        self.assertEqual(self.add(QUOTE, self.root / "none.txt").returncode, 1)
+        self.assertEqual(self.claims(), 1)
+
+    def test_a_type_with_no_quote_takes_no_raw(self):
+        done = call(SKILL, "add", self.board, "stop", "--for", "w1", "--raw", str(self.page), stdin='{"text": "x"}')
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("--raw is not used", done.stderr)
 
 
 class Words(unittest.TestCase):
