@@ -18,6 +18,7 @@ import re
 import secrets
 import subprocess
 import time
+from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
@@ -281,6 +282,24 @@ def read_bytes(unit: Unit, relative: str) -> bytes:
     fd = _open(unit, relative, os.O_RDONLY)
     with os.fdopen(fd, "rb") as handle:
         return handle.read()
+
+
+def read_folder(unit: Unit, folder: str, suffix: str) -> Iterator[tuple[str, bytes | None]]:
+    """Each file of a folder of the unit whose name ends in `suffix`, by name, as (path relative to the unit, bytes):
+    None for a symlink or a file that cannot be read. The folder is checked once, as `Unit.target` checks it, and each
+    file is opened with O_NOFOLLOW, so reading thousands of files does not check the folder thousands of times."""
+    directory = unit.target(folder)
+    if not directory.is_dir():
+        return
+    for name in sorted(os.listdir(directory)):
+        if name.startswith(".") or not name.endswith(suffix):
+            continue
+        try:
+            with os.fdopen(os.open(directory / name, os.O_RDONLY | NOFOLLOW), "rb") as handle:
+                data = handle.read()
+        except OSError:
+            data = None
+        yield f"{folder}/{name}", data
 
 
 def append_line(unit: Unit, relative: str, data: bytes) -> None:

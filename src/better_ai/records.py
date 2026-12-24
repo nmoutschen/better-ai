@@ -4,6 +4,11 @@
     better.pyz add <unit> <type> [--by] [--for] [--id]  the record's fields as JSON on stdin; prints the id
     better.pyz set <unit> <id or type> [--by] [--for] [--unset <field>]   the fields to change as JSON on stdin
 
+`add` and `set` also take several records on stdin, as a JSON array or as JSON lines; for `set`, leave the id off the
+command and give each record its `id`. Each record is checked and written as if it came alone, so a bad one does not stop
+the others. The command prints `<n>: <id>` or `<n>: not written: <reason>` for each, in order, and exits 1 if any was not
+written. The flags apply to every record.
+
 The command stamps `type`, `at` and `by` (and `id`), picks the file from the schemas' `x-files`, validates the record as
 `check` does and writes nothing unless it is valid. It reads the target file, and refuses with exit 4 if the file's size
 or modification time changed between that read and the write.
@@ -33,7 +38,8 @@ A skill package adds what is specific to its skill with three hooks, registered 
 
 `set --by <agent>` names who makes the change, for the steps that care; it is checked as `add` checks it and never
 changes the `by` the record was created with. `set --raw <file>` hands a step a file path (`ctx.raw`) for a rule that
-reads a file; a step that reads it sets `ctx.raw_read`, and `set` refuses a `--raw` that no step read.
+reads a file; a step that reads it sets `ctx.raw_read`, and `set` refuses a `--raw` that no step read. `add --raw` does
+the same for the add guards.
 """
 
 from __future__ import annotations
@@ -43,7 +49,9 @@ import contextlib
 import functools
 import json
 import os
+import random
 import re
+import sys
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -59,6 +67,7 @@ STAMPED = ("at", "by", "id")  # fields the command sets, which stdin may not hol
 DEADLINE = re.compile(r"\+(\d{1,9})m")  # the whole value: fullmatch
 TIME = schema.TIME
 BUSY = "the file changed while I worked; run the command again"
+BATCH_TRIES = 3  # times one record of a batch is tried while its file is busy
 TRIES = 1000  # numbers tried for a folder entry before giving up
 
 # ---------------------------------------------------------------- hooks a skill package registers
@@ -88,6 +97,8 @@ class AddContext:
     exists: bool
     by: str
     for_agent: str | None = None
+    raw: str | None = None  # a file path given as `add --raw`, for a guard whose rule reads that file
+    raw_read: bool = False  # a guard that reads `raw` sets it; `add` refuses a `--raw` that no guard read
 
 
 @dataclass
@@ -267,9 +278,47 @@ def _form(unit: Unit, lay: Layout, label: str) -> Form:
 # ---------------------------------------------------------------- reading what the command is given
 
 
-def _fields(run: Run, unit: Unit, *, empty_ok: bool = False) -> dict:
-    """The JSON object on stdin. Empty stdin is `{}` only where `empty_ok` (`set` with `--unset`)."""
-    text = run.stdin_text()
+@dataclass
+class Unread:
+    """A record of a batch that is not a JSON object, and why."""
+
+    reason: str
+
+
+def _batch(text: str) -> list[dict | Unread] | None:
+    """The records of a JSON array or of JSON lines, or None when the text is one JSON value of another kind, or
+    broken. The text is JSON lines when it is no JSON value itself and one of its lines, not indented, is an object:
+    the lines of one broken object printed over several lines are indented. A broken array, or one with other text
+    around it, is refused whole, since its last line can be an object: writing that one would make it twice when the
+    array is fixed and sent again."""
+    try:
+        value = json.loads(text)
+    except (ValueError, RecursionError):
+        rows = [line.strip() for line in schema._lines(text)]
+        if text.lstrip().startswith("[") or any(row.startswith("]") or row.endswith("[") for row in rows):
+            return None
+        pieces = [line for line in schema._lines(text) if line.strip()]
+        values = [_line_value(line) for line in pieces]
+        found = any(isinstance(v, dict) and line.startswith("{") for v, line in zip(values, pieces, strict=True))
+        return values if found else None
+    if not isinstance(value, list):
+        return None
+    return [_object_or_unread(v) for v in value]
+
+
+def _line_value(line: str) -> dict | Unread:
+    try:
+        return _object_or_unread(json.loads(line))
+    except (ValueError, RecursionError) as error:
+        return Unread(f"not JSON ({error})")
+
+
+def _object_or_unread(value: object) -> dict | Unread:
+    return value if isinstance(value, dict) else Unread(f"a JSON {schema._type_name(value)}, not an object")
+
+
+def _fields(text: str, unit: Unit, *, empty_ok: bool = False) -> dict:
+    """The JSON object in `text`, from stdin. Empty stdin is `{}` only where `empty_ok` (`set` with `--unset`)."""
     if not text.strip():
         if empty_ok:
             return {}
@@ -467,7 +516,7 @@ def _gate(run: Run, unit: Unit, docs: dict, pointed: list[tuple[Path, str]]) -> 
     for target, ident in pointed:
         if not target.is_relative_to(unit.path):
             continue
-        files = [target] if not target.is_dir() else sorted(target.glob("*.json"))
+        files = [target] if not target.is_dir() else _entries(target, ident)
         for file in files:
             if file.is_symlink() or not file.is_file():
                 continue
@@ -490,6 +539,15 @@ def _gate(run: Run, unit: Unit, docs: dict, pointed: list[tuple[Path, str]]) -> 
                 )
 
 
+def _entries(folder: Path, ident: str) -> list[Path]:
+    """The files of a folder that may hold the record `ident`: the one named for it if it does, else every one."""
+    name = schema.entry_name(ident)
+    named = folder / name if name else None
+    if named and named.is_file() and _id_of(named.read_bytes().decode("utf-8", "surrogateescape")) == ident:
+        return [named]
+    return sorted(folder.glob("*.json"))
+
+
 def _id_of(piece: str) -> str | None:
     try:
         value = json.loads(piece)
@@ -507,6 +565,71 @@ def _report(run: Run, errors: list[schema.Error], *, new: bool) -> int:
 def _warn(run: Run, warnings: list[schema.Error]) -> None:
     for warning in warnings:
         run.err(f"warning: {warning}")
+
+
+@dataclass
+class Outcome:
+    """What `add` or `set` did with one record: `shown` (its id, or its file) once written, else the `errors`."""
+
+    shown: str
+    errors: list[schema.Error] = field(default_factory=list)
+    warnings: list[schema.Error] = field(default_factory=list)
+
+
+def finish(run: Run, outcome: Outcome, *, new: bool) -> int:
+    """Print the outcome of a command that wrote one record, and return its exit code."""
+    if outcome.errors:
+        return _report(run, outcome.errors, new=new)
+    _warn(run, outcome.warnings)
+    run.out(outcome.shown)
+    return cli.EXIT_DONE
+
+
+def _patiently(write: Callable[[dict], Outcome], item: dict) -> Outcome:
+    """Write one record of a batch, again if another writer changed its file meanwhile, so one busy moment does not
+    leave a record out. `write` may change the fields it is given, so each try gets a copy."""
+    for _ in range(BATCH_TRIES - 1):
+        with contextlib.suppress(Busy):
+            return write(dict(item))
+        time.sleep(random.uniform(0.01, 0.05))  # noqa: S311  (writers that met once do not meet again in step)
+    return write(dict(item))
+
+
+def _each(run: Run, unit: Unit, items: list[dict | Unread], write: Callable[[dict], Outcome]) -> int:
+    """Write each record of a batch and print one line for it, whatever happens to the others."""
+    if not items:
+        raise refusal(unit.label, "stdin holds no record", "pass at least one record")
+    failed = 0
+    warnings: dict[schema.Error, None] = {}  # each one once: every record of a file meets the file's other lines
+    read = True
+    for number, item in enumerate(items, 1):
+        try:
+            if isinstance(item, Unread):
+                raise Refused(item.reason)
+            outcome = _patiently(write, item)
+            problem = "; ".join(f"{e.field}: {e.message}" for e in outcome.errors)
+        except Refused as error:
+            problem = str(error)
+        except Busy:
+            problem = "busy: other writers kept changing its file; send this record again"
+        if problem:
+            failed += 1
+        else:
+            warnings.update(dict.fromkeys(outcome.warnings))
+        if read:
+            try:  # at once, so a command that is stopped has named what it wrote
+                run.out(f"{number}: not written: {problem}" if problem else f"{number}: {outcome.shown}")
+            except BrokenPipeError:  # a reader that closed early, such as `head`, stops no write
+                read = False
+                os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())  # so the exit does not fail on it
+    _warn(run, list(warnings))
+    if not failed:
+        return cli.EXIT_DONE
+    run.err(
+        f"{run.skill.name}: {unit.label}: {failed} of {len(items)} records were not written. "
+        "Fix those and send only them again"
+    )
+    return cli.EXIT_REFUSED
 
 
 # ---------------------------------------------------------------- ids
@@ -577,7 +700,7 @@ def create(args: argparse.Namespace, run: Run) -> int:
             f"it already holds a unit ({holds[0]})",
             f"use add or set on it, or choose another name: set {unit.label} {kind.head_type}",
         )
-    fields = _own_fields(_fields(run, unit), unit, kind.head_type)
+    fields = _own_fields(_fields(run.stdin_text(), unit), unit, kind.head_type)
     _deadline(fields, run, unit)
     record = _stamp(run, kind.head_type, by, {k: v for k, v in fields.items() if k != "id"})
     docs = schema.docs_for(run.info.package)
@@ -607,6 +730,7 @@ def _add_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("type", help="the record type, such as decision")
     _agent_arguments(parser)
     parser.add_argument("--id", help="the record's name, for the types whose ids are chosen (a perspective)")
+    parser.add_argument("--raw", metavar="FILE", help="a file the skill's rule reads (not every record takes one)")
 
 
 def _names(args: argparse.Namespace, unit: Unit, form: Form) -> tuple[str, str | None]:
@@ -647,7 +771,7 @@ def _chosen_id(args: argparse.Namespace, unit: Unit, form: Form, lay: Layout) ->
 
 @verb(
     "add",
-    help="write a new record of a type (fields on stdin) and print its id",
+    help="write a new record of a type (fields on stdin) and print its id; a JSON array or JSON lines add several",
     arguments=_add_arguments,
 )
 @_unit_named
@@ -657,35 +781,60 @@ def add(args: argparse.Namespace, run: Run) -> int:
     lay = layout(unit, docs)
     form = _form(unit, lay, args.type)
     by, for_agent = _names(args, unit, form)
-    chosen = _chosen_id(args, unit, form, lay)
-    fields = _own_fields(_fields(run, unit), unit, form.type)
+    target = Target(unit, form, by, for_agent, _chosen_id(args, unit, form, lay), args.raw)
+    text = run.stdin_text()
+    items = _batch(text)
+    if items is not None:
+        return _each(run, unit, items, lambda fields: _add_one(run, target, fields))
+    return finish(run, _add_one(run, target, _fields(text, unit)), new=True)
+
+
+@dataclass(frozen=True)
+class Target:
+    """Where `add` writes and for whom: what its command line says, the same for each record on stdin."""
+
+    unit: Unit
+    form: Form
+    by: str
+    for_agent: str | None
+    chosen: str | None  # `--id`
+    raw: str | None
+
+    @property
+    def agent(self) -> str:
+        """The agent whose name an id carries."""
+        return self.for_agent or self.by
+
+
+def _add_one(run: Run, target: Target, given: dict) -> Outcome:
+    unit, form, by, for_agent, chosen = target.unit, target.form, target.by, target.for_agent, target.chosen
+    fields = _own_fields(given, unit, form.type)
     _deadline(fields, run, unit)
-    agent = for_agent or by
     if form.folder:
-        return _add_entry(run, unit, form, by, for_agent, agent, fields)
+        return _add_entry(run, target, fields)
     relative = form.pattern.replace("*", for_agent) if form.per_agent else form.pattern
     text, stat = _read(unit, relative, form.lines)
     if form.single:
         if text is not None:
             # A guard sees a record whose file exists, so it can say more than "already exists" (a card for a taken name).
-            _guards(run, unit, form, _stamp(run, form.type, by, fields, chosen), relative, True, by, for_agent)
+            _guards(run, _stamp(run, form.type, by, fields, chosen), relative, True, target)
             raise refusal(
                 unit.label,
                 f"{relative} already exists",
                 f"use set {unit.label} {form.type}" + (f" --for {for_agent}" if for_agent else ""),
             )
         record = _stamp(run, form.type, by, fields, chosen)
-        _guards(run, unit, form, record, relative, False, by, for_agent)
+        _guards(run, record, relative, False, target)
         errors, warnings = _check(run, unit, relative, _json_file(record), 1, form)
         if errors:
-            return _report(run, errors, new=True)
+            return Outcome(relative, errors)
         _make_parent(unit, relative)
         with _writing(unit, relative, stat):
             try:
                 paths.create_exclusive(unit, relative, _encode(_json_file(record)))
             except FileExistsError:
                 raise Busy(BUSY) from None
-        return _done(run, relative, chosen)
+        return Outcome(chosen or relative)
     ident = chosen
     ids, bad = _ids_of(text)
     if chosen is not None and chosen in ids:
@@ -697,26 +846,24 @@ def add(args: argparse.Namespace, run: Run) -> int:
                 f"{relative} line {bad} does not parse, so the next id cannot be known",
                 "fix or remove that line, then run the command again",
             )
-        made = assign_id(form.id, fields, agent, ids)
+        made = assign_id(form.id, fields, target.agent, ids)
         if isinstance(made, list):
-            return _report(
-                run, [schema.Error(_shown(unit.target(relative)), 0, *m.split(": ", 1)) for m in made], new=True
-            )
+            shown = _shown(unit.target(relative))
+            return Outcome(relative, [schema.Error(shown, 0, *m.split(": ", 1)) for m in made])
         ident = made
     record = _stamp(run, form.type, by, fields, ident)
-    _guards(run, unit, form, record, relative, text is not None, by, for_agent)
+    _guards(run, record, relative, text is not None, target)
     prefix = text if not text or text.endswith("\n") else text + "\n"
     new_text = (prefix or "") + _json_line(record) + "\n"
     errors, warnings = _check(run, unit, relative, new_text, len(schema._lines(new_text)), form)
     if errors:
-        return _report(run, errors, new=True)
+        return Outcome(relative, errors)
     _make_parent(unit, relative)
     with _writing(unit, relative, stat):
         paths.append_line(
             unit, relative, _encode(("\n" if text and not text.endswith("\n") else "") + _json_line(record))
         )
-    _warn(run, warnings)
-    return _done(run, relative, ident)
+    return Outcome(ident or relative, warnings=warnings)
 
 
 def _make_parent(unit: Unit, relative: str) -> None:
@@ -745,22 +892,21 @@ def _writer(unit: Unit, form: Form | None, by: str | None) -> None:
         raise Refused(f"{unit.label}: only {name} writes {form.type}: use --by {name}")
 
 
-def _guards(run, unit, form, record, relative, exists, by, for_agent) -> None:
+def _guards(run: Run, record: dict, relative: str, exists: bool, target: Target) -> None:
+    unit, form, by = target.unit, target.form, target.by
     if not (form.single and exists):  # an add on a file that is there is refused for that, naming set
         _writer(unit, form, by)
-    ctx = AddContext(run, unit, form.type, record, relative, exists, by, for_agent)
+    ctx = AddContext(run, unit, form.type, record, relative, exists, by, target.for_agent, target.raw)
     for types, guard in ADD_GUARDS.get(run.skill.name, []):
         if not types or form.type in types:
             guard(ctx)
+    if target.raw is not None and not ctx.raw_read:
+        raise refusal(unit.label, f"--raw is not used when adding a {form.type} record", "leave --raw out")
 
 
-def _done(run: Run, relative: str, ident: str | None) -> int:
-    run.out(ident if ident is not None else relative)
-    return cli.EXIT_DONE
-
-
-def _add_entry(run: Run, unit: Unit, form: Form, by: str, for_agent: str | None, agent: str, fields: dict) -> int:
+def _add_entry(run: Run, target: Target, fields: dict) -> Outcome:
     """A folder entry: `<folder>/<id>.json`, created exclusively, on the next number if the name is taken."""
+    unit, form, agent = target.unit, target.form, target.agent
     folder = form.pattern.rsplit("/", 1)[0]
     paths.check_agent(agent)
     names: list[str] = []
@@ -769,18 +915,18 @@ def _add_entry(run: Run, unit: Unit, form: Form, by: str, for_agent: str | None,
         names = [p.name.removesuffix(".json") for p in directory.iterdir() if p.name.endswith(".json")]
     made = assign_id(form.id, fields, agent, names)
     if isinstance(made, list):
-        return _report(run, [schema.Error(folder, 0, *m.split(": ", 1)) for m in made], new=True)
+        return Outcome(folder, [schema.Error(folder, 0, *m.split(": ", 1)) for m in made])
     stem = made.rsplit("-", 1)[0] + "-"
     number = int(made.rsplit("-", 1)[1])
     for _ in range(TRIES):
         ident = f"{stem}{number}"
         paths.check_pattern(ident, r"[A-Za-z][A-Za-z0-9-]*-\d+", "generated id")
         relative = f"{folder}/{ident}.json"
-        record = _stamp(run, form.type, by, fields, ident)
-        _guards(run, unit, form, record, relative, False, by, for_agent)
+        record = _stamp(run, form.type, target.by, fields, ident)
+        _guards(run, record, relative, False, target)
         errors, warnings = _check(run, unit, relative, _json_file(record), 1, form)
         if errors:
-            return _report(run, errors, new=True)
+            return Outcome(relative, errors)
         _make_parent(unit, relative)
         _before_write(unit, relative)
         try:
@@ -788,8 +934,7 @@ def _add_entry(run: Run, unit: Unit, form: Form, by: str, for_agent: str | None,
         except FileExistsError:
             number += 1
             continue
-        _warn(run, warnings)
-        return _done(run, relative, ident)
+        return Outcome(ident, warnings=warnings)
     raise refusal(unit.label, f"no free number for {stem}n in {folder}", "remove files from that folder")
 
 
@@ -798,7 +943,12 @@ def _add_entry(run: Run, unit: Unit, form: Form, by: str, for_agent: str | None,
 
 def _set_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("unit", help="the unit, such as .code/my-change")
-    parser.add_argument("ref", help="the id of a record (D3), or the type of a single-record file (code)")
+    parser.add_argument(
+        "ref",
+        nargs="?",
+        help="the id of a record (D3), or the type of a single-record file (code); leave it out for several records on "
+        "stdin, each with its id",
+    )
     parser.add_argument("--by", help="who makes the change: your agent name (the record's own by stays)")
     parser.add_argument("--for", dest="for_agent", metavar="AGENT", help="the agent, for a per-agent file such as card")
     parser.add_argument("--unset", action="append", default=[], metavar="FIELD", help="remove a field (repeatable)")
@@ -814,7 +964,10 @@ class Found:
     record: dict
 
 
-def _locate(unit: Unit, lay: Layout, ref: str, for_agent: str | None) -> Found:
+def _locate(unit: Unit, lay: Layout, ref: str, for_agent: str | None = None) -> Found:
+    """The record `ref` names, an id or the type of a single-record file, or a refusal. An id is looked for in the file
+    named for it, then in the JSONL files, and in every entry of the folders only when neither has it, so a write does
+    not slow down as the unit grows. `check` reports an entry whose file is not named for its id."""
     if ref in lay.forms or ref in lay.conversation:
         form = _form(unit, lay, ref)
         if not form.single:
@@ -828,13 +981,40 @@ def _locate(unit: Unit, lay: Layout, ref: str, for_agent: str | None) -> Found:
         if text is None:
             raise refusal(unit.label, f"no {ref} record is written yet", f"use add {unit.label} {ref}")
         return Found(relative, text, stat, None, _loads_object(unit, relative, text))
-    hits: list[Found] = []
-    unparsable: list[str] = []
-    seen: set[str] = set()
-    for form in lay.forms.values():
-        if form.id is None or form.pattern in seen:
+    forms = {form.pattern: form for form in lay.forms.values() if form.id is not None}
+    name = schema.entry_name(ref)
+    for form in forms.values():
+        if not form.folder or name is None:
             continue
-        seen.add(form.pattern)
+        relative = form.pattern.replace("*.json", name)
+        text, stat = _read(unit, relative, False)
+        value = schema._loads(text) if text is not None else None
+        if isinstance(value, dict) and value.get("id") == ref:
+            return Found(relative, text, stat, None, value)
+    unparsable: list[str] = []
+    hits = _hits(unit, [f for f in forms.values() if not f.folder], ref, unparsable)
+    hits = hits or _hits(unit, [f for f in forms.values() if f.folder], ref, unparsable)
+    if len(hits) > 1:
+        raise refusal(
+            unit.label,
+            f"{ref} is in more than one file ({', '.join(h.relative for h in hits)})",
+            "fix the duplicate by hand",
+        )
+    if not hits:
+        extra = f"; {unparsable[0]} does not parse and may hold it" if unparsable else ""
+        raise refusal(
+            unit.label,
+            f"no record with id {ref!r} in this unit (set looks only in the unit's own files{extra})",
+            f"check the id, or add it: add {unit.label} <type>",
+        )
+    return hits[0]
+
+
+def _hits(unit: Unit, forms: list[Form], ref: str, unparsable: list[str]) -> list[Found]:
+    """The records with the id `ref` in every file of `forms`; a file or line that does not parse is added to
+    `unparsable`."""
+    hits: list[Found] = []
+    for form in forms:
         for found in sorted(unit.path.glob(form.pattern)):
             relative = found.relative_to(unit.path).as_posix()
             text, stat = _read(unit, relative, form.lines)
@@ -861,20 +1041,7 @@ def _locate(unit: Unit, lay: Layout, ref: str, for_agent: str | None) -> Found:
                     continue
                 if isinstance(value, dict) and value.get("id") == ref:
                     hits.append(Found(relative, text, stat, None, value))
-    if len(hits) > 1:
-        raise refusal(
-            unit.label,
-            f"{ref} is in more than one file ({', '.join(h.relative for h in hits)})",
-            "fix the duplicate by hand",
-        )
-    if not hits:
-        extra = f"; {unparsable[0]} does not parse and may hold it" if unparsable else ""
-        raise refusal(
-            unit.label,
-            f"no record with id {ref!r} in this unit (set looks only in the unit's own files{extra})",
-            f"check the id, or add it: add {unit.label} <type>",
-        )
-    return hits[0]
+    return hits
 
 
 def _loads_object(unit: Unit, relative: str, text: str) -> dict:
@@ -901,7 +1068,8 @@ def _merged(record: dict, patch: dict, unsets: list[str], keep_null: bool) -> di
 
 @verb(
     "set",
-    help="change fields of a record, by id or by type (fields on stdin); at, by and id stay; --by names the writer",
+    help="change fields of a record, by id or by type (fields on stdin), or of several, each with its id on stdin; at, by and "
+    "id stay; --by names the writer",
     arguments=_set_arguments,
 )
 @_unit_named
@@ -911,19 +1079,54 @@ def set_(args: argparse.Namespace, run: Run) -> int:
     lay = layout(unit, docs)
     for_agent = paths.check_agent(args.for_agent, "--for name") if args.for_agent is not None else None
     by = paths.check_by(args.by) if args.by is not None else None
-    found = _locate(unit, lay, args.ref, for_agent)
+    how = Change(by, args.raw, tuple(args.unset))
+    text = run.stdin_text()
+    items = _batch(text)
+    if args.ref is not None:
+        if items is not None:
+            raise refusal(
+                unit.label,
+                "stdin holds several records, but the command names one",
+                f'run set {unit.label} without {args.ref}, and give each record its "id"',
+            )
+        found = _locate(unit, lay, args.ref, for_agent)
+        fields = _fields(text, unit, empty_ok=bool(args.unset))
+        return finish(run, change(run, unit, lay, args.ref, found, fields, how), new=False)
+
+    def one(given: dict) -> Outcome:
+        ref = given.get("id")
+        if not isinstance(ref, str):
+            raise refusal(unit.label, 'the record has no "id"', "give the id of the record to change")
+        fields = {k: v for k, v in given.items() if k != "id"}
+        return change(run, unit, lay, ref, _locate(unit, lay, ref, for_agent), fields, how)
+
+    return _each(run, unit, [_fields(text, unit)] if items is None else items, one)
+
+
+@dataclass(frozen=True)
+class Change:
+    """Who changes a record, and what the flags of `set` say: the same for each record on stdin."""
+
+    by: str | None
+    raw: str | None = None
+    unsets: tuple[str, ...] = ()
+
+
+def change(run: Run, unit: Unit, lay: Layout, ref: str, found: Found, fields: dict, how: Change) -> Outcome:
+    """Merge `fields` into the record `found` (which `ref` named), through the skill's set steps and the schemas, and
+    write it under the unit's lock. `Busy` if its file changed since `found` was read."""
     label = found.record.get("type")
     if not isinstance(label, str):  # a record from before `type` existed is the type its place says
-        label = args.ref if args.ref in lay.forms else ""
-    _writer(unit, lay.forms.get(label), by)
-    patch = _own_fields(_fields(run, unit, empty_ok=bool(args.unset)), unit, label)
+        label = ref if ref in lay.forms else ""
+    _writer(unit, lay.forms.get(label), how.by)
+    patch = _own_fields(fields, unit, label)
     _deadline(patch, run, unit)
-    context = SetContext(run, unit, found.record, patch, by, args.raw, False, tuple(args.unset))
+    context = SetContext(run, unit, found.record, patch, how.by, how.raw, False, how.unsets)
     for step in SET_STEPS.get(run.skill.name, []):
         step(context)
-    if args.raw is not None and not context.raw_read:
+    if how.raw is not None and not context.raw_read:
         raise refusal(
-            unit.label, f"--raw is not used when setting {args.ref}", "leave --raw out, or set the field that reads it"
+            unit.label, f"--raw is not used when setting {ref}", "leave --raw out, or set the field that reads it"
         )
     first = _merged(found.record, patch, list(context.unsets), keep_null=True)
     candidates = [first]
@@ -939,15 +1142,12 @@ def set_(args: argparse.Namespace, run: Run) -> int:
             break
     record, errors, warnings = chosen
     if errors:
-        return _report(run, errors, new=False)
+        return Outcome(ref, errors)
     if record == found.record:
-        run.out(args.ref)
-        return cli.EXIT_DONE
+        return Outcome(ref)
     with _writing(unit, found.relative, found.stat):
         paths.write_atomic(unit, found.relative, _encode(_new_text(found, record)))
-    _warn(run, warnings)
-    run.out(args.ref)
-    return cli.EXIT_DONE
+    return Outcome(ref, warnings=warnings)
 
 
 def _new_text(found: Found, record: dict) -> str:
