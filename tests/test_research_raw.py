@@ -242,6 +242,33 @@ class Words(unittest.TestCase):
         self.assertFalse(quotes.quote_in_span("we added", "we have added"))
         self.assertFalse(quotes.quote_in_span("", "anything"))
 
+    def test_a_quote_in_a_script_without_spaces_may_start_and_end_inside_a_sentence(self):
+        for quote, span in (
+            ("圧縮方式を提案した", "本研究では新しい圧縮方式を提案した。"),
+            ("提出了压缩方法", "本文提出了压缩方法。"),
+            ("BERTを用いた", "本研究ではBERTを用いた手法"),  # Latin next to Japanese
+            ("手法はBERT", "この手法はBERTです"),
+            ("ระบบใหม่", "เราเสนอระบบใหม่สำหรับงานนี้"),
+            ("ວິທີໃຫມ່", "ພວກເຮົາສະເໜີວິທີໃຫມ່ສໍາລັບວຽກ"),
+            ("វិធីថ្មី", "យើងស្នើវិធីថ្មីសម្រាប់ការងារ"),
+            ("နည်းလမ်းသစ်", "ကျွန်ုပ်တို့နည်းလမ်းသစ်ကိုတင်ပြ"),
+        ):
+            with self.subTest(quote=quote):
+                self.assertTrue(quotes.quote_in_span(quote, span))
+        self.assertFalse(quotes.quote_in_span("圧縮方法", "新しい圧縮方式を提案した"))
+
+    def test_a_quote_in_a_script_with_spaces_still_starts_and_ends_at_a_word(self):
+        for quote, span in (
+            ("press", "a compression method"),
+            ("we propose", "we proposed it"),
+            ("posed it", "we proposed it"),
+            ("12", "in 2012 papers"),
+            ("방법", "새로운 방법을 제안한다"),  # Korean puts spaces between words
+        ):
+            with self.subTest(quote=quote):
+                self.assertFalse(quotes.quote_in_span(quote, span))
+        self.assertTrue(quotes.quote_in_span("press on", "compress on demand, then press on"))  # not the first place
+
 
 if __name__ == "__main__":
     unittest.main()

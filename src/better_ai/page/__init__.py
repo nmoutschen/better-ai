@@ -26,7 +26,9 @@ registers with `register(SKILL, PageSpec(...))` when it is imported:
 - `downloads`: optional, URL path to a function of the unit that returns `(file name, bytes)`: served behind the token
   as an attachment with that name (show-better's `/export`); the function raises `Refused` to answer 409 with its words;
 - `revision(unit)`, `stopped(unit)`, `tick(unit, conversation)`: optional. A page reloads itself when `/rev` changes;
-  `serve` ends `--linger` seconds after `stopped` becomes true; `tick` runs every TICK seconds (one) while serving.
+  `serve` ends `--linger` seconds after `stopped` becomes true; `tick` runs every TICK seconds (one) while serving;
+- `old_count(unit)`: optional, the number of old-format lines (default: `old_format_count`, which checks every record of
+  the unit each time), for a page that knows it from what it has read.
 
 `serve` makes a random token, keeps it in the unit's `.server-token` (private to the user) and gives it to the browser
 only in the fragment of the address it opens (`#t=...`, which a browser does not send). `/rpc`, `/data`, `/events` and
@@ -133,6 +135,7 @@ class PageSpec:
     revision: Callable[[Unit], str] | None = None
     stopped: Callable[[Unit], bool] | None = None
     tick: Callable[[Unit, Conversation], None] | None = None
+    old_count: Callable[[Unit], int] | None = None
     downloads: Mapping[str, Callable[[Unit], tuple[str, bytes]]] = field(default_factory=dict)
 
     def sendable(self) -> tuple[str, ...]:
@@ -1150,7 +1153,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
         when, count = self.old_cache
         if time.time() - when < 2:
             return count
-        count = old_format_count(self.unit, self.conversation.docs, self.cutoff)
+        known = self.spec.old_count
+        count = known(self.unit) if known else old_format_count(self.unit, self.conversation.docs, self.cutoff)
         type(self).old_cache = (time.time(), count)
         return count
 
