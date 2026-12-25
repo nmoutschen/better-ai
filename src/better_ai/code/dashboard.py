@@ -27,6 +27,7 @@ CHECKED_ONLY = (
     "lessons.jsonl",
 )  # the page does not show them
 STATIC = "dashboard.html"
+ASKED: dict = {}  # change folder -> when git was last asked, the branches and times asked about, and the answer
 
 
 class Reader:
@@ -90,7 +91,8 @@ def agent(reader: Reader, name: str, modes: dict) -> dict:
 
 def git_activity(unit: Unit, agents: list) -> dict:
     """The git activity of each branch an agent's card names, since the first card that names it; a branch git cannot
-    read is left out."""
+    read is left out. Git is asked again after `page.KEEP` seconds, or when a card names another branch: it takes several
+    commands per branch, and while agents work the page's data is made again at almost every poll."""
     since: dict[str, float] = {}
     for a in agents:
         branch, at = a.get("branch"), a.get("at")
@@ -100,9 +102,14 @@ def git_activity(unit: Unit, agents: list) -> dict:
                 since[branch] = min(since.get(branch, when), when)
     if not since:
         return {}
+    asked, about, answer = ASKED.get(unit.path, (0.0, None, {}))
+    if about == since and time.monotonic() - asked < page.KEEP:
+        return answer
     trees = activity.worktrees(unit.root)
     found = {branch: activity.branch_activity(unit.root, branch, when, trees) for branch, when in since.items()}
-    return {branch: data for branch, data in found.items() if data is not None}
+    answer = {branch: data for branch, data in found.items() if data is not None}
+    ASKED[unit.path] = (time.monotonic(), since, answer)
+    return answer
 
 
 def decision(record: dict, changed: float) -> dict:
@@ -176,6 +183,7 @@ SPEC = page.PageSpec(
     agent="coordinator",
     main="code/dashboard.html",
     load=load,
+    keep_data=True,  # and what git says of the branches, which `git_activity` keeps as long
     events="dashboard-events.schema.json",
     assets={"/dashboard.css": "code/dashboard.css", "/dashboard.js": "code/dashboard.js"},
     css=("/dashboard.css",),
