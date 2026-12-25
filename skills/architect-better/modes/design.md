@@ -17,7 +17,7 @@ READ and FOLLOW [../formats/records.md](../formats/records.md) before you first 
 
 ### Live page conversation
 
-- RUN `python3 <skill dir>/scripts/better.pyz wait <unit>` to wait for new actions. WHEN it returns, START it again and HANDLE those actions.
+- WHILE the page is served, RUN `python3 <skill dir>/scripts/better.pyz wait <unit>` in the background to wait for new actions. WHEN it returns, START it again and HANDLE those actions. Exit code 3 is `wait`'s normal timeout, not a failure.
 - RUN `python3 <skill dir>/scripts/better.pyz pending <unit>` to read open items and their threads on each wake or resume.
 
 - TRACK each thread with `python3 <skill dir>/scripts/better.pyz status <unit> seen|working <id> --read <n>`: `seen` when you read it, `working` only while you change something for it. PASS `--read <n>` to every `status` and `reply --to`: n is the read index of the last output you read, the `_i` of the last line `wait` or `serve` printed, or the number on the last line of `pending`. IF the command refuses because the user wrote in the thread since, READ what they wrote, THEN send it again.
@@ -57,7 +57,7 @@ DRAW the current containers and flows as the `design` record, from the code or e
 
 RUN `python3 <skill dir>/scripts/better.pyz check <unit>` and `python3 <skill dir>/scripts/better.pyz render <unit>`.
 
-RUN `python3 <skill dir>/scripts/better.pyz serve <unit>` to start the page and GIVE the user its address as it prints it, whole, with its `#t=` part.
+RUN `python3 <skill dir>/scripts/better.pyz serve <unit>` in the background to start the page and GIVE the user its address as it prints it, whole, with its `#t=` part. IF the harness can only run commands in the foreground, DO NOT start `serve` or `wait`: TELL the user they can run `serve` themselves, ASK your questions in the chat too, and READ what they did in the page with `pending`.
 
 ASK the user to confirm or correct Before in the page. IF the change introduces a system or flow, NAME it in your question as not existing yet, and DO NOT add it to the `design` record before step 4. WAIT for the user's confirmation or correction and APPLY any corrections. DO NOT start step 3 before the user confirms or corrects Before: HANDLE other actions and START `wait` again; IF `wait` times out before they answer, END your turn with the question, in the chat as well as the page.
 

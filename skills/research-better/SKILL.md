@@ -59,7 +59,7 @@ TELL the user the board's path once.
 
 IF the harness can run a shell command in the background, and the user's browser can reach the machine where you run commands, START the live view: `python3 <skill dir>/scripts/better.pyz serve <board-path> --open`. GIVE the user the address it prints, whole, with its `#t=` part. IF the harness can only run commands in the foreground, DO NOT start it. TELL the user they can run it themselves instead.
 
-IF your harness tells you when a background command ends, ALSO RUN `python3 <skill dir>/scripts/better.pyz wait <board-path>` in the background while the live view runs: it ends with the user's new actions, so a message wakes you even when you are waiting for workers. START it again at once each time it ends, before you act on what it printed. WHILE no `wait` runs, the page tells the user that you are not watching.
+IF your harness tells you when a background command ends, ALSO RUN `python3 <skill dir>/scripts/better.pyz wait <board-path>` in the background while the live view runs: it ends with the user's new actions, so a message wakes you even when you are waiting for workers. START it again at once each time it ends, before you act on what it printed, unless it says that the board stopped. Exit code 3 is `wait`'s normal timeout, not a failure. WHILE no `wait` runs, the page tells the user that you are not watching.
 
 The live view shows the board as a map of the questions, the agents at work, and the decisions waiting for the user or taken without them. The user asks about a question or an agent, messages you, and changes your decisions there.
 

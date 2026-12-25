@@ -23,11 +23,15 @@ def stamp_changes(ctx: records.SetContext) -> None:
             "changes must hold the new entries first, then every earlier entry as the brief shows it",
             "Give the earlier entries back unchanged after the new ones",
         )
-    new = changes[:fresh]
+    ctx.patch["changes"] = _stamped(ctx, changes[:fresh]) + earlier
+
+
+def _stamped(ctx: records.SetContext | records.CreateContext, new: list) -> list:
+    """New entries of `changes` with their time. One that holds `at` is refused: no agent types a time."""
     if any(isinstance(entry, dict) and "at" in entry for entry in new):
         raise paths.refusal(ctx.unit.label, "a new entry in changes holds `at`", "remove 'at' from the new entries")
     stamped = ctx.run.now().strftime(records.TIME)
-    ctx.patch["changes"] = [{"at": stamped, **e} if isinstance(e, dict) else e for e in new] + earlier
+    return [{"at": stamped, **e} if isinstance(e, dict) else e for e in new]
 
 
 @records.set_step("research-better")
@@ -48,14 +52,12 @@ def old_decision_needs_the_new_fields(ctx: records.SetContext) -> None:
 
 
 @records.create_step("research-better")
-def new_board_has_no_changes(ctx: records.CreateContext):
-    """A new board starts with no recorded change, so no agent types a change's time at `create`."""
-    if ctx.record.get("changes"):
-        raise paths.refusal(
-            ctx.unit.label,
-            "a new board's changes must be []",
-            'create it with "changes": [], then set the brief to record a change',
-        )
+def stamp_first_changes(ctx: records.CreateContext) -> None:
+    """The `changes` a new board starts with are stamped as `set` stamps new ones. A value that is not a list is left to
+    the schema."""
+    changes = ctx.record.get("changes")
+    if isinstance(changes, list):
+        ctx.record["changes"] = _stamped(ctx, changes)
 
 
 RAW_THEN = "save the text of the page you read to a file outside the board and run again with --raw <file>"

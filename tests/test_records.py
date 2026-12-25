@@ -277,7 +277,27 @@ class Create(Repo):
         done = call("code-better", "create", self.unit(".code/t"), "--by", "c", stdin={**CODE_HEAD, "type": "code"})
         self.assertEqual(done[0], 0, done)
 
-    def test_a_create_step_runs_after_validation_and_may_refuse_before_anything_is_written(self):
+    def test_a_create_step_speaks_before_the_schema_and_may_change_the_record(self):
+        """As the steps of `set` and the guards of `add` do: a rule about a field is told before the schema asks for
+        something that the rule forbids."""
+
+        def refuse(ctx):
+            raise paths.refusal(ctx.unit.label, "the rule", "stop")
+
+        with mock.patch.dict(records.CREATE_STEPS, {"code-better": [refuse]}):
+            done = call("code-better", "create", self.unit(".code/s"), "--by", "c", stdin={**CODE_HEAD, "odd": 1})
+        self.assertEqual(done[0], 1)
+        self.assertIn("the rule", done[2])
+
+        def spoil(ctx):
+            ctx.record["odd"] = 1
+
+        with mock.patch.dict(records.CREATE_STEPS, {"code-better": [spoil]}):
+            done = call("code-better", "create", self.unit(".code/s"), "--by", "c", stdin=CODE_HEAD)
+        self.assertEqual(done[0], 1, "what a step writes is validated too")
+        self.assertFalse(self.unit(".code/s").exists())
+
+    def test_a_create_step_may_refuse_before_anything_is_written(self):
         seen = []
 
         def refuse(ctx):
@@ -297,6 +317,16 @@ class Create(Repo):
             done = call("code-better", "create", self.unit(".code/s"), "--by", "c", stdin=CODE_HEAD)
         self.assertEqual(done[0], 0, done)
         self.assertEqual(wrote, [["code.json", "logs"]])
+
+    def test_a_design_folder_that_cannot_be_read_is_a_refusal_not_a_bug(self):
+        (self.unit(".code").parent / "a-file").write_text("x")
+        for folder in ("a-file", "x" * 400, "\ud800"):
+            with self.subTest(folder=folder[:10]):
+                head = {**CODE_HEAD, "design": {"type": "architect", "folder": folder}}
+                done = call("code-better", "create", self.unit(".code/d"), "--by", "c", stdin=head)
+                self.assertEqual(done[0], 1, done)
+                self.assertIn("design.folder", done[2])
+                self.assertFalse(self.unit(".code/d").exists())
 
     def test_an_existing_step_can_deal_with_a_unit_that_already_has_its_head(self):
         unit = self.code_change()

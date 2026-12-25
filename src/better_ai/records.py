@@ -75,7 +75,7 @@ TRIES = 1000  # numbers tried for a folder entry before giving up
 
 @dataclass
 class CreateContext:
-    """What a create step is given. `record` is the validated, stamped head (None for an `existing` step)."""
+    """What a create step is given. `record` is the stamped head, not validated yet (None for an `existing` step)."""
 
     run: Run
     unit: Unit
@@ -124,8 +124,10 @@ ADD_GUARDS: dict[str, list[tuple[tuple[str, ...], Callable]]] = {}
 
 
 def create_step(skill: str, *, existing: bool = False):
-    """Register a step of `create` for a skill (its name, such as `code-better`). A step runs after the head is
-    validated and before anything is written: it may raise `Refused`, and it may return a function that `create` calls
+    """Register a step of `create` for a skill (its name, such as `code-better`). Like the steps of `set` and the guards
+    of `add`, a step runs before the head is validated, so a rule about a field speaks before the schema asks for
+    something the rule forbids. It may change `ctx.record`, such as to stamp a time the agent does not type, it may
+    raise `Refused`, and it may return a function that `create` calls
     once the head and the folders are written (such as one that copies a file into the unit). With `existing=True` the
     step runs when the folder already holds this skill's unit instead; it returns True if it dealt with it."""
 
@@ -704,11 +706,11 @@ def create(args: argparse.Namespace, run: Run) -> int:
     _deadline(fields, run, unit)
     record = _stamp(run, kind.head_type, by, {k: v for k, v in fields.items() if k != "id"})
     docs = schema.docs_for(run.info.package)
+    ctx = CreateContext(run, unit, by, docs, record)
+    after = [done for step in CREATE_STEPS.get(run.skill.name, []) if (done := step(ctx))]
     errors, _ = _check(run, unit, kind.head, _json_file(record), 1, layout(unit, docs).forms.get(kind.head_type))
     if errors:
         return _report(run, errors, new=True)
-    ctx = CreateContext(run, unit, by, docs, record)
-    after = [done for step in CREATE_STEPS.get(run.skill.name, []) if (done := step(ctx))]
     paths.make_unit_folder(unit)
     for folder in kind.folders:
         paths.make_folder(unit, folder)

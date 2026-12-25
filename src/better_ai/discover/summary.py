@@ -366,11 +366,17 @@ def warnings_of(d: Discovery, now: datetime) -> list[Warning_]:
                     )
                 )
     if (d.unit.path / REDACT_STATE).exists():
+        state = derive.read_object(d.unit.path, REDACT_STATE) or {}
+        evidence, request = state.get("evidence"), state.get("request")
+        if isinstance(evidence, str) and isinstance(request, str):
+            then = f"run `better.pyz redact {label} {evidence} --request {request}` again"
+        else:
+            then = f"{REDACT_STATE} does not say which: fix or remove it, then run redact again"
         found.append(
             Warning_(
                 "redact-unfinished",
                 REDACT_STATE,
-                f"a redact stopped part way: run `better.pyz redact {label}` again with the same request",
+                f"a redact stopped part way: {then}",
             )
         )
     removed = [e.get("id") for e in d.evidence if e.get("status") == "removed"]

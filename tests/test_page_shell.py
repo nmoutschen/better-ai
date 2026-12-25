@@ -931,6 +931,67 @@ class VerbsTest(Fixture):
         self.assertIn("no page is served", err)
         self.assertIn("run serve", err)
 
+    def wait_with_serve(self, before=None):
+        """`wait` started first, then a server and a message from the user: what `wait` ends with."""
+        if before:
+            (self.unit_dir / ".server").write_text(before)
+
+        def start():
+            server, host = self.serve()
+            self.rpc(host, "note", {"id": "m1", "text": "hi", "to": None})
+            page.publish(self.unit(), server)
+
+        starting = threading.Timer(0.5, start)
+        starting.start()
+        self.addCleanup(starting.join)
+        return self.cli("wait", self.unit_arg, "--timeout", "20")
+
+    def test_wait_started_together_with_serve_watches_the_page(self):
+        code_, out, err = self.wait_with_serve()
+        self.assertEqual((code_, err), (0, ""))
+        self.assertEqual(json.loads(out.splitlines()[-1])["id"], "m1")
+
+    def test_wait_started_with_serve_passes_over_the_address_a_killed_server_left(self):
+        for before in ("http://127.0.0.1:1/", ""):  # a dead address, and a file `serve` has opened and not yet filled
+            with self.subTest(before=before):
+                (self.unit_dir / ".conversation-seen").write_text("0")
+                self.assertEqual(self.wait_with_serve(before)[0], 0)
+
+    def test_wait_refuses_once_the_time_for_a_server_to_start_is_over(self):
+        with mock.patch.object(page, "START_GRACE", 0.3):
+            started = time.time()
+            code_, _, err = self.cli("wait", self.unit_arg, "--timeout", "60")
+        self.assertEqual(code_, 1)
+        self.assertIn("no page is served", err)
+        self.assertLess(time.time() - started, 20)
+
+    def test_wait_with_no_time_to_wait_still_says_that_nothing_is_served(self):
+        code_, _, err = self.cli("wait", self.unit_arg, "--timeout", "0")
+        self.assertEqual(code_, 1)
+        self.assertIn("no page is served", err)
+
+    def test_wait_says_at_once_that_a_server_it_reached_is_gone(self):
+        answers = iter([0])
+        asked = []
+
+        def poll(conv, seen, seconds):
+            asked.append(seconds)
+            for total in answers:
+                return total
+            raise paths.refusal(conv.unit.label, "the page's server is not answering", "run serve again")
+
+        with mock.patch.object(page, "_long_poll", poll):
+            self.assertEqual(self.cli("wait", self.unit_arg, "--timeout", "20")[0], 1)
+        self.assertEqual(asked[0], 1, "the first request is short")
+        self.assertEqual(len(asked), 2, "no second chance once a server has answered")
+
+    def test_wait_does_not_ask_to_serve_a_unit_that_stopped(self):
+        """The server ends when its unit stops: `run serve again` would send the agent round in a loop."""
+        with mock.patch.object(page, "PAGES", {"code-better": fixture_spec(stopped=lambda unit: True)}):
+            code_, out, err = self.cli("wait", self.unit_arg, "--timeout", "20")
+        self.assertEqual((code_, err), (0, ""))
+        self.assertIn("Do not start wait again", out)
+
     def test_a_corrupt_seen_or_address_file_is_a_one_line_refusal_naming_the_file(self):
         for name, text, saying in (
             (".conversation-seen", "x", "does not hold a number"),

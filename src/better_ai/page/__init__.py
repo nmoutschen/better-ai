@@ -76,6 +76,7 @@ OUT_OF_DATE = "page out of date: open the address the agent gave"  # what a page
 MAX_BODY = 200_000
 LISTEN_GAP = 10  # seconds without a `wait` connected before the page says the agent is not watching
 WAIT_DEFAULT = 600  # seconds `wait` waits, in every skill
+START_GRACE = 30  # seconds `wait` gives a `serve` started with it to check the records and open the page
 TICK = 1  # seconds between the ticks of a served page; tests set it shorter
 POLL = 0.05  # seconds serve_forever waits for a request before it looks whether it was told to stop
 STATES = ("seen", "asked", "working", "done", "accepted")  # `accepted` is written as its own event, `accepted`
@@ -576,36 +577,36 @@ def _wait_arguments(parser: argparse.ArgumentParser) -> None:
 )
 def wait(args: argparse.Namespace, run: cli.Run) -> int:
     """Print the user's events the agent has not seen yet, one JSON line each with its line in the log as `_i` (what the
-    agent passes as `--read`), waiting for the page to receive one. Exit 3 when none came in time."""
+    agent passes as `--read`), waiting for the page to receive one. Exit 3 when none came in time.
+
+    An agent starts `serve` and `wait` together, so until a server first answers, `wait` tries again for START_GRACE
+    seconds: the address file may not be there yet, or be the one a killed server left. A server that ends because the
+    unit stopped is the normal end of the page, not a refusal."""
     unit = _unit(args, run)
     conv = _conversation(run, unit)
-    address = conv.address()
-    if address is None:
-        raise paths.refusal(unit.label, "no page is served", f"run serve {unit.label} first")
     seen = conv.seen()
-    headers = {}
-    with contextlib.suppress(FileNotFoundError):  # a server from before the token has no file, and ignores the header
-        headers[TOKEN_HEADER] = paths.read_bytes(unit, TOKEN).decode("ascii", errors="replace").strip()
-    deadline = time.time() + args.timeout
-    while time.time() < deadline:
-        request = urllib.request.Request(
-            f"{address}wait?after={seen}&seconds={max(1, int(deadline - time.time()))}", headers=headers
-        )
+    started = time.time()
+    deadline = started + args.timeout
+    tried, connected, refused = False, False, None
+    while not tried or time.time() < deadline:
+        tried = True
+        # The first request is short, so a server that ends soon after is known to have been there.
+        seconds = max(1, int(deadline - time.time())) if connected else 1
         try:
-            with urllib.request.urlopen(request, timeout=30) as response:
-                total = int(response.read())
-        except urllib.error.HTTPError as error:
-            if error.code == 401:
-                raise paths.refusal(
-                    unit.label, "the page's server does not accept this token", f"run serve {unit.label} again"
-                ) from None
-            raise paths.refusal(
-                unit.label, "the page's server is not answering", f"run serve {unit.label} again"
-            ) from None
-        except (OSError, ValueError):
-            raise paths.refusal(
-                unit.label, "the page's server is not answering", f"run serve {unit.label} again"
-            ) from None
+            total = _long_poll(conv, seen, seconds)
+        except Refused as error:
+            if conv.spec.stopped and conv.spec.stopped(unit):
+                run.out(
+                    f"{unit.label} stopped, so its page is no longer served. Do not start wait again. "
+                    f"Run pending {unit.label} to see what is still open."
+                )
+                return 0
+            if connected or time.time() - started > START_GRACE:
+                raise
+            refused = error
+            time.sleep(0.2)
+            continue
+        connected = True
         if total <= seen:
             continue
         events = conv.events()[seen:total]
@@ -615,7 +616,29 @@ def wait(args: argparse.Namespace, run: cli.Run) -> int:
         if new:
             run.out("\n".join(new))
             return 0
-    raise cli.TimedOut("no new action before the timeout")
+    if refused and not connected:
+        raise refused
+    raise cli.TimedOut("no new action before the timeout (not a failure)")
+
+
+def _long_poll(conv: Conversation, seen: int, seconds: int) -> int:
+    """Ask the served page for the number of events once there are more than `seen`, or a refusal that says why no
+    server answers. The address and the token are read each time: a server that starts writes new ones."""
+    label = conv.unit.label
+    address = conv.address()
+    if address is None:
+        raise paths.refusal(label, "no page is served", f"run serve {label} first")
+    headers = {}
+    with contextlib.suppress(FileNotFoundError):  # a server from before the token has no file, and ignores the header
+        headers[TOKEN_HEADER] = paths.read_bytes(conv.unit, TOKEN).decode("ascii", errors="replace").strip()
+    request = urllib.request.Request(f"{address}wait?after={seen}&seconds={seconds}", headers=headers)
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:
+            return int(response.read())
+    except (OSError, ValueError) as error:
+        denied = isinstance(error, urllib.error.HTTPError) and error.code == 401
+        reason = "does not accept this token" if denied else "is not answering"
+        raise paths.refusal(label, f"the page's server {reason}", f"run serve {label} again") from None
 
 
 def _line(value: str) -> int:
