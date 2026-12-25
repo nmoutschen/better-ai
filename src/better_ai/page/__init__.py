@@ -27,6 +27,8 @@ registers with `register(SKILL, PageSpec(...))` when it is imported:
   as an attachment with that name (show-better's `/export`); the function raises `Refused` to answer 409 with its words;
 - `revision(unit)`, `stopped(unit)`, `tick(unit, conversation)`: optional. A page reloads itself when `/rev` changes;
   `serve` ends `--linger` seconds after `stopped` becomes true; `tick` runs every TICK seconds (one) while serving;
+- `keep_data`: `load` reads nothing but the unit's files, or what may be shown KEEP seconds late: a page that polls /data
+  is then given the same data until a file of the unit changes, for at most KEEP seconds;
 - `old_count(unit)`: optional, the number of old-format lines (default: `old_format_count`, which checks every record of
   the unit each time), for a page that knows it from what it has read.
 
@@ -70,6 +72,7 @@ from . import banner, theme
 
 COMMON = "conversation.schema.json"
 LOG, SEEN, ADDRESS, TOKEN = "conversation.jsonl", ".conversation-seen", ".server", ".server-token"
+KEEP = 15  # seconds what was worked out from a unit's files is used again, while none of them changes
 # The line position (from 0) of an event: in the data a page reads threads from, and on each event `wait` and `serve`
 # print, so the agent can pass the last one it read as `--read` (which counts in the same lines).
 LINE = "_i"
@@ -136,6 +139,7 @@ class PageSpec:
     stopped: Callable[[Unit], bool] | None = None
     tick: Callable[[Unit, Conversation], None] | None = None
     old_count: Callable[[Unit], int] | None = None
+    keep_data: bool = False
     downloads: Mapping[str, Callable[[Unit], tuple[str, bytes]]] = field(default_factory=dict)
 
     def sendable(self) -> tuple[str, ...]:
@@ -322,6 +326,42 @@ def old_format_count(unit: Unit, docs: dict[str, dict], cutoff: str | None) -> i
     return len(notices)
 
 
+def unit_files(folder: str | os.PathLike) -> dict[str, tuple]:
+    """Every file under a unit's folder with what tells that it changed: its time, size and inode. The files the server
+    and `wait` write for themselves are left out, and so is what cannot be read: `load` reports that itself."""
+    found: dict[str, tuple] = {}
+    with contextlib.suppress(OSError), os.scandir(folder) as entries:
+        for entry in entries:
+            if entry.name in (SEEN, ADDRESS, TOKEN):
+                continue
+            with contextlib.suppress(OSError):  # it went away since it was listed, or is a link that leads nowhere
+                if entry.is_dir(follow_symlinks=False):
+                    found.update(unit_files(entry.path))
+                else:
+                    stat = entry.stat()
+                    found[entry.path] = (stat.st_mtime_ns, stat.st_size, stat.st_ino)
+    return found
+
+
+class Kept:
+    """What `work` made of a unit's files, used again until one of them changes, for at most KEEP seconds: a page polls
+    every two seconds, and most of the time nothing has changed. The limit is for what else the work looks at, such as
+    the clock. Requests run in threads of their own: one works, the others use its result, and none may change it."""
+
+    def __init__(self, unit: Unit, work: Callable[[], Any]):
+        self.unit, self.work, self.lock = unit, work, threading.Lock()
+        self.files: dict[str, tuple] | None = None
+        self.until, self.value = 0.0, None
+
+    def get(self) -> Any:
+        with self.lock:
+            files = unit_files(self.unit.path)  # before the work: a file written meanwhile is seen next time
+            if files != self.files or time.monotonic() >= self.until:
+                self.value = self.work()
+                self.files, self.until = files, time.monotonic() + KEEP
+            return self.value
+
+
 OLD_NOTE = '<p class="oldnote" id="oldnote" role="status" hidden></p>'
 
 
@@ -340,7 +380,11 @@ def with_old_note(unit: Unit, page_html: str) -> str:
 
 
 def old_count_of(unit: Unit) -> int:
-    """`old_format_count` for a unit's own skill and this build's cutoff, for a page written by `render`."""
+    """The old-format count for a page written by `render`: the skill's own `old_count`, which knows it from what `load`
+    read, else `old_format_count` for the unit's skill and this build's cutoff."""
+    known = spec_of(unit.skill).old_count
+    if known:
+        return known(unit)
     return old_format_count(unit, load_docs(unit.skill), resources.build_info().cutoff)
 
 
@@ -1077,10 +1121,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
     methods: tuple = ()
     assets: dict
     bug_prefix = "bug"
-    cutoff: str | None = None
     token = ""
     answer_started = False
-    old_cache: tuple[float, int] = (0.0, 0)
+    data: Callable[[], Mapping[str, Any]]
+    old_format_count: Callable[[], int]
 
     def answer_failure(self, text: str, status: str) -> None:
         """Answer a failed request with one line, `text`: for a JSON-RPC request the error object -32603, else plain
@@ -1148,16 +1192,6 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def send_json(self, value) -> None:
         self.send(200, json.dumps(value).encode(), "application/json")
 
-    def old_format_count(self) -> int:
-        """The count every page shows, counted again at most every two seconds."""
-        when, count = self.old_cache
-        if time.time() - when < 2:
-            return count
-        known = self.spec.old_count
-        count = known(self.unit) if known else old_format_count(self.unit, self.conversation.docs, self.cutoff)
-        type(self).old_cache = (time.time(), count)
-        return count
-
     def after(self, query: str) -> int:
         value = urllib.parse.parse_qs(query).get("after", ["0"])[0]
         return int(value) if value.isdigit() and len(value) <= 12 else 0  # a count, not a number past any log
@@ -1191,10 +1225,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self.send(200, body, kind, {"Content-Disposition": f'attachment; filename="{name}"'})
         if path == "/data":
             return self.send_json(
-                page_data({**self.spec.load(self.unit), "listening": c.listening(), "now": time.time()}, self.spec)
+                page_data({**type(self).data(), "listening": c.listening(), "now": time.time()}, self.spec)
             )
         if path == "/old":
-            return self.send_json(self.old_format_count())
+            return self.send_json(type(self).old_format_count())
         if path == "/rev":
             rev = self.spec.revision(self.unit) if self.spec.revision else "0"
             return self.send(200, str(rev).encode(), "text/plain")
@@ -1264,7 +1298,11 @@ def make_server(unit: Unit, spec: PageSpec, conv: Conversation, info: resources.
     PageHandler.unit, PageHandler.spec, PageHandler.conversation = unit, spec, conv
     PageHandler.methods, PageHandler.assets = spec.sendable(), spec.table()
     PageHandler.bug_prefix = f"{unit.skill.name} {info.hash}"
-    PageHandler.cutoff = info.cutoff
+    PageHandler.data = (lambda: spec.load(unit)) if not spec.keep_data else Kept(unit, lambda: spec.load(unit)).get
+    known = spec.old_count
+    PageHandler.old_format_count = (
+        (lambda: known(unit)) if known else Kept(unit, lambda: old_format_count(unit, conv.docs, info.cutoff)).get
+    )
     PageHandler.token = secrets.token_urlsafe(32)
     server = http.server.ThreadingHTTPServer(("127.0.0.1", port), PageHandler)
     server.token = PageHandler.token  # type: ignore[attr-defined]

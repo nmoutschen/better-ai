@@ -154,6 +154,7 @@ SPEC = page.register(
         main="discover/page.html",
         aside="page/agents.html",
         load=load,
+        keep_data=True,
         events="discover-events.schema.json",
         assets={"/discover.css": "discover/page.css", "/discover.js": "discover/page.js"},
         css=("/discover.css",),
