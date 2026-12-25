@@ -58,6 +58,10 @@ def _read_design_spec(unit: Unit, folder: str) -> bytes:
         raise refusal(
             unit.label, f"cannot read the design's {SPEC}: {str(error).rstrip('.')}", "fix design.folder in code.json"
         ) from None
+    except (OSError, UnicodeError) as error:  # a folder that is a file, or a name no file system takes
+        raise refusal(
+            unit.label, f"cannot read the design's {SPEC} ({paths.reason(error)})", "fix design.folder in code.json"
+        ) from None
 
 
 def _checked_copy(unit: Unit, folder: str, head: dict) -> bytes:

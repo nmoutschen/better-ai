@@ -1163,16 +1163,34 @@ class Changes(unittest.TestCase):
             SKILL, "set", ".research/b", "brief", "--by", "coordinator", stdin=json.dumps({"changes": changes}), cwd=d
         )
 
-    def test_a_new_board_is_created_with_no_changes_so_no_agent_types_their_time(self):
+    def create_with(self, d, changes):
+        made = Path(d) / ".research" / "b"
+        brief = json.loads(((made if made.exists() else made_board(Path(d))) / "brief.json").read_text())
+        for key in ("type", "at", "by"):
+            brief.pop(key, None)
+        brief["changes"] = changes
+        return better.run(SKILL, "create", ".research/c", "--by", "coordinator", stdin=json.dumps(brief), cwd=d)
+
+    def test_create_stamps_the_changes_it_is_given_as_set_does(self):
         with tempfile.TemporaryDirectory() as d:
-            board_dir = made_board(Path(d))
-            brief = json.loads((board_dir / "brief.json").read_text())
-            for key in ("type", "at", "by"):
-                brief.pop(key, None)
-            brief["changes"] = [{"text": "pre", "at": "2020-01-01T00:00:00Z"}]
-            done = better.run(SKILL, "create", ".research/c", "--by", "coordinator", stdin=json.dumps(brief), cwd=d)
+            done = self.create_with(d, [{"text": "Second rule"}, {"text": "First rule"}])
+            self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+            changes = self.changes(Path(d) / ".research" / "c")
+            self.assertEqual([c["text"] for c in changes], ["Second rule", "First rule"])
+            self.assertTrue(all(c["at"].startswith("20") for c in changes))
+            self.assertEqual(better.run(SKILL, "check", ".research/c", cwd=d).returncode, 0)
+
+    def test_create_never_asks_for_the_at_it_refuses(self):
+        """An agent follows the message: the first refusal of a bad entry must not name `at` as what is missing."""
+        with tempfile.TemporaryDirectory() as d:
+            done = self.create_with(d, [{"text": "pre", "at": "2020-01-01T00:00:00Z"}])
             self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
-            self.assertIn("changes", done.stdout + done.stderr)
+            self.assertIn("remove 'at'", done.stderr)
+            for bad in ([{}], [{"text": ""}], ["x"], "x"):
+                done = self.create_with(d, bad)
+                self.assertEqual(done.returncode, 1, bad)
+                self.assertIn("changes", done.stdout + done.stderr)
+                self.assertNotIn("at: required", done.stdout + done.stderr)
             self.assertFalse((Path(d) / ".research" / "c" / "brief.json").exists())
 
     def test_a_brief_without_changes_gets_its_first_entry_stamped(self):

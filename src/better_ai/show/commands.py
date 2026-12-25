@@ -78,14 +78,15 @@ def format_guard(unit: Unit) -> None:
 
 @records.create_step(SKILL_NAME)
 def stamp_format(ctx: records.CreateContext) -> None:
-    """`create` writes the format after `type`, `at` and `by`: the agent does not type it."""
+    """`create` writes the format after `type`, `at` and `by`: the agent does not type it. One it did type is kept, for
+    the schema to refuse if it is not this version's."""
     record = ctx.record
     if record is None:
         return
     rest = {k: v for k, v in record.items() if k not in ("type", "at", "by", "format")}
-    head = {k: record[k] for k in ("type", "at", "by")}
+    head = {k: record[k] for k in ("type", "at", "by")} | {"format": record.get("format", spec.FORMAT)}
     record.clear()
-    record.update({**head, "format": spec.FORMAT, **rest})
+    record.update({**head, **rest})
 
 
 @records.set_step(SKILL_NAME)

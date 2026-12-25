@@ -383,11 +383,11 @@ class Warnings(Discovery):
 
         def warnings():
             lines = better.call(SKILL, "summary", label, cwd=root).stdout.splitlines()
-            return [json.loads(x)["code"] for x in lines if json.loads(x)["type"] == "warning"]
+            return {w["code"]: w["text"] for w in map(json.loads, lines) if w["type"] == "warning"}
 
         with mock.patch.object(brief, "_after_place", mock.Mock(side_effect=KeyboardInterrupt)):
             R.run(root, "redact", label, "E-coord-1", "--request", "d1")
-        self.assertIn("redact-unfinished", warnings())
+        self.assertIn(f"`better.pyz redact {label} E-coord-1 --request d1`", warnings()["redact-unfinished"])
         self.assertEqual(R.run(root, "redact", label, "E-coord-1", "--request", "d1").returncode, 0)
         self.assertNotIn("redact-unfinished", warnings())
 
