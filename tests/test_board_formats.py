@@ -397,7 +397,7 @@ class Invalid(unittest.TestCase):
             (folder / "questions" / "Q-deep.json").write_text(
                 '{"type": "question", "x": ' + "[" * 50000 + "]" * 50000 + "}"
             )
-            data = board.scan(unit(folder))
+            data = board.scan(unit(folder)).data
         self.assertTrue(any(e["file"] == "questions/Q-deep.json" for e in data["errors"]))
 
     def test_a_tick_scans_once_and_board_json_reuses_a_scan_until_a_file_changes(self):
@@ -406,7 +406,7 @@ class Invalid(unittest.TestCase):
             support(folder)
             calls = []
             real = board.scan
-            board.scan = lambda b: calls.append(1) or real(b)
+            board.scan = lambda *a: calls.append(1) or real(*a)
             self.addCleanup(setattr, board, "scan", real)
             board.ANNOUNCED.clear()
             first = board.scan_cached(unit(folder))
@@ -415,7 +415,7 @@ class Invalid(unittest.TestCase):
             self.assertEqual(len(calls), 1)
             conv = board.conversation(unit(folder))
             board.announce_closes(conv, initial=False, data=first)
-            self.assertTrue(board.board_stopped(unit(folder), {"brief": {"status": "stopped"}}))
+            self.assertFalse(board.board_stopped(unit(folder)))
             self.assertEqual(len(calls), 1)
             time.sleep(0.01)
             write_entry(folder, claim("C-w2-9"))

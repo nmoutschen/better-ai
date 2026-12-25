@@ -22,10 +22,33 @@ def normalise(text: str) -> str:
     return re.sub(r"[\W_]+", " ", folded).strip()
 
 
+# Scripts that put no space between words: Han (with its marks), Hiragana, Katakana, Thai, Lao, Burmese and Khmer.
+UNSPACED = re.compile(
+    "[\u3005-\u3007\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\U00020000-\U0003ffff"
+    "\u3040-\u309f\u30a0-\u30ff\u31f0-\u31ff"
+    "\u0e00-\u0e7f\u0e80-\u0eff\u1000-\u109f\ua9e0-\ua9ff\uaa60-\uaa7f\u1780-\u17ff]"
+)
+
+
 def quote_in_span(quote: str, span: str) -> bool:
-    """The quote's words occur in the span as whole words, after whitespace and punctuation are normalised."""
-    words = normalise(quote)
-    return bool(words) and f" {words} " in f" {normalise(span)} "
+    """The quote's words occur in the span as whole words, after whitespace and punctuation are normalised. Where a
+    character on either side of an end of the quote is of a script that puts no space between words, no boundary can be
+    seen there, and none is asked for."""
+    words, text = normalise(quote), normalise(span)
+    if not words:
+        return False
+    start = text.find(words)
+    while start >= 0:
+        end = start + len(words)
+        if _parted(text[start - 1 : start], words[0]) and _parted(words[-1], text[end : end + 1]):
+            return True
+        start = text.find(words, start + 1)
+    return False
+
+
+def _parted(left: str, right: str) -> bool:
+    """Whether a word may end between two neighbouring characters of a normalised text ("" past its ends)."""
+    return left in ("", " ") or right in ("", " ") or bool(UNSPACED.match(left) or UNSPACED.match(right))
 
 
 def _spaced(text: str) -> str:
