@@ -15,7 +15,6 @@ from pathlib import Path
 
 from . import paths, records
 
-
 # The signs that change what the words next to them say. They are compared like words; other punctuation is set aside.
 COMPARISONS = "<>=≤≥≠≈±∓≪≫≦≧≲≳≮≯"
 CURRENCIES = "$¢-¥֏؋߾߿৲৳৻૱௹฿៛₠-⃀﷼"  # inside [...]: ¢-¥ and ₠-⃀ are ranges

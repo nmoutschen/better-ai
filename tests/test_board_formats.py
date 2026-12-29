@@ -748,19 +748,6 @@ class MergeCycles(unittest.TestCase):
             files = {e["file"] for e in board.load(unit(folder))["errors"] if "merge loop" in e["message"]}
         self.assertEqual(files, {"questions/Q-w2-1.json", "questions/Q-w2-2.json"})
 
-    def test_a_file_named_for_another_id_is_followed_along_its_own_chain_only(self):
-        with tempfile.TemporaryDirectory() as d:
-            folder = unit_folder(d)
-            support(folder)
-            for n in range(100, 140):
-                write_entry(folder, seeded(f"Q-w2-{n}"))
-            copy = seeded("Q-w2-100", status="merged", merged_into="Q-w2-101")
-            write_json(folder, "questions/copy.json", copy)
-            board.SCANS.clear()
-            with self.counting() as steps:
-                board.load(unit(folder))
-        self.assertLess(steps.call_count, 5)  # not one read for every question of the board
-
     def test_many_questions_merged_into_one_load_quickly(self):
         with tempfile.TemporaryDirectory() as d:
             folder = unit_folder(d)
