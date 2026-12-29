@@ -29,6 +29,7 @@ from typing import Any
 
 from .. import resources
 from ..page import banner, theme
+from ..page.widths import own_width
 from . import registry
 from . import scene as sc
 from . import spec as specs
@@ -102,15 +103,34 @@ def _width(text: str, part: tuple) -> float:
     return sc.text_width(text, size, weight, font) + spacing * len(text)
 
 
-def _lines(text: str, width: float, part: tuple) -> int:
-    """How many lines the text wraps to in `width`, word by word, as the browser wraps it."""
-    count, line = 1, ""
-    for word in str(text).split():
-        trial = f"{line} {word}" if line else word
-        if line and _width(trial, part) > width:
-            count, line = count + 1, word
+def _breakable(word: str) -> list[str]:
+    """The parts of a word a line can end after: each full-width character, and each run of others."""
+    if word.isascii():
+        return [word]
+    parts, full = [], True
+    for char in word:
+        own = own_width(char)
+        if parts and (own == 0 or (own is None and not full)):
+            parts[-1] += char
         else:
-            line = trial
+            parts.append(char)
+        full = own == 1 or (own == 0 and full)
+    return parts
+
+
+def _lines(text: str, width: float, part: tuple) -> int:
+    """How many lines the text wraps to in `width`, as the browser wraps it: at a space, and next to a full-width
+    character."""
+    count, line = 1, ""
+    for piece in re.findall(r"\s+|\S+", str(text).strip()):
+        if piece.isspace():
+            line += " "
+            continue
+        for word in _breakable(piece):
+            if line.strip() and _width(line + word, part) > width:
+                count, line = count + 1, word
+            else:
+                line = line.lstrip() + word
     return count
 
 

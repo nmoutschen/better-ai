@@ -8,6 +8,7 @@ from __future__ import annotations
 import math
 import textwrap
 
+from ...page.widths import own_width
 from .. import scene as sc
 from ..problem import Problem
 from ._numbers import apart, fit_ticks, fmt
@@ -109,17 +110,22 @@ PITCH = 5  # the gap added to a text size for the next line
 
 
 def wrap(text: str, size: float, width: float, weight: int = 400) -> list[str]:
-    """`text` in lines no wider than `width`, broken at spaces; a word wider than a line is broken inside, with a hyphen."""
+    """`text` in lines no wider than `width`, broken at spaces; a word wider than a line is broken inside, with a hyphen
+    except after a full-width character, whose scripts have none."""
+
+    def part(word: str, end: int) -> str:
+        return word[:end] if own_width(word[end - 1]) == 1 else word[:end] + "-"
+
     lines, line = [], ""
     for word in str(text).split():
         while sc.text_width(word, size, weight) > width and len(word) > 1:
             fit = len(word) - 1
-            while fit > 1 and sc.text_width(word[:fit] + "-", size, weight) > width:
+            while fit > 1 and sc.text_width(part(word, fit), size, weight) > width:
                 fit -= 1
             if line:
                 lines.append(line)
                 line = ""
-            lines.append(word[:fit] + "-")
+            lines.append(part(word, fit))
             word = word[fit:]
         trial = f"{line} {word}".strip()
         if line and sc.text_width(trial, size, weight) > width:

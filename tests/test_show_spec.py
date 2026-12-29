@@ -27,7 +27,7 @@ import show_demo_kind  # noqa: E402
 from better import call  # noqa: E402
 
 from better_ai import resources, schema  # noqa: E402
-from better_ai.show import canvas, commands, docs, reading, registry, spec  # noqa: E402
+from better_ai.show import canvas, commands, docs, reading, registry, scene, spec  # noqa: E402
 from better_ai.show.components import _common, _series  # noqa: E402
 
 SKILL = "show-better"
@@ -684,6 +684,19 @@ class Registry(unittest.TestCase):
     def test_the_library_lists_the_23_kinds_S6(self):
         self.assertEqual(len(registry.KINDS), 23)
         self.assertEqual(len(spec.EXPECTED_KINDS), 23)
+
+    def test_text_without_spaces_is_measured_and_wrapped_S46(self):
+        name = "支払い方法が有効化されていません確認"
+        self.assertEqual(scene.text_width(name, 10), 10 * len(name))
+        self.assertEqual(scene.text_width("e\u0301", 10), scene.text_width("e", 10))
+        lines = _common.wrap(name, 10, 65)
+        self.assertEqual("".join(lines), name)  # no hyphen: this script has none
+        self.assertTrue(all(scene.text_width(line, 10) <= 65 for line in lines), lines)
+        self.assertEqual(_common.wrap("internationalisation", 10, 65)[0][-1], "-")
+        part = (10, 400, "sans", 12, 0, 0)
+        self.assertEqual(canvas._lines(name, 65, part), 3)
+        self.assertEqual(canvas._lines("a " + name, 65, part), 4)
+        self.assertEqual(canvas._lines("one two", 1000, part), 1)
 
     def test_a_section_that_names_a_tag_keeps_its_link_in_markdown_S108(self):
         source = {"section": "The <svg> element"}
