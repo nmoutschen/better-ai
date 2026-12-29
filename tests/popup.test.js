@@ -56,6 +56,7 @@ function dashboard() {
   page.render(data('Export'));
   const p = controls(doc, page.conv, () => page.render(data('Export again')));
   p.open = () => p.click('[data-t="T1"]');
+  p.opener = '.lab[data-t="T1"]';
   p.gone = () => page.render(data('', [{ id: 'T2', task: 'Other', status: 'todo' }]));
   p.label = 'Message about T1';
   p.on = { kind: 'task', id: 'T1', title: 'T1 Export' };
@@ -78,12 +79,15 @@ function board(kind = 'question', snapshot = null) {
   const row = doc.createElement('button');
   row.setAttribute('data-open', 'question:Q-1');
   doc.body.append(row);
+  const map = doc.createElement('div'), content = doc.createElement('div');  // the map: its questions are drawn into it
+  map.className = 'map'; content.id = 'content'; map.append(content); doc.body.append(map);
   const page = loadBoard('{render, conv}', env);
   const on = kind === 'question' ? { kind: 'question', id: 'Q-1', title: 'Page speed' } : { kind: 'agent', id: 'w2', title: 'w2' };
   page.render(snapshot || boardData('First.', null, on));
   const p = controls(doc, page.conv, () => page.render(boardData('Second.', [question('Q-1', { summary: 'Second.', title: 'Page speed now' })], on)));
   p.open = () => p.click(kind === 'question' ? '[data-open="question:Q-1"]' : '[data-a="w2"]');
   p.gone = () => page.render(boardData('', [question('Q-2')], on));
+  p.opener = kind === 'question' ? '.map .q[data-q="Q-1"]' : '[data-a="w2"]';
   p.label = kind === 'question' ? 'Ask or comment on this question' : "Message about w2's work";
   p.on = on;
   p.modal = null;
@@ -200,6 +204,26 @@ for (const [name, load] of PAGES) {
     p.submit();
     assert.deepEqual(p.comments(), []);
     same(p.doc.activeElement, p.box());
+  });
+
+  test(`${name}: the dialog keeps its name over a redraw`, () => {
+    const p = load();
+    p.open();
+    p.redraw();
+    assert.equal(p.pop().getAttribute('aria-labelledby'), 'pop-title');
+    assert.equal(p.pop().querySelector('h3').id, 'pop-title');
+  });
+
+  test(`${name}: after a message, and once what opened it is drawn again, Escape gives the focus back there`, () => {
+    const p = load(), opener = p.click(p.opener);
+    p.box().input('Why?');
+    p.submit();
+    p.redraw();
+    const now = p.doc.querySelector(p.opener);
+    assert.ok(now && now !== opener, 'the opener was drawn again');
+    p.box().key('Escape');
+    same(p.pop(), null);
+    same(p.doc.activeElement, now);
   });
 
   test(`${name}: the pop-up closes when its record is gone`, () => {
