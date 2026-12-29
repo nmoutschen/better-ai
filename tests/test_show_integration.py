@@ -221,7 +221,8 @@ def small_samples(module, n=6):
 class OneHighlightOneItem(unittest.TestCase):
     def test_no_accepted_highlight_outlines_two_items_in_any_kind_S48(self):
         """Every kind in the registry, so a kind added later is held to it: write one item's name into any other string
-        of the data; `check` then refuses the data or the highlight, or the highlight outlines what it did before."""
+        of the data; `check` then refuses the data or the highlight, or the highlight outlines what it did before.
+        One exception, by name: a `decision` outcome that several questions lead to is one outcome."""
         for kind, module in sorted(registry.KINDS.items()):
             for data in small_samples(module):
                 for name in picked(module.highlights(data), random.Random(1)):
@@ -237,6 +238,9 @@ class OneHighlightOneItem(unittest.TestCase):
                             continue  # the string was a reference or a date: not a name
                         if refused:
                             continue
+                        outcomes = [q["yes"] for q in data["questions"]] if kind == "decision" else []
+                        if name in outcomes and path[-1] == "yes":
+                            continue  # the `decision` exception: one more box of the same outcome
                         with self.subTest(kind=kind, name=name, path=path):
                             after = len(hot(module.scene(other, frame_of(module), [name])))
                             self.assertLessEqual(after, before, f"{name!r} now names two items")
@@ -253,6 +257,29 @@ class OneHighlightOneItem(unittest.TestCase):
         table = {"columns": [{"label": "n"}, {"label": "v"}, {"label": "v"}], "rows": [["r", 1, 2]]}
         self.assertEqual(spec.problems(record_of("table", table, ["r"]), []), [])
         self.assertIn("names two items", str(spec.problems(record_of("table", table, ["r / v"]), [])))
+
+    def test_a_decision_outcome_of_several_questions_is_one_outcome_S48(self):
+        module = registry.KINDS["decision"]
+        data = {
+            "questions": [{"label": "Too slow?", "yes": "Reject"}, {"label": "Too dear?", "yes": "Reject"}],
+            "otherwise": "Accept",
+        }
+        self.assertEqual(spec.problems(record_of("decision", data, ["Reject"]), []), [])
+        plain = len(hot(module.scene(data, frame_of(module), [])))
+        self.assertEqual(len(hot(module.scene(data, frame_of(module), ["Reject"]))) - plain, 2)
+        said = module.text(data, 80, False)
+        self.assertEqual(sum("Yes: Reject." in line for line in said), 2)
+        for name, first, otherwise in (
+            ("Too dear?", "Too dear?", "Accept"),  # an outcome and a question
+            ("Reject", "Reject", "Reject"),  # an outcome and `otherwise`
+            ("Too dear?", "Reject", "Too dear?"),  # a question and `otherwise`
+        ):
+            clash = {
+                "questions": [{"label": "Too slow?", "yes": first}, data["questions"][1]],
+                "otherwise": otherwise,
+            }
+            with self.subTest(name=name, otherwise=otherwise):
+                self.assertIn("names two items", str(spec.problems(record_of("decision", clash, [name]), [])))
 
     def test_either_minus_sign_matches_a_name_in_every_kind_S9(self):
         table = {"columns": [{"label": "n"}, {"label": "v"}], "rows": [[-5, 1], [6, 2]]}
