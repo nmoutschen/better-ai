@@ -86,6 +86,22 @@ def containers_problems(layout: dict) -> dict[str, list[str]]:
     return found
 
 
+def tops_drawn(flow: dict, shape: dict) -> dict[str, float]:
+    """How high above each logic node its connectors, its loops and their labels reach, from what is drawn."""
+    tops = {node: 0.0 for node in shape["boxes"]}
+    ends = {edge["id"]: (edge["from"], edge["to"]) for edge in flow["edges"]}
+    for ident, loop in {**shape["loops"], **shape["jumps"]}.items():
+        if loop["kind"] == "arc":
+            continue
+        parts = [(ends[ident][0], shape["label_boxes"][ident][1])] if ident in shape["label_boxes"] else []
+        parts += [(node, cy - 9) for node, (_, cy) in zip(ends[ident], loop.get("circles", []), strict=False)]
+        if loop["kind"] == "self":
+            parts += [(ends[ident][0], y) for path in loop["paths"] for _, y in path]
+        for node, y in parts:
+            tops[node] = max(tops[node], shape["boxes"][node][1] - y)
+    return tops
+
+
 def along(s, t):
     """Whether two segments on one line share a stretch, so the two edges read as one there."""
     (a, b), (c, d) = s, t
@@ -148,6 +164,20 @@ class Drawings(unittest.TestCase):
                 flow = design["flows"][0]
                 expect(self, "logic", seed, unclear(flow, diagram.logic_layout(flow, diagram.layout(design))))
                 diagram.drawings(design)
+
+    def test_a_node_reserves_the_room_its_top_takes(self):
+        """The room a logic node keeps above it is how high its connectors, loops and their labels are drawn: never
+        less, and more only where a loop's label, drawn wider than planned, takes fewer lines."""
+        for seed in self.SEEDS:
+            design = fuzz.design(seed)
+            flow = design["flows"][0]
+            shape = diagram.logic_layout(flow, diagram.layout(design))
+            with self.subTest(seed=seed):
+                for node, height in tops_drawn(flow, shape).items():
+                    loops = any(e["from"] == e["to"] == node for e in flow["edges"])
+                    self.assertLessEqual(height, shape["tops"][node] + 1e-6, node)
+                    if not loops:
+                        self.assertAlmostEqual(height, shape["tops"][node], msg=node)
 
     def test_every_containers_view_keeps_boxes_lines_and_groups_apart(self):
         for seed in self.SEEDS:
