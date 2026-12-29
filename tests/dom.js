@@ -109,10 +109,10 @@ class El {
   scrollIntoView() {}
   scrollTo(o) { this.scrolledTo = o; this.scrollTop = o.top; }
   getBoundingClientRect() { return this.rect || { top: 0, bottom: 0, height: 0 }; }
-  matches(sel) { return matchesSelector(this, sel); }
+  matches(sel) { return selectors(sel).some(s => matchesSelector(this, s)); }
   closest(sel) { for (let n = this; n && n.nodeType === 1; n = n.parentNode) if (n.matches(sel)) return n; return null; }
   descendants() { return this.children.filter(c => c.nodeType === 1).flatMap(c => [c].concat(c.descendants())); }
-  querySelectorAll(sel) { return this.descendants().filter(n => (sel.match(/(?:[^,"]|"[^"]*")+/g) || []).some(s => n.matches(s.trim()))); }
+  querySelectorAll(sel) { return this.descendants().filter(n => n.matches(sel)); }
   querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
 }
 function matchesOne(n, part) {
@@ -131,6 +131,8 @@ function matchesOne(n, part) {
   }
   return true;
 }
+// The selectors of a list such as `form, .why`; a comma inside a quoted value is the value's.
+const selectors = sel => (sel.match(/(?:[^,"]|"[^"]*")+/g) || []).map(s => s.trim());
 function matchesSelector(n, sel) {
   // A space or comma inside a quoted value is the value's; a child combinator is read as a descendant.
   const parts = sel.trim().match(/(?:[^\s"]|"[^"]*")+/g).filter(p => p !== '>');
