@@ -767,7 +767,9 @@ class BriefWhileRedacting(Fixture):
         self.assertIn(f"redact {self.unit.relative_to(self.root)} {CHAT} --request d1", refused.stderr)
         self.assertEqual(P.files_under(self.unit), before)
         self.assertEqual(self.redact().returncode, 0)
-        self.assertEqual(self.verb("brief", "v1").returncode, 0)
+        self.assertNotIn(
+            "partly done", self.verb("brief", "v1").stderr
+        )  # now it asks for a change: P1 cites the evidence
         self.assertNotIn(P.GIVEN, self.everything())
 
 

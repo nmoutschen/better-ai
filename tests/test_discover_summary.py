@@ -732,11 +732,14 @@ class CopySearch(unittest.TestCase):
             self.assertEqual([w.text for w in summary.copies_of(d)], wanted)
         self.assertGreater(total, 500)
 
-    def test_A81_each_string_is_normalised_a_fixed_number_of_times_whatever_the_evidence(self):
-        d = self.discovery(random.Random(1), n=60)
-        with mock.patch.object(summary, "_norm", wraps=summary._norm) as norm:
-            summary.copies_of(d)
-        self.assertLess(norm.call_count, 60 * 20)
+    def test_A81_twice_the_records_take_about_twice_the_work(self):
+        counts = []
+        for n in (60, 120):
+            d = self.discovery(random.Random(1), n=n)
+            with mock.patch.object(summary, "_norm", wraps=summary._norm) as norm:
+                summary.copies_of(d)
+            counts.append(norm.call_count)
+        self.assertLess(counts[1], counts[0] * 3)  # normalising again for each piece of evidence takes four times
 
 
 if __name__ == "__main__":

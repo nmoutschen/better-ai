@@ -25,8 +25,8 @@ from .. import cli, page, paths, schema
 from ..page import FINISHED, all_items
 from ..paths import Unit
 from . import SKILL, derive
-from .brief import REMOVED
 from .brief import STATE as REDACT_STATE
+from .copies import REMOVED
 from .rules_evidence import CONFIRM, computed_result
 from .rules_moves import BRIEF_MOVES
 
@@ -148,8 +148,8 @@ def _norm(text: str) -> str:
 
 
 def _occurs(text: str, value: str) -> bool:
-    """Whether the normalised text occurs in the value as whole words: `No` is not in `Nobody`."""
-    return re.search(r"(?<!\w)" + re.escape(text) + r"(?!\w)", _norm(value)) is not None
+    """Whether the text occurs in the value as whole words, both normalised: `No` is not in `Nobody`."""
+    return text in value and re.search(r"(?<!\w)" + re.escape(text) + r"(?!\w)", value) is not None
 
 
 def last_word(d: Discovery, agent: str) -> datetime | None:
@@ -200,26 +200,55 @@ def _without_corrected(other: dict, evidence: dict) -> dict:
     return other
 
 
-def _holders(d: Discovery, evidence: dict) -> list[tuple[str, str, dict]]:
-    """The records that must not hold the evidence's text: every record but the evidence itself, its own source (which
-    keeps what the user typed) and the page's log (which keeps the user's events)."""
-    held = []
-    for label, group in (
-        ("discover.json", [d.head] if d.head else []),
-        ("items.jsonl", d.items),
-        ("changes.jsonl", d.changes),
-        ("options.jsonl", d.options),
-        ("moves.jsonl", d.moves),
-        ("briefs.jsonl", d.briefs),
-        ("decisions.jsonl", d.decisions),
-        ("tests.jsonl", [_without_cited_text(t, evidence.get("id")) for t in d.tests]),
-        # a correction quotes the page_words of the evidence it corrects: those are not a copy of it
-        ("evidence", [_without_corrected(e, evidence) for e in d.evidence if e is not evidence]),
-        ("sources", [s for s in d.sources if s.get("id") != evidence.get("source")]),
-    ):
-        for record in group:
-            held.append((label, str(record.get("id") or record.get("field") or "line"), record))
-    return held
+def _normed(record: dict) -> list[str]:
+    return [_norm(s) for s in _strings(record)]
+
+
+def copies_of(d: Discovery) -> list[Warning_]:
+    """Each record that holds the text of a piece of evidence and must not: every record but the evidence itself, its
+    own source (which keeps what the user typed) and the page's log (which keeps the user's events). Each string is
+    normalised once, not once for each piece of evidence."""
+    held = [
+        (label, str(record.get("id") or record.get("field") or "line"), record, _normed(record))
+        for label, group in (
+            ("discover.json", [d.head] if d.head else []),
+            ("items.jsonl", d.items),
+            ("changes.jsonl", d.changes),
+            ("options.jsonl", d.options),
+            ("moves.jsonl", d.moves),
+            ("briefs.jsonl", d.briefs),
+            ("decisions.jsonl", d.decisions),
+            ("tests.jsonl", d.tests),
+            ("evidence", d.evidence),
+            ("sources", d.sources),
+        )
+        for record in group
+    ]
+    events, found = derive.evidence_event_texts(d.conversation), []
+    for e in d.evidence:
+        texts = _evidence_texts(e, events)
+        for label, ident, record, strings in held:
+            if record is e or (label == "sources" and record.get("id") == e.get("source")):
+                continue
+            if not any(_occurs(t, s) for t in texts for s in strings):
+                continue
+            if label in ("tests.jsonl", "evidence"):  # some of their text is no copy of this evidence: look without it
+                kept = (
+                    _without_cited_text(record, e.get("id"))
+                    if label == "tests.jsonl"
+                    else _without_corrected(record, e)
+                )
+                if kept is not record and not any(_occurs(t, s) for t in texts for s in _normed(kept)):
+                    continue
+            found.append(
+                Warning_(
+                    "evidence-text-copied",
+                    e.get("id", ""),
+                    f"the words of {e.get('id')} also occur in {label} {ident}: remove the copy and cite "
+                    f"{e.get('id')} by id",
+                )
+            )
+    return found
 
 
 def _brief_text(d: Discovery, brief: dict) -> str | None:
@@ -236,6 +265,12 @@ def _confirms(decision: dict, ident: Any) -> bool:
     """A question about the evidence with the default that makes a computed result count."""
     about = decision.get("about") if isinstance(decision.get("about"), dict) else {}
     return about.get("type") == "evidence" and about.get("evidence") == ident and decision.get("default") == CONFIRM
+
+
+def _request(d: Discovery, ident: Any) -> str:
+    """The id of the user's request that `redact` takes for this evidence."""
+    found = derive.removal_requests(d.conversation, d.decisions, ident)
+    return found[-1] if found else f"<the id of a question answered 'remove {ident}'>"
 
 
 def warnings_of(d: Discovery, now: datetime) -> list[Warning_]:
@@ -388,22 +423,11 @@ def warnings_of(d: Discovery, now: datetime) -> list[Warning_]:
                     Warning_(
                         "brief-holds-removed",
                         brief.get("id", ""),
-                        f"{brief.get('id')} still holds the block of removed {ident}: run redact again",
+                        f"{brief.get('id')} still holds the block of removed {ident}: "
+                        f"run `better.pyz redact {label} {ident} --request {_request(d, ident)}`",
                     )
                 )
-    evidence_events = derive.evidence_event_texts(d.conversation)
-    for e in d.evidence:
-        texts = _evidence_texts(e, evidence_events)
-        for where, ident, record in _holders(d, e):
-            if any(_occurs(t, s) for t in texts for s in _strings(record)):
-                found.append(
-                    Warning_(
-                        "evidence-text-copied",
-                        e.get("id", ""),
-                        f"the words of {e.get('id')} also occur in {where} {ident}: remove the copy and cite "
-                        f"{e.get('id')} by id",
-                    )
-                )
+    found += copies_of(d)
     events = read_events(d.conversation, str(d.head.get("coordinator")))
     pointed = {
         s
@@ -513,7 +537,7 @@ def _summary_arguments(parser: argparse.ArgumentParser) -> None:
 def summary(args: argparse.Namespace, run: cli.Run) -> int:
     unit = paths.resolve_unit(args.unit, run.skill)
     d = load(unit, run)
-    head = d.head
+    head = derive.current(d.head, d.changes)
     _line(
         run,
         "head",
