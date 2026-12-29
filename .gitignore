@@ -1,4 +1,6 @@
 __pycache__/
+# What tests/run.py timed last, for the order it starts modules in.
+tests/.times.json
 .research
 # Eval cases plant a research board in the project's own .research/ folder as part of the case.
 !evals/cases/*/*/repo/.research

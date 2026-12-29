@@ -276,21 +276,7 @@ class Unit(unittest.TestCase):
 
     def test_serve_reports_the_warnings_render_reports(self):
         _, warned = self.embedded('<img src="gone.png">')
-        process = subprocess.Popen(
-            better.command("serve", ".design/pay", "--no-browser"),
-            cwd=self.root,
-            env={**os.environ, "BETTER_AI_SKILL": SKILL, "PYTHONUNBUFFERED": "1"},
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            text=True,
-        )
-        try:
-            for line in process.stdout:
-                if "http://" in line:
-                    break
-        finally:
-            process.terminate()
-        _, served = process.communicate(timeout=10)
+        _, served = better.Server(SKILL, ".design/pay", self.root).stop()
         self.assertIn("gone.png", warned)
         for line in warned.splitlines():
             if line.startswith("warning:"):
@@ -327,27 +313,6 @@ class Script(unittest.TestCase):
         self.assertIn("pagePinCss", text)  # the frame's pin colours are page.css's table
 
 
-def serve(root: Path) -> tuple:
-    """A `serve` process on the unit .design/pay of `root`, its address and its page token."""
-    env = {**os.environ, "BETTER_AI_SKILL": SKILL, "PYTHONUNBUFFERED": "1"}
-    server = subprocess.Popen(
-        better.command("serve", ".design/pay", "--no-browser", "--linger", "0.2"),
-        cwd=root,
-        env=env,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.DEVNULL,
-        text=True,
-    )
-    line = server.stdout.readline()  # printed as it happens, on a pipe too
-    return server, re.search(r"http://\S+/", line).group(0), re.search(r"#t=([\w-]+)", line).group(1)
-
-
-def stop(server):
-    server.terminate()
-    server.stdout.close()
-    server.wait(timeout=20)
-
-
 class Served(unittest.TestCase):
     """`serve` on a real unit: the page, its data and revision, what the page may send, and the conversation verbs.
     One server serves the class; each test starts from the unit as `create` left it."""
@@ -360,11 +325,12 @@ class Served(unittest.TestCase):
         done = run(cls.root, "create", ".design/pay", "--by", "designer", stdin=json.dumps(HEAD))
         assert done.returncode == 0, done.stderr
         cls.files = {p.name: p.read_bytes() for p in cls.folder.iterdir()}
-        cls.server, cls.url, cls.token = serve(cls.root)
+        cls.server = better.Server(SKILL, ".design/pay", cls.root, "--linger", "0.2")
+        cls.url, cls.token = cls.server.url, cls.server.token
 
     @classmethod
     def tearDownClass(cls):
-        stop(cls.server)
+        cls.server.stop()
         cls.tmp.cleanup()
 
     def setUp(self):
@@ -378,7 +344,7 @@ class Served(unittest.TestCase):
 
     def get(self, path):
         with urllib.request.urlopen(
-            urllib.request.Request(self.url + path, headers={"X-Page-Token": self.token}), timeout=10
+            urllib.request.Request(self.url + path, headers={"X-Page-Token": self.token}), timeout=better.WAIT
         ) as r:
             return r.read().decode()
 
@@ -386,7 +352,7 @@ class Served(unittest.TestCase):
         body = {"jsonrpc": "2.0", "id": 1, "method": method, "params": params}
         headers = {"Content-Type": "application/json", "Origin": self.url.rstrip("/"), "X-Page-Token": self.token}
         request = urllib.request.Request(self.url + "rpc", data=json.dumps(body).encode(), headers=headers)
-        with urllib.request.urlopen(request, timeout=10) as r:
+        with urllib.request.urlopen(request, timeout=better.WAIT) as r:
             return json.loads(r.read())
 
     def test_the_page_its_data_and_its_assets(self):
