@@ -98,9 +98,9 @@ class ListByQuestion(Board):
         self.ok(self.add("question", self.question()))  # names no question
         done = self.ok(self.run_("list", "--question", "Q-w1-1"))
         self.assertEqual(done.stdout.split(), ["C-w1-1", "Q-w1-2", "Q-w1-3", "Q-w1-4"])
-        log = {"type": "empty_lenses", "after": "Q-w1-1", "empty_lenses": ["people"]}
-        self.ok(self.run_("add", "log", "--for", "w1", stdin=json.dumps(log)))
-        done = self.ok(self.run_("list", "empty_lenses", "--question", "Q-w1-1"))
+        log = {"type": "frontier", "after": "Q-w1-1", "empty_lenses": ["people"]}
+        self.ok(self.run_("add", "frontier", "--for", "w1", stdin=json.dumps(log)))
+        done = self.ok(self.run_("list", "frontier", "--question", "Q-w1-1"))
         self.assertEqual(done.stdout, "logs/w1.jsonl:1\n")
 
 
