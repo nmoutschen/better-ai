@@ -7,6 +7,7 @@ import io
 import json
 import os
 import shutil
+import socket
 import sys
 import tempfile
 import threading
@@ -298,6 +299,13 @@ class OneServerTest(Fixture):
         self.assertIn(f"stop process {os.getpid()}" if shutil.which("lsof") else "stop that serve", said)
         with mock.patch.object(page, "server_pid", return_value=None):
             self.assertIn("stop that serve", self.cli("serve", self.unit_arg)[1])
+
+    @unittest.skipUnless(shutil.which("lsof"), "lsof is not installed")
+    def test_a_program_that_listens_on_every_address_is_not_named_as_the_page_S13(self):
+        with socket.socket() as other:
+            other.bind(("0.0.0.0", 0))
+            other.listen()
+            self.assertIsNone(page.server_pid(f"http://127.0.0.1:{other.getsockname()[1]}/"))
 
     def test_whether_a_unit_is_served_is_a_function_of_the_unit_alone_S109(self):
         self.assertIsNone(page.served(self.unit()))

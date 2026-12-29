@@ -89,8 +89,9 @@ the agent's own report, is no sign of reading.
 
 These are the same on every page, with two exceptions:
 
-- A page's own kind of message can bring buttons of its own. While the user has not closed the thread, they take the
-  place of Answer or Reply. A decision, for example, brings "Use the default" and "Answer".
+- A page's own kind of message can bring buttons of its own. While the user has not closed the thread, they stand where
+  Answer or Reply would, also on a done thread, before Reopen. A decision brings "Answer" ("Reply" once it asks
+  nothing) and, while it waits and has a default, "Use the default".
 - A thread without an id has no buttons, since a close or a reopen names its thread by id. A verdict from before
   verdicts had ids is one.
 

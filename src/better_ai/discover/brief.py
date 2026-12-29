@@ -27,7 +27,6 @@ import json
 import os
 import re
 import secrets
-import subprocess
 import urllib.parse
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -436,37 +435,12 @@ def _again(run: cli.Run, unit: Unit, record: dict) -> int:
 # ---------------------------------------------------------------- redact
 
 
-def _server_pid(port: str) -> int | None:
-    """The process that listens on the port, as `lsof` says; None where it cannot be found out."""
-    try:
-        done = subprocess.run(
-            ["lsof", "-nP", f"-iTCP:{port}", "-sTCP:LISTEN", "-t"],
-            capture_output=True,
-            text=True,
-            timeout=5,
-            check=False,
-        )
-    except (OSError, subprocess.SubprocessError):
-        return None
-    first = done.stdout.split()
-    return int(first[0]) if first and first[0].isdigit() else None
-
-
 def _server_answering(unit: Unit) -> str | None:
-    """What to tell the user when the unit's page server answers, or None. The address file stays when a server is
-    killed, so the server is asked."""
-    try:
-        text = paths.read_bytes(unit, SERVER).decode("utf-8", errors="replace")
-    except FileNotFoundError:
+    """What to tell the user when the unit's page server answers, or None."""
+    address = page.served(unit)
+    if address is None:
         return None
-    address = text.strip()
-    found = re.fullmatch(r"http://127\.0\.0\.1:(\d+)/", address)
-    if not found:
-        return None
-    asker = page.Conversation(unit, page.PageSpec(title="", agent="coordinator", main="", load=lambda _: {}), {})
-    if not asker.answering():
-        return None
-    pid = _server_pid(found.group(1))
+    pid = page.server_pid(address)
     return f"the page server answers at {address} ({'pid ' + str(pid) if pid else 'pid not known'})"
 
 

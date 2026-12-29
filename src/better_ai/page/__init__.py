@@ -472,7 +472,7 @@ def server_pid(address: str) -> int | None:
     port = urllib.parse.urlsplit(address).port
     try:
         done = subprocess.run(
-            ["lsof", "-nP", f"-iTCP:{port}", "-sTCP:LISTEN", "-t"],
+            ["lsof", "-nP", f"-iTCP@127.0.0.1:{port}", "-sTCP:LISTEN", "-t"],
             capture_output=True,
             text=True,
             timeout=5,
