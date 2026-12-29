@@ -11,6 +11,7 @@ SCHEMA, check, scene, text, sample). What is checked here:
   each option, 60 rows and 12 options; the other kinds' own structure; the refusals of `check`; the text equivalents.
 """
 
+import copy
 import random
 import re
 import sys
@@ -390,22 +391,22 @@ class Matrix(unittest.TestCase):
         mod = load("matrix")
 
         def bad(change):
-            data = __import__("copy").deepcopy(MATRIX)
+            data = copy.deepcopy(MATRIX)
             change(data)
             return mod.check(data, "data")
 
         short = bad(lambda d: d["groups"][0]["rows"][0]["cells"].pop())
         self.assertEqual([p[0] for p in short], ["groups[0].rows[0].cells"])
-        long_note = bad(
-            lambda d: d["groups"][0]["rows"][0]["cells"][1].update(note="one two three four five six seven eight nine")
-        )
-        self.assertEqual([p[0] for p in long_note], ["groups[0].rows[0].cells[1].note"])
+        data = copy.deepcopy(MATRIX)
+        data["groups"][0]["rows"][0]["cells"][1]["note"] = "one two three four five six seven eight nine"
+        found = spec.limit_problems("data", data, registry.limits_of(mod))
+        self.assertEqual([p[0] for p in found], ["data.groups[0].rows[0].cells[1].note"])
         tag = bad(lambda d: d["groups"][0]["rows"][0].update(tags=["x"]))
         self.assertEqual([p[0] for p in tag], ["groups[0].rows[0].tags[0]"])
         self.assertIn("v", tag[0][2])
         dup = bad(lambda d: d["options"].append("Harbor"))
         self.assertTrue(dup)
-        for p in short + long_note + tag + dup:
+        for p in short + tag + dup:
             self.assertEqual(len(p), 3)
 
     def test_text_lists_groups_rows_and_marks(self):

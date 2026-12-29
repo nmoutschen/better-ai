@@ -61,7 +61,6 @@ BODY_MARGIN = 12
 SOURCE_RULE = 5  # the rule above the source line and its padding
 
 DIRS = ((1, 0), (0, 1), (-1, 0), (0, -1))  # right, down, left, up
-SIDES = ("right", "bottom", "left", "top")  # the side a direction leaves a cell from
 
 
 @dataclass
@@ -123,21 +122,8 @@ def _name(module) -> str:
     return f"{module.NAME}, for {module.TASK}"
 
 
-def _source(component: dict, document: dict | None) -> dict:
-    """The source as the page reads it: text, section, quote and url, each null when the spec has none. A section with
-    no url links to the section of the document's address."""
-    source = component.get("source")
-    if not isinstance(source, dict):
-        return {"text": str(source or ""), "section": None, "quote": None, "url": None}
-    section, url = source.get("section"), source.get("url")
-    address = (document or {}).get("address")
-    if not url and address and section not in (None, ""):
-        url = f"{str(address).split('#')[0]}#{specs._slug(section)}"
-    return {"text": str(source.get("text") or ""), "section": section, "quote": source.get("quote"), "url": url}
-
-
 def _source_line(source: dict) -> str:
-    return "Source: " + source["text"] + (f", {source['section']}" if source["section"] not in (None, "") else "")
+    return "Source: " + source["text"] + (f", {source['section']}" if source["section"] else "")
 
 
 def _chrome(inner: float, component: dict, module, document: dict | None) -> float:
@@ -148,7 +134,7 @@ def _chrome(inner: float, component: dict, module, document: dict | None) -> flo
         + _block(component.get("point", ""), inner, POINT)
         + BODY_MARGIN
         + SOURCE_RULE
-        + _block(_source_line(_source(component, document)), inner, SOURCE)
+        + _block(_source_line(specs.source_parts(component.get("source"), document)), inner, SOURCE)
     )
 
 
@@ -675,7 +661,7 @@ def page_data(spec: dict, events: list[dict]) -> dict:
                 "moved": cell.moved,
                 "svg": sc.to_svg(cell.scene, c.get("point", ""), prefix=cell.id),
                 "text": "\n".join(cell.module.text(c.get("data"), 72, False)),
-                "source": _source(c, document),
+                "source": specs.source_parts(c.get("source"), document),
                 "links": [{"to": k["to"], "label": k["label"]} for k in links if k["from"] == cell.id],
             }
         )

@@ -22,7 +22,7 @@ NAME = "Tree"
 TASK = "a whole and its parts"
 SIZE = (600, 420)
 ORDER = 180  # the kind's place in the library
-LIMITS = {"items": 30, "label": 40, "root": 40, "unit": 20, "branches": 30, "leaves": 30}
+LIMITS = {"label": 40, "root": 40, "unit": 20, "branches": 30, "leaves": 30}
 # What each field of the data means, by its path.
 MEANINGS = {
     "root": "the whole",

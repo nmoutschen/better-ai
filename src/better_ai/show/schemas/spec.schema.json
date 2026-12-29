@@ -102,7 +102,9 @@
           "description": "one of the kinds of the library"
         },
         "point": {
-          "$ref": "#/$defs/text"
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
         },
         "source": {
           "$ref": "#/$defs/source"

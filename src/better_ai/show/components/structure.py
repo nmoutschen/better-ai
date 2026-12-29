@@ -23,7 +23,7 @@ NAME = "Structure map"
 TASK = "a long document"
 SIZE = (560, 640)
 ORDER = 200  # the kind's place in the library
-LIMITS = {"items": 30, "label": 40, "sections": 30, "relations": 30, "relation": 30}
+LIMITS = {"label": 40, "sections": 30, "relations": 30, "relation": 30}
 # What each field of the data means, by its path.
 MEANINGS = {
     "sections": "the sections of the document, in reading order",

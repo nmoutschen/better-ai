@@ -553,7 +553,9 @@ class Limits(unittest.TestCase):
             parts,
             {"text": "report", "section": "0", "quote": "so it goes", "url": "https://example.org/doc#0"},
         )
-        self.assertEqual(spec.source_text(source, document), 'report, section 0: "so it goes" <https://example.org/doc#0>')
+        self.assertEqual(
+            spec.source_text(source, document), 'report, section 0: "so it goes" <https://example.org/doc#0>'
+        )
         record = stamped(document=document)
         record["components"][0]["source"] = source
         with demo_kind():
@@ -564,9 +566,8 @@ class Limits(unittest.TestCase):
         self.assertFalse(hasattr(_series, "SANS_SIZE"))
         self.assertEqual(list(inspect.signature(_series._move).parameters), ["s", "dx", "dy"])
         self.assertEqual(list(inspect.signature(_common._around).parameters), ["cx", "cy", "r", "size"])
-        for name, module in registry.KINDS.items():
-            if "items" not in module.SCHEMA["properties"]:
-                self.assertNotIn("items", module.LIMITS, name)
+        for name in ("adjacency", "decision", "figure", "matrix", "structure", "timeline", "tree"):
+            self.assertNotIn("items", registry.KINDS[name].LIMITS, name)
 
     def test_a_number_that_is_not_finite_is_refused_naming_the_field_S26(self):
         record = stamped()

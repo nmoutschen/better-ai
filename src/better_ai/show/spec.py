@@ -149,7 +149,7 @@ def build_schema(kinds: dict | None = None) -> dict:
             "id": {"$ref": "#/$defs/id"},
             "group": {"$ref": "#/$defs/id"},
             "kind": {"type": "string", "minLength": 1, "description": "one of the kinds of the library"},
-            "point": {"$ref": "#/$defs/text"},
+            "point": {"type": "string", "minLength": 1, "maxLength": registry.LIMITS["point"]},
             "source": {"$ref": "#/$defs/source"},
             "highlight": {"type": ["array", "null"], "items": {"$ref": "#/$defs/text"}},
             "fills": {"type": ["string", "null"], "description": "the id of a box the user drew, which it fills"},
@@ -327,8 +327,8 @@ def _no(label: str, value: Any, names: list[str], plural: str) -> tuple[str, str
 
 
 def limit_problems(path: str, data: Any, limits: dict[str, int]) -> list[tuple[str, str, str]]:
-    """`(path, reason, allowed)` for each list with more items, and each text with more characters (words for a
-    `note`), than its limit. A field named in `limits` has that limit; any other list has `items`."""
+    """`(path, reason, allowed)` for each text with more words than its limit (a `note`). The schema holds every other
+    limit, so only the words are counted here."""
     found: list[tuple[str, str, str]] = []
 
     def walk(value: Any, where: str, key: str | None) -> None:
@@ -336,17 +336,12 @@ def limit_problems(path: str, data: Any, limits: dict[str, int]) -> list[tuple[s
             for name, child in value.items():
                 walk(child, f"{where}.{name}", name)
         elif isinstance(value, list):
-            cap = limits[key] if key in limits and key != "items" else limits["items"]
-            if len(value) > cap:
-                found.append((where, f"{len(value)} items", f"at most {cap}"))
             for i, child in enumerate(value):
                 walk(child, f"{where}[{i}]", None)
-        elif isinstance(value, str) and key in limits and key != "items":
-            n = len(value.split()) if key in registry.WORDS else len(value)
+        elif isinstance(value, str) and key in registry.WORDS and key in limits:
+            n = len(value.split())
             if n > limits[key]:
-                found.append(
-                    (where, f"{n} {'words' if key in registry.WORDS else 'characters'}", f"at most {limits[key]}")
-                )
+                found.append((where, f"{n} words", f"at most {limits[key]}"))
 
     walk(data, path, None)
     return found
@@ -545,10 +540,6 @@ def problems(record: dict, events: list | None = None) -> list[tuple[str, str]]:
         rest = {k: v for k, v in c.items() if k != "data"}
         for path, reason, allowed in _drawing(at, rest, None):
             add(path, reason, allowed)
-        point = c.get("point")
-        cap = registry.LIMITS["point"]
-        if isinstance(point, str) and len(point) > cap:
-            add(f"{at}.point", f"{len(point)} characters", f"at most {cap}")
         fills = c.get("fills")
         if fills is not None:
             live = f"live boxes: {_listed(list(boxes))}"
@@ -568,9 +559,6 @@ def problems(record: dict, events: list | None = None) -> list[tuple[str, str]]:
         if g.get("id") not in used:
             add(f"groups[{i}]", f"no component uses group {g.get('id')!r}", f"groups: {_listed(declared)}")
     for i, link in enumerate(record.get("links") if isinstance(record.get("links"), list) else []):
-        label, cap = link.get("label") if isinstance(link, dict) else None, registry.LIMITS["link_label"]
-        if isinstance(label, str) and len(label) > cap:
-            add(f"links[{i}].label", f"{len(label)} characters", f"at most {cap}")
         for end in ("from", "to"):
             if isinstance(link, dict) and link.get(end) not in ids:
                 add(f"links[{i}].{end}", *_no("component", link.get(end), list(dict.fromkeys(ids)), "components"))
@@ -585,20 +573,28 @@ def _slug(text: Any) -> str:
     return re.sub(r"[^\w\- ]", "", str(text).strip().lower()).replace(" ", "-")
 
 
+def source_parts(source: Any, document: dict | None = None) -> dict:
+    """A source's text, section, quote and url, the last three None when the spec has none. A section with no url links
+    to that section of the document's address. Every output reads a source from here."""
+    if not isinstance(source, dict):
+        return {"text": str(source or ""), "section": None, "quote": None, "url": None}
+    section, url = source.get("section"), source.get("url")
+    section = None if section in (None, "") else str(section)
+    address = (document or {}).get("address")
+    if not url and address and section is not None:
+        url = f"{str(address).split('#')[0]}#{_slug(section)}"
+    return {"text": str(source.get("text") or ""), "section": section, "quote": source.get("quote"), "url": url}
+
+
 def source_text(source: Any, document: dict | None = None) -> str:
     """A source as one line: its text, the section, the passage in quotes, and where to read it."""
-    if not isinstance(source, dict):
-        return str(source or "")
-    out = str(source.get("text") or "")
-    section, quote, url = source.get("section"), source.get("quote"), source.get("url")
-    if section not in (None, ""):
-        out += f", section {section}"
-    if quote:
-        out += f': "{quote}"'
-    address = (document or {}).get("address")
-    if not url and address and section not in (None, ""):
-        url = f"{str(address).split('#')[0]}#{_slug(section)}"
-    return f"{out} <{url}>" if url else out
+    parts = source_parts(source, document)
+    out = parts["text"]
+    if parts["section"] is not None:
+        out += f", section {parts['section']}"
+    if parts["quote"]:
+        out += f': "{parts["quote"]}"'
+    return f"{out} <{parts['url']}>" if parts["url"] else out
 
 
 def text_of(component: dict, width: int = 72, markdown: bool = False) -> list[str]:

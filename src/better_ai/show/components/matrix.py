@@ -26,7 +26,6 @@ TASK = "choosing between options"
 SIZE = (760, 600)
 ORDER = 10  # the kind's place in the library
 LIMITS = {
-    "items": 60,
     "groups": 60,
     "rows": 60,
     "options": 12,
@@ -163,10 +162,6 @@ def check(data: dict, where: str = "data") -> list[tuple[str, str, str | None]]:
             for t, tag in enumerate(row.get("tags", [])):
                 if tag not in uses:
                     found.append((f"{at}.tags[{t}]", f"unknown use {tag!r}", ", ".join(uses) or "no uses are defined"))
-            for c, cell in enumerate(row.get("cells", [])):
-                n = len(str(cell.get("note", "")).split())
-                if n > LIMITS["note"]:
-                    found.append((f"{at}.cells[{c}].note", f"a note of {n} words", f"at most {LIMITS['note']} words"))
     if count > LIMITS["rows"]:
         found.append(("groups", f"{count} rows", f"at most {LIMITS['rows']} rows"))
     return [Problem(*p) for p in found]

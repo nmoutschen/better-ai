@@ -22,7 +22,7 @@ NAME = "Timeline"
 TASK = "events in time"
 SIZE = (600, 320)
 ORDER = 230  # the kind's place in the library
-LIMITS = {"items": 30, "label": 40, "events": 30}
+LIMITS = {"label": 40, "events": 30}
 # What each field of the data means, by its path.
 MEANINGS = {
     "events": "the events",

@@ -14,6 +14,7 @@ import re
 from pathlib import Path
 
 from . import registry, spec
+from .registry import ordered
 
 KINDS_HEADING = "## Kinds\n"
 TABLE_HEAD = "| For | Kind |\n|---|---|\n"
@@ -25,7 +26,7 @@ SPEC_MD = Path("skills/show-better/formats/spec.md")
 
 def kinds_table() -> str:
     """The table of kinds in SKILL.md: what each kind is for, its name and its label."""
-    rows = [f"| {registry.KINDS[k].TASK} | `{k}` ({registry.KINDS[k].NAME}) |\n" for k in registry.ordered()]
+    rows = [f"| {registry.KINDS[k].TASK} | `{k}` ({registry.KINDS[k].NAME}) |\n" for k in ordered()]
     return TABLE_HEAD + "".join(rows)
 
 
@@ -51,8 +52,8 @@ def _types(node: dict) -> list[str]:
     return [t for t in (kind if isinstance(kind, list) else [kind]) if t not in (None, "null")]
 
 
-def _count(node: dict, limit: int | None) -> str:
-    low, high = node.get("minItems"), node.get("maxItems", limit)
+def _count(node: dict) -> str:
+    low, high = node.get("minItems"), node.get("maxItems")
     if low and high:
         return f"{low} to {high}"
     if high:
@@ -86,17 +87,15 @@ def _describe(name: str | None, node: dict, root: dict, limits: dict[str, int], 
             return " or ".join(parts), None
     types = _types(node)
     if "array" in types:
-        cap = limits.get(name, limits["items"]) if name in limits else None
-        count = _count(node, cap)
+        count = _count(node)
         inner, fields = _describe(None, node.get("items", {}), root, limits, seen)
         return f"a list of {count + ', each ' if count else ''}{inner}", fields
     if "object" in types or "properties" in node:
         return "an object", node if node.get("properties") else None
     if "string" in types:
+        most = node.get("maxLength")
         if name in registry.WORDS and name in limits:
-            return f"text, at most {limits[name]} words", None
-        caps = [node.get("maxLength"), limits.get(name) if name and name != "items" else None]
-        most = min((c for c in caps if c is not None), default=None)
+            return f"text, at most {limits[name]} words" + (f" and {most} characters" if most else ""), None
         return f"text, at most {most} characters" if most else "text", None
     if "integer" in types:
         return f"a whole number{_range(node)}", None
@@ -318,7 +317,7 @@ def kinds_section() -> str:
         "\nThe fields of each kind's `data`, what its `highlight` names, and one example of the data with placeholders",
         " for its text. The limits are checked by `create`, `set` and `check`.\n",
     ]
-    for name in registry.ordered():
+    for name in ordered():
         module = registry.KINDS[name]
         data = example(module)
         if not module.highlights(data):

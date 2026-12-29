@@ -19,7 +19,7 @@ NAME = "Decision tree"
 TASK = "which condition leads where"
 SIZE = (560, 480)
 ORDER = 30  # the kind's place in the library
-LIMITS = {"items": 30, "label": 40, "questions": 30, "yes": 40, "otherwise": 40}
+LIMITS = {"label": 40, "questions": 30, "yes": 40, "otherwise": 40}
 # What each field of the data means, by its path.
 MEANINGS = {
     "questions": "the questions, in the order they are asked; a no leads to the next one",

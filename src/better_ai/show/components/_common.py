@@ -30,7 +30,7 @@ def axis_fitting(lo, hi, left, right, frame, pad, size=14):
     return ticks, a, b
 
 
-def _around(cx, cy, r, tw, size):
+def _around(cx, cy, r, size):
     """Places for a label beside a round mark, nearest first: (x, baseline y, anchor). The farthest is one line away."""
     out = []
     gap = 6
@@ -61,8 +61,7 @@ def place_label(scene, cx, cy, r, text, size=15, weight=400, fill="ink", own=Non
     own. Returns the text, or None when no place is clean: a label is never cut, forced or left ambiguous, the caller
     leaves it out and its check refuses the data."""
     others = [(s, b) for s, b in scene.boxes() if isinstance(s, (sc.Circle, sc.Mark)) and s is not own]
-    tw = sc.text_width(text, size, weight)
-    for x, y, anchor in _around(cx, cy, r, tw, size):
+    for x, y, anchor in _around(cx, cy, r, size):
         shape = sc.Text(x, y, text, size, weight, fill=fill, anchor=anchor, role=role, attrs=dict(attrs or {}))
         b = sc.shape_box(shape)
         if bounds and (

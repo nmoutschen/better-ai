@@ -19,7 +19,7 @@ NAME = "Adjacency matrix"
 TASK = "many connections"
 SIZE = (560, 510)
 ORDER = 170  # the kind's place in the library
-LIMITS = {"items": 30, "entities": 30, "links": 900, "label": 40, "verb": 30}
+LIMITS = {"entities": 30, "links": 900, "label": 40, "verb": 30}
 # What each field of the data means, by its path.
 MEANINGS = {
     "verb": "what a filled cell means, as the row's entity <verb> the column's, such as uses",
