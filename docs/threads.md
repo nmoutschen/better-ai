@@ -6,7 +6,7 @@ is read back from `conversation.jsonl`, the log of the conversation, in one pass
 
 Two copies of the code follow these rules, and must give the same threads for the same log:
 
-- `threads` in `src/better_ai/page/__init__.py`, which `pending`, `status` and `reply` use;
+- `threads` in `src/better_ai/page/conversation.py`, which `pending`, `status` and `reply` use;
 - `pageThreads` in `src/better_ai/page/page.js`, which draws the panel.
 
 `tests/fixtures/threads.json` holds logs that both are run on, and `tests/formal/conversation/thread.tla` is the formal

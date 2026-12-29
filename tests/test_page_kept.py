@@ -18,6 +18,7 @@ import code_records as C  # noqa: E402
 from better_ai import page, paths, resources, schema  # noqa: E402
 from better_ai.code import SKILL, activity, dashboard  # noqa: E402
 from better_ai.discover import pagespec  # noqa: E402
+from better_ai.page import server as page_server  # noqa: E402
 from better_ai.research import board  # noqa: E402
 
 NAME = "logs/builder-t1.jsonl"
@@ -127,7 +128,7 @@ class KeptTest(unittest.TestCase):
                     with urllib.request.urlopen(asked, timeout=30) as answer:  # noqa: S310
                         return json.loads(answer.read())
 
-                with mock.patch.object(page, "old_format_count", return_value=4) as counted:
+                with mock.patch.object(page_server, "old_format_count", return_value=4) as counted:
                     self.assertEqual([get("/old") for _ in range(3)], [4, 4, 4])
                 self.assertEqual(counted.call_count, 1)
                 self.assertEqual([get("/data")["made"] for _ in range(3)][-1], loads)

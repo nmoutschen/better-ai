@@ -25,6 +25,8 @@ import test_page_shell as shell  # noqa: E402
 
 from better_ai import cli, page, resources, schema  # noqa: E402
 from better_ai.discover import brief  # noqa: E402
+from better_ai.page import conversation as page_conversation  # noqa: E402
+from better_ai.page import server as page_server  # noqa: E402
 from better_ai.research import board  # noqa: E402
 
 NOTE = {"type": "note", "by": "user", "id": "m1", "text": "a", "to": None}
@@ -93,7 +95,7 @@ class LifeTest(Fixture):
         self.assertNotIn("bug in better.pyz", err)
 
     def test_serve_ends_after_a_bounded_time_with_no_page_and_no_wait_S5(self):
-        with mock.patch.object(page, "IDLE", 0.3, create=True):
+        with mock.patch.object(page_server, "IDLE", 0.3):
             thread, result, out, _ = self.start()
             thread.join(10)
         self.assertEqual(result, [0])
@@ -106,7 +108,7 @@ class LifeTest(Fixture):
     def test_a_page_or_a_wait_keeps_the_server_for_as_long_as_it_is_there_S5(self):
         """One request that lasts longer than the limit, as the page's stream and `wait` make them."""
         for path in ("/events?after=0", "/wait?after=0&seconds=2"):
-            with self.subTest(path), mock.patch.object(page, "IDLE", 1, create=True):
+            with self.subTest(path), mock.patch.object(page_server, "IDLE", 1):
                 thread, result, *_ = self.start()
                 host = self.host()
                 reader = threading.Thread(target=self.get, args=(host, path), daemon=True)
@@ -120,7 +122,7 @@ class LifeTest(Fixture):
 
     def test_the_limit_ends_a_server_whose_ticks_fail_too_S5(self):
         page.PAGES["code-better"] = shell.fixture_spec(tick=mock.Mock(side_effect=ValueError("broken")))
-        with mock.patch.object(page, "IDLE", 0.3, create=True):
+        with mock.patch.object(page_server, "IDLE", 0.3):
             thread, result, *_ = self.start()
             thread.join(10)
         self.assertEqual(result, [0])
@@ -151,7 +153,7 @@ class OneServerTest(Fixture):
         stop = self.stoppable()
         first, *_ = self.start("--linger", "0")
         address, token = ((self.unit_dir / n).read_text() for n in (".server", ".server-token"))
-        with mock.patch.object(page.webbrowser, "open", return_value=True) as opened:
+        with mock.patch.object(page_server.webbrowser, "open", return_value=True) as opened:
             second, result, out, _ = self.start("--open")
             second.join(5)
         self.assertEqual(result, [0])
@@ -258,7 +260,7 @@ class OneServerTest(Fixture):
 
     def test_of_two_serves_started_at_once_one_runs_and_the_other_gives_its_address_S13(self):
         self.stoppable()
-        both, real = threading.Barrier(2), page._check_unit
+        both, real = threading.Barrier(2), page_server._check_unit
 
         def together(*args):
             old = real(*args)
@@ -266,7 +268,7 @@ class OneServerTest(Fixture):
             return old
 
         runs = []
-        with mock.patch.object(page, "_check_unit", together):
+        with mock.patch.object(page_server, "_check_unit", together):
             starting = [threading.Thread(target=lambda: runs.append(self.start())) for _ in range(2)]
             for thread in starting:
                 thread.start()
@@ -279,14 +281,14 @@ class OneServerTest(Fixture):
         self.assertIn((self.unit_dir / ".server").read_text(), said)
 
     def test_a_serve_stopped_while_it_writes_its_address_leaves_no_file_S13(self):
-        real = page.paths.write_state
+        real = page_server.paths.write_state
 
         def stopped(unit, name, *args):
             real(unit, name, *args)
             if name == page.ADDRESS:
                 raise KeyboardInterrupt
 
-        with mock.patch.object(page.paths, "write_state", stopped):
+        with mock.patch.object(page_server.paths, "write_state", stopped):
             self.assertEqual(self.cli("serve", self.unit_arg)[0], 0)
         self.assertFalse((self.unit_dir / ".server").exists())
         self.assertFalse((self.unit_dir / ".server-token").exists())
@@ -297,7 +299,7 @@ class OneServerTest(Fixture):
         said = self.cli("serve", self.unit_arg)[1]
         self.assertIn("run serve again", said)
         self.assertIn(f"stop process {os.getpid()}" if shutil.which("lsof") else "stop that serve", said)
-        with mock.patch.object(page, "server_pid", return_value=None):
+        with mock.patch.object(page_server, "server_pid", return_value=None):
             self.assertIn("stop that serve", self.cli("serve", self.unit_arg)[1])
 
     @unittest.skipUnless(shutil.which("lsof"), "lsof is not installed")
@@ -400,7 +402,7 @@ class LongTextTest(Fixture):
 
 class ListeningTest(Fixture):
     def test_the_page_says_nobody_is_watching_within_the_gap_after_a_wait_is_gone_S65(self):
-        with mock.patch.object(page, "LISTEN_GAP", 0.5):
+        with mock.patch.object(page_conversation, "LISTEN_GAP", 0.5):
             _, host = self.serve()
             asking = http.client.HTTPConnection(host, timeout=30)
             asking.request("GET", "/wait?after=0&seconds=25", headers=self.with_token(host, {"Host": host}))
@@ -414,7 +416,7 @@ class ListeningTest(Fixture):
 class OnceTest(Fixture):
     def test_the_old_format_count_is_kept_until_a_file_changes_S82(self):
         _, host = self.serve()
-        with mock.patch.object(page, "old_format_count", return_value=4) as counted:
+        with mock.patch.object(page_server, "old_format_count", return_value=4) as counted:
             self.get(host, "/old")
             with mock.patch.object(time, "monotonic", return_value=time.monotonic() + 100 * page.KEEP):
                 self.assertEqual(json.loads(self.get(host, "/old")[1]), 4)
@@ -462,7 +464,7 @@ class BoardTest(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.folder = B.unit_folder(tmp.name)
-        for target in (mock.patch.object(page, "TICK", 0.05), mock.patch.object(schema, "PAUSE", 0)):
+        for target in (mock.patch.object(page_server, "TICK", 0.05), mock.patch.object(schema, "PAUSE", 0)):
             target.start()
             self.addCleanup(target.stop)
         self.addCleanup(board.SCANS.clear)
