@@ -21,7 +21,9 @@ NOT_WORK = ("--", ".", ":(exclude).code")  # pathspec: everything but the change
 
 
 def _git(cwd: Path, *args: str) -> str | None:
-    """The output of one git command, or None if it fails or git cannot be run."""
+    """The output of one git command, or None if it fails or git cannot be run. A GIT_DIR or GIT_WORK_TREE from the
+    caller, such as a git hook's, would answer for the caller's repository, so git is run without them."""
+    env = {k: v for k, v in os.environ.items() if k not in ("GIT_DIR", "GIT_WORK_TREE")}
     try:
         done = subprocess.run(
             ["git", "-C", str(cwd), *args],
@@ -30,6 +32,7 @@ def _git(cwd: Path, *args: str) -> str | None:
             errors="surrogateescape",  # a file name is any bytes: it reads back as the same name
             timeout=TIMEOUT,
             check=False,
+            env=env,
         )
     except (OSError, subprocess.SubprocessError):
         return None

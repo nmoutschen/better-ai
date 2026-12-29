@@ -9,6 +9,7 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
@@ -240,6 +241,17 @@ class FoundByTheVerifier(unittest.TestCase):
         found = activity.branch_activity(self.repo, "main", self.now - 3600)
         # 1 committed and 1 + 1 + 2 not committed, in three files: the committed one is counted once
         self.assertEqual((found["added"], found["removed"], found["files"]), (5, 0, 3))
+
+    def test_git_is_asked_about_this_repository_whatever_a_git_hook_set(self):
+        from better_ai.code import activity
+
+        with tempfile.TemporaryDirectory() as other:
+            git(other, "init", "-q", "-b", "other")
+            git(other, "commit", "-q", "--allow-empty", "-m", "elsewhere")
+            hook = {"GIT_DIR": str(Path(other) / ".git"), "GIT_WORK_TREE": other}
+            with mock.patch.dict(os.environ, hook):
+                found = activity.branch_activity(self.repo, "main", self.now - 10000)
+        self.assertEqual((found or {}).get("added"), 1)
 
     def test_add_refuses_a_typed_status_at(self):
         change(self.repo)
