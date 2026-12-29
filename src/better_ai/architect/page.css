@@ -57,7 +57,6 @@ code { font:var(--font-code); background:var(--surface); padding:1px var(--space
 .bullets { margin:0; padding-left:1.2em; }
 .dec.by-version .bullets { margin:var(--space-tight) 0 var(--space-item); }
 .pop textarea { display:block; min-height:5em; margin:var(--space-control) 0; }
-.comment-actions { display:flex; gap:var(--space-control); }
 /* Where a comment pin sits; its look and its state colours are page.css's. */
 .pin { position:absolute; transform:translate(-50%, -50%); }
 .btn:disabled { opacity:.45; cursor:default; }

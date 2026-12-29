@@ -73,6 +73,17 @@
         "type": "string",
         "pattern": "^[0-9a-f]{64}$"
       }
+    },
+    "reads": {
+      "description": "the fingerprint of what else the reviewers read: group:<id>, flow:<id> (a flow apart from its steps) and standard:<perspective id>; the order of the steps is their order in hashes",
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{64}$"
+      }
     }
   },
   "allOf": [

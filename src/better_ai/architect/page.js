@@ -185,7 +185,10 @@ function changeCounts(keys) {
     of('edge').length && plural(of('edge').length, 'arrow', 'arrows'),
     steps.length && plural(steps.length, 'step', 'steps') + ' in ' + plural(flows, 'flow', 'flows'),
     of('requirement').length && plural(of('requirement').length, 'requirement', 'requirements'),
-    of('section').length && plural(of('section').length, 'design section', 'design sections')
+    of('section').length && plural(of('section').length, 'design section', 'design sections'),
+    of('group').length && plural(of('group').length, 'group', 'groups'),
+    of('flow').length && plural(of('flow').length, 'flow', 'flows'),
+    of('standard').length && plural(of('standard').length, 'standard', 'standards')
   ].filter(Boolean).join(', ');
 }
 
