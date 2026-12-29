@@ -363,10 +363,9 @@ class BoardTest(unittest.TestCase):
 
     def test_the_boards_warnings_are_those_of_a_check_and_each_file_is_checked_once_S79(self):
         unit = B.unit(self.folder)
-        expected = {
-            (Path(e.file).name, e.line, e.field, e.message)
-            for e in schema.check_paths([self.folder], docs=B.DOCS, now=None)
-        }
+        expected = {}  # the first message for each field of a line, as the board keeps them
+        for e in schema.check_paths([self.folder], docs=B.DOCS):
+            expected.setdefault((Path(e.file).name, e.line, e.field), e.message)
         self.assertGreater(len(expected), 2)
         read, real = [], schema.check_text
         with mock.patch.object(
@@ -383,7 +382,7 @@ class BoardTest(unittest.TestCase):
         read = [n for n in read if n != "brief.json"]  # `stopped` reads the brief alone, every second
         self.assertEqual(sorted(read), sorted(set(read)))
         warnings = err.getvalue()
-        for file, line, field, message in expected:
+        for (file, line, field), message in expected.items():
             self.assertIn(f"{file}:{line}: {field}: {message}", warnings)
 
 

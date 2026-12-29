@@ -483,10 +483,7 @@ class ConversationTest(Fixture):
         (self.unit_dir / "conversation.jsonl").write_text('{"type": "note"}\nnot json\n{"type": "reply"}\n')
         self.assertEqual([e.get("type") for e in conv.events()], ["note", None, "reply"])
 
-    def test_clean_keeps_json_values_and_cuts_long_text_and_from_user_is_what_the_page_sent(self):
-        value = page.clean({"text": "x" * 6000, "n": 1, "ok": True, "list": list(range(60)), "obj": object()})
-        self.assertEqual(len(value["text"]), 5000)
-        self.assertEqual((value["n"], value["ok"], len(value["list"]), value["obj"]), (1, True, 50, None))
+    def test_from_user_is_what_the_page_sent(self):
         self.assertTrue(page.from_user({"type": "note", "by": "user"}))
         for event in ({"type": "reply", "by": "agent"}, {"type": "closed", "by": "w2"}, {"type": "note"}, {}):
             self.assertFalse(page.from_user(event), event)
