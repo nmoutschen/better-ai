@@ -11,7 +11,7 @@ from __future__ import annotations
 import functools
 import html
 import json
-import textwrap
+import re
 from collections import Counter
 from itertools import pairwise
 from string import Template
@@ -19,6 +19,7 @@ from urllib.parse import quote
 
 from .. import resources, schema
 from ..page import theme
+from ..page.widths import own_width
 from .checks import design_problems, is_logic
 
 KINDS = {kind["name"]: kind for kind in json.loads(resources.read_text("architect/kinds.json"))}
@@ -190,11 +191,46 @@ def removable(item):
 
 
 def width(text, size, bold=False):
-    return len(text) * size * (0.6 if bold else 0.56)
+    own = [w for w in map(own_width, text) if w is not None]
+    return (len(text) - len(own)) * size * (0.6 if bold else 0.56) + sum(own) * size
+
+
+# Where a word too long for a line breaks: after a separator of an identifier or an address, or before a capital.
+_BREAKS = re.compile(r"(?<=[_/.:;,?&=@#+|\\-])|(?<=[a-z0-9])(?=[A-Z])")
+
+
+def _pieces(word, size, limit):
+    """`word` in the pieces a line may end after: the whole word when it fits a line, else its parts, and the characters
+    of a part that is still too long. Text written without spaces may break beside each full-width character."""
+    runs = []
+    for char in word:
+        wide = own_width(char) != 0 and runs and 1 in (own_width(runs[-1][-1]), own_width(char))
+        if runs and not wide:
+            runs[-1] += char
+        else:
+            runs.append(char)
+    most = max(1, int(limit / width("x", size)))
+    pieces = []
+    for run in runs:
+        for part in _BREAKS.split(run) if width(run, size) > limit else [run]:
+            if width(part, size) > limit:
+                pieces += [part[at : at + most] for at in range(0, len(part), most)]
+            elif part:
+                pieces.append(part)
+    return pieces
 
 
 def wrap(text, size, limit):
-    return textwrap.wrap(text, width=max(1, int(limit / (size * 0.56))), break_on_hyphens=False) or [""]
+    """`text` in lines of at most `limit`, between its words, and inside a word that is longer than a line."""
+    lines = [""]
+    for word in text.split():
+        for at, piece in enumerate(_pieces(word, size, limit)):
+            longer = lines[-1] + (" " if lines[-1] and not at else "") + piece
+            if lines[-1] and width(longer, size) > limit:
+                lines.append(piece)
+            else:
+                lines[-1] = longer
+    return lines
 
 
 def esc(value):
@@ -896,6 +932,7 @@ LOOP_RISE, LOOP_STEP = 14, 16  # how high the innermost loop runs, and how much 
 LOOP_OUT = 14  # how far right of the node the innermost loop comes down
 LOOP_BACK, LOOP_BACK_STEP = 8, 8  # how far below the node's top the innermost loop comes back, and each next one
 LOOP_SPAN = 36  # the width a node's loops keep on its top, besides LOOP for each
+WHOLE_WORD = 84  # a word of a label up to this width, about 12 letters, is never broken
 LOOP_LABEL_X, LOOP_LABEL_Y = 6, 4  # a loop's label: right of the outermost loop, and up from its own loop's top
 
 
@@ -1117,7 +1154,8 @@ def _plan_tops(flow, nodes, edges, slots, x, back, jumps, no_arc, routed):
             selfs.setdefault(edge["from"], []).append(edge)
 
     def word(edge):
-        return max((width(w, LABEL) for w in edge.get("label", "").split()), default=0)
+        """The width a label's words need: a long one may break (see `wrap`) rather than run into another label."""
+        return min(WHOLE_WORD, max((width(w, LABEL) for w in edge.get("label", "").split()), default=0))
 
     def column(node):
         return round(x[node] / (COLW + GAP))
@@ -1137,7 +1175,7 @@ def _plan_tops(flow, nodes, edges, slots, x, back, jumps, no_arc, routed):
         return max(share / 2, share - entering[column(node) + 1]) - offset
 
     def fit(edge, limit):
-        return min(GAP - 70, max(word(edge) + 1, limit))  # + 1: the longest word stays whole
+        return min(GAP - 70, max(word(edge) + 1, limit))  # + 1: a word that needs no break stays whole
 
     spot, lift, wraps, need, loops, above = {}, {}, {}, {}, {}, {}
     for node in nodes:
