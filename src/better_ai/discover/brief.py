@@ -44,6 +44,7 @@ SERVER = ".server"  # where the page says it is served
 VERSION = re.compile(r"^v\d+$")
 EVIDENCE_ID = re.compile(r"^E-[\w.-]+-\d+$")
 POINTS = ("rendered", "linked", "recorded")  # where a `brief` run may stop; a test stops it at each
+LAST_PLACES = ("event", "source", "test", "evidence")  # the steps that erase the words `redact` searches with
 CONTINUE = "partly done: run redact again"
 
 
@@ -537,6 +538,10 @@ def _events_of(data: Data, evidence_id: str) -> list[str]:
     return list(dict.fromkeys(e for e in named if isinstance(e, str)))
 
 
+def _words(data: Data, linked: list[str], rendered=None) -> copies.Words:
+    return copies.Words(_texts(data, linked), linked, rendered)
+
+
 def _texts(data: Data, linked: list[str]) -> list[str]:
     """Each text the last places hold and lose: the words, the summary, the page's words and what the user typed."""
     found = []
@@ -594,7 +599,7 @@ def _plan(unit: Unit, data: Data, evidence_id: str) -> list[dict]:
     other records, then the places the words are kept in."""
     linked = _linked(data, evidence_id)
     steps = _brief_places(unit, data, linked)
-    words, keeps = copies.Words(_texts(data, linked)), _keeps_words(data, linked)
+    words, keeps = _words(data, linked), _keeps_words(data, linked)
     for relative in _record_files(unit):
         found = [record for _, record, _ in _records_of(unit, relative) if record and not keeps(relative, record)]
         if any(copies.without(relative, record, words)[1] for record in found):
@@ -604,11 +609,17 @@ def _plan(unit: Unit, data: Data, evidence_id: str) -> list[dict]:
     return [{"evidence": evidence_id, **s, "done": False} for s in steps]
 
 
+def _without_words(text: str, words: copies.Words) -> str:
+    """A brief's text without the copies. A block of other evidence is what another person said."""
+    pieces = re.split(r"(<!-- E-[\w.-]+-\d+ -->.*?<!-- /E-[\w.-]+-\d+ -->)", text, flags=re.DOTALL)
+    return "".join(words.removed_from(piece, own=n % 2 == 1) for n, piece in enumerate(pieces))
+
+
 def _brief_places(unit: Unit, data: Data, linked: list[str]) -> list[dict]:
     """The files of the brief folder that hold a block of the evidence or a copy of its words. A file that is not a
     final brief's and holds a block is a draft a run left, or the temporary file of a run that stopped before it linked:
     it is removed. A copy outside a block is replaced in place."""
-    words = copies.Words(_texts(data, linked), rendered=inline)
+    words = _words(data, linked, inline)
     final = {b["file"]: b["id"] for b in data.briefs if b.get("status") == "final" and isinstance(b.get("file"), str)}
     folder = unit.target(BRIEF_FOLDER)
     others = sorted(f"{BRIEF_FOLDER}/{p.name}" for p in folder.glob("*")) if folder.is_dir() else []
@@ -625,7 +636,7 @@ def _brief_places(unit: Unit, data: Data, linked: list[str]) -> list[dict]:
         for ident in holds:
             text = _block(ident).sub(REMOVED, text)
             steps.append({"do": "brief", "ref": final[relative], "evidence": ident})
-        copied = words.within(text)
+        copied = _without_words(text, words) != text
         if copied:
             steps.append({"do": "words", "ref": relative})
         if relative in final and (holds or copied):
@@ -633,43 +644,90 @@ def _brief_places(unit: Unit, data: Data, linked: list[str]) -> list[dict]:
     return steps
 
 
-def _to_read(unit: Unit, data: Data, evidence_id: str) -> dict[str, list[str]]:
-    """What redact does not change and the agent must read: `kept`, the places that hold the words where redact cannot
-    take them out, and `names`, the fields that may name the person in other words. Neither quotes a word."""
+def _to_read(unit: Unit, data: Data, evidence_id: str) -> dict[str, dict[str, list[str]]]:
+    """What redact does not change and the agent must read, as the fields or lines of each place: `kept`, which hold the
+    words where redact cannot take them out; `inside`, which hold the evidence's one word inside other text; and
+    `names`, which may name the person in other words. None quotes a word."""
     linked = _linked(data, evidence_id)
-    words, keeps = copies.Words(_texts(data, linked)), _keeps_words(data, linked)
+    words, keeps = _words(data, linked), _keeps_words(data, linked)
     events = {event for ident in linked for event in _events_of(data, ident)}
     given = [e.get("source") for e in data.conversation if e.get("id") in events and e.get("type") == "add_evidence"]
+    shown = _words(data, linked, inline)
     people = copies.Words(s for s in given if isinstance(s, str))  # where the user says it comes from: often a name
-    kept, names = [], []
+    kept: dict[str, list[str]] = {}
+    inside: dict[str, list[str]] = {}
+    names: dict[str, list[str]] = {}
     own = {data.evidence[ident].get("source") for ident in linked}
     for ident in sorted(i for i in own if i in data.sources):
         source, origin = data.sources[ident], data.sources[ident].get("origin") or {}
         fields = [f for f in ("title", "said_by_role") if source.get(f)]
         fields += [f"origin.{f} (it cannot be changed)" for f in ("url", "path", "ref") if origin.get(f)]
-        names.append(f"sources/{ident}.json: {', '.join(fields)}")
+        names[f"sources/{ident}.json"] = fields
     for relative in _record_files(unit):
         for place, record, text in _records_of(unit, relative):
             if record is None:
-                kept += [f"{place}: it does not parse"] if words.within(text) else []
+                kept[place] = ["it does not parse"] if words.occurs(text) else []
             elif not keeps(relative, record):
-                fields = copies.elsewhere(relative, record, words)
-                kept += [f"{place}: {', '.join(fields)}"] if fields else []
-                fields = [] if record.get("id") in own else copies.without(relative, record, people)[1]
-                names += [f"{place}: {', '.join(fields)}"] if fields else []
+                kept[place] = copies.elsewhere(relative, record, words)
+                inside[place] = copies.holding(relative, copies.without(relative, record, words)[0], words)
+                names.setdefault(place, [] if record.get("id") in own else copies.holding(relative, record, people))
     known = {*_record_files(unit), STATE, SERVER}
+    final = [b.get("file") for b in data.briefs if b.get("status") == "final"]
     for path in sorted(unit.path.rglob("*")):
         relative = path.relative_to(unit.path).as_posix()
-        if path.is_symlink() or not path.is_file() or relative in known or relative.startswith(f"{BRIEF_FOLDER}/"):
+        if path.is_symlink() or not path.is_file() or relative in known:
             continue
         try:
             text = paths.read_bytes(unit, relative).decode("utf-8", errors="replace")
         except (OSError, Refused):
-            kept.append(f"{relative}: it could not be read, so look in it")
+            kept[relative] = ["it could not be read, so look in it"]
             continue
-        if words.within(text):
-            kept.append(f"{relative}: it is not a file of the discovery's records")
-    return {"kept": kept, "names": names}
+        if relative.startswith(f"{BRIEF_FOLDER}/"):
+            blocks = [_block(ident) for ident in linked]
+            if relative not in final and any(block.search(text) for block in blocks):
+                continue  # a leftover, which redact deletes
+            for block in blocks:
+                text = block.sub(REMOVED, text)
+            lines = enumerate(_without_words(text, shown).split("\n"), 1)
+            inside[relative] = [f"line {n}" for n, line in lines if shown.occurs(line)]
+        elif words.occurs(text):
+            kept[relative] = ["it is not a file of the discovery's records"]
+    found = {"kept": kept, "inside": inside, "names": names}
+    return {name: {place: what for place, what in places.items() if what} for name, places in found.items()}
+
+
+def _search_again(unit: Unit, data: Data, state: dict) -> None:
+    """Adds to the plan of a stopped redact what was written since. A step that is done stays, with the lines it prints;
+    a place that holds the words again gets a new step. The search uses the words that are left: once redact has begun
+    to erase the last places, a file changed since is named too."""
+
+    def key(step: dict) -> tuple:
+        return step["do"], step["ref"], step["evidence"]
+
+    done, left = ([s for s in state["steps"] if s["done"] is wanted] for wanted in (True, False))
+    begun = {key(s): s for s in state["steps"] if s["do"] in LAST_PLACES}
+    fresh = [begun.get(key(s), s) for s in _plan(unit, data, state["evidence"])]
+    fresh = [s for s in fresh if not s["done"]]
+    planned = {key(s) for s in fresh}
+    state["steps"] = done + [s for s in left if key(s) not in planned] + fresh
+    found = _to_read(unit, data, state["evidence"])
+    if any(s["done"] or "lines" in s for s in begun.values()):
+        saved = unit.target(STATE).stat().st_mtime_ns  # written after each place, so what is newer is not redact's
+        writing = {_file_of(s) for s in left[:1]}  # but the place it stopped in
+        for relative in _record_files(unit):
+            if relative not in writing and unit.target(relative).stat().st_mtime_ns > saved:
+                found["kept"].setdefault(relative, []).append("it changed after the words were erased, so look in it")
+    for name, places in found.items():
+        before = state.setdefault(name, {})
+        for place, what in places.items():
+            before[place] = list(dict.fromkeys([*before.get(place, []), *what]))
+    _write_state(unit, state)
+
+
+def _file_of(step: dict) -> str:
+    """The record file one of the last places is in."""
+    files = {"event": "conversation.jsonl", "test": "tests.jsonl"}
+    return files.get(step["do"]) or f"{'sources' if step['do'] == 'source' else 'evidence'}/{step['ref']}.json"
 
 
 def _places(data: Data, evidence_id: str) -> list[dict]:
@@ -714,13 +772,12 @@ def _prepare(unit: Unit, data: Data, step: dict, request: str) -> tuple[list[str
         )
     if kind == "words":
         text = paths.read_bytes(unit, ref).decode("utf-8", errors="surrogateescape")
-        words = copies.Words(_texts(data, _linked(data, evidence_id)), rendered=inline)
-        lines = [(n, line, words.removed_from(line)) for n, line in enumerate(text.split("\n"), 1)]
-        new = "\n".join(line for _, _, line in lines)
+        new = _without_words(text, _words(data, _linked(data, evidence_id), inline))
+        lines = zip(text.split("\n"), new.split("\n"), strict=True)
         if new == text:
             return [], None
         return (
-            [f"{ref}:{n}: replaced the words with {REMOVED}" for n, old, line in lines if line != old],
+            [f"{ref}:{n}: replaced the words with {REMOVED}" for n, (old, line) in enumerate(lines, 1) if line != old],
             lambda: paths.write_atomic(unit, ref, new.encode("utf-8", errors="surrogateescape")),
         )
     if kind == "copies":
@@ -792,7 +849,7 @@ def _without_copies(
 ) -> tuple[list[str], Callable[[], None] | None]:
     """The copies of the words in one record file, and the write that takes them out."""
     linked = _linked(data, evidence_id)
-    words, keeps = copies.Words(_texts(data, linked)), _keeps_words(data, linked)
+    words, keeps = _words(data, linked), _keeps_words(data, linked)
     changed: list[list[str]] = []
 
     def cleaned(record: dict) -> dict | None:
@@ -883,6 +940,8 @@ def redact(args: argparse.Namespace, run: cli.Run) -> int:
             **_to_read(unit, data, evidence_id),
         }
         _write_state(unit, state)
+    else:
+        _search_again(unit, data, state)
     try:
         _after_place("plan")
         _work(unit, run, state, request)
@@ -892,6 +951,11 @@ def redact(args: argparse.Namespace, run: cli.Run) -> int:
             f"{unit.label}: {CONTINUE}: redact {unit.label} {evidence_id} --request {request} ({reason})"
         ) from None
     return cli.EXIT_DONE
+
+
+def _listed(run: cli.Run, places: dict[str, list[str]]) -> None:
+    for place, what in places.items():
+        run.out(f"- {place}: {', '.join(what)}")
 
 
 def _work(unit: Unit, run: cli.Run, state: dict, request: str) -> None:
@@ -926,11 +990,12 @@ def _work(unit: Unit, run: cli.Run, state: dict, request: str) -> None:
         run.out("No state is stale because of this.")
     if state.get("kept"):
         run.out("These still hold the words, or may, and redact cannot change them. Tell the user:")
-        for line in state["kept"]:
-            run.out(f"- {line}")
+        _listed(run, state["kept"])
+    if state.get("inside"):
+        run.out("These hold the evidence's one word inside other text, which redact leaves. Read each:")
+        _listed(run, state["inside"])
     if state.get("names"):
         run.out("These may still name the person. Read each, and set what names them to a role:")
-        for line in state["names"]:
-            run.out(f"- {line}")
+        _listed(run, state["names"])
     for line in _copies(data):
         run.out(line)

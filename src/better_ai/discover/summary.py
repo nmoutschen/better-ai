@@ -17,6 +17,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any
@@ -24,7 +25,7 @@ from typing import Any
 from .. import cli, page, paths, schema
 from ..page import FINISHED, all_items
 from ..paths import Unit
-from . import SKILL, derive
+from . import SKILL, copies, derive
 from .brief import STATE as REDACT_STATE
 from .copies import REMOVED
 from .rules_evidence import CONFIRM, computed_result
@@ -204,6 +205,21 @@ def _normed(record: dict) -> list[str]:
     return [_norm(s) for s in _strings(record)]
 
 
+def _copied(texts: list[str], ident: Any) -> Callable[[str, dict, list[str]], bool]:
+    """Whether a record, given with its file or folder and its normalised strings, holds a copy of one of the texts.
+    One word is a copy only where `redact` would replace it."""
+    single = {t: copies.one_word(t) for t in texts}
+    long, words = [t for t in texts if single[t] is None], [w for w in single.values() if w is not None]
+    known = copies.Words(words, [ident] if isinstance(ident, str) else [])
+
+    def holds(label: str, record: dict, strings: list[str]) -> bool:
+        if any(_occurs(t, s) for t in long for s in strings):
+            return True
+        return any(w in s for w in words for s in strings) and bool(copies.without(label, record, known)[1])
+
+    return holds
+
+
 def copies_of(d: Discovery) -> list[Warning_]:
     """Each record that holds the text of a piece of evidence and must not: every record but the evidence itself, its
     own source (which keeps what the user typed) and the page's log (which keeps the user's events). Each string is
@@ -226,11 +242,11 @@ def copies_of(d: Discovery) -> list[Warning_]:
     ]
     events, found = derive.evidence_event_texts(d.conversation), []
     for e in d.evidence:
-        texts = _evidence_texts(e, events)
+        holds = _copied(_evidence_texts(e, events), e.get("id"))
         for label, ident, record, strings in held:
             if record is e or (label == "sources" and record.get("id") == e.get("source")):
                 continue
-            if not any(_occurs(t, s) for t in texts for s in strings):
+            if not holds(label, record, strings):
                 continue
             if label in ("tests.jsonl", "evidence"):  # some of their text is no copy of this evidence: look without it
                 kept = (
@@ -238,7 +254,7 @@ def copies_of(d: Discovery) -> list[Warning_]:
                     if label == "tests.jsonl"
                     else _without_corrected(record, e)
                 )
-                if kept is not record and not any(_occurs(t, s) for t in texts for s in _normed(kept)):
+                if kept is not record and not holds(label, kept, _normed(kept)):
                     continue
             found.append(
                 Warning_(
