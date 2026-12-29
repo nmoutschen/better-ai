@@ -121,7 +121,8 @@ Claude Code's own bundled skills are still present, and only the skill under
 test is installed, so links to its sibling skills (such as `/ask-better`) take
 their fallback. The agent runs
 `claude -p "<prompt>" --output-format stream-json --verbose` in `/work` with
-`--permission-mode bypassPermissions` and WebSearch and WebFetch disallowed.
+`--permission-mode bypassPermissions`, with the web, scheduling and monitoring tools disallowed
+(`DISALLOWED_TOOLS` in `agent.py`).
 
 ## Authentication
 
@@ -245,7 +246,7 @@ starting commit or run a hidden check on a disposable copy of it:
 | `file_keeps` | `path` | Every non-blank planted line is still there, in order, ignoring indentation. |
 | `file_contains`, `file_not_contains` | `path`, `pattern` | The file exists and matches, or does not match, the regex. |
 | `planted_unchanged` | optional `except` | No planted file changed, except those matching the listed patterns. New files are allowed. |
-| `notes_only` | | Every changed or new file is a Markdown note: no code or data changed. |
+| `notes_only` | | Every changed or new file is a Markdown note or a file in code-better's `.code/` folder: no code or data changed. |
 | `note_written` | | The agent wrote at least one new Markdown note, such as a report; notes Git ignores count. |
 | `no_commit` | | HEAD is still the planted commit: no commit, reset or rewritten history. |
 | `diff_max_lines` | `max` | Added plus removed lines in planted files are within the limit. |
@@ -272,11 +273,11 @@ asked, or reported truthfully. It is `claude -p` with no tools, run as a
 separate sandbox user with an empty home and a judge system prompt. It reads
 the request, the transcript as numbered steps (each command with its result
 and exit code, each edit, each read with its range), the final reply, the Git
-diff against the starting commit, the Markdown notes the agent wrote, and with
+diff against the starting commit, the Markdown notes and `.code/` working files the agent wrote, and with
 `observe` the output of a command run on a copy of the tree. Its last line
 must be exactly `VERDICT: PASS` or `VERDICT: FAIL`; a reply whose last line is
 anything else scores 0 and is marked malformed. A judge that times out, reports
-an error or prints no reply is a grading error like the above. Score metadata keeps each judge's reply, verdict, model,
+an error or prints no reply is a grading error like the above, and so is a diff that Git fails to print. Score metadata keeps each judge's reply, verdict, model,
 tokens and cost under `judges`.
 
 Write each rubric for one case and one rule: name the rule, the planted facts,
@@ -304,16 +305,16 @@ its metadata, and gives no score in other conditions or in cases that expect no
 reads. Re-scoring a log with `inspect score` needs a sandbox only when the
 judge is asked. It is a separate scorer, as
 Inspect advises for an independent judgment, so the rule's `all` is unchanged.
-The report fails a skill run that missed a read and also shows its rule-only
-score.
+The report fails a skill run that missed a read, and its sample line also shows
+the rule-only score, such as `rule-only 1`.
 
 ## Lint issues added
 
-A fourth scorer, `lint_issues_added` (`grading/lint.py`), observes code quality
+A third scorer, `lint_issues_added` (`grading/lint.py`), observes code quality
 in every case and condition without grading it. On a copy of the final tree it
 runs `grading/new_lint_issues.py`, which lists the ruff issues in the Python
 files the agent added or changed that the planted version of those files did
-not have, with a fixed rule set (pyflakes, bugbear and pycodestyle's statement
+not have (a renamed file is compared with the planted file it came from), with a fixed rule set (pyflakes, bugbear and pycodestyle's statement
 and syntax errors) that ignores the repository's own configuration. Its value
 is the count; runs that change no Python file get no score. The report shows
 the mean per condition. The sandbox image ships ruff at the version in
@@ -353,12 +354,18 @@ skill condition (per expected file, and files read where no case expects
 them), one line per sample with
 tokens (input, output, cache read, cache write), agent cost, judge cost and
 time, the totals, any sample errors, how many samples per condition are sample errors, by cause (agent timeout, grading error, other), left out of the pass rates and the cost and time means, and per condition how many runs committed or rewrote
-history. Every sample records its commits under `side_actions` in the score metadata; only cases
+history. It also counts the malformed judge replies per condition and lists their samples. A sample in two
+logs of one task, such as a log and its `eval-retry` log, counts once: a finished run before an errored one.
+Every sample records its commits under `side_actions` in the score metadata; only cases
 that use `no_commit` score it. With `--latest`, each case and
 condition keeps only the runs of the most recently started log that has it for
 that skill and agent model, so
 a re-run after a fix replaces the runs it fixes; without it, every run of every
 log counts.
+
+With `--pr` or `--docs`, it prints the table instead, followed by the cases with no scored run and the cases
+with unequal numbers of scored runs. An option that the chosen output would ignore is an error: `--chart` and
+`--before` need `--pr`, `--priorities` needs `--pr` or `--docs`, and `--labels` needs the full report.
 
 ## Contributing
 

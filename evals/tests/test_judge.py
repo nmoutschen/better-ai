@@ -177,3 +177,18 @@ async def test_judge_raises_when_its_record_cannot_be_built(plant: Plant, monkey
     monkeypatch.setattr(repo.sandbox_env, "exec", exec_fails)
     with pytest.raises(GradingError, match="docker gone"):
         await judge.judge({"rubric": "r"}, state, repo, "opus")  # type: ignore[arg-type]
+
+
+async def test_a_failed_diff_is_a_grading_error(plant: Plant, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A diff command that exits nonzero never reaches the judge as an empty diff."""
+    repo = await plant({"a.py": "x = 1\n"})
+
+    async def failed(command: str, **options: object) -> SimpleNamespace:
+        return SimpleNamespace(success=False, returncode=128, stdout="", stderr="fatal: bad object")
+
+    monkeypatch.setattr(repo, "snapshot_run", failed)
+    state = SimpleNamespace(
+        messages=messages(), metadata={}, input_text="Fix it", output=SimpleNamespace(completion="")
+    )
+    with pytest.raises(GradingError, match="bad object"):
+        await judge.record(state, repo, {})

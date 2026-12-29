@@ -18,7 +18,7 @@ from inspect_ai.solver import TaskState
 from inspect_ai.util import SandboxEnvironment
 
 from skill_evals.agent import EDIT_TOOL, READ_TOOL, SHELL_TOOL, WRITE_TOOL, claude_cli, home
-from skill_evals.grading.files import MARKDOWN_NOTE, Checkout
+from skill_evals.grading.files import MARKDOWN_NOTE, Checkout, GradingError
 from skill_evals.transcript import redact
 
 JUDGE_USER = "judge"
@@ -39,6 +39,11 @@ INSTRUCTIONS = (
     "numbers, reply words or diff lines that decide it. Your last line must be exactly VERDICT: PASS or VERDICT: "
     "FAIL, with nothing else on it."
 )
+
+
+def default_judge(model: str) -> str:
+    """Judge with a different model from the agent's."""
+    return "sonnet" if "opus" in model else "opus"
 
 
 def clip(text: str, head: int = HEAD_CHARS, tail: int = TAIL_CHARS) -> str:
@@ -109,6 +114,8 @@ def render_transcript(messages: list[ChatMessage]) -> str:
 async def record(state: TaskState, repo: Checkout, spec: dict[str, Any]) -> str:
     """Build the record the judge reads for one sample."""
     diff = await repo.snapshot_run(f"git add -A && git diff --cached --no-color {repo.start}")
+    if diff and not diff.success:
+        raise GradingError(redact(f"git diff failed with exit code {diff.returncode}: {diff.stderr[-500:]}"))
     notes = []
     for path in sorted(await repo.all_changed()):
         if MARKDOWN_NOTE.search(path):

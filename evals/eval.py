@@ -18,20 +18,13 @@ from inspect_ai.dataset import MemoryDataset
 
 from skill_evals.agent import agent_metadata, claude_code, fake_agent, prepare_sandbox
 from skill_evals.cases import check_skill, default_conditions, parse_conditions, samples
-from skill_evals.grading.judge import NO_JUDGE
+from skill_evals.grading.judge import NO_JUDGE, default_judge
 from skill_evals.grading.lint import lint_issues_added
 from skill_evals.grading.reads import skill_reads
 from skill_evals.grading.scorer import grade_cases, grader_keys
 from skill_evals.sandbox import COMPOSE
 
 AGENTS = ("claude_code", "fake")
-
-
-def default_judge(agent: str, model: str) -> str:
-    """Judge with a different model from the agent's; no judge for the fake agent."""
-    if agent == "fake":
-        return NO_JUDGE
-    return "sonnet" if "opus" in model else "opus"
 
 
 @task
@@ -66,7 +59,8 @@ def skill_eval(
     dataset = samples(skill, conditions, rule, case_ids, scripted=agent == "fake")
     if not dataset:
         raise ValueError(f"No cases for {skill!r} with rule {rule!r}, cases {cases!r}, conditions {conditions}")
-    judge_model = judge_model or default_judge(agent, model)
+    # No judge for the fake agent.
+    judge_model = judge_model or (NO_JUDGE if agent == "fake" else default_judge(model))
     keys = sorted({key for sample in dataset for key in grader_keys(sample.metadata["graders"])})
     solver = fake_agent() if agent == "fake" else claude_code(model, timeout)
     return Task(

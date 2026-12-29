@@ -12,6 +12,7 @@ from inspect_ai.dataset import MemoryDataset
 from skill_evals import browsecomp_plus as bcp
 from skill_evals.agent import agent_metadata, claude_code, prepare_sandbox
 from skill_evals.cases import parse_conditions
+from skill_evals.grading.judge import default_judge
 from skill_evals.sandbox import BROWSECOMP_PLUS_COMPOSE
 
 
@@ -29,8 +30,7 @@ def browsecomp_plus(
         raise ValueError(f"Conditions are {', '.join(bcp.CONDITIONS)}; got {', '.join(unknown)}")
     query_ids = [str(q).strip() for q in (queries.split(",") if isinstance(queries, str) else queries or [])]
     dataset = bcp.samples(conditions, [q for q in query_ids if q])
-    # A different model from the agent's, as for every judge here (eval.py, default_judge).
-    judge_model = judge_model or ("sonnet" if "opus" in model else "opus")
+    judge_model = judge_model or default_judge(model)
     return Task(
         dataset=MemoryDataset(dataset, name="browsecomp-plus"),
         setup=prepare_sandbox(bcp.SKILL),
