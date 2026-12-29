@@ -91,12 +91,13 @@ def _fit(line: str, width: int, ascii: bool, indent: str = "", hang: str = "", m
 
 
 def _escaped(value):
-    """The spec with each `<` that could open a tag written as an entity, so Markdown shows it and renders nothing."""
+    """The spec with each `<` that could open a tag written as an entity, so Markdown shows it and renders nothing.
+    The `<` of a source's own `<https://...>` link stays."""
     if isinstance(value, dict):
         return {k: _escaped(v) for k, v in value.items()}
     if isinstance(value, list):
         return [_escaped(v) for v in value]
-    return re.sub(r"<(?=[A-Za-z/!?])", "&lt;", value) if isinstance(value, str) else value
+    return re.sub(r"<(?=[A-Za-z/!?])(?!https?://)", "&lt;", value) if isinstance(value, str) else value
 
 
 def render_text(spec: dict, width: int | None = None, ascii: bool = False, markdown: bool = False) -> str:
@@ -104,9 +105,10 @@ def render_text(spec: dict, width: int | None = None, ascii: bool = False, markd
     is not wrapped: what reads it wraps it."""
     if width is None:
         width = sys.maxsize if markdown else 72
-    if markdown:
-        spec = _escaped(spec)
     document = spec.get("document")
+    sources = {c["id"]: source_text(c.get("source"), document) for c in spec.get("components") or [] if "id" in c}
+    if markdown:  # after the sources, so that a link to a section is made from the section's own name
+        spec, sources = _escaped(spec), _escaped(sources)
     lines: list[str] = []
 
     def add(line: str, indent: str = "", hang: str = "") -> None:
@@ -129,7 +131,7 @@ def render_text(spec: dict, width: int | None = None, ascii: bool = False, markd
             if c.get("group") != group["id"]:
                 continue
             values = text_of(c, width if markdown else width - 2, markdown)
-            source = f"Source: {source_text(c.get('source'), document)}"
+            source = f"Source: {sources[c['id']]}"
             if markdown:
                 head(f"### {c['point']}")
                 add("")

@@ -3,8 +3,8 @@
 A mark is yes, partly, no or unknown (a dashed ring), with an optional note of a few words. Rows carry use-case tags: the
 page filters rows by them and recounts, per option, the yes and partly over the rows in view. The scene draws every
 row and the count for all rows under each option header (`role="filter-count"`, `data-option`); each row is a
-transparent `Rect` (`role="filter-row"`, `data-row`, and `data-tags`: each use id percent-encoded, separated by spaces), each chip is `role="filter-use"` with `data-use`, and
-each mark carries `data-mark`, `data-option` and `data-row` (the filter's roles are its own, so no other kind's role
+transparent `Rect` (`role="filter-row"`, `data-row`, and `data-tags`: each use id percent-encoded, separated by
+spaces), each chip is `role="filter-use"` with `data-use`, and each mark carries `data-mark`, `data-option` and `data-row` (the filter's roles are its own, so no other kind's role
 can be taken for them).
 
 The scene may be wider and taller than the frame it is given (60 rows and 12 options need room): its own `frame` says

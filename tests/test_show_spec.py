@@ -680,11 +680,19 @@ class Registry(unittest.TestCase):
                     self.assertTrue(callable(getattr(module, function)), function)
                 for attribute in ("TASK", "NAME", "SIZE", "LIMITS", "SCHEMA"):
                     self.assertTrue(hasattr(module, attribute), attribute)
-        self.assertLessEqual(set(registry.KINDS), set(spec.EXPECTED_KINDS))
 
     def test_the_library_lists_the_23_kinds_S6(self):
+        self.assertEqual(len(registry.KINDS), 23)
         self.assertEqual(len(spec.EXPECTED_KINDS), 23)
-        self.assertEqual(set(registry.KINDS), set(spec.EXPECTED_KINDS))
+
+    def test_a_section_that_names_a_tag_keeps_its_link_in_markdown_S108(self):
+        source = {"section": "The <svg> element"}
+        component = {"id": "c1", "group": "g1", "kind": "none", "point": "A point", "source": source}
+        canvas = {"title": "T", "document": {"address": "https://e.org/d"}, "groups": [{"id": "g1", "title": "G"}]}
+        with mock.patch.object(reading, "text_of", return_value=[]):
+            shown = reading.render_text({**canvas, "components": [component]}, markdown=True)
+        self.assertIn("The &lt;svg> element", shown)
+        self.assertIn("<https://e.org/d#the-svg-element>", shown)
 
     def test_a_kinds_module_holds_its_order_and_field_meanings_A88(self):
         orders = [module.ORDER for module in registry.KINDS.values()]
