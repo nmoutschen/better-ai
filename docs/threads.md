@@ -78,7 +78,7 @@ the agent's own report, is no sign of reading.
 - A `done` without `read` closes the thread as the user's ✓ does (D13).
 - A report without a status of its own, in which the user wrote nothing, is closed (D13).
 
-## The buttons
+## Controls
 
 | State | Buttons |
 | --- | --- |
@@ -87,4 +87,11 @@ the agent's own report, is no sign of reading.
 | Done by the agent | ✓ and Reopen |
 | Done, closed by the user | Reopen |
 
-These are the same on every page and for every kind of thread. ✓ can be undone for a few seconds before it is recorded.
+These are the same on every page, with two exceptions:
+
+- A page's own kind of message can bring buttons of its own. While the user has not closed the thread, they take the
+  place of Answer or Reply. A decision, for example, brings "Use the default" and "Answer".
+- A thread without an id has no buttons, since a close or a reopen names its thread by id. A verdict from before
+  verdicts had ids is one.
+
+✓ can be undone for a few seconds before it is recorded.
