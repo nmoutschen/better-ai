@@ -1203,6 +1203,21 @@ test('S64 in the switch view ArrowRight and Space show the next version and Arro
   }
 });
 
+test('S64 in the switch view a key with Cmd, Ctrl, Alt or Shift is left to the browser', () => {
+  const p = canvasOf(1, 3);
+  p.$('[data-view="side"]').click();  // the button shown: it takes the next view
+  assert.ok(p.$('main').classList.contains('switch'));
+  const current = () => p.$$('main figure').find(f => f.classList.contains('current')).getAttribute('data-i');
+  const start = current();
+  for (const held of ['metaKey', 'ctrlKey', 'altKey', 'shiftKey']) {
+    for (const key of ['ArrowLeft', 'ArrowRight', ' ']) {
+      const event = p.$('main figure').key(key, { [held]: true });
+      assert.equal(current(), start, `${held} ${key}`);
+      assert.equal(event.defaultPrevented, false, `${held} ${key}`);
+    }
+  }
+});
+
 test('S23 the canvas says why it could not draw, not that the server must be restarted', async () => {
   const problem = { textContent: '', hidden: true };
   const document = { querySelector: () => null, getElementById: id => id === 'canvas-problem' ? problem : null };
@@ -1247,27 +1262,39 @@ test('S23 a refused request shows its real reason, not that the page is closed',
   }
 });
 
-test('S24 leaving or hiding the page sends the closes still in their undo window, once, and in a request that survives', async () => {
-  for (const [event, visibility] of [['pagehide', 'visible'], ['visibilitychange', 'hidden']]) {
-    const heard = {}, sent = [];
-    const p = panelOn(null, { served: true, stream: false }, { globals: {
-      addEventListener: (type, f) => { heard[type] = f; },
-      fetch: (url, init) => { sent.push({ url, init }); return new Promise(() => {}); },
-    } });
-    p.conv.setLog([note1]);
-    actions(p.rowOf('m1'))[0].click();
-    assert.equal(sent.length, 0);
-    if (event === 'visibilitychange') { p.document.visibilityState = 'visible'; heard[event](); assert.equal(sent.length, 0); }
-    p.document.visibilityState = visibility;
-    heard[event]();
-    p.tick(10000);
-    heard[event]();
-    const rpc = sent.filter(r => r.url === '/rpc');
-    assert.equal(rpc.length, 1, event);
-    assert.equal(rpc[0].init.keepalive, true);
-    assert.ok('X-Page-Token' in rpc[0].init.headers);
-    assert.equal(JSON.parse(rpc[0].init.body).method, 'accept');
-  }
+test('S24 leaving the page sends the closes still in their undo window, once, and in a request that survives', () => {
+  const heard = {}, sent = [];
+  const p = panelOn(null, { served: true, stream: false }, { globals: {
+    addEventListener: (type, f) => { heard[type] = f; },
+    fetch: (url, init) => { sent.push({ url, init }); return new Promise(() => {}); },
+  } });
+  p.conv.setLog([note1]);
+  actions(p.rowOf('m1'))[0].click();
+  assert.equal(sent.length, 0);
+  heard.pagehide();
+  p.tick(10000);
+  heard.pagehide();
+  const rpc = sent.filter(r => r.url === '/rpc');
+  assert.equal(rpc.length, 1);
+  assert.equal(rpc[0].init.keepalive, true);
+  assert.ok('X-Page-Token' in rpc[0].init.headers);
+  assert.equal(JSON.parse(rpc[0].init.body).method, 'accept');
+});
+
+test('S24 switching tabs sends nothing, and the close can still be undone', () => {
+  const heard = {}, sent = [];
+  const p = panelOn(null, { served: true, stream: false }, { globals: {
+    addEventListener: (type, f) => { heard[type] = f; },
+    fetch: url => { sent.push(url); return new Promise(() => {}); },
+  } });
+  p.conv.setLog([note1]);
+  actions(p.rowOf('m1'))[0].click();
+  p.document.visibilityState = 'hidden';
+  if (heard.visibilitychange) heard.visibilitychange();
+  assert.deepEqual(sent, []);
+  p.rowOf('m1').querySelector('button').click();  // Undo
+  p.tick(10000);
+  assert.deepEqual(sent, []);
 });
 
 test('S25 a log shorter than the page\'s place is read again from the start, with no event twice', async () => {

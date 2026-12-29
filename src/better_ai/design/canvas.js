@@ -227,6 +227,8 @@
     if (!main.classList.contains('switch')) return;
     // Space and the arrows switch versions only outside fields, so the user can type and pick options.
     if (e.target.closest('input, textarea, select, [contenteditable]')) return;
+    // With a modifier held, a key is the browser's, such as Cmd+Left for back.
+    if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
     if (e.key === ' ' || e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
       if (e.target.tagName === 'BUTTON' && e.key === ' ') return;
       show((current + (e.key === 'ArrowLeft' ? labels.length - 1 : 1)) % labels.length); e.preventDefault();

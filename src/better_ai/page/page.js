@@ -435,11 +435,10 @@ function pageConversation(o) {
     send('accept', { to: c.id }, 'Close', null, function () { delete closed[k]; renderThread(); }, leaving);
     renderThread();
   }
-  // A page hidden or left may never run a timer again, so the closes still in their window are sent at once.
+  // A page that is left never runs its timers again, so the closes still in their window are sent at once. Switching
+  // tabs leaves nothing: the timers run there, and Undo stays.
   if (typeof addEventListener === 'function') {
-    var leave = function () { Object.keys(closing).forEach(function (k) { commitClose(k, true); }); };
-    addEventListener('pagehide', leave);
-    addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') leave(); });
+    addEventListener('pagehide', function () { Object.keys(closing).forEach(function (k) { commitClose(k, true); }); });
   }
   function closedRow(t, k) {
     var li = el('li', 'trow closing'), c = closing[k], p = el('div', 'tclosed'), g = el('span', 'tgist');
