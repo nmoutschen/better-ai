@@ -9,7 +9,7 @@ Every check runs from the repository root. CI runs the same commands, in `.githu
 
 | Layer | What it checks | Run it | CI job |
 | --- | --- | --- | --- |
-| Lint | Python style and errors | `uvx ruff check .` and `uvx ruff format --check .` | `lint` |
+| Lint | Python style and errors | `uv run --frozen --project evals ruff check .` and `… ruff format --check .` | `lint` |
 | Build | each committed `better.pyz` is what `src/` builds, byte for byte | `python3 tools/build.py --check` | `scripts` |
 | Smoke | each committed `better.pyz` runs its main verbs on a fixture unit | `python3 -I tools/smoke.py` | `scripts` |
 | Tests | the source in `src/better_ai/`, the build, the page code | `python3 tests/run.py` | `scripts` |
@@ -111,9 +111,9 @@ The page and `pending` work out a thread's state from its log in one pass over t
 
 ![How the thread model is linked to the code: thread_states.py has TLC keep the model's view of the thread, reach every log, 26,642 of them, and store each log with its state; test_formal_code_threads.py writes each log as a real log file, folds it in Python and page.js, and checks that the state is the model's](img/testing-thread-fold.svg)
 
-1. `conversation/thread_states.tla` adds to the model a variable `view`: the model's own state of the thread, kept
-   with `Step` after each event. TLC checks in every state that `view` equals `Fold` of the whole log (the invariant
-   `ViewIsFold`), so `view` is the model's fold, not a copy of it.
+1. `conversation/thread.tla` keeps a variable `view`: the model's own state of the thread, updated with `Step` after
+   each event. TLC checks in every state that `view` equals `Fold` of the whole log (the invariant `ViewIsFold`), so
+   `view` is the model's fold, not a copy of it. `thread_states.tla` is the same model within smaller bounds.
 2. TLC explores every state for each kind of thread, up to 4 actions after the thread starts. The kinds are a thread
    the user started, a question of the agent's and a report of the agent's. TLC writes the states to a file (`-dump`).
 3. `tests/formal/thread_states.py` reads that file (`tla_values.py` reads TLC's value syntax) and stores each distinct
@@ -188,8 +188,9 @@ export TLA2TOOLS=/path/to/tla2tools.jar TLA_JAVA=/path/to/java
 python3 tests/run.py test_formal_conversation test_formal_code_threads test_formal_flows
 ```
 
-Without `TLA2TOOLS`, the TLC tests skip with "not proven": nothing was checked. `BETTER_AI_SLOW_TLA=1` adds the slow
-conversation configs, which take up to 15 minutes each.
+Without `TLA2TOOLS`, the TLC tests skip with "not proven": nothing was checked. `BETTER_AI_SLOW_TLA`
+adds the configs that run on demand: `thread` or `conversation` for one model's, `1` for all. Most take a few minutes
+at most; the largest, `fix-agent-larger`, can take an hour.
 
 After a change to a model, regenerate its fixture and commit it with the model:
 
