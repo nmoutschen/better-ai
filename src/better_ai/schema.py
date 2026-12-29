@@ -130,7 +130,7 @@ PAUSE = 0.05  # seconds before a file that failed to parse is read once more
 ROOT = "(record)"
 SUPPORTED = KEYWORDS | ANNOTATIONS | EXTENSIONS  # built once: every keyword of every schema node is looked up here
 SKIPPED_FOLDERS = {"__pycache__", "node_modules"}
-CHECK_COPIES = "checks"  # a unit's folder for copies of test files, whose .json files are not records
+STRAY = "no schema describes this file: correct its name if it holds records, or move it to a folder of its own"
 CLOCK_SLACK = timedelta(minutes=5)  # how far ahead of this machine's clock an `at` may be (a typed time is a guess)
 TIME = "%Y-%m-%dT%H:%M:%SZ"  # the form of every `at`
 ENTRY_ID = re.compile(r"\w[\w.-]{0,199}")  # an id that can be the name of its file, `<id>.json`
@@ -1345,6 +1345,8 @@ def check_paths(
     cache: dict[str, Any] = {}
     errors: list[Error] = []
     pointed = _pointed_files(list(docs.values()))
+    # the folders of a unit that hold records, such as `logs`; what is in any other is the user's or the agent's own
+    homes = {p.split("/")[-2] for doc in docs.values() for p in doc.get("x-files", []) if "/" in p}
     for path in paths:
         if path.is_dir():
             matched = False
@@ -1364,10 +1366,10 @@ def check_paths(
                         not found
                         and file.suffix in (".json", ".jsonl")
                         and not name.startswith(".")
-                        and CHECK_COPIES not in relative.parts[:-1]
+                        and (len(relative.parts) == 1 or (len(relative.parts) == 2 and relative.parts[0] in homes))
                         and relative.as_posix() not in pointed
                     ):
-                        errors.append(Error(str(file), 1, "(file)", "no schema describes this file"))
+                        errors.append(Error(str(file), 1, "(file)", STRAY))
                     if found:
                         matched = True
                         errors += check_file(file, docs, cache, now=now, cutoff=cutoff, notices=notices, root=root)

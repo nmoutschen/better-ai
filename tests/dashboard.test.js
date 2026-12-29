@@ -153,7 +153,7 @@ test('a server that cannot be reached draws nothing and does not throw; a page w
   assert.equal(fixed.drawn.length, 0);
 });
 
-// ---------- The task timeline (design: .design/code-better-board/design.md) ----------
+// ---------- The task timeline ----------
 // Read out of dashboard.js between `// timeline:begin` and `// timeline:end`, with the status code it builds on.
 const timelineCode = marked(html, 'timeline');
 const TL = new Function('esc', statusCode + timelineCode +

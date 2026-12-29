@@ -206,13 +206,19 @@ class UnknownFiles(Repo):
         (unit / ".hidden.json").write_text("{}")
         (unit / "checks" / "fixtures").mkdir(parents=True)  # copies of the checks, which a skill keeps there
         (unit / "checks" / "fixtures" / "input.json").write_text("{}")
+        (unit / "data").mkdir()  # a folder of the user's or the agent's own, such as a mock's data
+        (unit / "data" / "orders.json").write_text("{}")
+        (unit / "logs" / "old").mkdir(parents=True)
+        (unit / "logs" / "old" / "run.json").write_text("{}")
+        (unit / "logs" / "builder.json").write_text("{}")
         done = run("code-better", "check", ".code/x", cwd=self.repo)
         self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
         self.assertEqual(
             sorted(done.stdout.splitlines()),
             [
-                ".code/x/decision.jsonl:1: (file): no schema describes this file",
-                ".code/x/notes.json:1: (file): no schema describes this file",
+                f".code/x/{name}:1: (file): no schema describes this file: correct its name if it holds records, or "
+                "move it to a folder of its own"
+                for name in ("decision.jsonl", "logs/builder.json", "notes.json")
             ],
         )
 

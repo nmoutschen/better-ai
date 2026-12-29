@@ -1,5 +1,5 @@
 """How much each task's branch changed, and when: the dashboard's measure of progress, read from git rather than from
-what the agents log (design: .design/code-better-board/design.md, D3).
+what the agents log.
 
 For a branch, `branch_activity` counts the lines added and removed per 5-minute bucket since a time (when the task's
 first card was added): the commits of the branch authored since then, at their commit time, and the changes not yet

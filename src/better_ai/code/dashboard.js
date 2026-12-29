@@ -32,7 +32,7 @@ function taskStatus(t, tasks) {
 // status:end
 
 // timeline:begin
-// The task timeline (design: .design/code-better-board/design.md). Every value comes from the records the server sends:
+// The task timeline. Every value comes from the records the server sends:
 // tasks, agents (card and log, each line with its `at`), rounds and fixes (rounds.jsonl), and each branch's git activity.
 // A record can hold anything, so every reader checks its type and every text is escaped. Times are epoch seconds.
 const BUCKET = 300;
