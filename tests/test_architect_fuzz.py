@@ -3,7 +3,8 @@ designs and records, all from fixed seeds (`architect_fuzz`).
 
 - Logic flows: every random logic flow draws clear, as `test_logic_flows.unclear` checks: no line crosses another or
   runs through a node it does not join, a connector or a label, and no label overlaps a node, a connector or another
-  label. #174 was found this way.
+  label. #174 was found this way. The same designs with long words in their labels, such as identifiers and addresses,
+  draw clear too.
 - Containers: in every grouping (systems, trust, where it runs), no two boxes overlap, no line runs through a box it does
   not join, no two lines run along one another, and a group's outline holds its own boxes and no other.
 - Validators: every random design passes `diagram.validate` and the checks of a change folder, hooks included. A design
@@ -165,6 +166,15 @@ class Drawings(unittest.TestCase):
                 expect(self, "logic", seed, unclear(flow, diagram.logic_layout(flow, diagram.layout(design))))
                 diagram.drawings(design)
 
+    def test_labels_with_long_words_draw_clear(self):
+        """Identifiers, addresses and text without spaces are cut to the room a label has, never over another part."""
+        for seed in self.SEEDS:
+            design = fuzz.design(seed, long_words=True)
+            with self.subTest(seed=seed):
+                flow = design["flows"][0]
+                expect(self, "long words", seed, unclear(flow, diagram.logic_layout(flow, diagram.layout(design))))
+                diagram.drawings(design)
+
     def test_a_node_reserves_the_room_its_top_takes(self):
         """The room a logic node keeps above it is how high its connectors, loops and their labels are drawn: never
         less, and more only where a loop's label, drawn wider than planned, takes fewer lines."""
@@ -203,7 +213,7 @@ class Drawings(unittest.TestCase):
 
     def test_every_known_case_is_in_the_cases(self):
         for prop, (_, seeds) in KNOWN.items():
-            self.assertIn(prop, {"logic", "boxes", "along", "groups"})
+            self.assertIn(prop, {"logic", "long words", "boxes", "along", "groups"})
             self.assertLess(max(seeds), DESIGNS)
 
 

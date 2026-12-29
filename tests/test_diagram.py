@@ -246,6 +246,24 @@ class DiagramTests(unittest.TestCase):
             self.assertTrue(all(mark.get("hidden") == "hidden" for mark in marks))
             self.assertIn(".mark[hidden] { display: none; }", svg)
 
+    def test_a_full_width_character_is_about_one_em_wide(self):
+        """Chinese, Japanese and Korean characters and emoji are as wide as the type is tall; a mark that joins the
+        character before it adds no width."""
+        for text, ems in (("支払い", 3), ("주문", 2), ("🚀", 1), ("e\u0301", 0.56), ("支払 ok", 2 + 3 * 0.56)):
+            with self.subTest(text=text):
+                self.assertAlmostEqual(diagram.width(text, 10), ems * 10)
+        self.assertEqual(diagram.width("plain", 16, True), 5 * 16 * 0.6)
+
+    def test_text_wraps_by_its_width_and_breaks_long_words_at_their_parts(self):
+        lines = diagram.wrap("支払い方法が有効化されていません", 12.5, 100)
+        self.assertEqual("".join(lines), "支払い方法が有効化されていません")
+        self.assertTrue(all(diagram.width(line, 12.5) <= 100 for line in lines), lines)
+        self.assertGreater(len(lines), 1)
+        self.assertEqual(diagram.wrap("PAYMENT_METHOD_UNACTIVATED", 12.5, 120), ["PAYMENT_METHOD_", "UNACTIVATED"])
+        self.assertEqual(diagram.wrap("on PaymentMethodFailed", 12.5, 100), ["on Payment", "MethodFailed"])
+        self.assertEqual(diagram.wrap("a" * 20, 12.5, 100), ["a" * 14, "a" * 6])
+        self.assertEqual(diagram.wrap("", 12.5, 100), [""])
+
 
 if __name__ == "__main__":
     unittest.main()
