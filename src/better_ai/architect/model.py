@@ -9,6 +9,7 @@ read for the commands (`review`, `specs`, `render`).
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import os
@@ -77,6 +78,7 @@ def blank(name: str, errors: list) -> dict:
         "spec": [],
         "agents": [],
         "texts": {},
+        "reads": {},
         "name": name,
     }
 
@@ -122,6 +124,7 @@ def read_folder(unit: Unit) -> dict:
         reader.records(name)
     data["texts"], before_texts = text_hashes(unit, architect, data["requirements"], reader)
     data["before"] = {**before, **before_texts}
+    data["reads"] = read_hashes(unit, design, data["perspectives"])
     return data
 
 
@@ -158,9 +161,10 @@ def document_sections(text: str) -> dict[str, str]:
 
 
 def text_label(key: str) -> str:
-    """A text key in words: `section:<heading>` of the design document, or `requirement:<id>`."""
+    """A key of a review's `texts` or `reads` in words, such as `section:<heading>` or `requirement:<id>`."""
     kind, _, name = key.partition(":")
-    return f"Requirement {name}" if kind == "requirement" else f"Design section {name}"
+    words = {"section": "Design section", "requirement": "Requirement", "group": "Group", "flow": "Flow"}
+    return f"{words.get(kind, 'Standard')} {name}"
 
 
 def document_text(unit: Unit, architect: dict, reader: Reader) -> str | None:
@@ -199,10 +203,74 @@ def text_hashes(
     )
 
 
-def step_label_numbers(flow, states):
+def read_hashes(unit: Unit, design: dict | None, perspectives: list) -> dict[str, str]:
+    """The fingerprint of what else a reviewer reads, besides the parts, the requirements and the design document: each
+    group and each flow apart from its steps, for every perspective, and each repo standard, for the perspective of its
+    own reviewer. The order of members and of participants means nothing, so it is not in them; the order of the steps
+    is in the order of a review's `hashes` (see `moved_steps`)."""
+    values: dict[str, object] = {}
+    for group in groups_of(design):
+        values[f"group:{group['id']}"] = {**group, "members": sorted(map(str, list_of(group, "members")))}
+    for flow in (design or {}).get("flows", []):
+        own = {key: value for key, value in flow.items() if key not in ("steps", "nodes", "edges")}
+        if not is_logic(flow):
+            own["participants"] = sorted(flow["participants"], key=lambda participant: participant["id"])
+        values[f"flow:{flow['id']}"] = own
+    for perspective in perspectives:
+        name = standard_file(perspective)
+        if name and perspective.get("applies") is True and isinstance(perspective.get("id"), str):
+            with contextlib.suppress(OSError, paths.Refused):
+                content = checks.read_repo_file(unit.root, name)
+                values[f"standard:{perspective['id']}"] = hashlib.sha256(content).hexdigest()
+    return {key: fingerprint(value, drop=()) for key, value in values.items()}
+
+
+def groups_of(design: dict | None) -> list[dict]:
+    """The groups of a design that have an id: a group that is not valid may have lost it."""
+    groups = list_of((design or {}).get("containers", {}), "groups")
+    return [group for group in groups if isinstance(group, dict) and isinstance(group.get("id"), str)]
+
+
+def standard_file(perspective: dict) -> str | None:
+    """The file of the repo standard a perspective reviews against; None for a built-in perspective."""
+    source = perspective.get("from")
+    name = source.get("file") if isinstance(source, dict) and source.get("type") == "standard" else None
+    return name if isinstance(name, str) and name else None
+
+
+def named_files(unit: Unit) -> list[str]:
+    """The files of the repository that the records name and the page depends on: the design document and the repo
+    standards. Read without checking the records, since the page asks often."""
+    records = []
+    for name in ("architect.json", "perspectives.jsonl"):
+        with contextlib.suppress(OSError, paths.Refused, ValueError):
+            text = paths.read_bytes(unit, name).decode("utf-8")
+            records += (
+                [json.loads(line) for line in text.splitlines() if line.strip()]
+                if name[-1] == "l"
+                else [json.loads(text)]
+            )
+    records = [record for record in records if isinstance(record, dict)]
+    document = next((record["document"] for record in records if isinstance(record.get("document"), dict)), {})
+    return [name for name in (document.get("file"), *map(standard_file, records)) if isinstance(name, str) and name]
+
+
+def read_labels(design: dict | None, perspectives: list) -> dict[str, str]:
+    """The keys of `read_hashes` in words."""
+    return {
+        **{f"group:{group['id']}": f"Group {text_of(group, 'label', group['id'])}" for group in groups_of(design)},
+        **{
+            f"flow:{flow['id']}": f"Flow {text_of(flow, 'name', flow['id'])}"
+            for flow in (design or {}).get("flows", [])
+        },
+        **{f"standard:{p['id']}": f"Standard {standard_file(p)}" for p in perspectives if standard_file(p)},
+    }
+
+
+def step_label_numbers(flow, states, nodes):
     """The number of each step for its label: the one of the first version after the change that draws it, else the one
     Before gives it."""
-    numbers = [diagram.step_numbers(flow, state) for state in (*states[1:], states[0])]
+    numbers = [diagram.step_numbers(flow, state, nodes) for state in (*states[1:], states[0])]
     return [next((n for n in column if n), "") for column in zip(*numbers, strict=True)]
 
 
@@ -262,7 +330,7 @@ def diagram_parts(design):
         participants = {p["id"]: nodes[p["box"]]["label"] for p in flow["participants"]}
         for participant in flow["participants"]:
             parts[f"box:{participant['box']}"]["ids"].extend(ids(view, "box", participant["id"]))
-        for step, number in zip(flow["steps"], step_label_numbers(flow, states), strict=True):
+        for step, number in zip(flow["steps"], step_label_numbers(flow, states, nodes), strict=True):
             ident = step["id"]
             route = f"{participants[step['from']]} to {participants[step['to']]}"
             description = f"{step.get('label', '')} (Flows, step {number})"
@@ -325,9 +393,24 @@ def _changed(now: dict, previous: dict, before: dict | None) -> list[str]:
     ]
 
 
-def changed_parts(hashes, review, before=None):
+def changed_parts(data, review):
+    """The parts that changed since a review, and the steps of a sequence flow that stand in another order."""
     previous = review["hashes"] if review else {}
-    return _changed(hashes, previous, before)
+    changed = _changed(data["hashes"], previous, data["before"])
+    return list(dict.fromkeys(changed + moved_steps(data["design"], previous)))
+
+
+def moved_steps(design, previous):
+    """The steps of each sequence flow that have another place among the steps a review also covered: its `hashes` hold
+    them in the order they had."""
+    moved = []
+    for flow in (design or {}).get("flows", []):
+        if not is_logic(flow):
+            now = [key for key in (f"step:{flow['id']}/{step['id']}" for step in flow["steps"]) if key in previous]
+            kept = set(now)
+            then = [key for key in previous if key in kept]
+            moved += [key for key, earlier in zip(now, then, strict=True) if key != earlier]
+    return moved
 
 
 def changed_texts(texts, review, before=None):
@@ -336,6 +419,20 @@ def changed_texts(texts, review, before=None):
     if previous is None:
         return []
     return _changed(texts, previous, before)
+
+
+def changed_reads(reads, review, perspective=None):
+    """The groups, flows and standards that changed since a review, or only what the reviewer of `perspective` reads of
+    them; none for a review that did not record them."""
+    previous = review.get("reads") if review else None
+    if previous is None:
+        return []
+    keys = _changed(reads, previous, None)
+    return [
+        key
+        for key in keys
+        if perspective is None or key == f"standard:{perspective}" or not key.startswith("standard:")
+    ]
 
 
 def render_diagrams(design, marks):
@@ -400,12 +497,17 @@ def model(data):
     without the fields that failed."""
     errors = list(data["errors"])
     design, parts = data["design"], data["parts"]
-    reviews = [shown(r, perspectives=[], changed=[], hashes={}, labels={}, texts=None) for r in data["reviews"]]
+    reviews = [
+        shown(r, perspectives=[], changed=[], hashes={}, labels={}, texts=None, reads=None) for r in data["reviews"]
+    ]
     review = reviews[-1] if reviews else None
     texts = data.get("texts", {})
     before = data.get("before", {})
-    changes = dict.fromkeys(changed_parts(data["hashes"], review, before) if design else [])
-    changes.update(dict.fromkeys(changed_texts(texts, review, before)))
+    reads = data.get("reads", {})
+    changes = dict.fromkeys(changed_parts(data, review) if design else [])
+    changes.update(
+        dict.fromkeys(changed_texts(texts, review, before) + (changed_reads(reads, review) if design else []))
+    )
     known = set(parts)
     for recorded in reviews:
         known.update(recorded["hashes"])
@@ -427,6 +529,7 @@ def model(data):
         for ident in recorded["perspectives"]:
             last_reviews[ident] = recorded
     labels.update((key, part["label"]) for key, part in parts.items())
+    labels.update(read_labels(design, data["perspectives"]))
 
     perspectives = [
         shown(p, name=p["id"], applies=False, why="", **{"from": {"type": "missing"}}) for p in data["perspectives"]
@@ -439,15 +542,11 @@ def model(data):
         last = last_reviews.get(ident)
         own_findings = findings_by_perspective.get(ident, set())
         affected = (
-            [
-                key
-                for key in changed_parts(data["hashes"], last, before)
-                if key in own_findings or key not in with_findings
-            ]
+            [key for key in changed_parts(data, last) if key in own_findings or key not in with_findings]
             if last
             else []
         )
-        rewritten = changed_texts(texts, last, before)
+        rewritten = changed_texts(texts, last, before) + changed_reads(reads, last, ident)
         if last is None or affected or rewritten:
             rerun.append(ident)
             changes.update(dict.fromkeys(affected + rewritten))
@@ -483,7 +582,7 @@ def model(data):
         ],
         "parts": parts,
         "since": list(changes),
-        "removed": [key for key in changes if key not in parts and key not in texts],
+        "removed": [key for key in changes if key not in parts and key not in texts and key not in reads],
         "change_labels": {key: labels.get(key) or text_label(key) for key in changes},
         "removed_labels": {key: labels.get(key, key) for key in known if key not in parts},
         "rerun": rerun,

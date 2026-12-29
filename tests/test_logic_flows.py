@@ -9,9 +9,10 @@ import unittest
 import xml.etree.ElementTree as ET
 from itertools import pairwise
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from better_ai.architect import diagram, model  # noqa: E402
+from better_ai.architect import checks, diagram, model  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 PACKAGE = ROOT / "src" / "better_ai" / "architect"
@@ -206,6 +207,32 @@ class LogicFlowChecks(unittest.TestCase):
         self.assertIn("'stuck'", found)
         self.assertIn("after", found)
 
+    def test_a_long_logic_flow_is_laid_out_by_the_check_and_the_page(self):
+        """The check lays out logic flows as the page does: a chain of 1,100 steps passed the check and then failed on
+        the page, at Python's limit on nested calls."""
+        nodes = [{"id": "s", "type": "start"}]
+        nodes += [{"id": f"n{i}", "type": "step", "label": "x"} for i in range(1100)]
+        nodes += [{"id": "x", "type": "exit", "label": "end", "outcome": "positive"}]
+        edges = [{"id": f"e{i}", "from": a["id"], "to": b["id"]} for i, (a, b) in enumerate(pairwise(nodes))]
+        design = example()
+        design["flows"] = [{"id": "long", "name": "Long", "kind": "logic", "nodes": nodes, "edges": edges}]
+        record = {"type": "design", "at": "2026-11-29T10:00:00Z", "by": "architect", **design}
+        self.assertEqual(checks._design_renders(record, None), [])
+        self.assertTrue(any('data-id="n1099"' in drawn for drawn in diagram.drawings(design).values()))
+
+    def test_the_layout_of_a_design_holds_its_logic_flows(self):
+        design = example()
+        with mock.patch.object(diagram, "logic_layout", side_effect=ValueError("no room")):
+            record = {"type": "design", "at": "2026-11-29T10:00:00Z", "by": "architect", **design}
+            self.assertEqual(checks._design_renders(record, None), [("(diagram)", "no room")])
+
+    def test_a_logic_flow_is_laid_out_once_for_all_its_versions(self):
+        design = example()
+        count = sum(flow.get("kind") == "logic" for flow in design["flows"])
+        with mock.patch.object(diagram, "logic_layout", side_effect=diagram.logic_layout) as laid_out:
+            diagram.drawings(design)
+        self.assertEqual(laid_out.call_count, count)
+
     def test_exit_needs_label_and_outcome(self):
         design = example()
         next(n for n in logic(design)["nodes"] if n["id"] == "done").pop("outcome")
@@ -353,6 +380,23 @@ class LogicFlowDrawing(unittest.TestCase):
     def test_step_shows_actor(self):
         words = texts(self.svg(), diagram.part_id(f"{self.view}-after", "step", "draft"))
         self.assertIn("Design agent", " ".join(words))
+
+    def test_a_long_actor_name_stays_inside_its_step_S43(self):
+        names = (
+            "PaymentMethodAuthorizationService",
+            "orders.payments.settlement-completed",
+            "支払い方法有効化サービス管理画面",
+        )
+        for name in names:
+            with self.subTest(name):
+                node = {"id": "n", "type": "step", "label": "check"}
+                actor = {"id": "b", "kind": "service", "label": name}
+                drawn = "".join(diagram.draw_logic_node(node, (0, 0, 200, 90), "p", "kept", actor))
+                root = ET.fromstring(f"<svg>{drawn}</svg>")
+                text = next(t for t in root.iter("text") if t.text == name)
+                self.assertLessEqual(float(text.get("x")) + float(text.get("textLength", "inf")), 200 - 14)
+        short = {"id": "b", "kind": "service", "label": "Worker"}
+        self.assertNotIn("textLength", "".join(diagram.draw_logic_node(node, (0, 0, 200, 90), "p", "kept", short)))
 
 
 class Groupings(unittest.TestCase):

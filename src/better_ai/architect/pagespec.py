@@ -15,8 +15,14 @@ def load(unit: Unit) -> dict:
 
 
 def revision(unit: Unit) -> str:
-    """What the page reloads on: the unit's record files and the page's own files. The conversation is not in it."""
+    """What the page reloads on: the unit's record files, the design document and the repo standards they name, and the
+    page's own files. The conversation is not in it."""
     digest = hashlib.sha256()
+    for name in model.named_files(unit):
+        try:
+            digest.update(paths.read_repo_file(unit, name))
+        except (OSError, paths.Refused):
+            digest.update(b"-")
     for name in model.FILES:
         try:
             digest.update(paths.read_bytes(unit, name))
