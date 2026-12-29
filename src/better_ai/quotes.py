@@ -16,10 +16,25 @@ from pathlib import Path
 from . import paths, records
 
 
+# The signs that change what the words next to them say. They are compared like words; other punctuation is set aside.
+COMPARISONS = "<>=≤≥≠≈±∓≪≫≦≧≲≳≮≯"
+CURRENCIES = "$¢-¥֏؋߾߿৲৳৻૱௹฿៛₠-⃀﷼"  # inside [...]: ¢-¥ and ₠-⃀ are ranges
+MINUS = "−"
+WORDS_AND_SIGNS = re.compile(rf"[^\W_]+|[{COMPARISONS}{CURRENCIES}{MINUS}%‰]")
+# A sign the words of a quote cannot leave out when the page has it just before a number, or just after one.
+SIGN_BEFORE = re.compile(rf"[{COMPARISONS}{CURRENCIES}{MINUS}]")
+SIGN_AFTER = re.compile(rf"[{CURRENCIES}%‰±]")
+
+
 def normalise(text: str) -> str:
-    """The words of `text` for comparing: lower case, punctuation and runs of whitespace as one space."""
-    folded = unicodedata.normalize("NFKC", text).casefold()
-    return re.sub(r"[\W_]+", " ", folded).strip()
+    """The words and signs of `text` for comparing: lower case, one space between them, other punctuation set aside.
+    A hyphen or dash written onto the number after it is a minus sign."""
+    folded = unicodedata.normalize("NFKC", text).casefold().replace("\u00ad", "")  # a soft hyphen is no break
+    folded = re.sub(r"(?m)^[ \t]*(?:>[ \t]*)+(?=[^\W\d_]|[\"'“‘*\[(#])", "", folded)  # a quoted block's ">"
+    folded = re.sub(r"(?m)^[ \t]*={2,}[ \t]*$", "", folded)  # the line under a heading
+    folded = folded.replace("<=", "≤").replace(">=", "≥").replace("⩽", "≤").replace("⩾", "≥")
+    folded = re.sub(rf"(?<![\w.%)\]])[-–](?=[{CURRENCIES}]?[.,]?\d)", MINUS, folded)  # not "10-20" or "COVID-19"
+    return " ".join(WORDS_AND_SIGNS.findall(folded))
 
 
 # Scripts that put no space between words: Han (with its marks), Hiragana, Katakana, Thai, Lao, Burmese and Khmer.
@@ -31,19 +46,35 @@ UNSPACED = re.compile(
 
 
 def quote_in_span(quote: str, span: str) -> bool:
-    """The quote's words occur in the span as whole words, after whitespace and punctuation are normalised. Where a
-    character on either side of an end of the quote is of a script that puts no space between words, no boundary can be
-    seen there, and none is asked for."""
-    words, text = normalise(quote), normalise(span)
+    """The quote's words occur in the span as whole words, with the same signs, after whitespace and other punctuation
+    are normalised. Where the quote starts or ends with a number, the span has no sign next to it that the quote leaves
+    out. A word the span breaks over two lines with a hyphen may be whole in the quote."""
+    words = normalise(quote)
     if not words:
         return False
+    joined = re.sub(r"(?<=[^\W\d_])-[ \t]*\n\s*(?=[^\W\d_])", "", span)
+    return any(_occurs(words, normalise(text)) for text in dict.fromkeys((span, joined)))
+
+
+def _occurs(words: str, text: str) -> bool:
+    """Where a character on either side of an end of the quote is of a script that puts no space between words, no
+    boundary can be seen there, and none is asked for."""
+    first, last = words.split()[0], words.split()[-1]
     start = text.find(words)
     while start >= 0:
         end = start + len(words)
         if _parted(text[start - 1 : start], words[0]) and _parted(words[-1], text[end : end + 1]):
-            return True
+            before, after = text[:start].split()[-1:], text[end:].split()[:1]
+            if not (_left_out(first, before, SIGN_BEFORE) or _left_out(last, after, SIGN_AFTER)):
+                return True
         start = text.find(words, start + 1)
     return False
+
+
+def _left_out(end: str, beside: list[str], signs: re.Pattern) -> bool:
+    """Whether the span has a sign beside the quote's end, where that end is a number or a sign itself."""
+    numeric = any(c.isdecimal() for c in end) or bool(SIGN_BEFORE.fullmatch(end))
+    return numeric and bool(beside) and bool(signs.fullmatch(beside[0]))
 
 
 def _parted(left: str, right: str) -> bool:
