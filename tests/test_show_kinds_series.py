@@ -941,7 +941,7 @@ class Numbers(unittest.TestCase):
         data = {"unit": "u", "categories": ["a", "b"], "items": [{"label": "i", "segments": [0.001, 0.0000004]}]}
         mod = module("bars")
         (problem,) = mod.check(data, "data")
-        least = float(problem.allowed.split()[2])
+        least = float(problem.allowed.split()[2].rstrip(","))
         self.assertGreater(least, 0.0000004)
         data["items"][0]["segments"][1] = least
         self.assertEqual(mod.check(data, "data"), [])

@@ -10,6 +10,22 @@ from . import registry
 from .spec import points, source_text, text_of
 
 ASCII = {
+    "\u2212": "-",  # the minus sign of every number
+    "±": "+/-",
+    "≈": "~",
+    "÷": "/",
+    "°": " deg",
+    "µ": "u",
+    "²": "^2",
+    "³": "^3",
+    "½": " 1/2",
+    "¼": " 1/4",
+    "¾": " 3/4",
+    "€": "EUR",
+    "£": "GBP",
+    "¥": "JPY",
+    "₹": "INR",
+    "¢": "c",
     "→": "->",
     "←": "<-",
     "↔": "<->",
@@ -93,7 +109,9 @@ def render_screen_reader(spec: dict, width: int = 72) -> str:
             module = registry.KINDS.get(c.get("kind"))
             label = f"{module.NAME}, for {module.TASK}: " if module else ""
             lines += ["", f"{label}{c['point']}"]
-            lines += [v.strip() for v in text_of(c, width, False) if v.strip() and not set(v) <= RULE]
+            spoken = getattr(module, "spoken", None)
+            values = spoken(c.get("data")) if spoken else text_of(c, width, False)
+            lines += [v.strip() for v in values if v.strip() and not set(v) <= RULE]
             lines.append(f"Source: {_sentence(source_text(c.get('source'), document))}")
     names = points(spec)
     links = [

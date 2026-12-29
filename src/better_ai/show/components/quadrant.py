@@ -6,7 +6,17 @@ import math
 import random
 
 from .. import scene as sc
-from ._common import Problem, fmt, name_list, place_label, text_wrap, too_wide
+from ._common import (
+    Problem,
+    duplicate_names,
+    markdown_table,
+    missing_labels,
+    name_list,
+    place_label,
+    text_wrap,
+    too_wide,
+)
+from ._numbers import fmt
 from ._sample import settle, wide
 
 KIND = "quadrant"
@@ -68,16 +78,8 @@ def nudged(v):
 
 
 def check(data, where):
-    out, seen = [], {}
     items = data["items"]
-    for i, it in enumerate(items):
-        for key in ("label", "id"):
-            name = it.get(key)
-            if name is None or (key == "id" and name == it["label"]):
-                continue
-            if name in seen:
-                out.append(Problem(f"items[{i}].{key}", f"{name!r} names two items", "a label of its own"))
-            seen[name] = i
+    out = duplicate_names("items", items)
     for i, it in enumerate(items):
         for axis in ("x", "y"):
             if not 0 <= it[axis] <= 1:
@@ -99,13 +101,17 @@ def check(data, where):
         return out
     # the drawing must place every label cleanly on the preferred frame
     drawn = scene(data, sc.Box(0, 0, *SIZE), [])
-    placed = {t.text for t in drawn.shapes if isinstance(t, sc.Text) and t.role == "label"}
-    left = [it["label"] for it in items if it["label"] not in placed]
+    left = unnamed(data, drawn, [])
     found = sc.problems(drawn)
     if left or found:
         what = f"the labels of {', '.join(map(repr, left))} cannot be placed" if left else found[0]
         out.append(Problem("items", what, "fewer items, shorter labels, or items further apart"))
     return out
+
+
+def unnamed(data, drawn, point):
+    """The items the drawing could not name: a quadrant names every item."""
+    return missing_labels(drawn, [it["label"] for it in data["items"]])
 
 
 def _plot(data, f):
@@ -267,9 +273,7 @@ def text(data, width, markdown):
     ]
     head = f"Items on two scales from 0 ({xa['low']}, {ya['low']}) to 1 ({xa['high']}, {ya['high']}), split at 0.5."
     if markdown:
-        return [head, "", f"| Item | {xa['label']} | {ya['label']} | Where |", "| --- | ---: | ---: | --- |"] + [
-            f"| {a} | {b} | {c} | {d} |" for a, b, c, d in rows
-        ]
+        return [head, "", *markdown_table(("Item", xa["label"], ya["label"], "Where"), rows, (1, 2))]
     lines = [head]
     for a, b, c, d in rows:
         line = f"- {a}: {xa['label']} {b}, {ya['label']} {c} ({d})"

@@ -5,7 +5,18 @@ from __future__ import annotations
 import random
 
 from .. import scene as sc
-from ._common import Problem, axis_fitting, fmt, is_num, name_list, nice_ticks, place_label, text_wrap, too_wide
+from ._common import (
+    Problem,
+    axis_fitting,
+    duplicate_names,
+    markdown_table,
+    missing_labels,
+    name_list,
+    place_label,
+    text_wrap,
+    too_wide,
+)
+from ._numbers import fmt, in_range, nice_ticks
 from ._sample import settle, wide
 
 KIND = "scatter"
@@ -63,21 +74,12 @@ def _range(data, axis):
 
 
 def check(data, where):
-    out = []
-    seen = {}
+    out = duplicate_names("points", data.get("points", []))
     for i, p in enumerate(data.get("points", [])):
         at = f"points[{i}]"
-        for key in ("label", "id"):
-            name = p.get(key)
-            if name is None or (key == "id" and name == p["label"]):
-                continue
-            if name in seen:
-                out.append(Problem(f"{at}.{key}", f"{name!r} names two points", "give each point its own label"))
-            seen[name] = i
         for axis in ("x", "y"):
             v = p.get(axis)
-            if not is_num(v):
-                out.append(Problem(f"{at}.{axis}", f"{v!r} is not a finite number", "a number"))
+            if not in_range(out, f"{at}.{axis}", v):
                 continue
             spec = data[axis]
             if v < spec.get("min", v) or v > spec.get("max", v):
@@ -95,6 +97,9 @@ def check(data, where):
             out.append(problem)
     for axis in ("x", "y"):
         spec = data[axis]
+        for end in ("min", "max"):
+            if end in spec:
+                in_range(out, f"{axis}.{end}", spec[end])
         if "min" in spec and "max" in spec and spec["min"] >= spec["max"]:
             out.append(Problem(f"{axis}.max", "max is not above min", "a max above the min"))
     return out
@@ -153,21 +158,27 @@ def scene(data, frame, point):
         else:
             s.add(sc.Circle(X(p["x"]), Y(p["y"]), R, "series-1", None, attrs=attrs))
     for c, p in marked:
-        place_label(s, c.cx, c.cy, R_POINT + 1.5, p["label"], 16, 700, own=c)
+        place_label(s, c.cx, c.cy, R_POINT + 1.5, p["label"], 16, 700, own=c, role="label")
     return s
+
+
+def unnamed(data, drawn, point):
+    """The points the point names that the drawing could not name."""
+    names = set(point)
+    return missing_labels(drawn, [p["label"] for p in data["points"] if _named(p, names)])
 
 
 def text(data, width, markdown):
     xl = f"{data['x']['label']} ({data['x']['unit']})"
     yl = f"{data['y']['label']} ({data['y']['unit']})"
     n = len(data["points"])
+    head = f"{n} points: {yl} against {xl}."
     if markdown:
-        lines = [f"{n} points: {yl} against {xl}.", "", f"| Point | {xl} | {yl} |", "| --- | ---: | ---: |"]
-        lines += [f"| {p['label']} | {fmt(p['x'])} | {fmt(p['y'])} |" for p in data["points"]]
-        return lines
-    lines = [f"{n} points: {yl} against {xl}."]
+        rows = [(p["label"], fmt(p["x"]), fmt(p["y"])) for p in data["points"]]
+        return [head, "", *markdown_table(("Point", xl, yl), rows, (1, 2))]
+    lines = [head]
     for p in data["points"]:
-        line = f"- {p['label']}: {xl[: xl.index(' (')]} {fmt(p['x'])}, {yl[: yl.index(' (')]} {fmt(p['y'])}"
+        line = f"- {p['label']}: {data['x']['label']} {fmt(p['x'])}, {data['y']['label']} {fmt(p['y'])}"
         lines += text_wrap(line, width, "  ")
     return lines
 

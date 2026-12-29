@@ -474,6 +474,13 @@ def _collisions(module, component: dict, where: str, boxes: dict) -> list[tuple[
     if in_box and (drawn.frame.w > frame.w + 0.5 or drawn.frame.h > frame.h + 0.5):
         size = f"{math.ceil(drawn.frame.w)}×{math.ceil(drawn.frame.h)}"
         return [(where, f"needs {size} units to draw, more than box {fills!r} holds", "a larger box, or less data")]
+    unnamed = getattr(module, "unnamed", None)
+    left = unnamed(component.get("data"), drawn, list(component.get("highlight") or [])) if unnamed else []
+    if left:
+        names = ", ".join(map(repr, left))
+        return [
+            (where, f"no clean place for the name of {names}", "fewer points, shorter labels, or points further apart")
+        ]
     found = sc.problems(drawn)
     if not found:
         return []

@@ -666,11 +666,13 @@ class Fixes(unittest.TestCase):
         self.assertAlmostEqual(ys[0], box.y + box.h / 2)
         self.assertEqual(len(set(round(y, 3) for y in ys)), 3)
 
-    def test_corner_names_keep_sentence_case_and_large_numbers_get_separators(self):
+    def test_corner_names_keep_sentence_case_and_large_numbers_have_no_separators(self):
         words = [t.text for t in texts(build("quadrant", QUAD))]
         self.assertIn("Quick wins", words)
         big = {**SCATTER, "points": [{"label": "a", "x": 1234567, "y": 1}, {"label": "b", "x": 2000000, "y": 5}]}
-        self.assertTrue(any("," in t.text and t.text[0].isdigit() for t in texts(build("scatter", big))))
+        ticks = [t.text for t in texts(build("scatter", big)) if t.text[0].isdigit()]
+        self.assertTrue(any(len(t) >= 7 for t in ticks), ticks)
+        self.assertFalse([t for t in ticks if "," in t])
 
     def test_the_frame_fits_the_content_height(self):
         one = build("distribution", {"unit": "x", "groups": [{"label": "a", "values": [1, 2, 3]}]})
