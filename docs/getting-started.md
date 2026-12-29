@@ -37,7 +37,7 @@ You rarely need to call these yourself:
 
 - [`/ask-better`](ask-better.md) decides when to ask you a question, and how to ask it.
 - [`/write-better`](write-better.md) writes the reports the other skills hand back.
-- [`/review-better`](review-better.md) runs the reviews in `/code-better` and `/design-better`.
+- [`/review-better`](review-better.md) runs the reviews in `/design-better` and in `/code-better`'s audits.
 - [`/decide-better`](decide-better.md) runs the choices other skills bring you.
 
 ## 3. When the result is wrong, use `/do-better`

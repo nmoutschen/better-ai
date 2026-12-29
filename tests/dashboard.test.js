@@ -574,13 +574,16 @@ test('a page that cannot draw its newest data says so, and takes the notice back
   // A value that cannot be turned into text makes render throw: the stand-in for any bug in the drawing.
   let data = { now: 1, name: 'x', tasks: [{ id: 'T1', task: 'ok', status: { toString: 5 } }], agents: [], git: {} };
   const drawn = [], notice = { hidden: true, innerHTML: '' };
-  const tickWith = new Function('pageFetch', 'render', 'STATIC', '$', 'pageShowErrors', loadCode + '; return tick;')(
+  const { pageShowErrors } = loadPage();
+  const tickWith = new Function('pageFetch', 'render', 'STATIC', '$', loadCode + '; return tick;')(
     () => Promise.resolve({ ok: true, json: () => Promise.resolve(data) }),
-    d => { drawn.push(d); String(d.tasks[0].status); }, false, () => notice, loadPage().pageShowErrors);
+    // as render does: the errors band, then the tables
+    d => { drawn.push(d); pageShowErrors(notice, d.errors); String(d.tasks[0].status); }, false, () => notice);
   await tickWith();
   assert.equal(notice.hidden, false);
   assert.match(notice.innerHTML, /could not be drawn/);
   data = { ...data, tasks: [{ id: 'T1', status: 'todo' }] };
   await tickWith();
   assert.equal(drawn.length, 2);
+  assert.deepEqual([notice.hidden, notice.innerHTML], [true, '']);
 });

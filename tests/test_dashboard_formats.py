@@ -955,8 +955,9 @@ class SkillText(unittest.TestCase):
         docs = Path(__file__).resolve().parents[1] / "docs"
         page = (docs / "code-better.md").read_text(encoding="utf-8")
         self.assertNotIn("to run the review and the audit", page)
-        self.assertNotIn("when the work under review is code", page)
-        self.assertNotIn("runs the reviews in `/code-better`", (docs / "getting-started.md").read_text(encoding="utf-8"))
+        self.assertNotIn(
+            "runs the reviews in `/code-better`", (docs / "getting-started.md").read_text(encoding="utf-8")
+        )
 
     def test_coordinate_says_how_to_remove_a_blocked_tasks_reason(self):
         self.assertIn("--unset reason", self.read("modes/coordinate.md"))

@@ -137,7 +137,7 @@ The dashboard reads the change's folder, `.code/<change>/`, and keeps running un
 It calls:
 
 - [`/ask-better`](ask-better.md) when it checks requirements with you.
-- [`/review-better`](review-better.md) to run the review and the audit, with `/code-better`'s list of what to look for in code.
+- [`/review-better`](review-better.md) to run an audit's review, with `/code-better`'s list of what to look for in code. A change you build is reviewed by a new sub-agent instead.
 - [`/decide-better`](decide-better.md) when it asks you about implementation decisions.
 - [`/write-better`](write-better.md) for the final report and for explanations.
 - [`/do-better`](do-better.md) when you reject the result.

@@ -100,6 +100,13 @@ function phasesOf(t, d) {
     // A fix lasts until the next phase or the merge, at least one bucket when it comes after both, as a fix after the merge does.
     if (p.kind === "f") { const stop = next ?? mergedAt(t); p.end = stop !== null && stop > p.start ? stop : Math.min(now, p.start + BUCKET); }
   });
+  // Nothing of a merged task runs past its merge, save a fix made after it. A done task with no merge time ends an open
+  // phase at its last logged line.
+  const merged = mergedAt(t);
+  if (isDone(t)) for (const p of out) {
+    if (merged === null) p.end ??= Math.max(p.start, ...p.lines.map(l => sec(l.at) ?? p.start));
+    else if (p.kind !== "f" || p.start < merged) p.end = Math.max(p.start, Math.min(p.end ?? merged, merged));
+  }
   return out;
 }
 // The lines changed on the phase's branch in each 5 minutes of the phase, cut at its start and end: [from, to, lines].
@@ -112,12 +119,13 @@ function bucketsOf(p, d) {
     out.push([Math.max(b, p.start), Math.min(b + BUCKET, end), counts.get(b) || 0]);
   return out;
 }
-const openBuild = (t, d) => { const p = phasesOf(t, d).at(-1); return p && p.kind === "b" && p.end === null ? p : null; };
-// When an open build was last heard from: its start, its agent's last word (the server's, by the rule every page shares)
-// or its branch's last file change, whichever is latest. Null when no build is open.
+// The task's current phase, when it is an agent's: a build or a verify, open or handed back.
+const currentPhase = (t, d) => { const p = phasesOf(t, d).at(-1); return p && p.kind !== "f" ? p : null; };
+// When an open build or verify was last heard from: its start, its agent's last word (the server's, by the rule every page shares)
+// or its branch's last file change, whichever is latest. Null when none is open.
 function heardOf(t, d) {
-  const p = openBuild(t, d);
-  if (!p || isDone(t)) return null;
+  const p = currentPhase(t, d);
+  if (!p || p.end !== null || isDone(t)) return null;
   const a = agentsOf(t, d).find(x => x.name === p.agent), g = gitOf(p.branch, d);
   return Math.max(p.start, (a && sec(a.last_word)) ?? p.start, g && Number(g.last) > p.start ? Number(g.last) : p.start);
 }
@@ -131,6 +139,12 @@ function statusOf(t, d) {
     if (r === "user") return {cls: "you", icon: '<span class="q" aria-hidden="true">?</span>', word};
     return {cls: r === "repair limit" ? "warn" : "", icon: ICONS.blocked, word};
   }
+  // What the current agent's log says of it, as the server read it: blocked, waiting on an answer, or handed back while
+  // the task still says an agent is at work.
+  const p = currentPhase(t, d), a = p && agentsOf(t, d).find(x => x.name === p.agent), state = a && a.state;
+  if (state === "blocked") return {cls: "warn", icon: ICONS.blocked, word: `${word}, blocked`};
+  if (state === "waiting") return {cls: "", icon: ICONS[key], word: `${word}, waiting`};
+  if (state === "finished" && (key === "building" || key === "verifying")) return {cls: "", icon: ICONS[key], word: `${word}, handed back`};
   const heard = heardOf(t, d);
   // Quiet from the page's threshold on: `quiet_after`, the server's, the same for every page.
   if (heard !== null && d.quiet_after > 0 && d.now - heard >= d.quiet_after)
@@ -404,11 +418,20 @@ function render(d) {
 }
 
 // load:begin
+// Draws the data; data that cannot be drawn leaves what the page last drew, so it says that this is old. The next draw
+// that works takes the notice back.
+function draw(d) {
+  try { render(d); } catch (e) {
+    console.error(e);
+    $("errors").hidden = false;
+    $("errors").innerHTML = '<h2 id="errors-h">The newest data could not be drawn</h2><p>What the page shows may be out of date.</p>';
+  }
+}
 function tick() {
   if (STATIC) return Promise.resolve();
-  return pageFetch("/data", {cache: "no-store"}).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(render, () => {});
+  return pageFetch("/data", {cache: "no-store"}).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(draw, () => {});
 }
 // load:end
-if (STATIC) render(JSON.parse($("page-data").textContent));
+if (STATIC) draw(JSON.parse($("page-data").textContent));
 else { tick(); setInterval(tick, 2000); }
 conv.start();

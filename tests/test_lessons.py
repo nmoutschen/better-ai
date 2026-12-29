@@ -10,8 +10,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(ROOT / "src"))
-import better_ai.code  # noqa: E402,F401  (registers its hooks)
 from better import call  # noqa: E402
+from code_records import change  # noqa: E402
+
+import better_ai.code  # noqa: E402,F401  (registers its hooks)
 from better_ai import resources, schema  # noqa: E402
 
 DOCS = schema.load_schemas(*resources.schema_sources("code"))
@@ -68,10 +70,7 @@ class WhoWritesALesson(unittest.TestCase):
     def test_add_and_set_refuse_a_lesson_from_anyone_but_the_coordinator(self):
         fields = {"class": "c", "rule": "r", "found_in": [{"task": "T3", "finding": "f"}]}
         with tempfile.TemporaryDirectory() as d:
-            (Path(d) / ".git").mkdir()
-            folder = Path(d) / ".code" / "c"
-            folder.mkdir(parents=True)
-            (folder / "tasks.jsonl").write_text("".join(json.dumps(t) + "\n" for t in tasks(TASK_IDS)))
+            folder = change(Path(d), tasks=tasks(TASK_IDS))
 
             def run(*args, stdin):
                 return call("code-better", *args, stdin=json.dumps(stdin), cwd=d)

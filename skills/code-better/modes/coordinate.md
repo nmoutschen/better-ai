@@ -40,7 +40,7 @@ SET a task's `status` with `python3 <skill dir>/scripts/better.pyz set .code/<ch
 | You merge it into your main branch | `merged` |
 | It cannot go on until something else happens | `blocked` |
 
-WHEN a task is `blocked`, SET its `reason` to exactly one of: `task`, with `waits_on` holding the ID of the task it waits on; `user`, when it waits on the user's answer; or `repair limit`, when its verifier failed it twice for the same finding, the last time after a whole-class brief. A task that is not blocked holds neither `reason` nor `waits_on`: REMOVE them when the task moves on. ADD the details as a `problem` record with `python3 <skill dir>/scripts/better.pyz add .code/<change> problem --by coordinator`, and a `resolved` record pointing to it when the task moves on.
+WHEN a task is `blocked`, SET its `reason` to exactly one of: `task`, with `waits_on` holding the ID of the task it waits on; `user`, when it waits on the user's answer; or `repair limit`, when its verifier failed it twice for the same finding, the last time after a whole-class brief. A task that is not blocked holds neither `reason` nor `waits_on`: REMOVE them with `--unset reason --unset waits_on` when you `set` the task on. ADD the details as a `problem` record with `python3 <skill dir>/scripts/better.pyz add .code/<change> problem --by coordinator`, and a `resolved` record pointing to it when the task moves on.
 
 ## 2. Start the builders
 

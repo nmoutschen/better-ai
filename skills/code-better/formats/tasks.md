@@ -2,7 +2,7 @@
 
 ADD each with `python3 <skill dir>/scripts/better.pyz add <unit> <type> --by <your agent name>`, its fields as JSON on stdin, where `<unit>` is the change folder `.code/<change>` and `<type>` is `task`, `progress`, `problem`, `resolved`, or in coordinate mode `round` or `fix`. CHANGE one with `python3 <skill dir>/scripts/better.pyz set <unit> <id>`. IF the command refuses a record, FIX the record and RUN it again.
 
-- GIVE a missing value as `null`, a list as a JSON array, and a value that has a fixed set as one of its exact lowercase words. A field not shown below is an error. ADD the record a pointer names before the pointer.
+- LEAVE OUT a missing value. GIVE a list as a JSON array, and a value that has a fixed set as one of its exact lowercase words. A field not shown below is an error. ADD the record a pointer names before the pointer.
 - IF the repo's spec tool also keeps tasks, UPDATE its tasks from the records.
 - ADD one `task` per part of the work, such as one module or one service, even when several are done in one session. ADD every task as `todo` when you create the list. `requirements` holds the requirement IDs of the spec, nothing else.
 - Each task has its own check that tells done from not done: it FAILS before the task is done and PASSES after. A check that passes either way, such as running the whole suite, does not count.

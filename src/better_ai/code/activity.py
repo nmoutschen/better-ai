@@ -24,9 +24,14 @@ def _git(cwd: Path, *args: str) -> str | None:
     """The output of one git command, or None if it fails or git cannot be run."""
     try:
         done = subprocess.run(
-            ["git", "-C", str(cwd), *args], capture_output=True, text=True, timeout=TIMEOUT, check=False
+            ["git", "-C", str(cwd), *args],
+            capture_output=True,
+            encoding="utf-8",
+            errors="surrogateescape",  # a file name is any bytes: it reads back as the same name
+            timeout=TIMEOUT,
+            check=False,
         )
-    except (OSError, subprocess.SubprocessError, UnicodeDecodeError):
+    except (OSError, subprocess.SubprocessError):
         return None
     return done.stdout if done.returncode == 0 else None
 
@@ -44,12 +49,21 @@ def worktrees(root: Path) -> dict[str, Path]:
     return found
 
 
-def _numstat(line: str) -> tuple[int, int, str] | None:
-    parts = line.split("\t")
-    if len(parts) < 3:
-        return None
-    added, removed = (int(n) if n.isdigit() else 0 for n in parts[:2])
-    return added, removed, parts[-1]
+def _numstat(text: str):
+    """What `git ... --numstat -z` prints, in order: (added, removed, name) for each file, and each other line, such as a
+    commit's, as a str. `-z` gives every name as it is; a rename is its counts with no name, then the old and new names."""
+    fields = iter(text.split("\0"))
+    for field in fields:
+        parts = field.lstrip("\n").split("\t", 2)
+        if len(parts) < 3:
+            yield parts[0]
+            continue
+        added, removed = (int(n) if n.isdigit() else 0 for n in parts[:2])
+        name = parts[2]
+        if not name:
+            next(fields, "")
+            name = next(fields, "")
+        yield added, removed, name
 
 
 def _lines_of(path: Path) -> int:
@@ -94,15 +108,19 @@ def branch_activity(root: Path, branch: str, since: float, trees: dict[str, Path
         "--first-parent",
         "--no-merges",
         "--numstat",
+        "-z",
         "--format=@%ct %at",
         *NOT_WORK,
     )
     if log is None:
         return None
     when = None
-    for line in log.splitlines():
-        if line.startswith("@"):
-            stamps = line[1:].split()
+    for entry in _numstat(log):
+        if not isinstance(entry, str):
+            if when is not None:
+                count(when, *entry)
+        elif entry.startswith("@"):
+            stamps = entry[1:].split()
             if len(stamps) != 2 or not all(n.isdigit() for n in stamps):
                 when = None
                 continue
@@ -111,16 +129,14 @@ def branch_activity(root: Path, branch: str, since: float, trees: dict[str, Path
             if when is not None:
                 commits += 1
                 last = when if last is None else max(last, when)
-        elif when is not None and (stat := _numstat(line)):
-            count(when, *stat)
     tree = (trees if trees is not None else worktrees(root)).get(branch)
     if tree is not None:
-        for line in (_git(tree, "diff", "--numstat", "HEAD", *NOT_WORK) or "").splitlines():
-            stat = _numstat(line)
-            if stat:
-                _uncommitted(tree, stat, since, count)
-        for name in (_git(tree, "ls-files", "--others", "--exclude-standard", *NOT_WORK) or "").splitlines():
-            _uncommitted(tree, (_lines_of(tree / name), 0, name), since, count)
+        for entry in _numstat(_git(tree, "diff", "--numstat", "-z", "HEAD", *NOT_WORK) or ""):
+            if not isinstance(entry, str):
+                _uncommitted(tree, entry, since, count)
+        for name in (_git(tree, "ls-files", "--others", "--exclude-standard", "-z", *NOT_WORK) or "").split("\0"):
+            if name:
+                _uncommitted(tree, (_lines_of(tree / name), 0, name), since, count)
     return {
         "buckets": sorted([start, n] for start, n in buckets.items()),
         "commits": commits,
