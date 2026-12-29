@@ -4,6 +4,7 @@ sub-title, each group as a heading with its components, then the links."""
 
 from __future__ import annotations
 
+import re
 import unicodedata
 
 from . import registry
@@ -15,16 +16,17 @@ ASCII = {
     "≈": "~",
     "÷": "/",
     "°": " deg",
-    "µ": "u",
-    "²": "^2",
-    "³": "^3",
-    "½": " 1/2",
-    "¼": " 1/4",
-    "¾": " 3/4",
+    "\u00b5": "u",  # the micro sign, and the Greek letter
+    "\u03bc": "u",
+    "∞": "infinity",
+    "√": "sqrt ",
+    "Δ": "delta",
+    "σ": "sigma",
     "€": "EUR",
     "£": "GBP",
     "¥": "JPY",
     "₹": "INR",
+    "₩": "KRW",
     "¢": "c",
     "→": "->",
     "←": "<-",
@@ -50,6 +52,8 @@ def plain_ascii(text: str) -> str:
     """The text with each character that is not ASCII replaced by an ASCII one, or by a question mark."""
     for char, ascii_ in ASCII.items():
         text = text.replace(char, ascii_)
+    text = re.sub("[⁰¹²³⁴⁵⁶⁷⁸⁹⁻]+", lambda m: "^" + unicodedata.normalize("NFKD", m[0]).replace("\u2212", "-"), text)
+    text = re.sub("[¼-¾⅐-⅞]", lambda m: " " + unicodedata.normalize("NFKD", m[0]).replace("\u2044", "/"), text)
     return unicodedata.normalize("NFKD", text).encode("ascii", "replace").decode("ascii")
 
 

@@ -153,7 +153,7 @@ def _narrow(data):
                     c.Problem(
                         f"items[{i}].segments[{j}]",
                         f"{num.fmt(v)} is drawn {w:.0f} units wide, too narrow for its value ({_need(v):.0f} needed)",
-                        f"at least {num.fmt(_least(data, i, j))}, or its own bar",
+                        f"at least {num.fmt(_least(data, i, j))}, fewer digits, or its own bar",
                     )
                 )
     return out

@@ -13,7 +13,7 @@ from decimal import Decimal
 from .. import scene as sc
 from ..problem import Problem
 
-LIMIT, TINY = 1e12, 1e-12  # the sizes a scale draws; zero is in range too
+LIMIT, TINY = 1e15, 1e-12  # the sizes a scale draws; zero is in range too
 MINUS = "\u2212"
 
 

@@ -273,6 +273,7 @@ class NullData(unittest.TestCase):
 SMALL = [0.0012, 0.004, 0.016]
 LARGE = [12345678, 1234567.89, 98765432.125]
 NEGATIVE = [-0.0012, -80, -1234567.5]
+SHARES = [0.04, 33.33, 12.25]
 SIGNED = ("slope", "line", "multiples", "scatter", "distribution", "quantile", "table")
 
 
@@ -291,6 +292,7 @@ def data_for(kind, v):
         "multiples": {"metric": "m", "unit": "u", "x": steps, "series": series},
         "scatter": {"x": axis, "y": axis, "points": [{"label": f"pt {'abc'[i]}", "x": x, "y": x} for i, x in enumerate(v)]},
         "distribution": {"unit": "u", "groups": [{"label": "group", "values": v}]},
+        "structure": {"sections": [{"label": f"part {'abc'[i]}", "share": x} for i, x in enumerate(v)]},
         "quantile": {"unit": "u", "values": v, "threshold": {"value": v[1]}},
         "table": {"columns": [{"label": "name"}, {"label": "n", "numeric": True}], "rows": [[f"r {'abc'[i]}", x] for i, x in enumerate(v)]},
     }[kind]  # fmt: skip
@@ -312,8 +314,10 @@ def rename(data, name):
 
 class OneNumberFormat(unittest.TestCase):
     def test_every_value_a_kind_draws_is_in_its_text_equal_to_the_spec_S86_S7(self):
-        for kind in ("bars", "dotplot", *SIGNED):
+        for kind in ("bars", "dotplot", "structure", *SIGNED):
             sets = [SMALL, LARGE] + ([NEGATIVE] if kind in SIGNED else [])
+            if kind == "structure":  # shares of a whole
+                sets = [SHARES]
             for values in sets:
                 with self.subTest(kind=kind, values=values):
                     module = registry.KINDS[kind]
@@ -327,6 +331,14 @@ class OneNumberFormat(unittest.TestCase):
     def test_ascii_keeps_the_sign_and_meaning_S9(self):
         out = reading.plain_ascii("\u221280 \u20ac5 \u00a33 \u00b12 \u22487 10\u00b2 1\u00bd")
         self.assertEqual(out, "-80 EUR5 GBP3 +/-2 ~7 10^2 1 1/2")
+        out = reading.plain_ascii("10\u2074 10\u207b\u00b9\u00b2 1\u2153 \u20a95 \u221e \u221a2 \u03bcs \u0394 \u03c3")
+        self.assertEqual(out, "10^4 10^-12 1 1/3 KRW5 infinity sqrt 2 us delta sigma")
+
+    def test_every_scale_draws_a_time_in_milliseconds_S17(self):
+        at = [1767000000000, 1767000060000, 1767000120000]
+        for kind in ("bars", "dotplot", *SIGNED):
+            with self.subTest(kind=kind):
+                self.assertEqual(registry.KINDS[kind].check(data_for(kind, at), "data"), [])
 
     def test_screen_reader_text_of_units_has_no_symbols_S63(self):
         data = {"unit": "cases", "total": 5, "count": 2, "label": "fail", "rest_label": "pass"}
