@@ -882,6 +882,22 @@ EXIT_WORDS = {"positive": "POSITIVE END", "negative": "NEGATIVE END"}
 START = 18  # the diameter of a start node
 LANE = 26  # the distance between two arcs above a logic flow
 
+# What sits on the top of a logic node: connectors and loops on its own corner. Heights count up from the node's top
+# edge. `_connector_end`, `_self_loop` and `_label_box` turn these into geometry, for the room a node reserves
+# (`_plan_tops`) and for what is drawn (`_place_logic`) alike.
+LINE = 15  # from one line of a label to the next
+CLEAR = 2  # the least distance between a label and what it is lifted over
+CIRCLE = 9  # the radius of a connector's circle
+STEM = 13  # the line from the node's top to a connector's circle
+CONNECTOR_LABEL_X, CONNECTOR_LABEL_Y = 14, 18  # a connector's label: right of its circle's centre, and up
+CONNECTOR_STEP = 26  # from one connector to the next, when the first has no label
+LOOP = 12  # the distance between two nested loops, sideways
+LOOP_RISE, LOOP_STEP = 14, 16  # how high the innermost loop runs, and how much higher the next one at least
+LOOP_OUT = 14  # how far right of the node the innermost loop comes down
+LOOP_BACK, LOOP_BACK_STEP = 8, 8  # how far below the node's top the innermost loop comes back, and each next one
+LOOP_SPAN = 36  # the width a node's loops keep on its top, besides LOOP for each
+LOOP_LABEL_X, LOOP_LABEL_Y = 6, 4  # a loop's label: right of the outermost loop, and up from its own loop's top
+
 
 def logic_label_lines(node):
     return wrap(node.get("label", ""), 16, COLW - 28)
@@ -1012,6 +1028,44 @@ def _label_lines(edge, limit=GAP - 70):
     return wrap(edge.get("label", ""), LABEL, limit) + (["REMOVED"] if removable(edge) else [])
 
 
+def _labelled(edge):
+    return bool(edge.get("label") or removable(edge))
+
+
+def _label_box(x, y, lines):
+    """The box of a label's lines, the last on the baseline `y`, from its left edge `x`."""
+    return (x, y - LINE * len(lines) + 3, max(width(line, LABEL) for line in lines), LINE * (len(lines) - 1) + 13)
+
+
+def _connector_end(x, y, lift, lines):
+    """One end of a pair of connectors at `x` on a node's top `y`: its circle on a stem, its label's place, and how
+    high it reaches above the node with the label's `lines` ([] for none)."""
+    circle = (x, y - lift - STEM - CIRCLE)
+    label_at = (x + CONNECTOR_LABEL_X, y - lift - CONNECTOR_LABEL_Y)
+    tops = [circle[1] - CIRCLE] + ([_label_box(*label_at, lines)[1]] if lines else [])
+    return {"circle": circle, "stem": [(x, y), (x, y - lift - STEM)], "label_at": label_at, "height": y - min(tops)}
+
+
+def _self_loop(k, count, start, right, y, rise, lines):
+    """The loop `k` of `count` on the right corner of a node whose top is `y` and right edge `right`: the innermost is
+    0 and runs `rise` above the node. Its path, its label's place, how high it reaches with the label's `lines` ([] for
+    none), and the rise of the next loop."""
+    left, out, back = start + LOOP * (count - 1 - k), right + LOOP_OUT + LOOP * k, y + LOOP_BACK + LOOP_BACK_STEP * k
+    label_at = (right + _loop_label_x(count), y - rise - LOOP_LABEL_Y)
+    tops = [y - rise - CLEAR] + ([_label_box(*label_at, lines)[1]] if lines else [])
+    return {
+        "path": [(left, y), (left, y - rise), (out, y - rise), (out, back), (right, back)],
+        "label_at": label_at,
+        "height": y - min(tops),
+        "next": rise + max(LOOP_STEP, LINE * len(lines) + 3),
+    }
+
+
+def _loop_label_x(count):
+    """How far right of its node the labels of its `count` loops start."""
+    return LOOP_OUT + LOOP * (count - 1) + LOOP_LABEL_X
+
+
 def _plan_tops(flow, nodes, edges, slots, x, back, jumps, no_arc, routed):
     """What sits on top of each node of a logic flow, from the columns alone, before the nodes are placed: each edge
     back or forward edge drawn apart as an arc (both ends the top of their column, and no earlier arc ends at either
@@ -1071,7 +1125,7 @@ def _plan_tops(flow, nodes, edges, slots, x, back, jumps, no_arc, routed):
     share = GAP - 18  # the gap less the 12 before the next column and 6 between two labels
     entering = {}
     for edge in routed:
-        if edge.get("label") or removable(edge):
+        if _labelled(edge):
             widest = max(width(line, LABEL) for line in _label_lines(edge))
             entering[column(edge["to"])] = max(entering.get(column(edge["to"]), 0), widest)
     reach = {}  # how far the labels of a column reach into the gap after it
@@ -1089,14 +1143,14 @@ def _plan_tops(flow, nodes, edges, slots, x, back, jumps, no_arc, routed):
     for node in nodes:
         is_start = nodes[node]["type"] == "start"
         bx, bw = (x[node] + COLW - START, START) if is_start else (x[node], COLW)
+        right, column_end = bx + bw, x[node] + COLW
         spots, own = on_top.get(node, []), selfs.get(node, [])
-        here = [
-            edges[e]["from"] == node and plans[e][0] == "connector" and (edges[e].get("label") or removable(edges[e]))
-            for e in spots
-        ]
-        room = bw - 36 - 12 * len(own)
+        here = [edges[e]["from"] == node and plans[e][0] == "connector" and _labelled(edges[e]) for e in spots]
+        room = bw - LOOP_SPAN - LOOP * len(own)
         steps = [
-            14 + max(width(line, LABEL) for line in _label_lines(edges[e])) + 15 if h else 26
+            CONNECTOR_LABEL_X + max(width(line, LABEL) for line in _label_lines(edges[e])) + LINE
+            if h
+            else CONNECTOR_STEP
             for e, h in zip(spots, here, strict=True)
         ]
         if is_start:
@@ -1108,56 +1162,55 @@ def _plan_tops(flow, nodes, edges, slots, x, back, jumps, no_arc, routed):
         else:
             xs = [bx + 16 + (room - 16) * i / len(spots) for i in range(len(spots))]
         spot.update(((node, e), sx) for e, sx in zip(spots, xs, strict=True))
-        widths, lines = {}, {}
+        lines, ends = {}, {}  # of each connector with a label here: the label's lines, and where it ends
         for i, e in enumerate(spots):
             if here[i]:
-                limit = bx + bw - 12 * len(own) - 6 - xs[i] - 14 if own and not is_start else GAP - 70
-                wraps[e] = fit(edges[e], min(limit, gap_limit(node, xs[i] + 14 - x[node] - COLW)))
+                label_x = xs[i] + CONNECTOR_LABEL_X
+                limit = right - LOOP * len(own) - LOOP_LABEL_X - label_x if own and not is_start else GAP - 70
+                wraps[e] = fit(edges[e], min(limit, gap_limit(node, label_x - column_end)))
                 lines[i] = _label_lines(edges[e], wraps[e])
-                widths[i] = max(width(line, LABEL) for line in lines[i])
-                end = xs[i] + 14 + widths[i] - x[node] - COLW
-                reach[column(node)] = max(reach.get(column(node), 0), end)
-        first = None
+                ends[i] = label_x + max(width(line, LABEL) for line in lines[i])
+                reach[column(node)] = max(reach.get(column(node), 0), ends[i] - column_end)
+        first, heights = None, [0]
         if own:
-            ends = [xs[i] + 14 + widths[i] + 6 for i in widths]
-            first = min(max([bx + bw - 36 - 12 * (len(own) - 1), *ends]), bx + bw - 12 * len(own))
-            offset = bx + bw + 20 + 12 * (len(own) - 1) - x[node] - COLW
-            heights = []
-            for edge in own:
+            first = max([right - LOOP_SPAN - LOOP * (len(own) - 1), *(end + LOOP_LABEL_X for end in ends.values())])
+            first = loops[node] = min(first, right - LOOP * len(own))
+            offset = right + _loop_label_x(len(own)) - column_end
+            rise = LOOP_RISE
+            for k, edge in enumerate(own):
                 wraps[edge["id"]] = fit(edge, gap_limit(node, offset))
-                own_lines = _label_lines(edge, wraps[edge["id"]])
-                labelled = edge.get("label") or removable(edge)
-                heights.append(15 * len(own_lines) if labelled else 0)
-                if labelled:
+                own_lines = _label_lines(edge, wraps[edge["id"]]) if _labelled(edge) else []
+                loop = _self_loop(k, len(own), first, right, 0, rise, own_lines)
+                heights.append(loop["height"])
+                rise = loop["next"]
+                if own_lines:
                     end = offset + max(width(line, LABEL) for line in own_lines)
                     reach[column(node)] = max(reach.get(column(node), 0), end)
-            rise = 14
-            for height in heights:
-                need[node] = max(need.get(node, 0), rise + 2, rise + 1 + height)
-                rise += max(16, height + 3)
-            loops[node] = first
         # A label that a long word still keeps over the loops' start is lifted above the loops and their labels. On
         # the start, every spot is its centre: nothing is lifted.
+        over_loops = max(heights)
         tops = [0] * len(spots)
         for i in reversed(range(len(spots))):
             e = spots[i]
-            if plans[e][0] == "arc" or is_start:
+            if plans[e][0] == "arc":
                 continue
-            if i in widths:
-                end = xs[i] + 14 + widths[i]
+            if i in lines and not is_start:
                 over = [
-                    tops[j] for j in range(i + 1, len(spots)) if plans[spots[j]][0] != "arc" and xs[j] - 9 < end + 2
+                    tops[j]
+                    for j in range(i + 1, len(spots))
+                    if plans[spots[j]][0] != "arc" and xs[j] - CIRCLE < ends[i] + CLEAR
                 ]
-                over += [need[node]] if own and end + 2 > first else []  # the loops and their labels
-                lift[e] = max([0] + [t - 15 for t in over])
-            tops[i] = lift.get(e, 0) + max(31, 15 + 15 * len(lines.get(i, [])))
-        need[node] = max([need.get(node, 0), *tops])
-        if need[node] > 31:  # more than one connector with a one-line label needs
-            above[node] = need[node] + 2
+                over += [over_loops] if own and ends[i] + CLEAR > first else []
+                lift[e] = max([0] + [t + CLEAR + 1 - CONNECTOR_LABEL_Y for t in over])
+            up = lift.get(e, 0) if edges[e]["from"] == node else 0
+            tops[i] = _connector_end(xs[i], 0, up, lines.get(i, []))["height"]
+        need[node] = max([*heights, *tops])
+        if need[node] > STEM + 2 * CIRCLE:  # more than one connector with a one-line label needs
+            above[node] = need[node] + CLEAR
     route_wrap = {}
     for edge in routed:
         before = column(edge["to"]) - 1
-        if before in reach and (edge.get("label") or removable(edge)):
+        if before in reach and _labelled(edge):
             limit = share - reach[before]
             if max(width(line, LABEL) for line in _label_lines(edge)) > limit:
                 route_wrap[edge["id"]] = fit(edge, limit)
@@ -1258,11 +1311,11 @@ def _place_logic(flow, nodes, back, forward, level, jumps, no_arc, boxes_of, nar
     label_boxes = {}
     for edge in routed:
         lines = labels[edge["id"]]
-        if not edge.get("label") and not removable(edge):
+        if not _labelled(edge):
             continue
         ex, ey = routes[edge["id"]][-1]
         w = max(width(line, LABEL) for line in lines)
-        label_boxes[edge["id"]] = (ex - 12 - w, ey - 6 - 15 * len(lines) + 3, w, 15 * (len(lines) - 1) + 13)
+        label_boxes[edge["id"]] = _label_box(ex - 12 - w, ey - 6, lines)
 
     # Edges back, and forward edges drawn apart: an arc above the drawing, or a pair of numbered connectors on top of
     # their ends (see `_plan_tops`). An edge to its own node loops on that node's corner.
@@ -1273,55 +1326,46 @@ def _place_logic(flow, nodes, back, forward, level, jumps, no_arc, boxes_of, nar
         """The lines of an edge drawn apart, wrapped to its room, and its label's box."""
         loop, edge = loops[ident], edges[ident]
         loop["lines"] = lines = _label_lines(edge, limit or top["wrap"].get(ident, GAP - 70))
-        if not edge.get("label") and not removable(edge):
+        if not _labelled(edge):
             return
         lx, ly = loop["label_at"]
-        w = max(width(line, LABEL) for line in lines)
-        anchor = lx if anchor_start else lx - w / 2
-        label_boxes[ident] = (anchor, ly - 15 * len(lines) + 3, w, 15 * (len(lines) - 1) + 13)
+        label_boxes[ident] = _label_box(
+            lx if anchor_start else lx - max(width(line, LABEL) for line in lines) / 2, ly, lines
+        )
 
     for edge in flow["edges"]:
         ident, source, target = edge["id"], edge["from"], edge["to"]
         if ident not in plans or plans[ident][0] == "arc":
             continue
         number += 1
-        sx, tx = spot[source, ident], spot[target, ident]
-        sy, ty = boxes[source][1], boxes[target][1]
-        up = lift.get(ident, 0)
+        near = _connector_end(spot[source, ident], boxes[source][1], lift.get(ident, 0), [])
+        far = _connector_end(spot[target, ident], boxes[target][1], 0, [])
         loops[ident] = {
             "kind": "connector",
             "number": number,
-            "circles": [(sx, sy - 22 - up), (tx, ty - 22)],
-            "paths": [[(sx, sy), (sx, sy - 13 - up)], [(tx, ty - 13), (tx, ty)]],
-            "label_at": (sx + 14, sy - 18 - up),
+            "circles": [near["circle"], far["circle"]],
+            "paths": [near["stem"], far["stem"][::-1]],
+            "label_at": near["label_at"],
         }
         place_label(ident, True)
     route_lines = [segment for points in routes.values() for segment in pairwise(points)]
     for node, own in selfs.items():
         bx, by_, bw, _ = boxes[node]
-        start, rise = top["loops"][node], 14
-        far = bx + bw + 14 + 12 * (len(own) - 1)
+        right, rise = bx + bw, LOOP_RISE
         for k, edge in enumerate(own):
-            out, low = 14 + 12 * k, 8 + 8 * k
-            path = [
-                (start + 12 * (len(own) - 1 - k), by_),
-                (start + 12 * (len(own) - 1 - k), by_ - rise),
-                (bx + bw + out, by_ - rise),
-                (bx + bw + out, by_ + low),
-                (bx + bw, by_ + low),
-            ]
-            loops[edge["id"]] = {"kind": "self", "paths": [path], "label_at": (far + 6, by_ - rise - 4)}
+            loop = _self_loop(k, len(own), top["loops"][node], right, by_, rise, [])
+            loops[edge["id"]] = {"kind": "self", "paths": [loop["path"]], "label_at": loop["label_at"]}
             # Its label is planned narrow enough to share the gap after the column with the labels entering the
             # next one; it takes its full width where that meets no other label and no line. It is never taller.
-            place_label(edge["id"], True, min(GAP - 70, GAP - 18 - (far + 6 - bx - bw)))
+            place_label(edge["id"], True, min(GAP - 70, GAP - 18 - _loop_label_x(len(own))))
             box = label_boxes.get(edge["id"])
             others = [other for ident, other in label_boxes.items() if ident != edge["id"]] + list(boxes.values())
             if box and (
                 any(_boxes_meet(box, other) for other in others) or any(_segment_through(t, box) for t in route_lines)
             ):
                 place_label(edge["id"], True)
-            labelled = edge.get("label") or removable(edge)
-            rise += max(16, 15 * len(loops[edge["id"]]["lines"]) + 3) if labelled else 16
+            lines = loops[edge["id"]]["lines"] if box else []
+            rise = _self_loop(k, len(own), top["loops"][node], right, by_, rise, lines)["next"]
 
     # Arcs run 40 above the highest node, and higher still when what sits on a node's top reaches higher.
     tops = [y for loop in loops.values() for points in loop["paths"] for _, y in points]
@@ -1376,6 +1420,7 @@ def _place_logic(flow, nodes, back, forward, level, jumps, no_arc, boxes_of, nar
         "loops": loops,
         "jumps": apart_forward,
         "label_boxes": label_boxes,
+        "tops": top["need"],
         "bounds": (min(xs, default=0), min(ys, default=0), max(xs, default=0), max(ys, default=0)),
     }
 
