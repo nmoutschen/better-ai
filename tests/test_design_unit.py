@@ -254,6 +254,26 @@ class Unit(unittest.TestCase):
             self.assertIn(reason, line, link)
         self.assertNotIn("#here", warned)
 
+    def test_the_files_an_image_set_names_as_strings_are_embedded(self):
+        document = """<style>i{background:image-set('p.svg' 1x, "q.png" type("image/png") 2x, url(r.png) 3x)}</style>"""
+        shown, warned = self.embedded(document, {"p.svg": b"<svg/>", "q.png": b"x", "r.png": b"x"})
+        for name in ("p.svg", "q.png", "r.png"):
+            self.assertNotIn(name, shown, name)
+        self.assertIn('type("image/png")', shown)
+        self.assertNotIn("warning", warned)
+
+    def test_a_module_a_script_imports_is_warned_about(self):
+        document = (
+            '<script type="module">import {x} from "./m.js"; import("./n.js")</script>'
+            '<script type="module" src="app.js"></script><p>from "./here" on</p>'
+        )
+        files = {"app.js": b'import "./deep.js"', "m.js": b"", "n.js": b"", "deep.js": b""}
+        _, warned = self.embedded(document, files)
+        for name in ("./m.js", "./n.js", "./deep.js"):
+            line = next((x for x in warned.splitlines() if name in x), "")
+            self.assertIn("cannot import", line, name)
+        self.assertNotIn("./here", warned)
+
     def test_serve_reports_the_warnings_render_reports(self):
         _, warned = self.embedded('<img src="gone.png">')
         process = subprocess.Popen(

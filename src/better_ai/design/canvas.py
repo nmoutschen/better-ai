@@ -29,6 +29,11 @@ SIZE = re.compile(r"(\d{3,4})(?:x(\d{3,4}))?")  # the whole value: fullmatch
 CSS_LINK = re.compile(
     r"""/\*.*?\*/|url\(\s*(?:"([^"]*)"|'([^']*)'|([^"'()\s]+))\s*\)|@import\s+(?:"([^"]*)"|'([^']*)')""", re.I | re.S
 )
+# The files image-set() names as plain strings; a function inside it, such as url() or type(), is matched whole.
+IMAGE_SET = re.compile(r"""image-set\((?:[^()"']|"[^"]*"|'[^']*'|\((?:[^()"']|"[^"]*"|'[^']*')*\))*\)""", re.I)
+SET_ITEM = re.compile(r"""[\w-]+\((?:[^()"']|"[^"]*"|'[^']*')*\)|"([^"]*)"|'([^']*)'""")
+# A relative module a script imports: a `data:` or `srcdoc` script has no folder to find it in.
+IMPORT = re.compile(r"""\b(?:import|from)\s*\(?\s*["'](\.{0,2}/[^"']+)["']""")
 # One candidate of a `srcset`: its address, which may hold commas (a data: address does), and its descriptor.
 CANDIDATE = re.compile(r"[\s,]*(\S*[^\s,])(?:,+|(\s[^,]*))?")
 REMOTE = re.compile(r"^(?:[a-z][a-z0-9+.-]*:|//|#)", re.I)
@@ -110,6 +115,8 @@ class _Embedder:
             inner = _Embedder(self.unit, path, self.warnings, self.seen)
             text = data.decode("utf-8", "replace")
             data = (inner.css(text) if kind == "text/css" else inner.html(text)).encode("utf-8")
+        if kind in ("text/javascript", "application/javascript"):
+            _Embedder(self.unit, path, self.warnings).script(data.decode("utf-8", "replace"))
         if kind in ("text/css", "text/javascript", "application/javascript", "text/html"):
             kind += ";charset=utf-8"
         return f"data:{kind};base64,{base64.b64encode(data).decode('ascii')}"
@@ -122,7 +129,15 @@ class _Embedder:
                 return match.group(0)
             return f'url("{found}")' if match.group(0)[:1] != "@" else f'@import url("{found}")'
 
-        return CSS_LINK.sub(swap, text)
+        def strings(match):
+            whole = match.group(0)
+            return whole[:10] + SET_ITEM.sub(swap, whole[10:-1]) + ")"
+
+        return IMAGE_SET.sub(strings, CSS_LINK.sub(swap, text))
+
+    def script(self, text: str) -> None:
+        for link in IMPORT.findall(text):
+            self.warn(link, "a script of an embedded page cannot import (put the module in the version)")
 
     def attribute(self, tag: str, name: str, value: str) -> str:
         """The value an attribute of a start tag gets."""
@@ -162,7 +177,7 @@ class _Tags(HTMLParser):
 
     def __init__(self, embedder: _Embedder, document: str):
         super().__init__(convert_charrefs=False)
-        self.embedder, self.edits, self.style = embedder, [], False
+        self.embedder, self.edits, self.inside = embedder, [], ""
         self.lines = [0, *(m.end() for m in re.finditer("\n", document))]
 
     def replace(self, old: str, new: str) -> None:
@@ -172,7 +187,7 @@ class _Tags(HTMLParser):
             self.edits.append((start, start + len(old), new))
 
     def handle_starttag(self, tag, attrs):
-        self.style = tag == "style"
+        self.inside = tag if tag in ("style", "script") else ""
         changed = [(n, v if v is None else self.embedder.attribute(tag, n, v)) for n, v in attrs]
         if changed != attrs:
             raw = self.get_starttag_text()
@@ -181,14 +196,16 @@ class _Tags(HTMLParser):
 
     def handle_startendtag(self, tag, attrs):
         self.handle_starttag(tag, attrs)
-        self.style = False
+        self.inside = ""
 
     def handle_endtag(self, tag):
-        self.style = False
+        self.inside = ""
 
     def handle_data(self, data):
-        if self.style:
+        if self.inside == "style":
             self.replace(data, self.embedder.css(data))
+        elif self.inside == "script":
+            self.embedder.script(data)
 
 
 def version_data(unit: Unit, version: dict, warnings: list) -> dict:
