@@ -1583,8 +1583,10 @@ def draw_logic_node(node, box, prefix, status, actor):
     if actor is not None:
         ay = y + 42 + 19 * (len(logic_label_lines(node)) - 1) + 12
         out.append(f'<g transform="translate({x + 14} {ay})">{glyph(actor["kind"], stroke)}</g>')
+        room = w - 48  # from the name, right of its icon, to the box's right padding
+        fit = f' textLength="{room}" lengthAdjust="spacingAndGlyphs"' if width(actor["label"], 12.5) > room else ""
         out.append(
-            f'<text x="{x + 34}" y="{ay + 11}" font-size="12.5" fill="{C.SEC}"{italic}>{esc(actor["label"])}</text>'
+            f'<text x="{x + 34}" y="{ay + 11}" font-size="12.5" fill="{C.SEC}"{italic}{fit}>{esc(actor["label"])}</text>'
         )
     return out + ["</g>"]
 
