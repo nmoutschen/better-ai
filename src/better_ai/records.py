@@ -491,8 +491,19 @@ def _check(
     path = unit.target(relative)
     notices: list[schema.Error] = []
     pointers: list[tuple[int, Path, str]] = []
+    written = schema._lines(text)[line - 1] if path.suffix == ".jsonl" else text
+    run.valid.pop((str(path), written), None)  # what is being written is always checked
     found = schema.check_text(
-        path, text, docs, {}, now=run.now(), cutoff=run.info.cutoff, notices=notices, pointers=pointers, root=unit.root
+        path,
+        text,
+        docs,
+        {},
+        now=run.now(),
+        cutoff=run.info.cutoff,
+        notices=notices,
+        pointers=pointers,
+        root=unit.root,
+        valid=run.valid,
     )
     shown = _shown(path)
     errors = [e._replace(file=shown) for e in found if e.line == line]
@@ -531,7 +542,7 @@ def _gate(run: Run, unit: Unit, docs: dict, pointed: list[tuple[Path, str]]) -> 
             if not at:
                 continue
             found = schema.check_text(
-                file, text, docs, {}, now=run.now(), cutoff=run.info.cutoff, notices=[], root=unit.root
+                file, text, docs, {}, now=run.now(), cutoff=run.info.cutoff, notices=[], root=unit.root, valid=run.valid
             )
             if any(e.line in at for e in found):
                 raise refusal(
@@ -588,8 +599,8 @@ def finish(run: Run, outcome: Outcome, *, new: bool) -> int:
 
 
 def _patiently(write: Callable[[dict], Outcome], item: dict) -> Outcome:
-    """Write one record of a batch, again if another writer changed its file meanwhile, so one busy moment does not
-    leave a record out. `write` may change the fields it is given, so each try gets a copy."""
+    """Write one record, again if another writer changed its file meanwhile, so one busy moment does not fail a command
+    or leave a record of a batch out. `write` may change the fields it is given, so each try gets a copy."""
     for _ in range(BATCH_TRIES - 1):
         with contextlib.suppress(Busy):
             return write(dict(item))
@@ -788,7 +799,8 @@ def add(args: argparse.Namespace, run: Run) -> int:
     items = _batch(text)
     if items is not None:
         return _each(run, unit, items, lambda fields: _add_one(run, target, fields))
-    return finish(run, _add_one(run, target, _fields(text, unit)), new=True)
+    outcome = _patiently(lambda fields: _add_one(run, target, fields), _fields(text, unit))
+    return finish(run, outcome, new=True)
 
 
 @dataclass(frozen=True)
@@ -1091,9 +1103,15 @@ def set_(args: argparse.Namespace, run: Run) -> int:
                 "stdin holds several records, but the command names one",
                 f'run set {unit.label} without {args.ref}, and give each record its "id"',
             )
-        found = _locate(unit, lay, args.ref, for_agent)
+        found = _locate(unit, lay, args.ref, for_agent)  # before the fields: a record that is not there is named first
         fields = _fields(text, unit, empty_ok=bool(args.unset))
-        return finish(run, change(run, unit, lay, args.ref, found, fields, how), new=False)
+
+        def again(given: dict) -> Outcome:
+            nonlocal found
+            record, found = found or _locate(unit, lay, args.ref, for_agent), None  # read again after a busy try
+            return change(run, unit, lay, args.ref, record, given, how)
+
+        return finish(run, _patiently(again, fields), new=False)
 
     def one(given: dict) -> Outcome:
         ref = given.get("id")
@@ -1149,6 +1167,8 @@ def change(run: Run, unit: Unit, lay: Layout, ref: str, found: Found, fields: di
         return Outcome(ref)
     with _writing(unit, found.relative, found.stat):
         paths.write_atomic(unit, found.relative, _encode(_new_text(found, record)))
+    if found.index is None:
+        run.valid.clear()  # the lines of other files can depend on this one, as a task's status does on the mode
     return Outcome(ref, warnings=warnings)
 
 
