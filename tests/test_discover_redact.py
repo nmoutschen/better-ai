@@ -13,6 +13,7 @@ import shutil
 import sys
 import tempfile
 import threading
+import unicodedata
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -667,7 +668,7 @@ class Copies(Fixture):
                 done = self.redact()
                 self.assertEqual(done.returncode, 0, done.stderr)
                 self.assertEqual(lines_of(self.unit / "items.jsonl")[0]["text"], text)
-                tail = done.stdout[done.stdout.index("one word") :]
+                tail = done.stdout[done.stdout.index("inside other text") :]
                 self.assertIn("- items.jsonl:1: text", tail)
                 checked = self.verb("check")
                 self.assertEqual(checked.returncode, 0, checked.stderr)
@@ -748,7 +749,7 @@ class Copies(Fixture):
         done = self.redact()
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertEqual(self.answered(), ["No"] * 3)
-        tail = done.stdout[done.stdout.index("one word") :]
+        tail = done.stdout[done.stdout.index("inside other text") :]
         for place in ("decisions.jsonl:1: answer.text", "moves.jsonl:1: answer.text"):
             self.assertIn(f"- {place}", tail)
         self.assertIn("- changes.jsonl:1: cause.answer.text", tail)
@@ -762,6 +763,89 @@ class Copies(Fixture):
         for text in self.answered():
             self.assertTrue(text.startswith("[removed]"), text)
         self.assertNotIn("also occur in", self.verb("check").stderr)
+
+    def log(self, *events):
+        with (self.unit / "conversation.jsonl").open("a") as log:
+            log.writelines(json.dumps(event) + "\n" for event in events)
+
+    def test_D20_what_the_user_wrote_on_the_page_is_kept_and_named(self):
+        note = {"type": "note", "at": R.AT, "by": "user", "id": "n1", "text": "No", "to": None}
+        answer = {"type": "answer", "at": R.AT, "by": "user", "id": "an1", "decision": "D1", "text": "No"}
+        users = [
+            {**answer, "default": False},
+            R.event("edit", value="No"),
+            note,
+            R.event("remove", record="X1", reason="No"),
+        ]
+        self.log(*users, {"type": "reply", "at": R.AT, "by": R.COORD, "id": "p1", "to": "n1", "text": "No"})
+        self.one_word("No")
+        done = self.redact()
+        self.assertEqual(done.returncode, 0, done.stderr)
+        after = lines_of(self.unit / "conversation.jsonl")
+        self.assertEqual(after[1:5], users)
+        self.assertEqual(after[5]["text"], "[removed]")  # the agent's reply is no answer of the user's
+        tail = done.stdout[done.stdout.index("inside other text") :]
+        for place in ("2: text", "3: value", "4: text", "5: reason"):
+            self.assertIn(f"- conversation.jsonl:{place}", tail)
+
+    def test_D20_up_to_three_words_follow_the_short_rule_and_four_do_not(self):
+        for words, text, wanted in (
+            ("Not sure", "I am not sure about this.", None),
+            ("I don't know.", "They said I don\u2019t know how to pay.", None),
+            ("Not sure", "Not sure.", "[removed]."),
+            ("Not sure", 'They said "not  sure" twice.', 'They said "[removed]" twice.'),
+            ("Not sure", "See E-coord-1: not sure.", "See E-coord-1: [removed]."),
+            ("$5.00 a month", "It costs $5.00 a month now.", None),
+            ("Not for us today", "It is not for us today, they said.", "It is [removed], they said."),
+        ):
+            with self.subTest(words=words, text=text):
+                self.setUp()
+                self.one_word(words, text=text)
+                asks = self.assertNotIn if wanted is None else self.assertIn
+                asks("also occur in items.jsonl P1", self.verb("check").stderr)
+                done = self.redact()
+                self.assertEqual(done.returncode, 0, done.stderr)
+                self.assertEqual(lines_of(self.unit / "items.jsonl")[0]["text"], wanted or text)
+                self.assertEqual("- items.jsonl:1: text" in done.stdout, wanted is None)
+                self.assertNotIn("also occur in", self.verb("check").stderr)
+
+    def test_D20_a_line_that_does_not_parse_is_always_named(self):
+        with (self.unit / "conversation.jsonl").open("a") as log:
+            log.write('{"type": "note", "text": "I lost a we\n')
+        self.ask_on_the_page()
+        self.assertIn("- conversation.jsonl:2: it does not parse", self.redact().stdout)
+
+    def test_D20_the_words_are_found_in_other_files_however_they_are_written(self):
+        given = "Zo\u00eb lost a caf\u00e9 week to this."
+        files = {
+            "escaped.json": json.dumps({"said": given}),
+            "newlines.json": json.dumps({"said": given.replace(" ", "\n")}),
+            "wrapped.txt": given.replace(" ", "\n  "),
+            "accents.txt": unicodedata.normalize("NFD", given),
+            "brief/v2.md": given.replace("lost a", "lost\na"),
+            "zo\u00eb_lost_a_caf\u00e9-week-to-this.txt": "nothing",
+        }
+        self.one_word(given)
+        (self.unit / "brief").mkdir(exist_ok=True)
+        for name, text in files.items():
+            (self.unit / name).write_text(text)
+        (self.unit / "other.txt").write_text("Zo\u00eb lost a week.")
+        done = self.redact()
+        self.assertEqual(done.returncode, 0, done.stderr)
+        tail = unicodedata.normalize("NFC", done.stdout[done.stdout.index("still hold the words") :])
+        for name in files:
+            self.assertIn(f"- {name}: ", tail)
+        self.assertNotIn("other.txt", tail)
+
+    def test_D20_what_redact_empties_is_not_named_as_holding_the_words(self):
+        self.one_word("No")
+        (test,) = lines_of(self.unit / "tests.jsonl")
+        result = {"outcome": "holds", "text": "They said no to it.", "evidence": [CHAT]}
+        self.lines("tests.jsonl", [{**test, "status": "done", "result": result}])
+        done = self.redact()
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertNotIn("origin.given.text", done.stdout)
+        self.assertNotIn("result.text", done.stdout)
 
     def test_D14_a_draft_that_redact_deletes_is_not_named(self):
         self.one_word("No", text="There is no budget.")
@@ -920,6 +1004,21 @@ class AddedAfterAStop(Fixture):
         done = self.redact()
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertIn("- items.jsonl: ", done.stdout)
+
+    def test_D20_a_rerun_names_the_file_it_stopped_in_when_that_changed(self):
+        self.start()
+        write = brief._write_state
+
+        def stops(unit, state):
+            write(unit, state)
+            if any(step["do"] == "source" and "lines" in step for step in state["steps"]):
+                raise KeyboardInterrupt  # before the source is written
+
+        with mock.patch.object(brief, "_write_state", stops):
+            self.assertEqual(self.redact().returncode, 130)
+        path = self.unit / "sources" / "S-coord-1.json"
+        path.write_text(path.read_text())
+        self.assertIn("- sources/S-coord-1.json: it changed after", self.redact().stdout)
 
     def test_D14_a_correction_added_after_a_stop_is_redacted_too(self):
         self.stopped_at(0)

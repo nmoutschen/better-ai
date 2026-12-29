@@ -700,9 +700,15 @@ class CopySearch(unittest.TestCase):
         "a\u0301",
     )
 
-    def discovery(self, rng, n=8, least=2):  # D14: a text of one word has its own rule
+    def discovery(self, rng, n=8):
+        def words():  # D20: a text of up to three words has its own rule
+            return rng.choice((" ", "  ", "\n", "\u00a0")).join(rng.choices(self.WORDS, k=rng.randint(4, 6)))
+
+        pool = [words() for _ in range(n)]
+
         def text():
-            return rng.choice((" ", "  ", "\n", "\u00a0")).join(rng.choices(self.WORDS, k=rng.randint(least, 5)))
+            found = " ".join(rng.choices(pool, k=rng.randint(1, 2)))
+            return found.upper() if rng.random() < 0.3 else found
 
         evidence = []
         for i in range(n):
