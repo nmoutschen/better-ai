@@ -23,7 +23,7 @@ python3 <skill dir>/scripts/better.pyz pending .show/SLUG
 
 A refusal names the field, the reason and what is allowed: `components[3].data.rows[2].cells[1].mark: unknown mark 'maybe'; use yes, partly, no or unknown`, `links[2].to: no component 'x'; components: a, b, c`. A component whose data passes every check but cannot be drawn without labels or lines colliding is refused with the collision it would make: GIVE fewer items, or shorter labels and notes.
 
-`render` writes `.show/SLUG/page.html`: the canvas alone, with the user's moves, read-only, with no conversation; it opens without a server and is the same file as the page's Export. Text output takes `--width N` (default 72) and `--ascii` (ASCII characters only). `--format text --screen-reader` prints each component as sentences and value lists, without box lines, bars, rules or symbols.
+`render` writes `.show/SLUG/page.html`: the canvas alone, with the user's moves, read-only, with no conversation; it opens without a server and is the same file as the page's Export. Text output takes `--width N` (default 72, 20 or more) and `--ascii` (ASCII characters only); a table keeps its columns whatever the width. `--format text --screen-reader` prints each component as sentences and value lists, without box lines, bars, rules or symbols.
 
 ## Top level
 
@@ -61,7 +61,7 @@ A refusal names the field, the reason and what is allowed: `components[3].data.r
 }
 ```
 
-`type` is always `"canvas"`. `create` stamps `at`, `by` and `format`: DO NOT type them. A field that is optional may be `null`, which means the same as leaving it out.
+`type` is always `"canvas"`. `create` stamps `at`, `by` and `format`: DO NOT type them. A field outside `data` that is optional may be `null`, which means the same as leaving it out. INSIDE `data`, LEAVE an optional field out: `null` is refused there, except as the `value` of a `bars` item, where it means a value still pending.
 
 | Field | Required | Meaning |
 |---|---|---|

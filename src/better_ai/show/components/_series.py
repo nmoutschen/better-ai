@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from .. import scene as sc
 from ..problem import Problem
-from ._common import markdown_table, wrap
+from ._common import Fixed, markdown_table, wrap
 
 __all__ = ["Problem"]  # the kinds' problems, as `c.Problem`
 
@@ -108,7 +108,7 @@ def table_lines(headers, rows, markdown):
         [max(len(h), *(len(r[i]) for r in rows)) for i, h in enumerate(headers)] if rows else [len(h) for h in headers]
     )
     fmt_row = lambda r: "  ".join(c.ljust(widths[i]) for i, c in enumerate(r)).rstrip()  # noqa: E731
-    return [fmt_row(headers)] + [fmt_row(r) for r in rows]
+    return [Fixed(fmt_row(r)) for r in [headers, *rows]]
 
 
 POOL = [

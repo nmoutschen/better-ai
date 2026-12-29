@@ -99,6 +99,10 @@ def too_wide(path, text, size, weight, room, what=None):
     )
 
 
+class Fixed(str):
+    """A line of a text equivalent that is laid out in columns: it is never wrapped to the width."""
+
+
 # ---------- text in lines, put by its top ----------
 
 PITCH = 5  # the gap added to a text size for the next line
@@ -206,4 +210,4 @@ def markdown_table(headers, rows, numeric=()) -> list[str]:
         return "| " + " | ".join(escaped) + " |"
 
     rule = "|" + "|".join(" ---: " if j in numeric else " --- " for j in range(len(headers))) + "|"
-    return [line(headers), rule, *map(line, rows)]
+    return [Fixed(x) for x in (line(headers), rule, *map(line, rows))]

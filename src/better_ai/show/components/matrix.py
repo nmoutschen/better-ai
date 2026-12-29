@@ -3,7 +3,7 @@
 A mark is yes, partly, no or unknown (a dashed ring), with an optional note of a few words. Rows carry use-case tags: the
 page filters rows by them and recounts, per option, the yes and partly over the rows in view. The scene draws every
 row and the count for all rows under each option header (`role="filter-count"`, `data-option`); each row is a
-transparent `Rect` (`role="filter-row"`, `data-row`, `data-tags`), each chip is `role="filter-use"` with `data-use`, and
+transparent `Rect` (`role="filter-row"`, `data-row`, and `data-tags`: each use id percent-encoded, separated by spaces), each chip is `role="filter-use"` with `data-use`, and
 each mark carries `data-mark`, `data-option` and `data-row` (the filter's roles are its own, so no other kind's role
 can be taken for them).
 
@@ -14,6 +14,7 @@ how much.
 from __future__ import annotations
 
 import random
+from urllib.parse import quote
 
 from ..problem import Problem
 from ..scene import MARKS, Box, Line, Mark, Rect, Scene, Text, text_width
@@ -273,7 +274,10 @@ def scene(data: dict, frame: Box, point: list[str]) -> Scene:
             notes = [wrap(c.get("note", ""), 11, cw - 10) if c.get("note") else [] for c in row["cells"]]
             note_h = max(block_height(nl, 11) if nl else 0 for nl in notes)
             h = max(8 + 22 + (4 + note_h if note_h else 0) + 8, 12 + block_height(lab, 14) + 8)
-            attrs = {"data-row": str(index), "data-tags": " ".join(row.get("tags", []))}
+            attrs = {
+                "data-row": str(index),
+                "data-tags": " ".join(quote(t, safe="", errors="replace") for t in row.get("tags", [])),
+            }
             out.add(Rect(M, y, w - 2 * M, h, fill=None, stroke=None, role="filter-row", attrs=attrs))
             put_lines(out, M + 4, y + 12, lab, 14, fill="ink", role="row-label", attrs={"data-row": str(index)})
             for j, cell in enumerate(row["cells"]):

@@ -10,7 +10,7 @@ import random
 
 from ..problem import Problem
 from ..scene import Box, Line, Scene, text_width
-from ._common import block_height, markdown_table, name_list, outline, put_lines, wrap
+from ._common import Fixed, block_height, markdown_table, name_list, outline, put_lines, wrap
 from ._numbers import fmt
 from ._sample import longest, unique
 from .matrix import M
@@ -178,7 +178,7 @@ def text(data: dict, width: int, markdown: bool) -> list[str]:
     def line(r):
         return "  ".join(v.rjust(ws[j]) if right[j] else v.ljust(ws[j]) for j, v in enumerate(r)).rstrip()
 
-    return [line(cols)] + [line(r) for r in rows]
+    return [Fixed(line(r)) for r in [cols, *rows]]
 
 
 def sample(rng: random.Random) -> dict:

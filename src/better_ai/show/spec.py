@@ -16,6 +16,7 @@ import functools
 import json
 import math
 import re
+from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any
 
@@ -25,7 +26,7 @@ FORMAT = 1
 # The kinds of the library, in its order.
 EXPECTED_KINDS = tuple(registry.ordered())
 GEOMETRY = ("x", "y", "w", "h", "width", "height", "top", "left")  # a component holds none, unless its data defines it
-MARKUP = ("<svg", "<path")
+MARKUP = ("svg", "path")  # the elements that only the code writes
 SCHEMA_FILE = Path(__file__).resolve().parent / "schemas" / "spec.schema.json"
 ID = "^[A-Za-z0-9][A-Za-z0-9_-]*$"
 # A field that left the spec for a file of its own, with where it went.
@@ -89,17 +90,6 @@ def build_schema(kinds: dict | None = None) -> dict:
                 },
             ],
         },
-        "detail": {
-            "description": "what opens under a component when it is clicked",
-            "type": ["object", "null"],
-            "required": ["text"],
-            "additionalProperties": False,
-            "properties": {
-                "text": {"$ref": "#/$defs/text"},
-                "source": {"type": ["string", "null"]},
-                "evidence": {"enum": ["strong", "moderate", "weak", "stated", None]},
-            },
-        },
         "document": {
             "description": "the document the canvas is about, for the sections a source names",
             "type": ["object", "null"],
@@ -108,19 +98,6 @@ def build_schema(kinds: dict | None = None) -> dict:
             "properties": {
                 "title": {"$ref": "#/$defs/text"},
                 "address": {"type": ["string", "null"], "pattern": "^https?://\\S+$"},
-                "sections": {
-                    "type": ["array", "null"],
-                    "items": {
-                        "type": "object",
-                        "required": ["id", "label"],
-                        "additionalProperties": False,
-                        "properties": {
-                            "id": {"type": ["string", "number"], "minLength": 1},
-                            "label": {"$ref": "#/$defs/text"},
-                            "gist": {"type": ["string", "null"]},
-                        },
-                    },
-                },
             },
         },
         "group": {
@@ -153,7 +130,6 @@ def build_schema(kinds: dict | None = None) -> dict:
             "source": {"$ref": "#/$defs/source"},
             "highlight": {"type": ["array", "null"], "items": {"$ref": "#/$defs/text"}},
             "fills": {"type": ["string", "null"], "description": "the id of a box the user drew, which it fills"},
-            "detail": {"$ref": "#/$defs/detail"},
             "data": {"description": "an object of the fields the kind gives; the kind's own schema checks it"},
             **{k: v for k, v in retired.items() if k not in registry.TOP_FIELDS},
         },
@@ -195,7 +171,7 @@ def build_schema(kinds: dict | None = None) -> dict:
             "document": {"$ref": "#/$defs/document"},
             "groups": {"type": "array", "items": {"$ref": "#/$defs/group"}},
             "components": {"type": "array", "items": {"$ref": "#/$defs/component"}},
-            "links": {"type": "array", "items": {"$ref": "#/$defs/link"}},
+            "links": {"type": ["array", "null"], "items": {"$ref": "#/$defs/link"}},
             **{k: retired[k] for k in registry.TOP_FIELDS},
             **{k: {"description": f"retired: {v}"} for k, v in MOVED.items()},
         },
@@ -360,6 +336,28 @@ def _defined(schema: Any) -> set[str]:
     return names
 
 
+class _Markup(HTMLParser):
+    """Finds real svg or path markup in a text: a closing tag, a self-closed one, or one with an attribute that has a
+    value. A tag name on its own, or a placeholder such as `<path to file>`, is text."""
+
+    found = False
+
+    def handle_starttag(self, tag: str, attrs: list) -> None:
+        self.found = self.found or tag in MARKUP and any(value is not None for _, value in attrs)
+
+    def handle_startendtag(self, tag: str, attrs: list) -> None:
+        self.found = self.found or tag in MARKUP
+
+    def handle_endtag(self, tag: str) -> None:
+        self.found = self.found or tag in MARKUP
+
+
+def _markup(text: str) -> bool:
+    parser = _Markup()
+    parser.feed(text)
+    return parser.found
+
+
 def _drawing(path: str, value: Any, defined: set[str] | None) -> list[tuple[str, str, str | None]]:
     """What a component holds that only the code draws: a field named svg, a string with markup in it, and, where
     `defined` is not None, a position or size the kind's schema does not define as data."""
@@ -380,7 +378,7 @@ def _drawing(path: str, value: Any, defined: set[str] | None) -> list[tuple[str,
         elif isinstance(item, list):
             for i, child in enumerate(item):
                 walk(child, f"{where}[{i}]")
-        elif isinstance(item, str) and any(m in item for m in MARKUP):
+        elif isinstance(item, str) and _markup(item):
             found.append((where, says, allowed))
 
     walk(value, path)
@@ -622,6 +620,8 @@ def digest(record: dict, events: list | None = None) -> list[str]:
         head.append(f"DOCUMENT: {document['title']}{(' <' + address + '>') if address else ''}")
     blocks.append(head)
     listed = [c for c in record.get("components") or [] if isinstance(c, dict)]
+    if not listed:
+        blocks.append(["EMPTY: the canvas has no components"])
     for g in record.get("groups") or []:
         block = [f"GROUP {g['id']}: {g['title']}"]
         for c in listed:

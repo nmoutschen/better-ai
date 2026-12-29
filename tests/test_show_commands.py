@@ -301,7 +301,11 @@ class Width(unittest.TestCase):
             reading.render_text(prose_canvas(), 30, True),
             reading.render_screen_reader(prose_canvas(), 30),
         ):
-            self.assertEqual([x for x in out.splitlines() if len(x) > 30 and x.strip() != row], [], out)
+            self.assertEqual(
+                [x for x in out.splitlines() if len(x) > 30 and x.strip() != row and x.split() != ["one", "two"]],
+                [],
+                out,
+            )
         self.assertIn("  " + row, reading.render_text(prose_canvas(), 30).splitlines())
 
     def test_markdown_wraps_its_paragraphs_and_lists_and_no_heading_or_row_A56(self):
