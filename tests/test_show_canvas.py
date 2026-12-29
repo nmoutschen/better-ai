@@ -787,7 +787,7 @@ class Limits(unittest.TestCase):
             found = [f"{f}: {m}" for f, m in spec.problems(record, [])]
             self.assertEqual(registry.LIMITS["link_label"], 60)
             self.assertEqual(spec.build_schema()["$defs"]["link"]["properties"]["label"]["maxLength"], 60)
-        self.assertIn("links[0].label: 61 characters; at most 60", found)
+        self.assertEqual(found, [], "the schema bounds it: no second check")
         ok = canvas_of([demo("a", "g"), demo("b", "g")], links=[{"from": "a", "to": "b", "label": "x" * 60}])
         with kinds():
             self.assertEqual(spec.problems(ok, []), [])

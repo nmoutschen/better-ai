@@ -6,6 +6,7 @@ Every test that needs a kind uses the throwaway kind in `tests/show_demo_kind.py
 the library's kinds are other tests'."""
 
 import contextlib
+import inspect
 import json
 import random
 import subprocess
@@ -26,11 +27,13 @@ import show_demo_kind  # noqa: E402
 from better import call  # noqa: E402
 
 from better_ai import resources, schema  # noqa: E402
-from better_ai.show import commands, docs, reading, registry, spec  # noqa: E402
+from better_ai.show import canvas, commands, docs, reading, registry, spec  # noqa: E402
+from better_ai.show.components import _common, _series  # noqa: E402
 
 SKILL = "show-better"
 UNIT = ".show/deck"
 NOW = datetime.now(timezone.utc)
+MATRIX = {"options": ["a"], "groups": [{"title": "g", "rows": [{"label": "r", "cells": [{"mark": "yes"}]}]}]}
 
 
 def fields(**over):
@@ -492,28 +495,78 @@ class Limits(unittest.TestCase):
                 data = module.sample(random.Random(seed))
                 self.assertEqual(spec.limit_problems("data", data, registry.limits_of(module)), [], (module.KIND, seed))
 
-    def test_too_many_items_a_long_label_a_long_note_and_a_long_point_are_refused_S26(self):
+    def test_too_many_items_a_long_label_and_a_long_point_are_refused_by_the_schema_S26(self):
         record = stamped()
         record["components"][0]["data"]["items"] = [{"label": f"i{n}", "value": n} for n in range(6)]
         record["components"][1]["data"]["items"][0]["label"] = "x" * 13
-        record["components"][1]["data"]["items"][0]["note"] = "one two three four five"
         record["components"][1]["point"] = "p" * 121
+        fields = [line.split(":")[0] for line in shape(record)]
         self.assertEqual(
-            refused(record),
-            [
-                "components[0].data.items: 6 items; at most 5",
-                "components[1].data.items[0].label: 13 characters; at most 12",
-                "components[1].data.items[0].note: 5 words; at most 4",
-                "components[1].point: 121 characters; at most 120",
-            ],
+            sorted(fields),
+            ["components[0].data.items", "components[1].data.items[0].label", "components[1].point"],
+            shape(record),
         )
+
+    def test_a_long_note_is_refused_once_with_its_words_S26(self):
+        record = stamped()
+        record["components"][1]["data"]["items"][0]["note"] = "one two three four five"
+        self.assertEqual(shape(record), ["components[1].data.items[0].note: 5 words; at most 4"])
 
     def test_the_limit_itself_is_allowed_S26(self):
         record = stamped()
-        record["components"][0]["data"]["items"] = [{"label": "x" * 12, "value": n} for n in range(5)]
+        record["components"][0]["data"]["items"] = [{"label": f"{n}".rjust(12, "x"), "value": n} for n in range(5)]
         record["components"][0]["data"]["items"][0]["note"] = "one two three four"
         record["components"][1]["point"] = "p" * 120
-        self.assertEqual([m for m in refused(record) if "items: " in m or "characters" in m], [])
+        self.assertEqual(shape(record), [])
+
+    def test_limits_come_from_the_schema_and_only_words_are_counted_elsewhere_A107(self):
+        data = {"items": [{"label": "x" * 13, "note": "one two three four five"}] * 6}
+        self.assertEqual(
+            spec.limit_problems("data", data, registry.limits_of(show_demo_kind))[0],
+            ("data.items[0].note", "5 words", "at most 4"),
+        )
+        self.assertEqual(len(spec.limit_problems("data", data, registry.limits_of(show_demo_kind))), 6)
+        for name, module in registry.KINDS.items():
+            stack = [module.SCHEMA]
+            while stack:
+                node = stack.pop()
+                if isinstance(node, dict):
+                    if node.get("type") == "array":
+                        self.assertIn("maxItems", node, name)
+                    stack += node.values()
+                elif isinstance(node, list):
+                    stack += node
+        matrix = registry.KINDS["matrix"]
+        note = {"mark": "yes", "note": "one two three four five six seven eight nine"}
+        long = {**MATRIX, "groups": [{"title": "g", "rows": [{"label": "r", "cells": [note]}]}]}
+        self.assertEqual(matrix.check(long), [], "the words are counted in limit_problems alone")
+        self.assertIn(
+            "`note`: why, in a few words, shown under the mark; text, at most 8 words and 80 characters",
+            docs.kinds_section(),
+        )
+
+    def test_one_function_gives_the_source_to_every_output_A108(self):
+        source = {"text": "report", "section": 0, "quote": "so it goes"}
+        document = {"title": "d", "address": "https://example.org/doc#top"}
+        parts = spec.source_parts(source, document)
+        self.assertEqual(
+            parts,
+            {"text": "report", "section": "0", "quote": "so it goes", "url": "https://example.org/doc#0"},
+        )
+        self.assertEqual(spec.source_text(source, document), 'report, section 0: "so it goes" <https://example.org/doc#0>')
+        record = stamped(document=document)
+        record["components"][0]["source"] = source
+        with demo_kind():
+            self.assertEqual(canvas.page_data(record, [])["components"][0]["source"], parts)
+
+    def test_the_unused_names_and_limits_are_gone_A111(self):
+        self.assertFalse(hasattr(canvas, "SIDES"))
+        self.assertFalse(hasattr(_series, "SANS_SIZE"))
+        self.assertEqual(list(inspect.signature(_series._move).parameters), ["s", "dx", "dy"])
+        self.assertEqual(list(inspect.signature(_common._around).parameters), ["cx", "cy", "r", "size"])
+        for name, module in registry.KINDS.items():
+            if "items" not in module.SCHEMA["properties"]:
+                self.assertNotIn("items", module.LIMITS, name)
 
     def test_a_number_that_is_not_finite_is_refused_naming_the_field_S26(self):
         record = stamped()
@@ -531,12 +584,6 @@ class Limits(unittest.TestCase):
         record = stamped()
         record["components"][0]["data"]["items"][0]["value"] = -3
         self.assertEqual(shape(record), ['components[0].data.items[0].value: must be at least 0 (when kind is "demo")'])
-
-    def test_a_list_named_in_the_table_has_its_own_limit_S26(self):
-        wide = SimpleNamespace(KIND="demo", LIMITS={"rows": 60, "options": 12}, check=lambda d, w: [], SCHEMA={})
-        data = {"rows": list(range(60)), "options": list(range(13)), "other": list(range(31))}
-        found = spec.limit_problems("data", data, registry.limits_of(wide))
-        self.assertEqual(found, [("data.options", "13 items", "at most 12"), ("data.other", "31 items", "at most 30")])
 
 
 class Registry(unittest.TestCase):
