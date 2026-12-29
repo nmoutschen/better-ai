@@ -768,5 +768,59 @@ class Texts(unittest.TestCase):
         self.assertIn("v2", " ".join(load("distribution").text(DIST, 80, False)))
 
 
+class AuditFindings(unittest.TestCase):
+    def test_table_writes_every_digit_and_names_rows_by_that_text_S8(self):
+        mod = importlib.import_module("better_ai.show.components.table")
+        data = {
+            "columns": [{"label": "id"}, {"label": "n", "numeric": True}],
+            "rows": [[1234567, 12345678], [1234568, -1.5]],
+        }
+        self.assertEqual(mod.check(data, "data"), [])
+        said = " ".join(mod.text(data, 80, False))
+        self.assertIn("12345678", said)
+        self.assertIn("−1.5", said)
+        self.assertEqual(mod.highlights(data)[:2], ["1234567", "1234567 / n"])
+        scene = mod.scene(data, sc.Box(0, 0, *mod.SIZE), ["1234568"])
+        self.assertTrue(terracotta(scene))
+
+    def test_a_highlighted_scatter_point_with_no_place_for_its_name_is_refused_S15(self):
+        crowd = [{"label": f"neighbour {i}", "x": 0.5 + i % 5 * 0.004, "y": 0.5 + i // 5 * 0.01} for i in range(25)]
+        data = {
+            "x": {"label": "a", "unit": "u", "min": 0, "max": 1},
+            "y": {"label": "b", "unit": "u", "min": 0, "max": 1},
+            "points": [*crowd, {"label": "the one it is about", "x": 0.508, "y": 0.52}],
+        }
+        record = {
+            "type": "canvas", "at": "2026-11-28T10:00:00Z", "by": "t", "format": 1, "title": "t", "subtitle": "q",
+            "lang": "en", "groups": [{"id": "g", "title": "G"}], "links": [],
+            "components": [{"id": "c", "group": "g", "kind": "scatter", "point": "p", "source": "s", "data": data,
+                            "highlight": ["the one it is about"]}],
+        }  # fmt: skip
+        found = spec.problems(record, [])
+        self.assertTrue(any("'the one it is about'" in message for _, message in found), found)
+
+    def test_equal_distribution_values_are_said_to_overlap_S49(self):
+        apart = build("distribution", {"unit": "u", "groups": [{"label": "g", "values": [1, 5, 9]}]})
+        same = build("distribution", {"unit": "u", "groups": [{"label": "g", "values": [1] * 20 + [9]}]})
+        self.assertNotIn("overlap", " ".join(t.text for t in texts(apart)))
+        self.assertIn("overlap", " ".join(t.text for t in texts(same)))
+
+    def test_scatter_text_names_the_whole_axis_S63(self):
+        data = {**SCATTER, "x": {"label": "cost (all in) per run", "unit": "$"}}
+        said = " ".join(load("scatter").text(data, 200, False))
+        self.assertIn("run 1: cost (all in) per run 0.1, score 42", said)
+
+    def test_an_extreme_value_is_refused_by_field_S17(self):
+        big = 1.7e18
+        cases = {
+            "scatter": ({**SCATTER, "points": [{"label": "a", "x": big, "y": 1}]}, "points[0].x"),
+            "distribution": ({"unit": "u", "groups": [{"label": "g", "values": [1e17]}]}, "groups[0].values[0]"),
+            "quantile": ({"unit": "u", "values": [1, 2], "threshold": {"value": big}}, "threshold.value"),
+        }
+        for kind, (data, path) in cases.items():
+            with self.subTest(kind=kind):
+                self.assertEqual([p.path for p in load(kind).check(data, "data")][:1], [path])
+
+
 if __name__ == "__main__":
     unittest.main()

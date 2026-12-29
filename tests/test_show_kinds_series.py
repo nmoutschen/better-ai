@@ -860,5 +860,92 @@ class Samples(unittest.TestCase):
             self.assertEqual(mod.sample(random.Random(5)), mod.sample(random.Random(5)))
 
 
+# ---------------------------------------------------------------- numbers, names and wording
+
+
+def told(mod, data):
+    """What a reader gets: the drawn texts and values, and the text equivalent."""
+    scene = mod.scene(data, frame_of(mod), [])
+    drawn = [t.text for t in texts(scene)] + [s.attrs.get("data-value", "") for s in scene.shapes]
+    return " ".join(drawn), " ".join(mod.text(data, 200, False))
+
+
+def dots(*values):
+    return {"unit": "$", "items": [{"label": f"item {i}", "value": v} for i, v in enumerate(values)]}
+
+
+def line_of(*values, **more):
+    xs = [str(i) for i in range(len(values))]
+    return {"unit": "u", "x_name": "step", "x": xs, "series": [{"label": "a", "values": list(values)}], **more}
+
+
+class Numbers(unittest.TestCase):
+    def test_small_values_keep_their_digits_S7(self):
+        drawn, said = told(module("dotplot"), dots(0.004, 0.0012, 0.016))
+        for value in ("0.004", "0.0012", "0.016"):
+            self.assertIn(value, drawn)
+            self.assertIn(value, said)
+
+    def test_sums_and_changes_are_exact_S7(self):
+        data = {"unit": "u", "categories": ["a", "b"], "items": [{"label": "i", "segments": [0.1, 0.2]}]}
+        said = " ".join(module("bars").text(data, 200, False))
+        self.assertIn("0.3", said)
+        self.assertNotIn("0.30000000000000004", said)
+        slope = {
+            "metric": "p",
+            "unit": "u",
+            "from": "a",
+            "to": "b",
+            "items": [{"label": "i", "before": 0.004, "after": 0.0012}],
+        }
+        self.assertIn("−0.0028", " ".join(module("slope").text(slope, 200, False)))
+
+    def test_tick_labels_are_distinct_S7(self):
+        for values in ((0.001, 0.0012), (1000000.001, 1000000.002)):
+            mod = module("line")
+            scene = mod.scene(line_of(*values), frame_of(mod), [])
+            ticks = [t.text for t in texts(scene) if t.role == "tick"]
+            self.assertEqual(len(ticks), len(set(ticks)), ticks)
+
+    def test_an_extreme_value_is_refused_by_field_and_ticks_end_S17(self):
+        for kind, data, path in (
+            ("dotplot", dots(1e17), "items[0].value"),
+            ("dotplot", dots(10**400), "items[0].value"),
+            ("line", line_of(1e-300, 1), "series[0].values[0]"),
+        ):
+            with self.subTest(kind=kind, path=path):
+                self.assertEqual([p.path for p in module(kind).check(data, "data")][:1], [path])
+        mod = module("line")
+        mod.scene(line_of(0, 1e-11), frame_of(mod), [])
+
+    def test_a_name_that_means_two_items_is_refused_S48(self):
+        twice = [{"id": "a", "label": "same", "value": 1}, {"id": "b", "label": "same", "value": 2}]
+        crossed = [{"id": "x", "label": "one", "value": 1}, {"label": "x", "value": 2}]
+        for items in (twice, crossed):
+            problems = module("bars").check({"unit": "u", "items": items}, "data")
+            self.assertTrue(any(p.path.startswith("items[1].") for p in problems), problems)
+
+    def test_slope_lists_the_largest_change_first_S47(self):
+        rows = [("up", 0, 1), ("down", 100, 20), ("mid", 0, 5)]
+        data = {"metric": "m", "unit": "u", "from": "a", "to": "b", "items": []}
+        data["items"] = [{"label": n, "before": b, "after": a} for n, b, a in rows]
+        said = module("slope").text(data, 200, False)
+        self.assertEqual([line.split()[0] for line in said[2:]], ["down", "mid", "up"])
+
+    def test_a_line_note_is_named_by_its_series_label_S63(self):
+        data = line_of(1, 2, notes=[{"line": "s1", "at": "1", "text": "here"}])
+        data["series"][0].update(id="s1", label="Weekly runs")
+        self.assertIn("At 1 (Weekly runs): here", module("line").text(data, 200, False))
+
+    def test_a_narrow_segment_refusal_gives_a_value_that_passes_S63(self):
+        data = {"unit": "u", "categories": ["a", "b"], "items": [{"label": "i", "segments": [0.001, 0.0000004]}]}
+        mod = module("bars")
+        (problem,) = mod.check(data, "data")
+        least = float(problem.allowed.split()[2])
+        self.assertGreater(least, 0.0000004)
+        data["items"][0]["segments"][1] = least
+        self.assertEqual(mod.check(data, "data"), [])
+
+
 if __name__ == "__main__":
     unittest.main()
