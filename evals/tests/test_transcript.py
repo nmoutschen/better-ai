@@ -100,3 +100,17 @@ def test_redaction() -> None:
     run = parse_stream(stream(leak), secrets=("secret-value",))
     assert LEAKED_TOKEN not in run.reply and "secret-value" not in run.reply and run.reply.count(REDACTED) == 2
     assert redact("sk-ant-api03-abc_DEF-1") == REDACTED
+
+
+def test_figures_cover_every_turn() -> None:
+    """Later results, as after a background task, add their tokens, time and turns; cost is already a running total."""
+    later = {**RESULT, "result": "Done again.", "duration_ms": 800, "num_turns": 1, "total_cost_usd": 0.4}
+    run = parse_stream(stream(INIT, TEXT, RESULT, later))
+    assert run.reply == "Done again."
+    assert run.stats["usage"] == {
+        "input_tokens": 20,
+        "output_tokens": 40,
+        "cache_creation_input_tokens": 80,
+        "cache_read_input_tokens": 60,
+    }
+    assert (run.stats["total_cost_usd"], run.stats["duration_ms"], run.stats["num_turns"]) == (0.4, 5000, 3)

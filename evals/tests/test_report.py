@@ -477,7 +477,7 @@ def test_category_rows_pair_cases_and_mark_only_a_clear_change() -> None:
     assert columns == ["no-skill", "skill"]
     assert rows[0].cases == 3 and rows[0].rates == {"no-skill": pytest.approx(1 / 6), "skill": 1.0}
     assert rows[0].mark() == "▲ +83" and rows[0].low is not None and rows[0].low > 0
-    assert rows[1].low is None and rows[1].mark() == "="
+    assert rows[1].low is None and rows[1].mark() == "–"
 
 
 def test_category_rows_compare_before_and_after() -> None:
@@ -502,7 +502,7 @@ def test_pr_lines_bold_the_compared_cells_of_a_clear_change() -> None:
     assert lines[0] == "Tested on 4 cases with sonnet."
     assert lines[2] == "| Category | Cases | No skill | Skill | Change |"
     assert lines[4] == "| 1 Owns | 3 | **17%** | **100%** | ▲ +83 |"
-    assert lines[5] == "| 2 Reads | 1 | 100% | 0% | = |"
+    assert lines[5] == "| 2 Reads | 1 | 100% | 0% | – |"
 
 
 def test_docs_lines_show_what_the_skill_does_without_a_comparison() -> None:
@@ -612,3 +612,144 @@ def test_load_priorities_reads_another_file_without_case_folders(tmp_path: Path)
     path.write_text("categories:\n  - {name: A, does: d, cases: [q1]}\n  - {name: B, does: d, cases: [q1]}\n")
     with pytest.raises(SystemExit):
         report.load_priorities("research-better", file=path)
+
+
+def test_identical_differences_are_marked_only_when_the_sign_flip_test_agrees() -> None:
+    """A zero-width interval is no evidence alone: two cases get –, six get ▲; nothing compared gets – too."""
+    for cases, mark in ((2, "–"), (5, "–"), (6, "▲ +100")):
+        ids = [f"c{n}" for n in range(cases)]
+        runs = [run(c, "no-skill", 0) for c in ids] + [run(c, "skill", 1) for c in ids]
+        _, found = report.category_rows(runs, [{"name": "A", "does": "a", "cases": ids}])
+        assert found[0].mark() == mark, cases
+    assert report.CategoryRow("A", "a", 0, {}, None, None, None).mark() == "–"
+
+
+def test_table_and_chart_explain_the_dash_only_when_a_row_has_it() -> None:
+    """The legend for – appears under the table and in the chart with a – row, and not without one."""
+    columns, rows = report.category_rows(scored(), CATEGORIES)
+    assert report.NO_INTERVAL_NOTE in report.pr_lines(columns, rows, scored())
+    assert report.NO_INTERVAL_NOTE in report.chart_svg(rows)
+    assert ">–</text>" in report.chart_svg(rows)
+    assert report.NO_INTERVAL_NOTE not in report.pr_lines(columns, rows[:1], scored())
+    assert report.NO_INTERVAL_NOTE not in report.chart_svg(rows[:1])
+
+
+def print_tables(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], runs: list, flag: str) -> str:
+    """Return what `--pr` or `--docs` prints for these runs, with cases a1, a2, a3 and b1 in two categories."""
+    monkeypatch.setattr(report, "read_results", lambda paths: runs)
+    monkeypatch.setattr(report, "load_priorities", lambda skill, file=None: CATEGORIES)
+    assert report.main(["x.eval", flag]) == 0
+    return capsys.readouterr().out
+
+
+def test_tables_name_cases_without_a_scored_run_and_unequal_run_counts(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A case whose every run errored, or that never ran, and a case run more often somewhere, are all named."""
+    errored = [run("a2", c, math.nan) for c in ("no-skill", "skill")]
+    for sample in errored:
+        sample.error = "429"
+    runs = [r for r in scored() if r.case not in ("a2", "a3")] + errored + [run("a1", "skill", 1)]
+    for flag, unequal in (("--pr", "a1 (No skill 1, Skill 2)"), ("--docs", "a1 (Skill 2)")):
+        out = print_tables(monkeypatch, capsys, runs, flag)
+        left_out = next(line for line in out.splitlines() if line.startswith("No scored run"))
+        assert "a2 (" in left_out and "a3 (" in left_out, flag
+        assert "Unequal numbers of scored runs" in out, flag
+        assert unequal.split(" (")[0] in out.split("Unequal numbers of scored runs")[1], flag
+    assert "No scored run" not in print_tables(monkeypatch, capsys, scored(), "--pr")
+    assert "Unequal" not in print_tables(monkeypatch, capsys, scored(), "--pr")
+
+
+def test_malformed_judge_replies_are_counted_per_condition_and_listed(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Both a rule judge's and the skill-reads judge's malformed replies are counted and their samples named."""
+    bad = verdict(False, malformed="last line is not a verdict")
+    runs = [
+        result(judges=bad),
+        result(sample_id="b-skill", case="b", skill_reads={"judge": {"malformed": "a file has no verdict line"}}),
+        result(sample_id="a-no-skill", condition="no-skill", judges=verdict(True)),
+    ]
+    monkeypatch.setattr(report, "read_results", lambda paths: runs)
+    report.main(["x.eval"])
+    section = capsys.readouterr().out.split("## Malformed judge replies")[1].split("\n## ")[0]
+    lines = section.splitlines()
+    assert any(line.split() == ["skill", "2"] for line in lines)
+    assert any(line.split() == ["no-skill", "0"] for line in lines)
+    assert any("a-skill" in line and "judge" in line for line in lines)
+    assert any("b-skill" in line and "skill_reads" in line for line in lines)
+    assert not any("a-no-skill" in line for line in lines)
+
+
+@pytest.mark.parametrize(
+    "options",
+    [
+        ["--chart", "c.svg"],
+        ["--docs", "--chart", "c.svg"],
+        ["--before", "old.eval"],
+        ["--docs", "--before", "old.eval"],
+        ["--priorities", "p.yaml"],
+        ["--pr", "--labels", "l.yaml"],
+        ["--docs", "--labels", "l.yaml"],
+        ["--pr", "--docs"],
+    ],
+)
+def test_an_option_without_effect_is_refused(
+    options: list[str], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """An option the chosen output would ignore stops the report with a usage error before it reads or writes."""
+    monkeypatch.setattr(report, "read_results", lambda paths: pytest.fail("read the logs"))
+    with pytest.raises(SystemExit) as stopped:
+        report.main(["x.eval", *options])
+    assert stopped.value.code == 2 and options[-2 if len(options) > 2 else 0] in capsys.readouterr().err
+
+
+def test_samples_table_shows_the_rule_only_score_of_a_run_that_missed_a_read() -> None:
+    """A run failed for a missed skill file shows that it passed its rule; others show no extra."""
+    lines = report.case_lines([result(passed=0, rule_passed=1.0), result(sample_id="b-skill", rule_passed=1.0)])
+    missed = next(line for line in lines if line.startswith("a-skill"))
+    other = next(line for line in lines if line.startswith("b-skill"))
+    assert missed.endswith("rule-only 1") and "rule-only" not in other
+
+
+RETRY_TASK = """
+from pathlib import Path
+
+from inspect_ai import Task, task
+from inspect_ai.dataset import Sample
+from inspect_ai.solver import solver
+
+FLAG = Path(__file__).with_name("flag")
+
+
+@solver
+def fails_once():
+    async def solve(state, generate):
+        if state.sample_id == "b-skill" and not FLAG.exists():
+            FLAG.touch()
+            raise RuntimeError("429")
+        return state
+
+    return solve
+
+
+@task
+def retried():
+    samples = [Sample(input="x", id="a-skill"), Sample(input="y", id="b-skill")]
+    return Task(dataset=samples, solver=fails_once(), model="none/none")
+"""
+
+
+def test_a_log_and_its_retry_count_each_sample_once(tmp_path: Path) -> None:
+    """A real log and its `eval-retry` log hold the finished sample twice; the report keeps one of each."""
+    from inspect_ai import eval as run_eval
+    from inspect_ai import eval_retry
+
+    (tmp_path / "retried.py").write_text(RETRY_TASK)
+    options: dict[str, Any] = {"log_dir": str(tmp_path / "logs"), "display": "none"}
+    (first,) = run_eval(str(tmp_path / "retried.py"), fail_on_error=False, **options)
+    (second,) = eval_retry(first.location, **options)
+    paths = [Path(log.location.removeprefix("file://")) for log in (first, second)]
+    for order in (paths, paths[::-1], paths + paths):
+        found = report.read_results(order)
+        assert sorted((r.sample_id, r.error is None) for r in found) == [("a-skill", True), ("b-skill", True)]

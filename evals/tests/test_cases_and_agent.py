@@ -390,3 +390,14 @@ def test_agent_metadata_records_other_installed_skills() -> None:
     meta = agent.agent_metadata("fake", "m", "review-better", ("decide-better",))
     assert list(meta["also_installed"]) == ["decide-better"]
     assert "also_installed" not in agent.agent_metadata("fake", "m", "review-better")
+
+
+def test_both_tasks_share_one_default_judge() -> None:
+    """eval.py and the BrowseComp-Plus task pick the judge model with the same function."""
+    import importlib
+
+    from skill_evals.grading import judge
+
+    assert importlib.import_module("eval").default_judge is judge.default_judge
+    assert importlib.import_module("browsecomp_plus").default_judge is judge.default_judge
+    assert [judge.default_judge(model) for model in ("sonnet", "claude-opus-x")] == ["opus", "sonnet"]

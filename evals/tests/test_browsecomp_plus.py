@@ -1,14 +1,19 @@
 """Tests for skill_evals/browsecomp_plus.py: the subset, the samples, and reading the answer and the judge."""
 
+import glob
 import json
+import shlex
 from pathlib import Path
 
 import pytest
 import yaml
+from inspect_ai.log import EvalConfig, EvalDataset, EvalLog, EvalSample, EvalSpec, write_eval_log
 from inspect_ai.model import ChatMessageAssistant, ChatMessageUser
+from inspect_ai.scorer import Score
 from inspect_ai.tool import ToolCall
 
 from skill_evals import browsecomp_plus as bcp
+from tools import report
 
 
 def test_subset_holds_only_ids_and_matches_priorities() -> None:
@@ -70,3 +75,40 @@ def test_answer_line_and_search_calls() -> None:
         "State", (), {"messages": [ChatMessageUser(content="q"), ChatMessageAssistant(content="", tool_calls=calls)]}
     )
     assert bcp.search_calls(state) == 2
+
+
+def test_the_readme_report_command_runs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The README's report command, with the shell's glob expansion, reads a log folder and writes the chart."""
+    readme = (bcp.BENCHMARK / "README.md").read_text()
+    block = readme.split("## Running")[1].split("```sh\n")[1].split("```")[0].replace("\\\n", " ")
+    command = next(line for line in block.splitlines() if "tools.report" in line)
+    words = shlex.split(command.split("tools.report")[1])
+    evals = bcp.BENCHMARK.parents[1]
+    (tmp_path / "benchmarks").symlink_to(evals / "benchmarks")
+    logs = tmp_path / "logs" / "browsecomp-plus"
+    samples = [
+        EvalSample(
+            id=f"q{query}-{condition}",
+            epoch=1,
+            input="x",
+            target="y",
+            metadata={"case": f"q{query}", "condition": condition},
+            scores={"grade_answer": Score(value={"all": 1})},
+        )
+        for query in bcp.load_subset()["query_ids"]
+        for condition in bcp.CONDITIONS
+    ]
+    spec = EvalSpec(
+        created="2026-01-01T00:00:00+00:00",
+        task="browsecomp_plus",
+        dataset=EvalDataset(),
+        model="none/none",
+        config=EvalConfig(),
+        metadata={"skill": bcp.SKILL, "agent_model": "sonnet"},
+    )
+    logs.mkdir(parents=True)
+    write_eval_log(EvalLog(status="success", eval=spec, samples=samples), str(logs / "a.eval"))
+    monkeypatch.chdir(tmp_path)
+    argv = [path for word in words for path in (sorted(glob.glob(word)) or [word])]
+    assert report.main(argv) == 0
+    assert (tmp_path / "chart.svg").read_text().startswith("<svg")

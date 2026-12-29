@@ -43,6 +43,21 @@ def test_counts_only_new_issues(tmp_path: Path) -> None:
     assert added.stdout.splitlines() == ["new.py: F401: import sys", "1 new issue(s)"]
 
 
+def test_a_renamed_file_keeps_its_old_issues(tmp_path: Path) -> None:
+    """Issues are compared with the planted file a renamed file came from; only added ones are new."""
+    planted = "import os\n\n\ndef first():\n    return 1\n\n\ndef second():\n    return 2\n"
+    (tmp_path / "pyproject.toml").write_text('[tool.ruff.lint]\nselect = ["F"]\n')
+    (tmp_path / "old.py").write_text(planted)
+    git(tmp_path, "init", "-q")
+    git(tmp_path, "add", "-A")
+    git(tmp_path, "commit", "-qm", "planted")
+    git(tmp_path, "config", "diff.renames", "false")
+    (tmp_path / "old.py").rename(tmp_path / "new name é.py")
+    assert run(tmp_path).stdout.strip() == "0 new issue(s)"
+    (tmp_path / "new name é.py").write_text(planted + "import sys\n")
+    assert run(tmp_path).stdout.splitlines() == ["new name é.py: F401: import sys", "1 new issue(s)"]
+
+
 async def test_lint_scorer_gives_no_score_when_the_sandbox_fails(monkeypatch: pytest.MonkeyPatch) -> None:
     """The lint scorer only observes: a sandbox failure gives an unscored result, not a sample error."""
 
