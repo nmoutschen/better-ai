@@ -17,7 +17,17 @@ KIND = "dotplot"
 NAME = "Dot plot"
 TASK = "values compared across items"
 SIZE = (600, 560)
+ORDER = 60  # the kind's place in the library
 LIMITS = {"items": 30, "label": 40}
+# What each field of the data means, by its path.
+MEANINGS = {
+    "unit": "the unit of the values",
+    "keep_order": "`true` to keep the items in the order given instead of sorting them by value",
+    "items": "one dot per item",
+    "items.id": "a short name a highlight can use",
+    "items.label": "the item",
+    "items.value": "its value",
+}
 
 _NAME = {"type": "string", "minLength": 1, "maxLength": LIMITS["label"]}
 SCHEMA = {

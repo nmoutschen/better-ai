@@ -21,7 +21,17 @@ KIND = "timeline"
 NAME = "Timeline"
 TASK = "events in time"
 SIZE = (600, 320)
+ORDER = 230  # the kind's place in the library
 LIMITS = {"items": 30, "label": 40, "events": 30}
+# What each field of the data means, by its path.
+MEANINGS = {
+    "events": "the events",
+    "events.date": "when it happened, as YYYY-MM-DD",
+    "events.label": "the event",
+    "interval": "a span marked above the axis with its length",
+    "interval.from": "where it starts, as YYYY-MM-DD",
+    "interval.to": "where it ends, as YYYY-MM-DD",
+}
 
 M = 12
 EVENT_MAX = 340  # the widest event label (15) that fits

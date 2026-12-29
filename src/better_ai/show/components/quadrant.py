@@ -23,7 +23,29 @@ KIND = "quadrant"
 NAME = "Quadrant"
 TASK = "options on two judged scales"
 SIZE = (560, 440)
+ORDER = 20  # the kind's place in the library
 LIMITS = {"items": 12, "label": 30}
+# What each field of the data means, by its path.
+MEANINGS = {
+    "x": "the horizontal scale",
+    "x.label": "what the scale judges",
+    "x.low": "the left end",
+    "x.high": "the right end",
+    "y": "the vertical scale",
+    "y.label": "what the scale judges",
+    "y.low": "the bottom end",
+    "y.high": "the top end",
+    "items": "the options placed",
+    "items.id": "a short name a highlight can use",
+    "items.label": "the option",
+    "items.x": "its place on the horizontal scale, 0 at the left end",
+    "items.y": "its place on the vertical scale, 0 at the bottom end",
+    "corners": "names for the four quarters",
+    "corners.top_left": "the top-left quarter",
+    "corners.top_right": "the top-right quarter",
+    "corners.bottom_left": "the bottom-left quarter",
+    "corners.bottom_right": "the bottom-right quarter",
+}
 
 _SCALE = {
     "type": "object",

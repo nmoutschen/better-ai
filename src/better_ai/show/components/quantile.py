@@ -13,7 +13,16 @@ KIND = "quantile"
 NAME = "Quantile dots"
 TASK = "an uncertain outcome"
 SIZE = (560, 400)
+ORDER = 130  # the kind's place in the library
 LIMITS = {"items": 30, "label": 30}
+# What each field of the data means, by its path.
+MEANINGS = {
+    "unit": "the unit of the outcome",
+    "values": "the outcomes, each one equal share of the chances",
+    "threshold": "the line the reader judges the outcomes against",
+    "threshold.value": "where it lies",
+    "threshold.label": "what it is, such as a target",
+}
 
 SCHEMA = {
     "type": "object",

@@ -19,7 +19,17 @@ KIND = "figure"
 NAME = "Figure in a sentence"
 TASK = "one or two numbers"
 SIZE = (560, 360)
+ORDER = 40  # the kind's place in the library
 LIMITS = {"items": 1, "label": 80, "value": 20, "difference": 20}
+# What each field of the data means, by its path.
+MEANINGS = {
+    "value": "the figure, as it is written, such as 47%",
+    "label": "what it counts",
+    "compare": "the figure it is compared with",
+    "compare.value": "that figure",
+    "compare.label": "what that figure counts",
+    "difference": "the difference, as written, such as +8 points",
+}
 
 BIG, SMALL = 120, 48
 

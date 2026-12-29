@@ -21,7 +21,17 @@ KIND = "tree"
 NAME = "Tree"
 TASK = "a whole and its parts"
 SIZE = (600, 420)
+ORDER = 180  # the kind's place in the library
 LIMITS = {"items": 30, "label": 40, "root": 40, "unit": 20, "branches": 30, "leaves": 30}
+# What each field of the data means, by its path.
+MEANINGS = {
+    "root": "the whole",
+    "unit": "what the counts count",
+    "branches": "its parts",
+    "branches.label": "the part",
+    "branches.leaves": "what it holds, listed under it",
+    "branches.more": "how many more it holds than the leaves listed",
+}
 
 M = 12  # the drawing keeps this far from the frame
 ROOT_H, BRANCH_H = 54, 64

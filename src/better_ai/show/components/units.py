@@ -13,7 +13,17 @@ KIND = "units"
 NAME = "Icon array"
 TASK = "a count out of a total"
 SIZE = (520, 370)
+ORDER = 110  # the kind's place in the library
 LIMITS = {"total": 100, "label": 30}
+# What each field of the data means, by its path.
+MEANINGS = {
+    "unit": "what one mark counts, such as runs",
+    "total": "the number of marks: the whole",
+    "count": "how many of them are counted",
+    "label": "what the counted ones are",
+    "rest_label": "what the others are",
+    "mark": "the mark of the counted ones: `yes` (✓) or `no` (✕, the default); the others get the other mark",
+}
 
 _LABEL = {"type": "string", "minLength": 1, "maxLength": LIMITS["label"]}
 SCHEMA = {

@@ -22,32 +22,8 @@ from typing import Any
 from . import registry
 
 FORMAT = 1
-# The kinds the library holds when every task has landed (decision D9), in the order of the requirement.
-EXPECTED_KINDS = (
-    "matrix",
-    "quadrant",
-    "decision",
-    "figure",
-    "table",
-    "dotplot",
-    "bars",
-    "slope",
-    "line",
-    "scatter",
-    "units",
-    "distribution",
-    "quantile",
-    "multiples",
-    "concept",
-    "route",
-    "adjacency",
-    "tree",
-    "sets",
-    "structure",
-    "flow",
-    "lanes",
-    "timeline",
-)
+# The kinds of the library, in its order.
+EXPECTED_KINDS = tuple(registry.ordered())
 GEOMETRY = ("x", "y", "w", "h", "width", "height", "top", "left")  # a component holds none, unless its data defines it
 MARKUP = ("<svg", "<path")
 SCHEMA_FILE = Path(__file__).resolve().parent / "schemas" / "spec.schema.json"

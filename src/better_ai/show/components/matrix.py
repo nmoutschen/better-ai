@@ -24,6 +24,7 @@ KIND = "matrix"
 NAME = "Comparison matrix"
 TASK = "choosing between options"
 SIZE = (760, 600)
+ORDER = 10  # the kind's place in the library
 LIMITS = {
     "items": 60,
     "groups": 60,
@@ -34,6 +35,21 @@ LIMITS = {
     "label": 40,
     "note": 8,
     "uses": 6,
+}
+# What each field of the data means, by its path.
+MEANINGS = {
+    "options": "the options compared, one column each",
+    "uses": "the use cases a reader can filter the rows by",
+    "uses.id": "the name the rows' `tags` give it",
+    "uses.label": "the use case as the filter shows it",
+    "groups": "the requirements, in groups",
+    "groups.title": "the group's heading",
+    "groups.rows": "one requirement per row",
+    "groups.rows.label": "the requirement",
+    "groups.rows.tags": "the `id` of each use case the requirement matters for",
+    "groups.rows.cells": "one cell per option, in the order of `options`",
+    "groups.rows.cells.mark": "how far the option meets the requirement; `unknown` when the source does not say",
+    "groups.rows.cells.note": "why, in a few words, shown under the mark",
 }
 
 M = 8  # the margin kept inside the frame (the geometry check needs 6)

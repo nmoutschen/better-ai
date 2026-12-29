@@ -19,7 +19,15 @@ KIND = "table"
 NAME = "Table"
 TASK = "exact values"
 SIZE = (560, 360)
+ORDER = 50  # the kind's place in the library
 LIMITS = {"items": 30, "rows": 30, "columns": 8, "label": 40, "cell": 40}
+# What each field of the data means, by its path.
+MEANINGS = {
+    "columns": "the columns, in order",
+    "columns.label": "the column heading",
+    "columns.numeric": "`true` when the column holds numbers: it is aligned right",
+    "rows": "one list of cells per row, one cell per column; the first cell names the row",
+}
 
 
 def _schema():

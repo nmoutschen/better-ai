@@ -18,7 +18,16 @@ KIND = "adjacency"
 NAME = "Adjacency matrix"
 TASK = "many connections"
 SIZE = (560, 510)
+ORDER = 170  # the kind's place in the library
 LIMITS = {"items": 30, "entities": 30, "links": 900, "label": 40, "verb": 30}
+# What each field of the data means, by its path.
+MEANINGS = {
+    "verb": "what a filled cell means, as the row's entity <verb> the column's, such as uses",
+    "entities": "the entities, the same in the rows and the columns",
+    "links": "one filled cell per link",
+    "links.from": "the row's entity, one of `entities`",
+    "links.to": "the column's entity, one of `entities`",
+}
 
 PITCH_MAX, PITCH_MIN = 70, 44
 

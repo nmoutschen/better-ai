@@ -23,7 +23,26 @@ KIND = "scatter"
 NAME = "Scatterplot"
 TASK = "two measures across items"
 SIZE = (560, 400)
+ORDER = 100  # the kind's place in the library
 LIMITS = {"items": 30, "label": 30}
+# What each field of the data means, by its path.
+MEANINGS = {
+    "x": "the horizontal measure",
+    "x.label": "what it measures",
+    "x.unit": "its unit",
+    "x.min": "where the axis starts, when not at the lowest value",
+    "x.max": "where the axis ends, when not at the highest value",
+    "y": "the vertical measure",
+    "y.label": "what it measures",
+    "y.unit": "its unit",
+    "y.min": "where the axis starts, when not at the lowest value",
+    "y.max": "where the axis ends, when not at the highest value",
+    "points": "one point per item",
+    "points.id": "a short name a highlight can use",
+    "points.label": "the item",
+    "points.x": "its horizontal value",
+    "points.y": "its vertical value",
+}
 
 _AXIS = {
     "type": "object",
