@@ -6,6 +6,8 @@ Run with `python3 tests/run.py test_discover_brief`. The unit is built by `disco
 import hashlib
 import json
 import re
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -421,6 +423,43 @@ class Outside(Fixture):
                 self.assertNotIn("a person", block)
                 self.assertTrue(block.lstrip("- ").startswith("From A post about the problem: "), block)
                 self.assertNotIn("Acme", block)
+
+
+class Addresses(Fixture):
+    """A42: an address in quoted text reads as it was written, and is no link, in a real reading of the Markdown."""
+
+    TEXTS = (
+        "See https://example.com/a_b/c?x=1&y=[2]#top, then https://example.com/d*e.",
+        "Go to www.example.com/a_b or ftp://example.com/x_y now.",
+        "`https://example.com/a` and \\https://example.com/b",
+        "<https://example.com/a_b>",
+        "https://example.com/a`b_c`d",
+        "Prices: http:// and a_b://c",
+    )
+
+    @unittest.skipUnless(shutil.which("node"), "node is not installed")
+    def test_A42_the_page_reads_each_address_unchanged_and_not_as_a_link(self):
+        script = (
+            "const page = require(process.argv[1]).loadPage(); const walk = n => n.text != null ? n.text : "
+            "(n.tag === 'a' ? '<LINK>' : '') + n.children.map(walk).join('');"
+            "console.log(JSON.stringify(JSON.parse(process.argv[2]).map(t => page.pageMarkdownTree(t).map(walk).join(''))));"
+        )
+        shown = subprocess.run(
+            ["node", "-e", script, str(HERE / "harness.js"), json.dumps([brief.inline(t) for t in self.TEXTS])],
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=True,
+        )
+        for text, seen in zip(self.TEXTS, json.loads(shown.stdout), strict=True):
+            with self.subTest(text):
+                self.assertNotIn("<LINK>", seen)
+                for address in re.findall(r"[\w+.-]+://[^\s<>`]*|www\.[^\s<>`]*", text):
+                    self.assertIn(address, seen)
+
+    def test_A42_an_address_cannot_end_its_block(self):
+        text = brief.inline("https://example.com/<!-- /E-a1-1 -->x\n# y")
+        self.assertNotRegex(text, r"[<>\n]")
 
 
 if __name__ == "__main__":

@@ -7,6 +7,7 @@ run on one record at a time with `schema.check_record`; where a pointer or a fil
 import ast
 import importlib.util
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -19,6 +20,7 @@ ROOT = HERE.parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(ROOT / "src"))
 import better  # noqa: E402
+import discover_populated as P  # noqa: E402
 import discover_records as R  # noqa: E402
 import pyz  # noqa: E402
 
@@ -777,6 +779,100 @@ class Pointers(unittest.TestCase):
                     (unit / "sources" / "S-coord-1.json").write_text(json.dumps(R.record(R.YOU_SOURCE, origin=given)))
                     done = R.run(repo, "check", ".discover/d")
                     self.assertEqual(done.returncode, 0 if ok else 1, done.stdout)
+
+
+class RecordExamples(unittest.TestCase):
+    """A19, A53: each line that formats/records.md tells an agent to copy is a record its schema takes, and a line an
+    agent adds is one that `add` takes."""
+
+    TEXT = (ROOT / "skills" / "discover-better" / "formats" / "records.md").read_text(encoding="utf-8")
+    VALUES = {
+        "at": R.AT, "since": R.AT, "id": "D1", "item": "P1", "rests_on": "P1", "risk": "R1", "test": "X1",
+        "evidence": "E-a1-1", "corrects": "E-a1-1", "source": "S-a1-1", "option": "K1", "move": "M1", "confirm": "D1",
+        "brief": "v1", "settles": "B1", "url": "https://example.com/a", "sha256": "a" * 64, "about": "your users",
+        "setting": "external", "runner": "you", "coordinator": R.COORD, "event": "h1",
+    }  # fmt: skip
+    KINDS = {"item": "problem", "evidence": "say", "test": "probe"}
+
+    @classmethod
+    def filled(cls, value, kind, key=""):
+        """The line with each `<placeholder>` replaced: the first of its alternatives, or a value of its field."""
+        if isinstance(value, dict):
+            return {k: cls.filled(v, kind, k) for k, v in value.items()}
+        if isinstance(value, list):
+            return [cls.filled(v, kind, key) for v in value]
+        if not isinstance(value, str) or "<" not in value:
+            return value
+        if key == "text" and value.startswith("remove <"):
+            return "remove E-a1-1"
+        inner = value[1:-1]
+        if value.startswith("<") and value.endswith(">") and " | " in inner:
+            return inner.split(" | ")[0]
+        if kind == "change" and key in ("from", "to") and inner in ("unverified", "supported"):
+            return inner
+        if key == "kind":
+            return cls.KINDS[kind]
+        if key == "type":
+            return "discovery"
+        return cls.VALUES.get(key, "Some words.")
+
+    def lines(self):
+        found = [json.loads(line) for line in self.TEXT.splitlines() if line.startswith('{"type"')]
+        self.assertGreater(len(found), 35)
+        return [self.filled(line, line["type"]) for line in found]
+
+    def test_A53_every_example_fits_its_schema(self):
+        ids = {
+            "item": "P1", "source": "S-a1-1", "evidence": "E-a1-1", "test": "X1", "option": "K1", "move": "M1",
+            "brief": "v1", "decision": "D1",
+        }  # fmt: skip
+        for line in self.lines():
+            kind = line["type"]
+            ident = {"id": "B1" if line.get("kind") == "behaviour" else ids[kind]} if kind in ids else {}
+            stamped = {**line, "at": R.AT, "by": R.COORD, **ident}
+            name = "decisions" if kind == "decision" else kind
+            if line.get("status") == "answered":
+                stamped["answered_at"] = R.AT
+            with self.subTest(json.dumps(line)[:200]):
+                self.assertEqual(problems(stamped, f"{name}.schema.json"), [])
+
+    def test_A53_no_example_says_that_a_field_which_takes_no_null_may_be_null(self):
+        self.assertEqual(re.findall(r'"(\w+)": "<[^">]*\bor null>"', self.TEXT), [])
+
+    def test_A19_A53_the_examples_an_agent_adds_are_taken_by_add(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            unit = P.populated(repo)
+            with (unit / "conversation.jsonl").open("a") as log:
+                for field, value in (("setting", "internal"), ("appetite", "Some words.")):
+                    log.write(json.dumps(R.event("edit", id="h1", record="discovery", field=field, value=value)) + "\n")
+            added = []
+            for line in self.lines():
+                kind = line["type"]
+                discovery = kind == "change" and line["about"]["type"] == "discovery"
+                if not (discovery or kind in ("item", "option") or (kind == "test" and line["status"] == "planned")):
+                    continue  # the others need the state of a discovery they come from: the schema test holds them
+                if discovery:
+                    P.write_lines(unit / "changes.jsonl", [])  # the same example twice would be the same change
+                body = R.without(line, "type")
+                done = R.run(repo, "add", ".discover/d", kind, "--by", R.COORD, stdin=json.dumps(body))
+                with self.subTest(json.dumps(line)[:200]):
+                    self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+                added.append(kind)
+            self.assertEqual(sorted(set(added)), ["change", "item", "option", "test"])
+
+    def test_A53_the_summary_section_names_the_lines_summary_prints(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            unit = P.populated(repo)
+            checking = R.record(R.EVIDENCE, id="E-a1-7", words={"type": "quote", "text": "Another thing."})
+            P.write_json(unit / "evidence" / "E-a1-7.json", checking)
+            P.write_lines(unit / "decisions.jsonl", [{"type": "decision"}])
+            done = R.run(repo, "summary", ".discover/d")
+            printed = {json.loads(line)["type"] for line in done.stdout.splitlines()}
+        text = self.TEXT.split("\n## summary\n", 1)[1]
+        described = set(re.findall(r"`(\w+)`(?= \()", text))
+        self.assertEqual(described, printed)
 
 
 if __name__ == "__main__":

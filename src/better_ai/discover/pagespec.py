@@ -57,8 +57,9 @@ def load(unit: Unit) -> dict:
         errors.extend(done.errors)
         return page.log_records(done) if relative == page.LOG else done.records  # the log keeps its lines
 
-    head = read(unit.kind.head)
+    heads = read(unit.kind.head)
     found: dict[str, Any] = {attribute: read(name) for name, attribute in RECORD_FILES}
+    head = derive.current(heads[0], found["changes"]) if heads else {}
     sources = {s["id"]: s for name in _files(unit, "sources") for s in read(name) if isinstance(s.get("id"), str)}
     evidence = [r for name in _files(unit, "evidence") for r in read(name)]
     events = derive.evidence_event_texts(found["conversation"])
@@ -110,9 +111,7 @@ def load(unit: Unit) -> dict:
     }
 
     # Each agent at work and its latest record, by summary's one rule (S56, L4): the page shows "No word from…" from it.
-    known = summary.Discovery(
-        unit, head=head[0] if head else {}, evidence=evidence, sources=list(sources.values()), **found
-    )
+    known = summary.Discovery(unit, head=head, evidence=evidence, sources=list(sources.values()), **found)
     working = {r.get("checker") for r in found["items"] + found["tests"]} | {e.get("verifier") for e in evidence}
     last_word = {}
     for agent in sorted(a for a in working if isinstance(a, str) and a):
@@ -121,7 +120,7 @@ def load(unit: Unit) -> dict:
 
     return {
         "errors": errors,
-        "head": head[0] if head else {},
+        "head": head,
         "items": items,
         "changes": found["changes"],
         "options": found["options"],

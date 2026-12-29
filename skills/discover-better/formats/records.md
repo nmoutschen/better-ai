@@ -30,18 +30,18 @@ These fields hold text from outside, from web pages, the user's sources or other
 
 ## item
 
-`kind` is `problem` (id `P<n>`), `opportunity` (`O<n>`) or `behaviour` (`B<n>`). `rests_on` lists the items it rests on. Each risk has an id `R<n>` and a kind. `alternative` is `null` for the original idea, or names the move or the reality-check evidence that brought the alternative. `checker` and `since` are there while an analyst or a behaviour verifier works on the item, and `tries` from the first one on. A behaviour has `testable` and, once the behaviour verifier handed back, `ambiguity`. An item has no state field: its state and importance are the `to` of its last change for each.
+`kind` is `problem` (id `P<n>`), `opportunity` (`O<n>`) or `behaviour` (`B<n>`). `rests_on` lists the items it rests on. Each risk has an id `R<n>` and a kind. `alternative` is `null` for the original idea, or names the move or the reality-check evidence that brought the alternative. `checker` and `since` are there while an analyst or a behaviour verifier works on the item, and `tries` from the first one on. A behaviour has `testable` and, once the behaviour verifier handed back, `ambiguity`: leave the field out until then. An item has no state field: its state and importance are the `to` of its last change for each.
 
 ```
 {"type": "item", "kind": "<problem | opportunity>", "text": "<the item>", "rests_on": ["<P1>"], "risks": [{"id": "R1", "kind": "<value | usability | feasibility | viability>", "text": "<what could make it fail>"}], "alternative": null}
-{"type": "item", "kind": "behaviour", "text": "When <situation>, <who> can <observable result>", "rests_on": ["<P1 | O1>"], "risks": [], "alternative": null, "testable": {"form": "<ears | given when then>", "text": "<the testable form>"}, "ambiguity": "<what the behaviour verifier found unclear, in your words, or null>"}
+{"type": "item", "kind": "behaviour", "text": "When <situation>, <who> can <observable result>", "rests_on": ["<P1 | O1>"], "risks": [], "alternative": null, "testable": {"form": "<ears | given when then>", "text": "<the testable form>"}, "ambiguity": "<what the behaviour verifier found unclear, in your words, or that nothing is unclear>"}
 {"type": "item", "kind": "<...>", "text": "<...>", "rests_on": [], "risks": [], "alternative": {"type": "move", "move": "<M<n> the Switch>"}}
 {"type": "item", "kind": "<...>", "text": "<...>", "rests_on": [], "risks": [], "alternative": {"type": "reality_check", "evidence": ["<E-...>"]}, "checker": "<analyst name>", "since": "<UTC time>", "tries": ["<analyst name>"]}
 ```
 
 ## change
 
-What changed on an item or on the discovery, and why. `field` is `state`, `importance`, `risk`, `appetite` or `setting`. A state `to` is one of `unverified | checking | supported | contradicted | needs a test | waiting for you`; never `risk accepted`. An importance `to` is `high` or `lower`. A risk change names `risk` and has `to` `accepted`. `cause` holds at least one of `evidence`, `test`, `answer` and `reasoning`; cited evidence must count and bear on the item.
+What changed on an item or on the discovery, and why. `field` is `state`, `importance`, `risk`, `appetite` or `setting`. A state `to` is one of `unverified | checking | supported | contradicted | needs a test | waiting for you`; never `risk accepted`. An importance `to` is `high` or `lower`. A risk change names `risk` and has `to` `accepted`. The last change of the appetite or the setting is the one in use, except that a discovery whose head says `internal` stays internal: to make it external, ALSO `set` the head's `setting`. `cause` holds at least one of `evidence`, `test`, `answer` and `reasoning`; cited evidence must count and bear on the item.
 
 ```
 {"type": "change", "about": {"type": "item", "item": "<P1>"}, "field": "state", "from": "<unverified>", "to": "<supported>", "cause": {"evidence": ["<E-...>"]}}
@@ -141,10 +141,10 @@ The page adds each user action to the conversation with an `id`; `pending` lists
 - `choose`: ADD a move with the event as its answer;
 - `add_evidence`: ADD a `you` source and evidence whose `words` name the event;
 - `add_result`: ADD a `you` source and evidence whose `given` and `words` name the event, THEN `set` the test `done` with its `result`;
-- `edit`: `set` the record's `field` to `value`; for a risk (`R<n>`), `set` its item's `risks` with that risk's `field` changed; or ADD a change about the discovery for the appetite or the setting;
+- `edit`: `set` the record's `field` to `value`; for a risk (`R<n>`, or `<item>-R<n>`, such as `P1-R1`, where several items have an `R<n>`), `set` its item's `risks` with that risk's `field` changed; or ADD a change about the discovery for the appetite or the setting;
 - `remove`: `set` a test `removed` with the user's reason, or `set` the evidence `removed`, with a `reason` naming the event, and ADD the changes this causes for the items it bore on;
 - `redact`: RUN `redact` for the evidence.
 
 ## summary
 
-`python3 <skill dir>/scripts/better.pyz summary <unit>` prints one JSON line per fact, each with a `type`: `head` (the coordinator, the step, the status and `handed`, always first), `decision` and `event` (each open question and open page event), `move` (the last move), `brief` (each version), `item` (each item's state, importance and checker), `checking` (evidence still checking), and `warning` (counting evidence no change cites, stale `since` values and the other warnings of `check`). It exits 1 when a record does not fit its format, after printing what it could read.
+`python3 <skill dir>/scripts/better.pyz summary <unit>` prints one JSON line per fact, each with a `type`, in this order: `head` (the coordinator, the idea, the appetite, the setting, the step, the status and `handed`), `decision` (each question, with its `status` and `answer`), `event` (each page event not done, with its type as `event`), `move` (each move, the last one last), `brief` (each version), `item` (each item's state, importance, risks and checker), `evidence` (each piece still checking, without its words), and `warning` (each warning of `check`). It exits 1 when a record does not fit its format, after a last line `invalid` (the files and their errors).
