@@ -1090,7 +1090,7 @@ class ServeTest(Fixture):
     def test_linger_ends_the_server_after_the_unit_stops(self):
         flag = {"stopped": False}
         spec = page.PageSpec(**{**self.spec.__dict__, "stopped": lambda unit: flag["stopped"]})
-        page.PAGES["code-better"] = spec
+        page_shell.PAGES["code-better"] = spec
         thread, result, url, out, _ = self.run_serve("--linger", "0.2")
         time.sleep(0.6)
         self.assertTrue(thread.is_alive())  # not stopped: it serves on
@@ -1133,7 +1133,7 @@ class RegisterTest(unittest.TestCase):
                     heading=lambda data: ("t", "s"),
                 ),
             )
-            self.assertIs(page.PAGES["code-better"], spec)
+            self.assertIs(page_shell.PAGES["code-better"], spec)
         for name in ("page/shell.html", "page/page.js", "page/page.css"):
             self.assertTrue(resources.exists(name), name)
 
