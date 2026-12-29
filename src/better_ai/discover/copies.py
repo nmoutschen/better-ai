@@ -37,9 +37,15 @@ FREE_TEXT: dict[str, tuple[str, ...]] = {
 # Fields that hold an id, a time or a value of a fixed set: a word in one of them is never a person's words.
 FIXED = ("type", "at", "by", "id", "kind", "status", "field", "direction", "read", "move", "step", "note", "outcome")
 FIXED += ("form", "setting", "about", "runner", "coordinator", "since", "updated_at", "answered_at", "sha256")
-# The fields that hold what the person of the record said, by the file or the folder; in the log, those of an event the
-# user gave words in.
-SAID = {"evidence": ("words.text", "summary", "span", "page_words"), "sources": ("origin.given.text",)}
+# The fields that hold what someone said in that record itself, by the file or the folder: other evidence, and the user's
+# own answers. The same one word there is no copy. In the log, those of an event the user gave words in.
+SAID = {
+    "evidence": ("words.text", "summary", "span", "page_words"),
+    "sources": ("origin.given.text",),
+    "decisions.jsonl": ("answer.text",),
+    "moves.jsonl": ("answer.text",),
+    "changes.jsonl": ("cause.answer.text",),
+}
 _MARKS = " .,;:!?\u2026\"'\u201c\u201d\u201e\u2018\u2019\u00ab\u00bb()[]*_"  # what can stand around one word
 
 
@@ -115,7 +121,7 @@ class Words:
 
     def removed_from(self, value: str, *, own: bool = False) -> str:
         """The value with each copy replaced by one mark; copies that overlap are one. `own` says that the value is what
-        another person said: the same one word there is theirs, and no copy."""
+        someone said there, such as an answer: the same one word is theirs, and no copy."""
         out, end = [], 0
         for start, stop in self._found(self._long + ([] if own else self._quoted), value):
             if start >= end:
