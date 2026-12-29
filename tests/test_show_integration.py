@@ -22,6 +22,7 @@ import random
 import sys
 import unittest
 import xml.etree.ElementTree as ET
+from collections import Counter
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -179,6 +180,94 @@ class Highlights(unittest.TestCase):
         text = (ROOT / "skills" / "show-better" / "formats" / "spec.md").read_text(encoding="utf-8")
         row = next(line for line in text.splitlines() if line.startswith("| `highlight`"))
         self.assertIn("list", row)
+
+
+# ---------------------------------------------------------------- one highlight, one item
+
+
+def leaves(value, path=()):
+    """The path of every string in the data."""
+    if isinstance(value, dict):
+        for k, v in value.items():
+            yield from leaves(v, (*path, k))
+    elif isinstance(value, list):
+        for i, v in enumerate(value):
+            yield from leaves(v, (*path, i))
+    elif isinstance(value, str):
+        yield path
+
+
+def at(data, path):
+    for key in path:
+        data = data[key]
+    return data
+
+
+def renamed(data, path, name):
+    out = json.loads(json.dumps(data))
+    node = out
+    for key in path[:-1]:
+        node = node[key]
+    node[path[-1]] = name
+    return out
+
+
+def small_samples(module, n=6):
+    """The smallest of 60 samples, so that every optional part is likely there and each can be tried string by string."""
+    found = [spec.without_nulls(module.sample(random.Random(seed))) for seed in range(60)]
+    return sorted(found, key=lambda d: len(json.dumps(d)))[:n]
+
+
+class OneHighlightOneItem(unittest.TestCase):
+    def test_no_accepted_highlight_outlines_two_items_in_any_kind_S48(self):
+        """Every kind in the registry, so a kind added later is held to it: write one item's name into any other string
+        of the data; `check` then refuses the data or the highlight, or the highlight outlines what it did before."""
+        for kind, module in sorted(registry.KINDS.items()):
+            for data in small_samples(module):
+                for name in picked(module.highlights(data), random.Random(1)):
+                    if spec.problems(record_of(kind, data, [name]), []):
+                        continue
+                    before = len(hot(module.scene(data, frame_of(module), [name])))
+                    used = Counter(at(data, path) for path in leaves(data))
+                    for path in (p for p in leaves(data) if used[at(data, p)] == 1):  # a repeat is a reference
+                        other = renamed(data, path, name)
+                        try:
+                            refused = spec.problems(record_of(kind, other, [name]), [])
+                        except (KeyError, ValueError):
+                            continue  # the string was a reference or a date: not a name
+                        if refused:
+                            continue
+                        with self.subTest(kind=kind, name=name, path=path):
+                            after = len(hot(module.scene(other, frame_of(module), [name])))
+                            self.assertLessEqual(after, before, f"{name!r} now names two items")
+
+    def test_a_highlight_that_names_two_items_is_refused_and_an_unused_repeat_is_not_S48(self):
+        tree = {
+            "root": "All",
+            "branches": [{"label": "A", "leaves": ["notes"]}, {"label": "B", "leaves": ["notes"]}],
+        }
+        self.assertEqual(spec.problems(record_of("tree", tree, ["A"]), []), [])
+        found = spec.problems(record_of("tree", tree, ["notes"]), [])
+        self.assertEqual([f for f, _ in found], ["components[0].highlight[0]"])
+        self.assertIn("'notes' names two items", found[0][1])
+        table = {"columns": [{"label": "n"}, {"label": "v"}, {"label": "v"}], "rows": [["r", 1, 2]]}
+        self.assertEqual(spec.problems(record_of("table", table, ["r"]), []), [])
+        self.assertIn("names two items", str(spec.problems(record_of("table", table, ["r / v"]), [])))
+
+    def test_either_minus_sign_matches_a_name_in_every_kind_S9(self):
+        table = {"columns": [{"label": "n"}, {"label": "v"}], "rows": [[-5, 1], [6, 2]]}
+        tree = {"root": "All", "branches": [{"label": "change \u22123", "leaves": []}]}
+        module = registry.KINDS
+        for kind, data, names in (
+            ("table", table, ["-5", "\u22125", "-5 / v"]),
+            ("tree", tree, ["change -3", "change \u22123"]),
+        ):
+            plain = len(hot(module[kind].scene(data, frame_of(module[kind]), [])))
+            for name in names:
+                with self.subTest(kind=kind, name=name):
+                    self.assertEqual(spec.problems(record_of(kind, data, [name]), []), [])
+                    point = spec.point_of(module[kind], {"data": data, "highlight": [name]})
+                    self.assertGreater(len(hot(module[kind].scene(data, frame_of(module[kind]), point))), plain)
 
 
 # ---------------------------------------------------------------- shared helpers
