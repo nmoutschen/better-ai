@@ -314,6 +314,37 @@ class Width(unittest.TestCase):
         self.assertIn("| A column with a long name | Another long column name |", out)
         self.assertIn("### The first service uses every other service, which is the point of this canvas.", out)
 
+    def test_markdown_with_no_width_keeps_each_paragraph_and_list_item_one_line_A56(self):
+        record = prose_canvas()
+        matrix = {
+            "options": ["Lantern", "Quill"],
+            "groups": [
+                {
+                    "title": "g",
+                    "rows": [
+                        {
+                            "label": "r " * 19,
+                            "cells": [{"mark": "yes", "note": "one two three four five six seven eight"}] * 2,
+                        }
+                    ],
+                }
+            ],
+        }
+        record["components"].append({**record["components"][0], "id": "m", "kind": "matrix", "data": matrix})
+        for line in (out := reading.render_text(record, markdown=True).splitlines()):
+            self.assertFalse(line.startswith("  "), line)
+        self.assertIn("Source: " + record["components"][0]["source"], out)
+        self.assertEqual(sum("five six seven eight" in line for line in out), 1)
+        self.assertLessEqual(max(map(len, reading.render_text(record).splitlines()[:5])), 72)
+        with tempfile.TemporaryDirectory() as root:
+            repository(root)
+            title = "a long title " * 12
+            call(SKILL, "create", UNIT, "--by", "t", stdin=json.dumps({"title": "t", "subtitle": title}), cwd=root)
+            done = call(SKILL, "render", UNIT, "--format", "md", cwd=root)
+            self.assertIn(title, done.stdout.splitlines(), done.stderr)
+            done = call(SKILL, "render", UNIT, "--format", "text", cwd=root)
+            self.assertLessEqual(max(map(len, done.stdout.splitlines())), 72)
+
     def test_a_wrapped_markdown_line_never_starts_a_list_or_a_heading_A56(self):
         record = prose_canvas()
         record["components"][0]["source"] = "the counts of one two - three # four 12. five six seven eight nine ten"

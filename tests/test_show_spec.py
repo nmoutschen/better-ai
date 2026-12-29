@@ -109,6 +109,14 @@ def shape(record):
         ]
 
 
+def over_a_limit(module, data):
+    """What breaks a limit of a kind's data: the schema holds the lists and the characters, `limit_problems` the words."""
+    return [
+        *schema.validate_instance(data, module.SCHEMA, {}),
+        *spec.limit_problems("data", data, registry.limits_of(module)),
+    ]
+
+
 def repository(root):
     subprocess.run(["git", "init", "-q", root], check=True)
     return root
@@ -559,7 +567,17 @@ class Limits(unittest.TestCase):
         for module in [show_demo_kind, *registry.KINDS.values()]:
             for seed in range(30):
                 data = module.sample(random.Random(seed))
-                self.assertEqual(spec.limit_problems("data", data, registry.limits_of(module)), [], (module.KIND, seed))
+                self.assertEqual(over_a_limit(module, data), [], (module.KIND, seed))
+
+    def test_a_sample_over_a_list_or_a_character_limit_is_caught_S26(self):
+        for name, key in (("concept", "concepts"), ("sets", "items")):
+            module = registry.KINDS[name]
+            data = module.sample(random.Random(0))
+            self.assertEqual(over_a_limit(module, data), [])
+            more = {**data, key: data[key] * (module.LIMITS[key] + 1)}
+            self.assertEqual([p.field for p in over_a_limit(module, more)], [key])
+            long = {**data, key: [{**data[key][0], "label": "x" * (module.LIMITS["label"] + 1)}, *data[key][1:]]}
+            self.assertEqual([p.field for p in over_a_limit(module, long)], [f"{key}[0].label"])
 
     def test_too_many_items_a_long_label_and_a_long_point_are_refused_by_the_schema_S26(self):
         record = stamped()
