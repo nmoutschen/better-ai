@@ -171,7 +171,6 @@ class Nulls(Base):
         ((), "style"),
         (("components", 0), "highlight"),
         (("components", 0), "fills"),
-        (("components", 0), "detail"),
     ]
     NOT_NULLABLE = [((), "title"), ((), "groups"), (("components", 0), "point"), (("components", 0), "kind")]
 
@@ -258,3 +257,89 @@ class LiveData(Base):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def prose_canvas():
+    """A canvas whose text is long prose and one table: an adjacency of long names, a table of long cells."""
+    names = [f"service number {n}" for n in range(8)]
+    links = [{"from": names[0], "to": other} for other in names[1:]]
+    components = [
+        {
+            "id": "a",
+            "group": "g",
+            "kind": "adjacency",
+            "point": "The first service uses every other service, which is the point of this canvas.",
+            "source": "a long note on where these links were read, long enough to need more than one line",
+            "data": {"verb": "uses", "entities": names, "links": links},
+        },
+        {
+            "id": "t",
+            "group": "g",
+            "kind": "table",
+            "point": "Costs.",
+            "source": "s",
+            "data": {
+                "columns": [{"label": "A column with a long name"}, {"label": "Another long column name"}],
+                "rows": [["one", "two"]],
+            },
+        },
+    ]
+    return stamped(
+        groups=[{"id": "g", "title": "A group title that is long enough to need two lines"}],
+        components=components,
+        links=[{"from": "a", "to": "t", "label": "is what the second component measures"}],
+    )
+
+
+class Width(unittest.TestCase):
+    """A56: text keeps to the width where it can wrap, and options that do nothing are refused."""
+
+    def test_every_line_that_can_wrap_keeps_to_the_width_and_a_table_keeps_its_columns_A56(self):
+        row = "A column with a long name  Another long column name"
+        for out in (
+            reading.render_text(prose_canvas(), 30),
+            reading.render_text(prose_canvas(), 30, True),
+            reading.render_screen_reader(prose_canvas(), 30),
+        ):
+            self.assertEqual([x for x in out.splitlines() if len(x) > 30 and x.strip() != row], [], out)
+        self.assertIn("  " + row, reading.render_text(prose_canvas(), 30).splitlines())
+
+    def test_markdown_wraps_its_paragraphs_and_lists_and_no_heading_or_row_A56(self):
+        out = reading.render_text(prose_canvas(), 30, False, True).splitlines()
+        self.assertEqual([x for x in out if len(x) > 30 and not x.startswith(("#", "|"))], [])
+        self.assertIn("| A column with a long name | Another long column name |", out)
+        self.assertIn("### The first service uses every other service, which is the point of this canvas.", out)
+
+    def test_a_wrapped_markdown_line_never_starts_a_list_or_a_heading_A56(self):
+        record = prose_canvas()
+        record["components"][0]["source"] = "the counts of one two - three # four 12. five six seven eight nine ten"
+        for width in range(20, 50):
+            for line in reading.render_text(record, width, False, True).split("Source:")[1].splitlines()[1:]:
+                if not line or line.startswith(("#", "|", "- ")):
+                    break
+                self.assertNotRegex(line.strip(), r"^([-+*]|#+|\d+[.)])(\s|$)", f"width {width}")
+
+    def test_an_invalid_width_or_an_option_with_no_effect_is_refused_A56(self):
+        with tempfile.TemporaryDirectory() as root:
+            repository(root)
+            done = call(SKILL, "create", UNIT, "--by", "t", stdin=json.dumps({"title": "t", "subtitle": "s"}), cwd=root)
+            self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+            for args, says in (
+                (("--format", "text", "--width", "0"), "20 or more"),
+                (("--format", "md", "--width", "19"), "20 or more"),
+                (("--width", "80"), "--width works with --format text or md"),
+                (("--ascii",), "--ascii works with --format text or md"),
+            ):
+                done = call(SKILL, "render", UNIT, *args, cwd=root)
+                self.assertEqual(done.returncode, cli.EXIT_REFUSED, f"{args}: {done.stdout}{done.stderr}")
+                self.assertIn(says, done.stdout + done.stderr)
+
+
+class Empty(unittest.TestCase):
+    def test_check_says_that_a_canvas_with_no_components_is_empty_A61(self):
+        with tempfile.TemporaryDirectory() as root:
+            repository(root)
+            call(SKILL, "create", UNIT, "--by", "t", stdin=json.dumps({"title": "t", "subtitle": "s"}), cwd=root)
+            done = call(SKILL, "check", UNIT, cwd=root)
+            self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+            self.assertIn("EMPTY: the canvas has no components", done.stdout)

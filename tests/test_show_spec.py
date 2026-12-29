@@ -292,7 +292,7 @@ class NoDrawingInTheSpec(unittest.TestCase):
 
     def test_markup_in_the_point_is_refused_too_S2(self):
         record = stamped()
-        record["components"][1]["point"] = "A <svg> point."
+        record["components"][1]["point"] = "A <svg></svg> point."
         self.assertTrue(refused(record)[0].startswith("components[1].point: markup"))
 
     def test_a_width_on_a_component_and_on_its_data_is_refused_naming_the_field_S2(self):
@@ -473,6 +473,72 @@ class Components(unittest.TestCase):
                 [f"{f}: {m}" for f, m in spec.problems(stamped(), [])],
                 ["components[0].data.items[0]: bad", "components[1].data.items[0]: bad"],
             )
+
+
+class Terms(unittest.TestCase):
+    """A62: a canvas about commands or SVG shows its own terms; only real markup is refused."""
+
+    def problems_of(self, text):
+        record = stamped()
+        record["components"][0]["data"]["items"][0]["label"] = text
+        with mock.patch.dict(show_demo_kind.SCHEMA["$defs"]["item"]["properties"]["label"], {"maxLength": 80}):
+            return [line for line in refused(record) if "markup" in line]
+
+    def test_a_tag_name_or_a_placeholder_is_text_A62(self):
+        for text in ("<svg>", "<path>", "render <path>", "<path to file>", "a < b and c > d", "the <svg> element"):
+            with self.subTest(text):
+                self.assertEqual(self.problems_of(text), [])
+
+    def test_an_element_is_still_refused_A62(self):
+        for text in (
+            '<svg viewBox="0 0 1 1"><rect/></svg>',
+            '<path d="M0 0"/>',
+            "<svg/>",
+            "<path d=1>",
+            "x </svg>",
+            "<SVG></SVG>",
+        ):
+            with self.subTest(text):
+                self.assertEqual(len(self.problems_of(text)), 1)
+
+    def test_a_bare_tag_name_is_escaped_in_every_output_A62(self):
+        record = stamped()
+        record["components"][0]["point"] = record["links"][0]["label"] = "About <svg>"
+        record["components"][0]["data"]["items"][0]["label"] = "<svg>"
+        record["groups"][0]["title"] = "<svg>"
+        with demo_kind():
+            data = canvas.page_data(record, [])
+            exported = canvas.standalone(record, [])
+            markdown = reading.render_text(record, 72, False, True)
+            spoken = reading.render_screen_reader(record, 72)
+        drawn = data["components"][0]["svg"]
+        self.assertIn("&lt;svg&gt;", drawn)
+        self.assertNotIn("<svg>", drawn)
+        self.assertNotIn("<svg>", exported)
+        self.assertNotIn("<svg>", markdown)
+        self.assertIn("About &lt;svg>", markdown)
+        self.assertIn("- &lt;svg>: 4", markdown)
+        self.assertIn("About <svg>", spoken)  # plain text: nothing reads it as markup
+
+
+class Fields(unittest.TestCase):
+    def test_detail_and_document_sections_are_refused_by_name_A50(self):
+        record = stamped(document={"title": "d", "sections": [{"id": 1, "label": "l"}]})
+        record["components"][0]["detail"] = {"text": "lost"}
+        found = "\n".join(shape(record))
+        self.assertIn("document.sections", found)
+        record.pop("document")
+        self.assertIn("components[0].detail: not allowed", "\n".join(shape(record)))
+
+    def test_an_optional_field_outside_data_may_be_null_as_the_format_says_A51(self):
+        record = stamped(links=None, document=None, source=None, lang=None)
+        self.assertEqual(shape(record), [])
+        text = (ROOT / "skills/show-better/formats/spec.md").read_text(encoding="utf-8")
+        self.assertIn(
+            "A field outside `data` that is optional may be `null`, which means the same as leaving it out. "
+            "INSIDE `data`, LEAVE an optional field out: `null` is refused there, except as the `value` of a `bars` item",
+            text,
+        )
 
 
 class Limits(unittest.TestCase):

@@ -16,6 +16,7 @@ import random
 import re
 import sys
 import unittest
+import urllib.parse
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -355,6 +356,17 @@ class Matrix(unittest.TestCase):
         words = [t.text for t in texts(self.scene())]
         self.assertTrue(any("wrapper" in w for w in words))
         self.assertTrue(any("rubric" in w for w in words))
+
+    def test_the_tags_of_a_row_keep_each_use_id_whole_A16(self):
+        data = copy.deepcopy(MATRIX)
+        data["uses"] = [{"id": "mobile app", "label": "Mobile"}, {"id": "a,b é", "label": "Both"}]
+        data["groups"][0]["rows"][0]["tags"] = ["mobile app", "a,b é"]
+        for group in data["groups"]:
+            for row in group["rows"][1:] if group is data["groups"][0] else group["rows"]:
+                row["tags"] = []
+        scene = load("matrix").scene(data, sc.Box(0, 0, 760, 600), [])
+        row = next(s for s in scene.shapes if isinstance(s, sc.Rect) and s.role == "filter-row")
+        self.assertEqual([urllib.parse.unquote(t) for t in row.attrs["data-tags"].split(" ")], ["mobile app", "a,b é"])
 
     def test_rows_sit_under_group_headings_in_order(self):
         t = texts(self.scene())

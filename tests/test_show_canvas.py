@@ -434,6 +434,27 @@ class BoxMin(unittest.TestCase):
         narrower = {"w": least["w"] - 1, "h": least["h"]}
         self.assertTrue([m for m in registry.KINDS.values() if canvas.narrow(m, narrower)], "the width is the least")
 
+    def test_the_stored_box_min_is_what_the_examples_need_A77(self):
+        """When this fails, a kind's example or the cell's parts changed: put the pair it shows in canvas.BOX_MIN."""
+        examples = [(m, docs.example(m)) for m in registry.KINDS.values()]
+        inner = max(max(float(m.SIZE[0]), m.scene(d, sc.Box(0, 0, *m.SIZE), []).frame.w) for m, d in examples)
+        height = 0.0
+        for module, data in examples:
+            tall = float(module.SIZE[1])
+            for _ in range(4):  # a drawing given more height may ask for more: draw again at what it asked
+                drawn = module.scene(data, sc.Box(0, 0, inner, tall), []).frame
+                if drawn.h <= tall + 0.5:
+                    break
+                tall = drawn.h
+            height = max(height, tall + canvas._chrome(inner, {"point": "x", "source": "x"}, module, None))
+        self.assertEqual(canvas.BOX_MIN, (math.ceil(inner + 2 * canvas.CELL_EDGE), math.ceil(height)))
+
+    def test_neither_the_page_data_nor_the_exported_file_draws_an_example_A77(self):
+        with kinds(), mock.patch.object(docs, "example", side_effect=AssertionError("an example was drawn")):
+            record = canvas_of([demo("a", "g")])
+            self.assertIn("box_min", placed(record))
+            self.assertIn("box_min", canvas.standalone(record, []))
+
     def test_the_page_data_carries_box_min_and_keep_in(self):
         with kinds():
             least = canvas.box_min()
