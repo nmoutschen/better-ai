@@ -23,7 +23,7 @@ from better import call as better_call  # noqa: E402
 from better import run as better_run  # noqa: E402
 
 from better_ai import page, schema  # noqa: E402
-from better_ai.architect import commands, diagram, model  # noqa: E402
+from better_ai.architect import commands, diagram, model, pagespec  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 PACKAGE = ROOT / "src" / "better_ai" / "architect"
@@ -179,6 +179,145 @@ class Architect(unittest.TestCase):
         code, out, _ = rec.run_cli("check", str(self.folder))
         self.assertEqual(code, 1)
         self.assertIn("architect.json:1: document.file: invalid source path", out)
+
+    # What each reviewer reads, and so what makes its perspective due again: design.json whole, design.md and the
+    # requirements for every perspective, and for a repo standard's own reviewer also the standard's file.
+    EVERY = ("security", "observability", "house-style")
+
+    def reviewed(self):
+        """The example with a trust group, a design document and a perspective for a repo standard, all reviewed."""
+        docs = self.repo / "docs"
+        docs.mkdir(exist_ok=True)
+        (docs / "style.md").write_text("Name things.\n")
+        (docs / "other.md").write_text("Nothing here is reviewed.\n")
+        (docs / "design.md").write_text("# Ex\n\n## Risks\n\nNone.\n")
+        meta = self.folder / "architect.json"
+        meta.write_text(json.dumps({**json.loads(meta.read_text()), "document": {"file": "docs/design.md"}}))
+        style = {"id": "house-style", "name": "House style", "from": {"type": "standard", "file": "docs/style.md"}}
+        self.update("perspectives.jsonl", lambda rows: rows.append({**rows[0], **style}))
+        for name in ("findings.jsonl", "reviews.jsonl"):
+            (self.folder / name).unlink(missing_ok=True)
+
+        def zones(design):
+            inside = [node["id"] for node in design["containers"]["nodes"]][:2]
+            design["containers"]["groups"].append({"id": "zone", "label": "Zone", "kind": "trust", "members": inside})
+
+        self.redesign(zones)
+        self.command("review", "--perspectives", *self.EVERY)
+
+    def redesign(self, change):
+        path = self.folder / "design.json"
+        design = json.loads(path.read_text())
+        change(design)
+        path.write_text(json.dumps(design))
+
+    def test_a_change_to_anything_a_reviewer_reads_makes_its_review_due_again(self):
+        def group(design):
+            return next(g for g in design["containers"]["groups"] if g["id"] == "zone")
+
+        def move_a_box(design):
+            group(design)["members"].pop()
+
+        def drop_the_group(design):
+            design["containers"]["groups"].remove(group(design))
+
+        def add_a_group(design):
+            design["containers"]["groups"].append({**group(design), "id": "host", "kind": "runs"})
+
+        def swap_a_participant(design):
+            people = design["flows"][0]["participants"]
+            people[0]["box"], people[1]["box"] = people[1]["box"], people[0]["box"]
+
+        def reverse_two_steps(design):
+            steps = design["flows"][0]["steps"]
+            steps[0], steps[1] = steps[1], steps[0]
+
+        def drop_a_flow(design):
+            design["flows"].pop()
+
+        def nothing(design):
+            """The same design in another order that means nothing."""
+            group(design)["members"].reverse()
+            design["containers"]["nodes"].reverse()
+            design["containers"]["groups"].reverse()
+            design["flows"][0]["participants"].reverse()
+
+        def write(name, text):
+            return lambda: (self.repo / "docs" / name).write_text(text)
+
+        first, last = (json.loads((self.folder / "design.json").read_text())["flows"][at] for at in (0, -1))
+        steps = [f"step:{first['id']}/{step['id']}" for step in first["steps"][:2]]
+        gone = [f"step:{last['id']}/{step['id']}" for step in last["steps"]]
+        flow = f"flow:{first['id']}"
+        cases = [
+            (move_a_box, ["group:zone"], self.EVERY),
+            (drop_the_group, ["group:zone"], self.EVERY),
+            (add_a_group, ["group:host"], self.EVERY),
+            (swap_a_participant, [flow], self.EVERY),
+            (reverse_two_steps, steps, self.EVERY),
+            (drop_a_flow, [*gone, f"flow:{last['id']}"], self.EVERY),
+            (nothing, [], ()),
+            (write("design.md", "# Ex\n\n## Risks\n\nMany.\n"), ["section:Risks"], self.EVERY),
+            (write("style.md", "Name things well.\n"), ["standard:house-style"], ("house-style",)),
+            (write("other.md", "Changed.\n"), [], ()),
+        ]
+        self.reviewed()
+        kept = {
+            path: path.read_bytes()
+            for path in (self.folder / "design.json", *(self.repo / "docs").iterdir())
+            if path.is_file()
+        }
+        for at, (change, since, due) in enumerate(cases):
+            with self.subTest(case=at, change=getattr(change, "__name__", "")):
+                for path, data in kept.items():
+                    path.write_bytes(data)
+                view = model.model(self.read())
+                self.assertEqual((view["errors"], view["since"], view["rerun"]), ([], [], []))
+                if change.__name__ == "<lambda>":
+                    change()
+                else:
+                    self.redesign(change)
+                view = model.model(self.read())
+                self.assertEqual(sorted(view["since"]), sorted(since))
+                self.assertEqual(view["rerun"], [p for p in self.EVERY if p in due])
+
+        self.redesign(reverse_two_steps)
+        self.redesign(move_a_box)
+        self.redesign(drop_a_flow)
+        view = model.model(self.read())
+        self.assertEqual(view["change_labels"]["group:zone"], "Group Zone")
+        self.assertEqual(view["removed"], [*gone, f"flow:{last['id']}"])
+        counts = self.render_javascript(view, "changeCounts(data.since)")
+        self.assertIn("1 group", counts)
+        self.assertIn("1 flow", counts)
+        self.command("review", "--perspectives", *self.EVERY)
+        self.assertEqual(model.model(self.read())["since"], [])
+        self.assertEqual(rec.run_cli("check", str(self.folder)), (0, "", ""))
+
+    def test_a_review_from_before_groups_and_flows_had_fingerprints_keeps_its_state(self):
+        """It cannot say whether a group or a participant changed; it does hold the steps in their order."""
+        self.reviewed()
+        self.update("reviews.jsonl", lambda rows: rows[0].pop("reads", None))
+        self.assertEqual(model.model(self.read())["since"], [])
+        self.redesign(lambda design: design["containers"]["groups"].clear())
+        self.assertEqual(model.model(self.read())["rerun"], [])
+        self.redesign(lambda design: design["flows"][0]["steps"].reverse())
+        self.assertEqual(model.model(self.read())["rerun"], list(self.EVERY))
+
+    def test_the_page_reloads_when_the_design_document_or_a_standard_changes(self):
+        self.reviewed()
+        seen = pagespec.revision(self.unit)
+        self.assertEqual(pagespec.revision(self.unit), seen)
+        (self.repo / "docs" / "other.md").write_text("Not on the page.\n")
+        self.assertEqual(pagespec.revision(self.unit), seen)
+        for name in ("design.md", "style.md"):
+            (self.repo / "docs" / name).write_text("# New\n")
+            now = pagespec.revision(self.unit)
+            self.assertNotEqual(now, seen, name)
+            seen = now
+        for broken in ("{", "[]", '{"document": 1}'):
+            (self.folder / "architect.json").write_text(broken)
+            self.assertTrue(pagespec.revision(self.unit))
 
     def test_review_appends_after_a_file_that_lacks_its_final_newline(self):
         path = self.folder / "reviews.jsonl"
@@ -677,6 +816,26 @@ class Architect(unittest.TestCase):
         after = sorted(p.relative_to(self.repo).as_posix() for p in self.repo.rglob("*") if ".git" not in p.parts)
         self.assertEqual(after, before)
 
+    def test_specs_keeps_every_value_in_its_cell_or_on_its_line(self):
+        spec = {"type": "spec", "id": "S1", "statement": "Split on \\| or |.\r\nThen stop.", "checked_by": "a\\"}
+        gap = {"type": "gap", "id": "G1", "text": "Unclear.\n## Not a heading", "status": "assumed"}
+        gap.update(choice="one\ntwo", if_wrong="less\n\n# more")
+        unlinked = {"type": "unlinked", "item": "Cache\n# no", "why": "old\n| x |"}
+        text = commands.specs_md([spec, gap, unlinked], {"title": "A\n# B", "summary": "One.\n## Two"})
+        lines = text.splitlines()
+        self.assertEqual(
+            [line for line in lines if line.startswith("#")],
+            ["# Spec: A # B", "## Gaps", "## Design items with no requirement"],
+        )
+        row = next(line for line in lines if line.startswith("| S1"))
+        self.assertIn(r"Split on \\\| or \|. Then stop.", row)
+        cells = re.split(r"(?<!\\)(?:\\\\)*\|", row)  # a bar after an odd number of backslashes is text
+        self.assertEqual(len(cells), 6, row)
+        self.assertIn(
+            "- G1: Unclear. ## Not a heading assumed: one two. If wrong, the user would see: less # more", text
+        )
+        self.assertIn("- Cache # no: old | x |", text)
+
     def test_register_writes_the_kinds_into_the_unit(self):
         out = self.command("register")
         self.assertIn(f"{self.unit.label}/register.html", out)
@@ -706,6 +865,31 @@ class Architect(unittest.TestCase):
         self.assertEqual(data["title"], self.load()["title"])
         self.assertEqual(len(data["events"]), len((self.folder / "conversation.jsonl").read_text().splitlines()))
         self.assertEqual(rec.run_cli("check", str(self.folder)), (0, "", ""))
+
+    def test_render_removes_the_drawings_it_wrote_that_the_design_no_longer_has(self):
+        self.command("render")
+        render = self.folder / "render"
+        first = {p.name for p in render.glob("*.svg")}
+        (render / "containers-old.svg").write_text("<svg/>")  # the user's own, named like a drawing
+        (render / "flow2-after.svg").write_text("<svg>edited</svg>")  # a drawing the user changed
+        self.redesign(lambda design: design["flows"].clear())
+        for path in ("findings.jsonl", "reviews.jsonl"):  # they name parts of the flows
+            (self.folder / path).unlink()
+        self.command("render")
+        self.assertEqual(
+            {p.name for p in render.glob("*.svg")},
+            {"containers-before.svg", "containers-after.svg", "containers-old.svg", "flow2-after.svg"},
+        )
+        self.assertIn("flow1-before.svg", first)
+        self.assertEqual((render / "flow2-after.svg").read_text(), "<svg>edited</svg>")
+        self.command("render")
+        self.assertTrue((render / "flow2-after.svg").exists())
+        self.assertEqual(rec.run_cli("check", str(self.folder)), (0, "", ""))
+
+    def test_render_reads_the_folder_once(self):
+        with mock.patch.object(model, "read_folder", side_effect=model.read_folder) as read:
+            self.command("render")
+        self.assertEqual(read.call_count, 1)
 
     def test_render_refuses_a_design_it_cannot_draw_and_writes_nothing(self):
         path = self.folder / "design.json"
@@ -874,6 +1058,18 @@ def better_env():
     import os
 
     return {**os.environ, "BETTER_AI_SKILL": SKILL, "PYTHONUNBUFFERED": "1"}
+
+
+class SkillText(unittest.TestCase):
+    def test_the_page_starts_and_is_watched_on_the_conditions_the_other_skills_state(self):
+        text = (rec.SKILL / "modes" / "design.md").read_text(encoding="utf-8")
+        start = next(line for line in text.splitlines() if "better.pyz serve <unit>" in line)
+        self.assertIn(
+            "IF the harness can run a shell command in the background, and the user's browser can reach", start
+        )
+        self.assertIn("better.pyz serve <unit> --open`", start)
+        watch = next(line for line in text.splitlines() if "better.pyz wait <unit>` in the background" in line)
+        self.assertIn("IF your harness tells you when a background command ends", watch)
 
 
 class UnitBoundaries(unittest.TestCase):
