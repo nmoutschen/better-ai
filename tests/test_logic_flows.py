@@ -9,9 +9,10 @@ import unittest
 import xml.etree.ElementTree as ET
 from itertools import pairwise
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from better_ai.architect import diagram, model  # noqa: E402
+from better_ai.architect import checks, diagram, model  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 PACKAGE = ROOT / "src" / "better_ai" / "architect"
@@ -205,6 +206,28 @@ class LogicFlowChecks(unittest.TestCase):
         found = errors(design)
         self.assertIn("'stuck'", found)
         self.assertIn("after", found)
+
+    def test_a_long_logic_flow_is_laid_out_by_the_check_and_the_page(self):
+        """The check lays out logic flows as the page does: a chain of 1,500 steps passed the check and then failed on
+        the page, at Python's limit on nested calls."""
+        nodes = [{"id": "s", "type": "start"}]
+        nodes += [{"id": f"n{i}", "type": "step", "label": "x"} for i in range(1500)]
+        nodes += [{"id": "x", "type": "exit", "label": "end", "outcome": "positive"}]
+        edges = [{"id": f"e{i}", "from": a["id"], "to": b["id"]} for i, (a, b) in enumerate(pairwise(nodes))]
+        self.assertEqual(diagram.back_edges({"nodes": nodes, "edges": edges}), set())
+
+    def test_the_layout_of_a_design_holds_its_logic_flows(self):
+        design = example()
+        with mock.patch.object(diagram, "logic_layout", side_effect=ValueError("no room")):
+            record = {"type": "design", "at": "2026-11-29T10:00:00Z", "by": "architect", **design}
+            self.assertEqual(checks._design_renders(record, None), [("(diagram)", "no room")])
+
+    def test_a_logic_flow_is_laid_out_once_for_all_its_versions(self):
+        design = example()
+        count = sum(flow.get("kind") == "logic" for flow in design["flows"])
+        with mock.patch.object(diagram, "logic_layout", side_effect=diagram.logic_layout) as laid_out:
+            diagram.drawings(design)
+        self.assertEqual(laid_out.call_count, count)
 
     def test_exit_needs_label_and_outcome(self):
         design = example()
