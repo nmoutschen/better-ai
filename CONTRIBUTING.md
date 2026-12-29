@@ -23,14 +23,17 @@ the source hash a `.pyz` reports (`better.pyz --help` prints it).
 
 ### Files to read closely
 
-Three files carry the trust in the shipped bytes. A pull request that touches one of them gets a close read, and
-CODEOWNERS asks the maintainer to review it:
+Three files carry the trust in the shipped bytes. A pull request that touches one of them needs a close read, and
+CODEOWNERS asks the maintainer for a review, which the repository does not require before a merge:
 
 - `tools/build.py`: it decides what goes into each `.pyz`;
 - `src/better_ai/skills.json`: it lists what goes into which `.pyz`;
-- `.github/workflows/`: it holds the checks that prove the committed `.pyz` files come from the source. The
-  required check `Base build` builds the pull request's `src/` with the base branch's `tools/build.py` and fails if
-  the committed `.pyz` files differ; it never runs the pull request's code.
+- `.github/workflows/`: it holds the checks that the committed `.pyz` files come from the source.
 
-Change `tools/build.py` in its own pull request, apart from `src/`: the base build is the reference that proves the
+The one required check is `ci`. Its build check compares the committed `.pyz` files with a build of the source, using
+the pull request's own `tools/build.py` and workflow. The `Base build` workflow is meant to make the same comparison
+with the base branch's `tools/build.py`, without running the pull request's code; it is not a required check, and
+GitHub does not currently start it. So nothing but review proves a change to the build or the workflows.
+
+Change `tools/build.py` in its own pull request, apart from `src/`: the build on the base branch is the reference for the
 source change, and `--check --base <commit>` fails when one change touches both.
