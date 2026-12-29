@@ -24,7 +24,7 @@ from .conversation import (
     token_of,
     too_long,
 )
-from .shell import spec_of, static_page, use_theme, with_old_note
+from .pages import spec_of, static_page, use_theme, with_old_note
 
 WAIT_DEFAULT = 600  # seconds `wait` waits, in every skill
 START_GRACE = 30  # seconds `wait` gives a `serve` started with it to check the records and open the page

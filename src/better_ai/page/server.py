@@ -44,7 +44,7 @@ from .conversation import (
     token_of,
     too_long,
 )
-from .shell import (
+from .pages import (
     CONTENT_TYPES,
     THEME_URL,
     PageSpec,

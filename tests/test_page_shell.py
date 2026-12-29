@@ -7,7 +7,6 @@ borrows (`code-better`, `.code/<slug>`), and its main section and events schema 
 
 import contextlib
 import http.client
-import importlib
 import io
 import json
 import os
@@ -29,10 +28,9 @@ import better  # noqa: E402
 
 from better_ai import cli, code, page, paths, resources, schema  # noqa: E402
 from better_ai.page import conversation as page_conversation  # noqa: E402
+from better_ai.page import pages  # noqa: E402
 from better_ai.page import server as page_server  # noqa: E402
 from better_ai.page import verbs as page_verbs  # noqa: E402
-
-page_shell = importlib.import_module("better_ai.page.shell")  # `page.shell` is the function of that name
 
 assert code  # imported so its own registration, if any, happens before the tests replace it
 
@@ -107,9 +105,9 @@ class Fixture(unittest.TestCase):
             return bundled[name].encode() if name in bundled else real_bytes(name)
 
         for target in (
-            mock.patch.object(page_shell, "PAGES", {"code-better": self.spec}),
+            mock.patch.object(pages, "PAGES", {"code-better": self.spec}),
             mock.patch.object(page_server, "load_docs", lambda skill: self.docs),
-            mock.patch.object(page_shell, "load_docs", lambda skill: self.docs),
+            mock.patch.object(pages, "load_docs", lambda skill: self.docs),
             mock.patch.object(page_verbs, "load_docs", lambda skill: self.docs),
             mock.patch.object(resources, "read_text", text),
             mock.patch.object(resources, "read_bytes", data),
@@ -244,7 +242,7 @@ class ShellTest(Fixture):
         )  # every page's data holds the threshold
         self.assertLess(text.index('id="page-data"'), text.index('id="page-config"'))
         with (
-            mock.patch.object(page_shell, "shell", return_value="<p>no links</p>"),
+            mock.patch.object(pages, "shell", return_value="<p>no links</p>"),
             self.assertRaisesRegex(ValueError, "does not link /page.css"),
         ):
             page.static_page(self.spec, data)
@@ -992,7 +990,7 @@ class VerbsTest(Fixture):
 
     def test_wait_does_not_ask_to_serve_a_unit_that_stopped(self):
         """The server ends when its unit stops: `run serve again` would send the agent round in a loop."""
-        with mock.patch.object(page_shell, "PAGES", {"code-better": fixture_spec(stopped=lambda unit: True)}):
+        with mock.patch.object(pages, "PAGES", {"code-better": fixture_spec(stopped=lambda unit: True)}):
             code_, out, err = self.cli("wait", self.unit_arg, "--timeout", "20")
         self.assertEqual((code_, err), (0, ""))
         self.assertIn("Do not start wait again", out)
@@ -1013,7 +1011,7 @@ class VerbsTest(Fixture):
                 self.assertIn(f"{name}: {saying}", refusal[0])
 
     def test_a_skill_without_a_page_refuses(self):
-        with mock.patch.object(page_shell, "PAGES", {}):
+        with mock.patch.object(pages, "PAGES", {}):
             code_, _, err = self.cli("pending", self.unit_arg)
         self.assertEqual(code_, 1)
         self.assertIn("has no page", err)
@@ -1090,7 +1088,7 @@ class ServeTest(Fixture):
     def test_linger_ends_the_server_after_the_unit_stops(self):
         flag = {"stopped": False}
         spec = page.PageSpec(**{**self.spec.__dict__, "stopped": lambda unit: flag["stopped"]})
-        page_shell.PAGES["code-better"] = spec
+        pages.PAGES["code-better"] = spec
         thread, result, url, out, _ = self.run_serve("--linger", "0.2")
         time.sleep(0.6)
         self.assertTrue(thread.is_alive())  # not stopped: it serves on
@@ -1116,12 +1114,12 @@ class RegisterTest(unittest.TestCase):
             ({"js": ("/x.js",)}, "not in the asset table"),
             ({"main": "page/missing.html"}, "not bundled"),
         ):
-            with mock.patch.object(page_shell, "PAGES", {}), self.assertRaises(ValueError, msg=str(fields)) as caught:
+            with mock.patch.object(pages, "PAGES", {}), self.assertRaises(ValueError, msg=str(fields)) as caught:
                 page.register(skill, page.PageSpec(**{**base, **fields}))
             self.assertIn(message, str(caught.exception))
 
     def test_a_good_spec_registers_and_the_shared_files_are_bundled(self):
-        with mock.patch.object(page_shell, "PAGES", {}):
+        with mock.patch.object(pages, "PAGES", {}):
             spec = page.register(
                 code.SKILL,
                 page.PageSpec(
@@ -1133,7 +1131,7 @@ class RegisterTest(unittest.TestCase):
                     heading=lambda data: ("t", "s"),
                 ),
             )
-            self.assertIs(page_shell.PAGES["code-better"], spec)
+            self.assertIs(pages.PAGES["code-better"], spec)
         for name in ("page/shell.html", "page/page.js", "page/page.css"):
             self.assertTrue(resources.exists(name), name)
 

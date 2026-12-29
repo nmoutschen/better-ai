@@ -15,8 +15,8 @@ from .. import paths, schema
 from ..paths import Refused, Unit
 from ..skill import Skill
 
-if TYPE_CHECKING:  # shell.py imports this module
-    from .shell import PageSpec
+if TYPE_CHECKING:  # pages.py imports this module
+    from .pages import PageSpec
 
 
 COMMON = "conversation.schema.json"

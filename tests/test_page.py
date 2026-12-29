@@ -66,7 +66,7 @@ class Fixture(shell.Fixture):
     def stoppable(self, **more):
         """A page whose unit stops when the returned flag is set, so a test ends its server."""
         flag = threading.Event()
-        shell.page_shell.PAGES["code-better"] = shell.fixture_spec(stopped=lambda unit: flag.is_set(), **more)
+        shell.pages.PAGES["code-better"] = shell.fixture_spec(stopped=lambda unit: flag.is_set(), **more)
         self.addCleanup(flag.set)
         return flag
 
@@ -121,7 +121,7 @@ class LifeTest(Fixture):
                 (self.unit_dir / "conversation.jsonl").unlink()
 
     def test_the_limit_ends_a_server_whose_ticks_fail_too_S5(self):
-        shell.page_shell.PAGES["code-better"] = shell.fixture_spec(tick=mock.Mock(side_effect=ValueError("broken")))
+        shell.pages.PAGES["code-better"] = shell.fixture_spec(tick=mock.Mock(side_effect=ValueError("broken")))
         with mock.patch.object(page_server, "IDLE", 0.3):
             thread, result, *_ = self.start()
             thread.join(10)
@@ -134,7 +134,7 @@ class LifeTest(Fixture):
             ticks.append(1)
             raise ValueError(message[0])
 
-        shell.page_shell.PAGES["code-better"] = shell.fixture_spec(tick=tick)
+        shell.pages.PAGES["code-better"] = shell.fixture_spec(tick=tick)
         *_, err = self.start()
         self.addCleanup(shutil.rmtree, self.unit_dir)
         self.assertTrue(self.until(lambda: len(ticks) >= 4))
