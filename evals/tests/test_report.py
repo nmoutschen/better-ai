@@ -624,6 +624,16 @@ def test_identical_differences_are_marked_only_when_the_sign_flip_test_agrees() 
     assert report.CategoryRow("A", "a", 0, {}, None, None, None).mark() == "–"
 
 
+def test_equal_changes_that_differ_in_the_last_digit_are_still_equal() -> None:
+    """1/3 to 2/3 and 2/3 to 1 are one same change, although the two differences are not the same float."""
+    passed = {"a1": ([1, 0, 0], [1, 1, 0]), "a2": ([1, 1, 0], [1, 1, 1])}
+    for before, after in ((0, 1), (1, 0)):
+        runs = [run(c, "no-skill", p) for c, both in passed.items() for p in both[before]]
+        runs += [run(c, "skill", p) for c, both in passed.items() for p in both[after]]
+        _, found = report.category_rows(runs, [{"name": "A", "does": "a", "cases": ["a1", "a2"]}])
+        assert found[0].mark() == "–"
+
+
 def test_table_and_chart_explain_the_dash_only_when_a_row_has_it() -> None:
     """The legend for – appears under the table and in the chart with a – row, and not without one."""
     columns, rows = report.category_rows(scored(), CATEGORIES)
@@ -655,7 +665,7 @@ def test_tables_name_cases_without_a_scored_run_and_unequal_run_counts(
         left_out = next(line for line in out.splitlines() if line.startswith("No scored run"))
         assert "a2 (" in left_out and "a3 (" in left_out, flag
         assert "Unequal numbers of scored runs" in out, flag
-        assert unequal.split(" (")[0] in out.split("Unequal numbers of scored runs")[1], flag
+        assert unequal in out.split("Unequal numbers of scored runs")[1], flag
     assert "No scored run" not in print_tables(monkeypatch, capsys, scored(), "--pr")
     assert "Unequal" not in print_tables(monkeypatch, capsys, scored(), "--pr")
 

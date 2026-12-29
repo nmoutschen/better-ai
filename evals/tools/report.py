@@ -583,7 +583,7 @@ class CategoryRow:
         points = round(self.change * 100)
         if points == 0 or self.low < 0 < self.high:
             return "="
-        if self.low == self.high:
+        if math.isclose(self.low, self.high, abs_tol=1e-9):  # equal changes can differ in the last digit
             p_value = sign_flip_p_value([self.change] * self.cases, random.Random(RANDOM_SEED))
             if p_value >= CLEAR_P:
                 return "–"
