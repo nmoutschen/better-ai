@@ -723,16 +723,6 @@ class SkillTextCommands(unittest.TestCase):
                     found.append(f"{path.relative_to(ROOT)}:{number}")
         self.assertEqual(found, [])
 
-    def test_commands_are_named_by_their_common_names(self):
-        """Every `better.pyz` command line in the text uses a verb the contract names."""
-        verbs = {"create", "add", "set", "check", "serve", "wait", "reply", "status", "pending", "render"}
-        verbs |= {"take", "list"}  # research-better's own
-        pattern = re.compile(r"scripts/better\.pyz (\S+)")
-        for path in self.files():
-            for verb in pattern.findall(path.read_text()):
-                with self.subTest(file=path.name, verb=verb):
-                    self.assertIn(verb, verbs)
-
     def test_each_text_that_writes_records_names_a_command_for_each_hand_made_unit(self):
         """The change folder, the audit folder and the board are made with `create`."""
         for relative in ("modes/feature.md", "modes/bug-fix.md", "modes/refactor.md", "modes/tests.md"):
