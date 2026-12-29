@@ -44,9 +44,13 @@ function controls(doc, conv, redraw) {
 
 function dashboard() {
   const { doc, env } = shell([['div', 'tables']]);
+  const main = doc.createElement('main');
+  main.className = 'view';
+  main.rect = { left: 0, right: 700, width: 700, top: 50, bottom: 800, height: 750 };
+  doc.body.append(main);
   Object.assign(env, { pageShowErrors: () => {}, pageHeading: () => {}, pageFetch: () => new Promise(() => {}), setInterval: () => {},
     addEventListener: () => {}, innerWidth: 1000, innerHeight: 800, getComputedStyle: stand() });
-  const page = new Function(...Object.keys(env), read('code', 'dashboard.js') + '; return {render, conv};')(...Object.values(env));
+  const page = new Function(...Object.keys(env), read('code', 'dashboard.js') + '; return {render, conv, placePop};')(...Object.values(env));
   const data = (title, tasks) => ({ now: NOW, name: 'x', agents: [], git: {},
     tasks: tasks || [{ id: 'T1', task: title, mode: 'feature', status: 'todo' }],
     conversation: [
@@ -61,6 +65,7 @@ function dashboard() {
   p.label = 'Message about T1';
   p.on = { kind: 'task', id: 'T1', title: 'T1 Export' };
   p.modal = 'true';
+  p.place = page.placePop;
   return p;
 }
 
@@ -81,7 +86,7 @@ function board(kind = 'question', snapshot = null) {
   doc.body.append(row);
   const map = doc.createElement('div'), content = doc.createElement('div');  // the map: its questions are drawn into it
   map.className = 'map'; content.id = 'content'; map.append(content); doc.body.append(map);
-  const page = loadBoard('{render, conv}', env);
+  const page = loadBoard('{render, conv, placePop}', env);
   const on = kind === 'question' ? { kind: 'question', id: 'Q-1', title: 'Page speed' } : { kind: 'agent', id: 'w2', title: 'w2' };
   page.render(snapshot || boardData('First.', null, on));
   const p = controls(doc, page.conv, () => page.render(boardData('Second.', [question('Q-1', { summary: 'Second.', title: 'Page speed now' })], on)));
@@ -91,6 +96,7 @@ function board(kind = 'question', snapshot = null) {
   p.label = kind === 'question' ? 'Ask or comment on this question' : "Message about w2's work";
   p.on = on;
   p.modal = null;
+  p.place = page.placePop;
   return p;
 }
 
@@ -253,3 +259,12 @@ test('a board written by render has a pop-up with the conversation and no messag
   same(p.pop().querySelector('form'), null);
   assert.match(text(p.pop().querySelector('ul.thread')), /Check it\./);
 });
+
+for (const [name, load] of PAGES) {
+  test(`${name}: the pop-up stays in the window when what it was opened from has scrolled above it`, () => {
+    const p = load();
+    p.open();
+    p.place({ closest: () => null, getBoundingClientRect: () => ({ left: 100, right: 200, width: 100, top: -300, bottom: -280, height: 20 }) });
+    assert.ok(parseFloat(p.pop().style.top) >= 0, String(p.pop().style.top));
+  });
+}

@@ -352,7 +352,7 @@ function placePop(anchor) {
   const m = main.getBoundingClientRect(), r = anchor.getBoundingClientRect(), w = Math.min(el.offsetWidth, m.width - 20);
   el.style.width = w + "px";
   const left = Math.max(m.left + 10, Math.min(r.left + 40, m.right - w - 10));
-  let top = r.bottom + 6;
+  let top = Math.max(m.top + 10, r.bottom + 6);
   if (top + 240 > innerHeight) top = Math.max(m.top + 10, innerHeight - Math.min(el.scrollHeight, innerHeight - m.top - 20) - 10);
   el.style.left = left + "px"; el.style.top = top + "px"; el.style.maxHeight = (innerHeight - top - 10) + "px";
 }

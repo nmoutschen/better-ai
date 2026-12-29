@@ -260,7 +260,7 @@ function placePop(anchor) {
   let left = anchor.closest("aside") ? r.left - w - 12 : r.left + r.width / 2 - w / 2, top = anchor.closest("aside") ? r.top : r.bottom + 8;
   el.style.maxHeight = (innerHeight - 20) + "px";
   left = Math.max(10, Math.min(left, innerWidth - w - 10)); if (top + h > innerHeight - 10) top = Math.max(10, (anchor.closest("aside") ? innerHeight : r.top - 8) - h - (anchor.closest("aside") ? 10 : 0));
-  el.style.left = left + "px"; el.style.top = top + "px";
+  el.style.left = left + "px"; el.style.top = Math.max(10, top) + "px";
 }
 function fillPop() {
   const el = $("pop"); if (!el || !D) return;
