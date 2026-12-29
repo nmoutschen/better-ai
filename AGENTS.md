@@ -17,7 +17,8 @@ Run what CI runs, and merge `origin/main` first if it moved. The `changes` job i
 the files each job reads; on a pull request, a job runs only when those files change, and the `ci` job passes only
 when every job that ran passed:
 
-- `uvx ruff check .` and `uvx ruff format --check .`
+- `uv run --frozen --project evals ruff check .` and `uv run --frozen --project evals ruff format --check .`, which
+  run the ruff version `evals/pyproject.toml` pins, as CI does
 - `python3 tools/build.py --check` (rebuild with `python3 tools/build.py` after any change to `src/` or after a merge)
 - `python3 -I tools/smoke.py` and `python3 tests/run.py`
 - when page files change: the `pages` job in `.github/workflows/ci.yml` (stylelint, html-validate,

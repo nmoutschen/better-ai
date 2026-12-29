@@ -1,9 +1,10 @@
 name: Base build
 
-# A required check that a pull request's committed better.pyz files are what the base branch's build makes from the
+# A check that a pull request's committed better.pyz files are what the base branch's build makes from the
 # pull request's src/. It runs from this file on the base branch (pull_request_target), so a pull request cannot edit
 # the workflow or the build it runs. It has read-only permissions and no secrets, and the pull request's checkout is
 # only data: tools/build.py zips and parses it with `ast`, and never imports or runs it. Nothing here runs a .pyz.
+# It is not a required check, and GitHub does not currently start it: its runs end in startup_failure.
 on:
   pull_request_target:
     branches: [main]

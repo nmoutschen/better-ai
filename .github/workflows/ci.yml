@@ -25,9 +25,12 @@ jobs:
       scripts: ${{ github.event_name != 'pull_request' || steps.filter.outputs.scripts == 'true' }}
       pythons: ${{ (github.event_name != 'pull_request' || steps.filter.outputs.code == 'true') && '["3.10", "3.x"]' || '["3.x"]' }}
       formal: ${{ github.event_name != 'pull_request' || steps.filter.outputs.formal == 'true' }}
+      # The models whose on-demand configs run (tests/test_formal_conversation.py): none on the schedule.
+      on_demand_tla: ${{ github.event_name == 'workflow_dispatch' && '1' || format('{0} {1}', steps.filter.outputs.thread_model == 'true' && 'thread' || '', steps.filter.outputs.conversation_model == 'true' && 'conversation' || '') }}
       pages: ${{ github.event_name != 'pull_request' || steps.filter.outputs.pages == 'true' }}
       vale: ${{ github.event_name != 'pull_request' || steps.filter.outputs.vale == 'true' }}
       evals: ${{ github.event_name != 'pull_request' || steps.filter.outputs.evals == 'true' }}
+      replays: ${{ github.event_name != 'pull_request' || steps.filter.outputs.replays == 'true' }}
     steps:
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         id: filter
@@ -56,13 +59,22 @@ jobs:
               - "tests/**"
               - "skills/*/scripts/**"
               - ".github/workflows/ci.yml"
+            # What TLC reads: the models, their helpers and tests. The tests that run the code against the models
+            # need no TLC and are in the scripts job.
             formal:
-              - "src/**"
               - "tests/formal/**"
               - "tests/test_formal_*.py"
-              - "tests/run.py"
-              - "tests/fixtures/**"
               - ".github/workflows/ci.yml"
+            thread_model:
+              - "tests/formal/conversation/thread.tla"
+              - "tests/formal/conversation/thread-*.cfg"
+              - "tests/test_formal_conversation.py"
+            conversation_model:
+              - "tests/formal/conversation/conversation.tla"
+              - "tests/formal/conversation/as-built-*.cfg"
+              - "tests/formal/conversation/fix-*.cfg"
+              - "tests/formal/conversation/without-*.cfg"
+              - "tests/test_formal_conversation.py"
             pages:
               - "src/**/*.css"
               - "src/**/*.html"
@@ -78,11 +90,19 @@ jobs:
               - ".vale/**"
               - ".vale.ini"
               - ".github/workflows/ci.yml"
-            # The evals' coverage check reads the rules in skills/<skill>/*.md.
+            # The evals' unit tests and coverage check read the skills' text; one test runs src/ through
+            # tests/better.py.
             evals:
               - "evals/**"
               - "skills/**/*.md"
+              - "src/**"
+              - "tests/better.py"
               - ".github/workflows/ci.yml"
+            # What the case replays read. Cases name other skills, which must exist.
+            replays:
+              - "evals/**"
+              - ".github/workflows/ci.yml"
+              - deleted: "skills/*/SKILL.md"
 
   lint:
     needs: changes
@@ -93,9 +113,11 @@ jobs:
       - uses: astral-sh/ruff-action@4919ec5cf1f49eff0871dbcea0da843445b837e6 # v3
         with:
           args: check
+          version-file: evals/pyproject.toml # the one ruff version, for every run
       - uses: astral-sh/ruff-action@4919ec5cf1f49eff0871dbcea0da843445b837e6 # v3
         with:
           args: format --check
+          version-file: evals/pyproject.toml
 
   scripts:
     # Every shipped better.pyz must run on the oldest and newest supported Python with the standard library only:
@@ -136,8 +158,9 @@ jobs:
 
   formal:
     # The TLA+ models in tests/formal/ checked with TLC, and the fixtures the other jobs check the code against
-    # (thread-states.json.gz, <flow>/orderings.json) compared with what TLC gives now; see docs/testing.md. The slow
-    # configs run on the scheduled and manual runs only.
+    # (thread-states.json.gz, <flow>/orderings.json) compared with what TLC gives now; see docs/testing.md. Only the
+    # tests that need TLC run here. The slow configs, and those of the replaced conversation.tla, run when their model
+    # changes and on manual runs.
     needs: changes
     if: needs.changes.outputs.formal == 'true'
     runs-on: ubuntu-latest
@@ -156,11 +179,13 @@ jobs:
           curl -sSfL -o "$RUNNER_TEMP/tla2tools.jar" https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar
           echo "936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88  $RUNNER_TEMP/tla2tools.jar" | sha256sum -c -
       - name: Models and fixtures
-        run: python tests/run.py test_formal_conversation test_formal_code_threads test_formal_flows
+        working-directory: tests
+        run: >-
+          python -m unittest -v test_formal_conversation test_formal_flows.Models
+          test_formal_code_threads.FixtureFollowsModel
         env:
           TLA2TOOLS: ${{ runner.temp }}/tla2tools.jar
-          BETTER_AI_SLOW_TLA: ${{ github.event_name != 'pull_request' && '1' || '' }}
-          BETTER_AI_SWEEP: ${{ github.event_name != 'pull_request' && 'full' || '' }}
+          BETTER_AI_SLOW_TLA: ${{ needs.changes.outputs.on_demand_tla }}
 
   pages:
     # The page files under src/better_ai: CSS with stylelint's recommended rules (errors such as invalid values,
@@ -203,8 +228,9 @@ jobs:
 
   evals:
     # The skill evals, with no model calls and no Docker: the unit tests, every case's good and bad replays through
-    # the deterministic graders, and the check that each case names a rule the skill has. The lint job covers this
-    # code with evals/pyproject.toml's ruff settings.
+    # the deterministic graders, and the check that each case names a rule the skill has. A change to skill text or
+    # src/ alone skips the replays, which read neither. The lint job covers this code with evals/pyproject.toml's
+    # ruff settings.
     needs: changes
     if: needs.changes.outputs.evals == 'true'
     runs-on: ubuntu-latest
@@ -219,10 +245,12 @@ jobs:
       - name: Tests
         run: uv run pytest -q
       - name: Cases
+        env:
+          REPLAYS: ${{ needs.changes.outputs.replays }}
         run: |
           for skill in cases/*/ pointer-probe/cases/*/; do
             skill=$(basename "$skill")
-            uv run python -m tools.validate_cases "$skill"
+            if [ "$REPLAYS" = true ]; then uv run python -m tools.validate_cases "$skill"; fi
             uv run python -m tools.check_coverage "$skill"
           done
 
