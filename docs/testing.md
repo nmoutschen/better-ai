@@ -38,8 +38,8 @@ and checks one property that must hold for all of them. The cases are the same o
 
 | Module | Inputs | Property | Cases |
 | --- | --- | --- | --- |
-| `test_architect_fuzz.py` | random designs: a Containers view and a logic flow (`tests/architect_fuzz.py`) | the logic flow draws clear: no line crosses another or runs through a node, a connector or a label, and no label overlaps another or a node | 1,000 |
-| | the same designs | in every grouping of the Containers view, no two boxes overlap, no line runs through a box it does not join, no two lines run along one another, and a group's outline holds its own boxes and no other | 1,000 |
+| `test_architect_fuzz.py` | random designs: a Containers view and a logic flow (`tests/architect_fuzz.py`) | the logic flow draws clear: no line crosses another or runs through a node, a connector or a label, and no label overlaps another or a node; the same with long words in the labels, such as identifiers | 1,000 each |
+| | the same designs | in every grouping of the Containers view, no two boxes overlap, no line runs through a box it does not join or another edge's label, no two lines run along one another, and a group's outline holds its own boxes and no other | 1,000 |
 | | the same designs, and the same with one to three random changes | a random design passes `validate` and the checks of a change folder; a changed design passes and draws, or gives errors | 1,000 each |
 | | architect-better's, code-better's and research-better's example records, with random changes | the validators give errors that name a field, never a traceback or "could not be checked" | 40 per example |
 | `test_page_fuzz.py` | random conversation logs: up to 40 events of the user, the agent and a worker, on several threads, among lines the reader leaves out | Python `page.threads` and page.js `pageThreads` give the same threads, each in a defined state; a thread the user closed stays closed until the user acts in it; a status whose `read` misses the user's latest event changes nothing | 3,000 |

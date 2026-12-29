@@ -6,12 +6,11 @@ designs and records, all from fixed seeds (`architect_fuzz`).
   label. #174 was found this way. The same designs with long words in their labels, such as identifiers and addresses,
   draw clear too.
 - Containers: in every grouping (systems, trust, where it runs), no two boxes overlap, no line runs through a box it does
-  not join, no two lines run along one another, and a group's outline holds its own boxes and no other.
+  not join, no two lines run along one another, no line runs through another edge's label, and a group's outline holds
+  its own boxes and no other.
 - Validators: every random design passes `diagram.validate` and the checks of a change folder, hooks included. A design
   or an example record of architect-better, code-better or research-better with one to three random changes passes or
   gives errors that name a field, never a traceback or "could not be checked"; a changed design that passes draws.
-
-The Containers router does not try to keep lines off the labels of other edges, so that is not checked here.
 
 A pull request runs a sample of the cases (`tests/sweep.py`), `BETTER_AI_SWEEP=full` runs every case. A failing case
 prints its seed: `architect_fuzz.design(seed)` makes the design again. Cases that fail today are in KNOWN, each with the
@@ -26,6 +25,7 @@ import random
 import sys
 import tempfile
 import unittest
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -85,6 +85,26 @@ def containers_problems(layout: dict) -> dict[str, list[str]]:
                 if node not in inside and overlap((gx, gy, gw, gh), (x, y, w, h)):
                     found["groups"].append(f"{overlay}: box {node} is inside group {group['id']}, not one of its own")
     return found
+
+
+def containers_label_problems(layout: dict) -> list[str]:
+    """Where a line of a Containers drawing runs through the label of another edge, in any grouping, from the text the
+    drawing holds."""
+    found = []
+    for overlay, geometry in layout["overlays"].items():
+        root = ET.fromstring(diagram.svg_containers(layout, "after", overlay))
+        labels = []
+        for edge in layout["edges"]:
+            group = root.find(f".//*[@id='{diagram.container_prefix('after', overlay)}-edge-{edge['id']}']")
+            for text in group.findall("{http://www.w3.org/2000/svg}text"):
+                if text.text:
+                    w = diagram.width(text.text, diagram.LABEL)
+                    labels.append((edge["id"], (float(text.get("x")) - w, float(text.get("y")) - 12, w, 13)))
+        for edge in layout["edges"]:
+            for other, box in labels:
+                if other != edge["id"] and any(through(s, box) for s in segments(geometry["routes"][edge["id"]])):
+                    found.append(f"{overlay}: line {edge['id']} runs through the label of {other}")
+    return list(dict.fromkeys(found))
 
 
 def tops_drawn(flow: dict, shape: dict) -> dict[str, float]:
@@ -191,7 +211,8 @@ class Drawings(unittest.TestCase):
 
     def test_every_containers_view_keeps_boxes_lines_and_groups_apart(self):
         for seed in self.SEEDS:
-            found = containers_problems(diagram.layout(fuzz.design(seed)))
+            layout = diagram.layout(fuzz.design(seed, long_words=seed % 2 == 1))
+            found = {**containers_problems(layout), "labels": containers_label_problems(layout)}
             for prop, problems in found.items():
                 with self.subTest(seed=seed, property=prop):
                     expect(self, prop, seed, problems)
@@ -213,7 +234,7 @@ class Drawings(unittest.TestCase):
 
     def test_every_known_case_is_in_the_cases(self):
         for prop, (_, seeds) in KNOWN.items():
-            self.assertIn(prop, {"logic", "long words", "boxes", "along", "groups"})
+            self.assertIn(prop, {"logic", "long words", "boxes", "along", "groups", "labels"})
             self.assertLess(max(seeds), DESIGNS)
 
 
