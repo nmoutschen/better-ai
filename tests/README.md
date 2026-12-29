@@ -11,9 +11,10 @@ It runs each `tests/test_*.py` module as its own process, in parallel (`--jobs N
 the whole output of each failing module, then one summary line, each skip reason with its count and the five slowest
 modules, and exits 1 on any failure. Name modules to run only those (`python3 tests/run.py test_core`). It starts the
 modules that took longest last time first (it keeps their times in `tests/.times.json`, which git ignores), and stops
-and names a module that runs past `--timeout` (default 30 minutes, 4 hours with `BETTER_AI_SLOW_TLA`). With
-`--strict-skips` it also fails on a skip for a reason that `EXPECTED_SKIPS` in `tests/run.py` does not list, such as
-a missing Node. `python3 -I -m unittest discover tests` still runs everything in one process, one module after the other.
+and names a module that runs past `--timeout` (default 30 minutes, 4 hours with `BETTER_AI_SLOW_TLA`). On CI (the `CI`
+variable is set), or with `--strict-skips`, it also fails on a skip for a reason that `EXPECTED_SKIPS` in `tests/run.py`
+does not list, such as a missing Node. `python3 -I -m unittest discover tests` still runs everything in one process, one
+module after the other.
 
 The exhaustive tests (every wrong value in every field, every exception in every function a command calls, and so on)
 run a sample of their cases by default, about one in ten, the same on every run, with at least one case of every class

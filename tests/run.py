@@ -6,7 +6,8 @@
 Each module runs as `python -I tests/run.py --child <module>`, which loads it the way the full discover run does
 and writes its counts as JSON for this process to read.
 Failing modules print their whole output; then one summary line, each skip reason with its count and the slowest
-modules. Exits 1 on any failure, and with --strict-skips on a skip for a reason CI does not expect. The modules start
+modules. Exits 1 on any failure, and on CI (the CI variable is set) or with --strict-skips on a skip for a reason CI
+does not expect. The modules start
 in the order of the time each took last (tests/.times.json), longest first.
 """
 
@@ -26,7 +27,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 TIMES = ROOT / "tests" / ".times.json"  # each module's seconds in the last run that ran it
-# The reasons a test may skip for on CI's Linux runners, which have Node: --strict-skips fails on any other.
+# The reasons a test may skip for on CI's Linux runners, which have Node: a strict run fails on any other.
 EXPECTED_SKIPS = {
     "tools/build.py needs Python 3.12 or later and none is on PATH",
     "imports tools/build.py, which needs Python 3.12 or later",
@@ -105,7 +106,7 @@ def main():
         default=4 * 3600 if os.environ.get("BETTER_AI_SLOW_TLA") else 1800,
         help="seconds a module may run (default: 1800, and 4 hours with the slow TLA+ models)",
     )
-    parser.add_argument("--strict-skips", action="store_true", help="fail on a skip CI does not expect")
+    parser.add_argument("--strict-skips", action="store_true", help="fail on a skip CI does not expect, as on CI")
     parser.add_argument("--child", help=argparse.SUPPRESS)
     parser.add_argument("--result", help=argparse.SUPPRESS)
     parser.add_argument(
@@ -141,7 +142,8 @@ def main():
     )
     for reason, count in sorted(reasons.items()):
         print(f"skipped {count}: {reason}")
-    unexpected = sorted(set(reasons) - EXPECTED_SKIPS) if args.strict_skips else []
+    strict = args.strict_skips or os.environ.get("CI")
+    unexpected = sorted(set(reasons) - EXPECTED_SKIPS) if strict else []
     for reason in unexpected:
         print(f"unexpected skip: {reason}")
     print("slowest:", ", ".join(f"{r[0]} {r[4]:.1f}s" for r in sorted(results, key=lambda r: -r[4])[:5]))
