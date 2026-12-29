@@ -4,7 +4,7 @@
 - Open with the result and what was tested, such as "Leaves correct work alone more often (+28 points). No other clear change. Tested on 28 cases with Sonnet 5.5."
 - One row per priority category of the skill, in the skill's order. Every condition ran on the same cases with the same number of runs.
 - For a new skill, replace Before and After with one Skill column; Change is skill minus no skill.
-- Change: ▲ +N or ▼ −N only when the 95% interval over cases excludes zero, otherwise =.
+- Change: ▲ +N or ▼ −N only when the 95% interval over cases excludes zero, = when the cases were compared with no clear change, and – when nothing could be compared.
 - Bold the numbers behind the opening sentence. No per-rule or per-case rows, cost or p-values. -->
 
 <!-- Result sentence -->
