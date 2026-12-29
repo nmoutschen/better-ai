@@ -607,8 +607,8 @@ class Limits(unittest.TestCase):
         long = {**MATRIX, "groups": [{"title": "g", "rows": [{"label": "r", "cells": [note]}]}]}
         self.assertEqual(matrix.check(long), [], "the words are counted in limit_problems alone")
         self.assertIn(
-            "`note`: why, in a few words, shown under the mark; text, at most 8 words and 80 characters",
-            docs.kinds_section(),
+            "note`: why, in a few words, shown under the mark; text, at most 8 words and 80 characters",
+            "\n".join(docs.field_lines(matrix.SCHEMA, registry.limits_of(matrix), matrix.MEANINGS)),
         )
 
     def test_one_function_gives_the_source_to_every_output_A108(self):
