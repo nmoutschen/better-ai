@@ -8,6 +8,7 @@ import hashlib
 import http.server
 import json
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -636,21 +637,91 @@ class Copies(Fixture):
         self.assertEqual(changed, ["brief/v1.md", "briefs.jsonl", "evidence/E-coord-1.json", "sources/S-coord-1.json"])
         self.assertEqual(sorted(before), sorted(after))
 
-    def test_A2_a_word_of_one_word_evidence_is_matched_whole_and_a_fixed_value_is_never_changed(self):
+    def one_word(self, word, **item):
+        """The chat evidence says only this word; P1 has the given fields, and the request is made."""
         path = self.unit / "evidence" / f"{CHAT}.json"
         record = json.loads(path.read_text())
-        P.write_json(path, {**record, "words": {"type": "quote", "text": "value"}, "summary": "value"})
+        P.write_json(path, {**record, "words": {"type": "quote", "text": word}, "summary": word})
         source = json.loads((self.unit / "sources" / "S-coord-1.json").read_text())
-        source["origin"]["given"]["text"] = "value"
+        source["origin"]["given"]["text"] = word
         P.write_json(self.unit / "sources" / "S-coord-1.json", source)
         (problem, behaviour) = lines_of(self.unit / "items.jsonl")
-        problem["text"] = "The value is undervalued."
-        self.lines("items.jsonl", [problem, behaviour])
+        self.lines("items.jsonl", [{**problem, **item}, behaviour])
         self.ask_on_the_page()
+
+    def risks(self, texts):
+        return [{"id": f"R{n}", "kind": "value", "text": text} for n, text in enumerate(texts, 1)]
+
+    def test_D14_one_word_inside_other_text_is_left_and_its_place_is_named(self):
+        for word, text in (
+            ("No.", "Would they pay? No, they would not."),
+            ("no", "E-coord-1: no one replied."),
+            ("value", "It has value (E-coord-1)."),
+            ("Don't", "They don't pay."),
+            ("Removed", "The step was removed."),
+        ):
+            with self.subTest(word=word):
+                self.setUp()
+                self.one_word(word, text=text)
+                self.assertNotIn("also occur in items.jsonl P1", self.verb("check").stderr)
+                done = self.redact()
+                self.assertEqual(done.returncode, 0, done.stderr)
+                self.assertEqual(lines_of(self.unit / "items.jsonl")[0]["text"], text)
+                tail = done.stdout[done.stdout.index("one word") :]
+                self.assertIn("- items.jsonl:1: text", tail)
+                checked = self.verb("check")
+                self.assertEqual(checked.returncode, 0, checked.stderr)
+                self.assertNotIn("also occur in", checked.stderr)
+
+    def test_D14_one_word_is_replaced_as_a_whole_field_and_as_a_quotation(self):
+        quoted = {
+            "No": "[removed]",
+            " no! ": " [removed]! ",
+            'They said "No." twice.': 'They said "[removed]." twice.',
+            "They said \u201cno\u201d to it.": "They said \u201c[removed]\u201d to it.",
+            "See E-coord-1: No.": "See E-coord-1: [removed].",
+            "Would they pay? No (E-coord-1).": "Would they pay? [removed] (E-coord-1).",
+        }
+        for text, wanted in quoted.items():
+            with self.subTest(text=text):
+                self.setUp()
+                self.one_word("No.", text=text)
+                self.assertIn("also occur in items.jsonl P1", self.verb("check").stderr)
+                self.assertEqual(self.redact().returncode, 0)
+                item = lines_of(self.unit / "items.jsonl")[0]
+                self.assertEqual(item["text"], wanted)
+                self.assertEqual(item["risks"][0]["kind"], "value")
+                self.assertNotIn("also occur in", self.verb("check").stderr)
+
+    def test_D14_a_fixed_value_that_is_the_word_is_not_changed_and_check_does_not_ask_for_it(self):
+        self.one_word("value")
+        self.assertNotIn("also occur in", self.verb("check").stderr)
         self.assertEqual(self.redact().returncode, 0)
-        item = lines_of(self.unit / "items.jsonl")[0]
-        self.assertEqual(item["text"], "The [removed] is undervalued.")
-        self.assertEqual(item["risks"][0]["kind"], "value")
+        self.assertEqual(lines_of(self.unit / "items.jsonl")[0]["risks"][0]["kind"], "value")
+
+    def test_D14_the_same_word_of_another_person_is_theirs(self):
+        other = R.record(R.COUNTING, id="E-a1-2", words={"type": "quote", "text": "No"}, span="No", summary="No")
+        P.write_json(self.unit / "evidence" / "E-a1-2.json", other)
+        self.one_word("No")
+        self.brief_final()
+        done = self.redact()
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(json.loads((self.unit / "evidence" / "E-a1-2.json").read_text()), other)
+        self.assertIn('- "No" (', (self.unit / "brief" / "v1.md").read_text())
+        self.assertIn("- evidence/E-a1-2.json: words.text, summary, span", done.stdout)
+        self.assertNotIn("also occur in", self.verb("check").stderr)
+
+    def test_D14_a_brief_loses_the_quotations_of_the_word_and_its_other_lines_are_named(self):
+        self.one_word("No", text='They said "No" to it.', risks=self.risks(["There is no budget."]))
+        self.brief_final()
+        done = self.redact()
+        self.assertEqual(done.returncode, 0, done.stderr)
+        text = (self.unit / "brief" / "v1.md").read_text()
+        self.assertIn('They said "[removed]" to it.', text)
+        self.assertIn("There is no budget.", text)
+        line = next(n for n, x in enumerate(text.split("\n"), 1) if "no budget" in x)
+        named = next(x for x in done.stdout.split("\n") if x.startswith("- brief/v1.md: line"))
+        self.assertIn(str(line), re.findall(r"\d+", named.split(":", 1)[1]))
         self.assertEqual(self.verb("check").returncode, 0)
 
     def test_A2_other_evidence_that_holds_the_words_stays_valid(self):
@@ -733,6 +804,83 @@ class Copies(Fixture):
                 rerun = self.redact(evidence=PAGE)
                 self.assertEqual((rerun.returncode, rerun.stdout), (0, clean.stdout), rerun.stderr)
                 self.assertEqual(P.files_under(self.unit), files)
+
+
+class AddedAfterAStop(Fixture):
+    """D14: a rerun searches again, so a record added after the stop loses the words too."""
+
+    def start(self):
+        self.setUp()
+        (problem, behaviour) = lines_of(self.unit / "items.jsonl")
+        P.write_lines(self.unit / "items.jsonl", [{**problem, "text": P.GIVEN}, behaviour])
+        self.brief_final()
+        self.ask_on_the_page()
+
+    def places(self):
+        self.start()
+        found = []
+        with mock.patch.object(brief, "_after_place", found.append):
+            self.assertEqual(self.redact().returncode, 0)
+        return found
+
+    def stopped_at(self, number):
+        self.start()
+        left = [number]
+
+        def killed(_):
+            if left[0] == 0:
+                raise KeyboardInterrupt
+            left[0] -= 1
+
+        with mock.patch.object(brief, "_after_place", killed):
+            self.assertEqual(self.redact().returncode, 130)
+
+    def add(self, text):
+        (first, *rest) = lines_of(self.unit / "items.jsonl")
+        P.write_lines(self.unit / "items.jsonl", [first, *rest, {**first, "id": "P9", "text": text}])
+        with (self.unit / "conversation.jsonl").open("a") as log:
+            log.write(json.dumps({"type": "note", "at": R.AT, "by": "user", "id": "n9", "text": text, "to": None}))
+            log.write("\n")
+
+    def test_D14_a_record_added_after_any_stop_loses_the_words_or_is_named(self):
+        places = self.places()
+        self.assertIn("copies:items.jsonl", places)
+        last = places.index(f"evidence:{CHAT}")
+        for number, place in enumerate(places):
+            with self.subTest(place=place):
+                self.stopped_at(number)
+                self.add(f"They said: {P.GIVEN}")
+                done = self.redact()
+                self.assertEqual(done.returncode, 0, done.stderr)
+                self.assertFalse((self.unit / brief.STATE).exists())
+                if number < last:
+                    self.assertNotIn(P.GIVEN, self.everything())
+                    self.assertIn("items.jsonl:3: replaced the words", done.stdout)
+                if number >= places.index("source:S-coord-1"):  # some of the words may be gone: say what to look in
+                    tail = done.stdout[done.stdout.index("still hold the words") :]
+                    self.assertIn("- items.jsonl: ", tail)
+                    self.assertIn("- conversation.jsonl: ", tail)
+                self.assertEqual(self.verb("check").returncode, 0)
+
+    def test_D14_a_second_stop_keeps_what_the_first_rerun_found(self):
+        last = self.places().index(f"evidence:{CHAT}")
+        self.stopped_at(last)
+        self.add(f"They said: {P.GIVEN}")
+        with mock.patch.object(brief, "_after_place", mock.Mock(side_effect=KeyboardInterrupt)):
+            self.assertEqual(self.redact().returncode, 130)
+        done = self.redact()
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("- items.jsonl: ", done.stdout)
+
+    def test_D14_a_correction_added_after_a_stop_is_redacted_too(self):
+        self.stopped_at(0)
+        path = self.unit / "evidence" / f"{CHAT}.json"
+        record = json.loads(path.read_text())
+        fixed = {**record, "id": "E-coord-9", "corrects": CHAT, "words": {"type": "quote", "text": "We lost ten days."}}
+        P.write_json(self.unit / "evidence" / "E-coord-9.json", fixed)
+        done = self.redact()
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertNotIn("We lost ten days.", self.everything())
 
 
 class AfterAPlainRemoval(Fixture):

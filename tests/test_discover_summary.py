@@ -508,6 +508,8 @@ class Warnings(Discovery):
         put(self.unit, "items.jsonl", [R.record(R.ITEM, text="Nobody would pay for it.")])
         self.quiet("evidence-text-copied")
         put(self.unit, "items.jsonl", [R.record(R.ITEM, text="Would they pay? No, they would not.")])
+        self.quiet("evidence-text-copied")  # D14: one word inside other text is not a copy; redact leaves it
+        put(self.unit, "items.jsonl", [R.record(R.ITEM, text='Would they pay? "No", they said.')])
         self.warns("evidence-text-copied", "E-a1-1")
 
     def test_S53_a_summary_that_occurs_in_another_record_is_warned(self):
@@ -698,9 +700,9 @@ class CopySearch(unittest.TestCase):
         "a\u0301",
     )
 
-    def discovery(self, rng, n=8):
+    def discovery(self, rng, n=8, least=2):  # D14: a text of one word has its own rule
         def text():
-            return rng.choice((" ", "  ", "\n", "\u00a0")).join(rng.choices(self.WORDS, k=rng.randint(1, 5)))
+            return rng.choice((" ", "  ", "\n", "\u00a0")).join(rng.choices(self.WORDS, k=rng.randint(least, 5)))
 
         evidence = []
         for i in range(n):
