@@ -7,7 +7,7 @@ These skills change how an AI agent works with you: when it asks, how it codes, 
 ## Installation
 
 The skills that run scripts (architect-better, code-better, design-better, discover-better, research-better and
-show-better) need `python3` 3.10 or later. They use only the standard library.
+show-better) work on macOS and Linux, and need `python3` 3.10 or later. They use only the standard library.
 
 Claude Code:
 
