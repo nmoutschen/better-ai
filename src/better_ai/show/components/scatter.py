@@ -219,4 +219,4 @@ def sample(rng: random.Random):
 
 def highlights(data: dict) -> list[str]:
     """The names `highlight` accepts for this data: a point, by its id or label."""
-    return name_list(x for it in data["points"] for x in (it.get("id"), it["label"]))
+    return name_list((it.get("id"), it["label"]) for it in data["points"])

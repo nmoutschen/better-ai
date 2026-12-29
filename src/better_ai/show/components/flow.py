@@ -165,5 +165,5 @@ def sample(rng: random.Random) -> dict:
 def highlights(data: dict) -> list[str]:
     """The names `highlight` accepts for this data: a step, by its id or label, or the stop, as `stop` or by its label."""
     stop = data.get("stop")
-    steps = [x for s in data["steps"] for x in (s.get("id"), s["label"])]
-    return name_list([*steps, *(["stop", stop["label"]] if stop else [])])
+    steps = [(s.get("id"), s["label"]) for s in data["steps"]]
+    return name_list([*steps, *([("stop", stop["label"])] if stop else [])])

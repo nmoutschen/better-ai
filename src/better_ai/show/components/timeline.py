@@ -451,5 +451,5 @@ def _draw(rng):
 def highlights(data: dict) -> list[str]:
     """The names `highlight` accepts for this data: an event, by its label, or the interval, as `interval` or by its
     length."""
-    interval = ["interval", _length(data)] if data.get("interval") else []
+    interval = [("interval", _length(data))] if data.get("interval") else []
     return name_list([*(e["label"] for e in data["events"]), *interval])

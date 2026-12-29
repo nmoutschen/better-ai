@@ -155,21 +155,42 @@ def outline(scene, box, width=2):
     scene.add(sc.Rect(box.x, box.y, box.w, box.h, fill=None, stroke="highlight", width=width))
 
 
-def name_list(values) -> list[str]:
-    """Names for a kind's `highlights`: in order, each once, without the empty ones."""
-    return list(dict.fromkeys(str(v) for v in values if v is not None and str(v) != ""))
+class Names(list):
+    """The names a highlight accepts, each once; `twice` holds those that name more than one item."""
+
+    twice: frozenset = frozenset()
+
+
+def _shared(items) -> dict:
+    """`{name: (first item, later item, position)}` for each name that two items use. An item is its names."""
+    seen, out = {}, {}
+    for i, names in enumerate(items):
+        for k, name in enumerate(names):
+            if name is not None and seen.setdefault(name, i) != i:
+                out.setdefault(name, (seen[name], i, k))
+    return out
+
+
+def name_list(items) -> Names:
+    """Names for a kind's `highlights`, in order, without the empty ones. Each element is one item: its name, or a tuple
+    of the names it goes by, such as an id and a label."""
+    groups = [[str(v) for v in (x if isinstance(x, tuple) else (x,)) if v is not None and str(v) != ""] for x in items]
+    names = Names(dict.fromkeys(name for group in groups for name in group))
+    names.twice = frozenset(_shared(groups))
+    return names
 
 
 def duplicate_names(key, items) -> list[Problem]:
     """The one rule for names: a label or id names one item only, so a highlight, change or note finds that item."""
-    seen, out = {}, []
-    for i, it in enumerate(items):
-        for field in ("label", "id"):
-            name = it.get(field)
-            if name is not None and seen.setdefault(name, i) != i:
-                reason = f"{name!r} also names {key}[{seen[name]}]"
-                out.append(Problem(f"{key}[{i}].{field}", reason, "a label and an id that name no other item"))
-    return out
+    fields = ("label", "id")
+    return [
+        Problem(
+            f"{key}[{i}].{fields[k]}",
+            f"{name!r} also names {key}[{first}]",
+            "a label and an id that name no other item",
+        )
+        for name, (first, i, k) in _shared([[it.get(f) for f in fields] for it in items]).items()
+    ]
 
 
 def missing_labels(scene, labels) -> list[str]:

@@ -449,11 +449,29 @@ def _highlight_problems(module, component: dict, at: str) -> list[tuple[str, str
     if not isinstance(names, list) or not names:
         return []
     allowed = module.highlights(component.get("data"))
-    return [
-        (f"{at}.highlight[{j}]", *_no("highlight", name, allowed, "highlights"))
-        for j, name in enumerate(names)
-        if isinstance(name, str) and name not in allowed
-    ]
+    twice = getattr(allowed, "twice", ())
+    found = []
+    for j, name in enumerate(point_of(module, component)):
+        if isinstance(name, str) and name not in allowed:
+            found.append((f"{at}.highlight[{j}]", *_no("highlight", names[j], allowed, "highlights")))
+        elif name in twice:
+            reason = f"{names[j]!r} names two items"
+            found.append((f"{at}.highlight[{j}]", reason, "a label or id that only one item has"))
+    return found
+
+
+def point_of(module, component: dict) -> list:
+    """A component's `highlight` as its kind spells each name: a number matches with either minus sign."""
+    names = list(component.get("highlight") or [])
+    if not names:
+        return names
+
+    def plain(name):
+        return name.replace("\u2212", "-") if isinstance(name, str) else name
+
+    allowed = module.highlights(component.get("data"))
+    spelled = {plain(a): a for a in reversed(allowed)}
+    return [name if name in allowed else spelled.get(plain(name), name) for name in names]
 
 
 def _collisions(module, component: dict, where: str, boxes: dict) -> list[tuple[str, str, str | None]]:
@@ -470,12 +488,13 @@ def _collisions(module, component: dict, where: str, boxes: dict) -> list[tuple[
     if wide is not None:
         return [(where, f"needs at least {wide} units wide; box {fills!r} is narrower", "a larger box, or less data")]
     frame = canvas.frame_for(component, module, boxes)
-    drawn = module.scene(component.get("data"), frame, list(component.get("highlight") or []))
+    point = point_of(module, component)
+    drawn = module.scene(component.get("data"), frame, point)
     if in_box and (drawn.frame.w > frame.w + 0.5 or drawn.frame.h > frame.h + 0.5):
         size = f"{math.ceil(drawn.frame.w)}×{math.ceil(drawn.frame.h)}"
         return [(where, f"needs {size} units to draw, more than box {fills!r} holds", "a larger box, or less data")]
     unnamed = getattr(module, "unnamed", None)
-    left = unnamed(component.get("data"), drawn, list(component.get("highlight") or [])) if unnamed else []
+    left = unnamed(component.get("data"), drawn, point) if unnamed else []
     if left:
         names = ", ".join(map(repr, left))
         return [

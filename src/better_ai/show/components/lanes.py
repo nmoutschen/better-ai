@@ -117,4 +117,4 @@ def highlights(data: dict) -> list[str]:
     all of its steps."""
     acting = {s["actor"] for s in data["steps"]}  # an actor with no step has nothing to outline
     actors = [a for a in data["actors"] if a["id"] in acting]
-    return name_list(x for it in [*data["steps"], *actors] for x in (it.get("id"), it["label"]))
+    return name_list((it.get("id"), it["label"]) for it in [*data["steps"], *actors])

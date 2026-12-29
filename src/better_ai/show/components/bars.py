@@ -412,4 +412,4 @@ def _make(rng, easy):
 def highlights(data: dict) -> list[str]:
     """The names `highlight` accepts for this data: a bar, by its id or label; a change is drawn in terracotta when both its
     bars are named."""
-    return name_list(x for it in data["items"] for x in (it.get("id"), it["label"]))
+    return name_list((it.get("id"), it["label"]) for it in data["items"])

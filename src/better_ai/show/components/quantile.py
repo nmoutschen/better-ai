@@ -6,7 +6,7 @@ import random
 
 from .. import scene as sc
 from ._common import Problem, axis_fitting, name_list, too_wide
-from ._numbers import MINUS, fmt, in_range
+from ._numbers import fmt, in_range
 from ._sample import settle, wide
 
 KIND = "quantile"
@@ -36,11 +36,6 @@ SCHEMA = {
 
 R_MAX, R_MIN, PAD = 13, 3, 16
 HEAD = 44  # room above the dots for the threshold's value
-
-
-def _written(value):
-    """The value as drawn, and as typed with a plain minus sign."""
-    return fmt(value), fmt(value).replace(MINUS, "-")
 
 
 def _layout(values, X, r):
@@ -124,7 +119,7 @@ def scene(data, frame, point):
     s = sc.Scene(sc.Box(f.x, f.y, f.w, axis + 76 - f.y))
     name = thr.get("label") or f"{fmt(thr['value'])} {unit}"
     # the point names the line by "threshold", its label or its value
-    hot = bool({"threshold", name, *_written(thr["value"])} & set(point))
+    hot = bool({"threshold", name, fmt(thr["value"])} & set(point))
     lx = X(thr["value"])
     dots = []
     for v, lv in zip(sorted(values), levels, strict=True):
@@ -234,4 +229,4 @@ def highlights(data: dict) -> list[str]:
     """The names `highlight` accepts for this data: the threshold, as `threshold`, by its label, or by its value as drawn,
     such as 1 or 0.25."""
     thr = data["threshold"]
-    return name_list(["threshold", thr.get("label") or f"{fmt(thr['value'])} {data['unit']}", *_written(thr["value"])])
+    return name_list([("threshold", thr.get("label") or f"{fmt(thr['value'])} {data['unit']}", fmt(thr["value"]))])
