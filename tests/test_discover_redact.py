@@ -724,6 +724,45 @@ class Copies(Fixture):
         self.assertIn(str(line), re.findall(r"\d+", named.split(":", 1)[1]))
         self.assertEqual(self.verb("check").returncode, 0)
 
+    def answers(self, text):
+        """The user's answers to a decision, a move and a change are this text."""
+        said = {"type": "chat", "text": text}
+        (decision,) = lines_of(self.unit / "decisions.jsonl")
+        self.lines("decisions.jsonl", [{**decision, "answer": said}])
+        (move,) = lines_of(self.unit / "moves.jsonl")
+        self.lines("moves.jsonl", [{**move, "answer": said}])
+        (first, *rest) = lines_of(self.unit / "changes.jsonl")
+        self.lines("changes.jsonl", [{**first, "cause": {"answer": said}}, *rest])
+
+    def answered(self):
+        return [
+            lines_of(self.unit / "decisions.jsonl")[0]["answer"]["text"],
+            lines_of(self.unit / "moves.jsonl")[0]["answer"]["text"],
+            lines_of(self.unit / "changes.jsonl")[0]["cause"]["answer"]["text"],
+        ]
+
+    def test_D17_the_users_own_one_word_answers_are_kept_and_named(self):
+        self.answers("No")
+        self.one_word("No")
+        self.assertNotIn("also occur in", self.verb("check").stderr)
+        done = self.redact()
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(self.answered(), ["No"] * 3)
+        tail = done.stdout[done.stdout.index("one word") :]
+        for place in ("decisions.jsonl:1: answer.text", "moves.jsonl:1: answer.text"):
+            self.assertIn(f"- {place}", tail)
+        self.assertIn("- changes.jsonl:1: cause.answer.text", tail)
+        self.assertNotIn("also occur in", self.verb("check").stderr)
+
+    def test_D17_answers_still_lose_evidence_of_two_or_more_words(self):
+        self.answers(P.GIVEN)
+        self.ask_on_the_page()
+        self.assertIn("also occur in decisions.jsonl", self.verb("check").stderr)
+        self.assertEqual(self.redact().returncode, 0)
+        for text in self.answered():
+            self.assertTrue(text.startswith("[removed]"), text)
+        self.assertNotIn("also occur in", self.verb("check").stderr)
+
     def test_D14_a_draft_that_redact_deletes_is_not_named(self):
         self.one_word("No", text="There is no budget.")
         self.brief_final()
