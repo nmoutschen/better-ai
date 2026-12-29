@@ -79,17 +79,6 @@ test('a refusal leaves the approve panel open', () => {
   assert.equal(panel.hidden, false);
 });
 
-test('a confirmation is sent only where the page declares confirm', () => {
-  const sent = [];
-  const conversation = { send(...args) { sent.push(args); } };
-  assert.equal(load({ capabilities: [] }).pageConfirm(conversation, 'R1', 'the wording', 'ok'), false);
-  assert.equal(sent.length, 0);
-  assert.equal(load({ capabilities: ['confirm'] }).pageConfirm(conversation, 'R1', 'the wording', 'ok'), true);
-  assert.equal(sent[0][0], 'confirm');
-  assert.equal(sent[0][1].requirement, 'R1');
-  assert.equal(sent[0][1].wording, 'the wording');
-});
-
 test('decisions enter the log among the events, nothing before what it answers', () => {
   const page = load({});
   const decisions = [{ id: 'D1', at: '2026-11-22T10:00:00Z' }];
@@ -1173,4 +1162,176 @@ test('the shared page files name no slides or decks: show-better is a canvas now
     const found = read(dir, file).split('\n').map((line, i) => [i + 1, line]).filter(([, line]) => /\bslides?\b|\bdecks?\b/i.test(line));
     assert.deepEqual(found, [], file);
   }
+});
+
+// ---- the canvas's size and view buttons, and its arrow keys
+
+// The canvas with N screen sizes and N versions, and its own controls.
+function canvasOf(sizes, versions) {
+  const letters = 'ABCD';
+  return require('./pages-live').livePage('canvas', {
+    sizes: [1440, 1024, 768, 375].slice(0, sizes).map(w => ({ name: 'S' + w, w, h: 800 })),
+    versions: Array.from({ length: versions }, (_, i) => ({ label: letters[i], srcdoc: '<p>x</p>' })),
+  }, { own: true });
+}
+const shown = (p, attr) => p.$$(`button[${attr}]`).filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.getAttribute(attr));
+
+test('S14 a click on the size button takes the next size, so each of two, three and four sizes is reached', () => {
+  for (const n of [2, 3, 4]) {
+    const p = canvasOf(n, 2), seen = [];
+    for (let k = 0; k <= n; k++) {
+      const [at] = shown(p, 'data-size');
+      seen.push(Number(at));
+      assert.deepEqual(p.$$('main section').filter(s => !s.hidden).map(s => s.getAttribute('data-size')), [at], `${n} sizes`);
+      p.$(`button[data-size="${at}"]`).click();
+    }
+    assert.deepEqual(seen, [...Array.from({ length: n }, (_, k) => k), 0], `${n} sizes`);
+  }
+});
+
+test('S64 in the switch view ArrowRight and Space show the next version and ArrowLeft the previous, round the ends', () => {
+  for (const n of [2, 3, 4]) {
+    const p = canvasOf(1, n);
+    p.$('[data-view="switch"]').click();
+    if (!p.$('main').classList.contains('switch')) p.$('[data-view="side"]').click();  // four versions start switched
+    const current = () => Number(p.$$('main figure').find(f => f.classList.contains('current')).getAttribute('data-i'));
+    const press = key => { p.$('main figure').key(key); return current(); };
+    const start = current();
+    assert.equal(press('ArrowLeft'), (start + n - 1) % n, `${n}: left`);
+    assert.equal(press('ArrowRight'), start, `${n}: right`);
+    assert.equal(press(' '), (start + 1) % n, `${n}: space`);
+  }
+});
+
+test('S64 in the switch view a key with Cmd, Ctrl, Alt or Shift is left to the browser', () => {
+  const p = canvasOf(1, 3);
+  p.$('[data-view="side"]').click();  // the button shown: it takes the next view
+  assert.ok(p.$('main').classList.contains('switch'));
+  const current = () => p.$$('main figure').find(f => f.classList.contains('current')).getAttribute('data-i');
+  const start = current();
+  for (const held of ['metaKey', 'ctrlKey', 'altKey', 'shiftKey']) {
+    for (const key of ['ArrowLeft', 'ArrowRight', ' ']) {
+      const event = p.$('main figure').key(key, { [held]: true });
+      assert.equal(current(), start, `${held} ${key}`);
+      assert.equal(event.defaultPrevented, false, `${held} ${key}`);
+    }
+  }
+});
+
+test('S23 the canvas says why it could not draw, not that the server must be restarted', async () => {
+  const problem = { textContent: '', hidden: true };
+  const document = { querySelector: () => null, getElementById: id => id === 'canvas-problem' ? problem : null };
+  const context = loadPage({ document, fetch: () => answerWith({ versions: null }) });
+  require('node:vm').runInNewContext(read('design', 'canvas.js'), context);
+  await new Promise(resolve => setImmediate(resolve)); await new Promise(resolve => setImmediate(resolve));
+  assert.match(problem.textContent, /could not draw/);
+  assert.doesNotMatch(problem.textContent, /restart/);
+});
+
+// ---- the stream, a refused send, and leaving the page
+
+const note1 = { type: 'note', id: 'm1', text: 'hi', to: null, by: 'user', at: '2026-11-22T09:00:00Z' };
+const events = (total, list) => answerWith({ total, events: list });
+
+test('S23 an error in the page\'s own drawing is shown once, not as a lost connection, and no event is read again', async () => {
+  const asked = [];
+  let shownTimes = 0;
+  const page = stripsOn({ apply: () => { throw new Error('boom'); } }, url => {
+    if (!url.startsWith('/events')) return answer(200);
+    asked.push(url);
+    return url === '/events?after=0' ? events(1, [note1]) : url === '/events?after=1' && asked.length < 4 ? events(1, []) : new Promise(() => {});
+  });
+  let text = '';
+  Object.defineProperty(page.els['.toast'], 'textContent', { get: () => text, set: v => { text = v; if (/boom/.test(v)) shownTimes++; } });
+  for (let i = 0; i < 4; i++) await page.round();
+  assert.equal(asked.filter(u => u === '/events?after=0').length, 1);
+  assert.equal(page.conversation.log().length, 1);
+  assert.equal(page.els['.offline'].hidden, true);
+  assert.equal(shownTimes, 1);
+});
+
+test('S23 a refused request shows its real reason, not that the page is closed', async () => {
+  for (const [status, words] of [[413, /too long/], [500, /status 500/]]) {
+    const page = stripsOn({ stream: false }, url => url !== '/rpc' ? answer(200)
+      : Promise.resolve({ status, ok: false, json: () => Promise.reject(new SyntaxError('<!DOCTYPE')) }));
+    page.conversation.send('note', note1, 'Message');
+    await page.flush();
+    assert.match(page.els['.toast'].textContent, words, String(status));
+    assert.doesNotMatch(page.els['.toast'].textContent, /closed/);
+    assert.doesNotMatch(page.els['.notes .status'].textContent, /closed/);
+  }
+});
+
+test('S24 leaving the page sends the closes still in their undo window, once, and in a request that survives', () => {
+  const heard = {}, sent = [];
+  const p = panelOn(null, { served: true, stream: false }, { globals: {
+    addEventListener: (type, f) => { heard[type] = f; },
+    fetch: (url, init) => { sent.push({ url, init }); return new Promise(() => {}); },
+  } });
+  p.conv.setLog([note1]);
+  actions(p.rowOf('m1'))[0].click();
+  assert.equal(sent.length, 0);
+  heard.pagehide();
+  p.tick(10000);
+  heard.pagehide();
+  const rpc = sent.filter(r => r.url === '/rpc');
+  assert.equal(rpc.length, 1);
+  assert.equal(rpc[0].init.keepalive, true);
+  assert.ok('X-Page-Token' in rpc[0].init.headers);
+  assert.equal(JSON.parse(rpc[0].init.body).method, 'accept');
+});
+
+test('S24 switching tabs sends nothing, and the close can still be undone', () => {
+  const heard = {}, sent = [];
+  const p = panelOn(null, { served: true, stream: false }, { globals: {
+    addEventListener: (type, f) => { heard[type] = f; },
+    fetch: url => { sent.push(url); return new Promise(() => {}); },
+  } });
+  p.conv.setLog([note1]);
+  actions(p.rowOf('m1'))[0].click();
+  p.document.visibilityState = 'hidden';
+  if (heard.visibilitychange) heard.visibilitychange();
+  assert.deepEqual(sent, []);
+  p.rowOf('m1').querySelector('button').click();  // Undo
+  p.tick(10000);
+  assert.deepEqual(sent, []);
+});
+
+test('S25 a log shorter than the page\'s place is read again from the start, with no event twice', async () => {
+  const asked = [], other = { ...note1, id: 'm2' };
+  let resets = 0;
+  const page = stripsOn({ reset: () => { resets++; } }, url => {
+    if (!url.startsWith('/events')) return answer(200);
+    asked.push(url);
+    if (asked.length === 1) return events(2, [note1, other]);
+    if (asked.length === 2) return events(1, []);
+    if (asked.length === 3) return events(1, [other]);
+    return new Promise(() => {});
+  });
+  for (let i = 0; i < 4; i++) await page.round();
+  assert.deepEqual(asked, ['/events?after=0', '/events?after=2', '/events?after=0', '/events?after=1']);
+  assert.deepEqual(Array.from(page.conversation.log(), e => e.id), ['m2']);
+  assert.equal(resets, 1);
+});
+
+test('S82 the threads are worked out again only when the events change', () => {
+  const p = panelOn([note1]);
+  const real = p.context.pageThreads;
+  let made = 0;
+  p.context.pageThreads = (...args) => { made++; return real(...args); };
+  p.conv.nodes(() => true); p.conv.nodes(() => true); p.filter('all'); p.conv.render();
+  assert.equal(made, 0);
+  p.conv.setLog([note1, { ...note1, id: 'm2' }]);
+  assert.equal(made, 1);
+  assert.equal(p.rows().length, 2);
+});
+
+test('S82 a close whose send fails leaves the kept threads as they were', async () => {
+  const p = panelOn(null, { served: true, stream: false }, { globals: { fetch: () => Promise.reject(new Error('down')) } });
+  p.conv.setLog([note1]);
+  actions(p.rowOf('m1'))[0].click();
+  p.tick(6000);
+  assert.equal(p.rowOf('m1'), undefined);  // closed while it is being sent
+  for (let i = 0; i < 4; i++) await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(actions(p.rowOf('m1')).map(b => b.textContent), ['✓', 'Reply']);
 });

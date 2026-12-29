@@ -5,7 +5,7 @@
 // way it reads one. Used by tests/*.test.js.
 const vm = require('node:vm');
 const { read, stand } = require('./harness');
-const { shellDocument, mixedDocument, panelOn } = require('./dom');
+const { shellDocument, mixedDocument, panelOn, parseHTML } = require('./dom');
 
 const NOW = Date.parse('2026-11-28T12:00:00Z');
 const at = h => new Date(NOW - h * 3600e3).toISOString().slice(0, 19) + 'Z';
@@ -31,7 +31,8 @@ const DATA = {
     questions: [{ id: 'Q-1', status: 'answered', title: 'Page speed', priority: 'high', origin: { type: 'user' }, question: 'q?', summary: 'Faster.' }] },
 };
 
-function livePage(name, data = {}) {
+// With `own`, the canvas's own controls (canvas.html) are in the document, and it hears its key presses.
+function livePage(name, data = {}, { own = false } = {}) {
   const page = PAGES[name], doc = shellDocument(), view = doc.createElement('main');
   view.className = 'view'; doc.body.append(view);  // a page's forms open in its view: none is open
   let opts = null, served = null;
@@ -43,6 +44,11 @@ function livePage(name, data = {}) {
   const p = panelOn(null, null, { document: doc, config: { agent: page.agent, capabilities: page.capabilities }, globals });
   const ctx = p.context, real = ctx.pageConversation;
   ctx.document = mixedDocument(doc);
+  if (own) {
+    doc.body.append(...parseHTML(doc, read(page.file[0], 'canvas.html')));
+    const mixed = ctx.document;
+    ctx.document = new Proxy(mixed, { get: (t, k) => (k === 'addEventListener' ? doc.body.addEventListener.bind(doc.body) : t[k]) });
+  }
   // The page's options are kept; the panel is never served here, so a row's sends stay in its own log.
   ctx.pageConversation = o => { opts = o; p.conv = real(Object.assign({}, o, { served: false, stream: false })); return p.conv; };
   const merged = Object.assign({}, DATA[name], data);

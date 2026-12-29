@@ -8,8 +8,8 @@
      tests/test_design.py fails when it differs; paste page.css again between the style tags after changing it. -->
 <style id="page-css">
 /* The shared look of the skills' live pages (boards): research-better's board, code-better's dashboard,
-   design-better's canvas, show-better's canvas and architect-better's design page. Every skill carries an identical
-   copy of this file (the Scripts workflow checks it); each page adds its own file for what only it shows.
+   design-better's canvas, show-better's canvas, architect-better's design page and discover-better's board. This is
+   the one copy: tools/build.py puts it into each skill's better.pyz; each page adds its own file for what only it shows.
    DESIGN.md at the repository root names every token and component here; DESIGN.html shows them. */
 /* The colour roles, at n14n's "Journal" values. Pages use these names only: tests/test_design.py fails on a colour not
    named here. A brand theme (.better/theme.json, page/theme.py) sets every role again in /theme.css, after this file. */
@@ -85,9 +85,9 @@ h1 { font:var(--font-title); color:var(--on-primary); margin:0; }
 ul.legend { list-style:none; margin:0; padding:0; display:flex; flex-wrap:wrap; gap:var(--space-tight) var(--space-section); font-size:var(--text-small); color:var(--ink); }
 ul.legend li { display:inline-flex; align-items:center; gap:var(--space-control); }
 
-/* The banner's buttons: an icon and a word, outlined in on-primary, one look on every page. A two-option setting
-   (.seg.cycle) is one button that shows the current option: both options share one cell, so it keeps the longer one's
-   width. Below 900px a banner button shows its icon only; its aria-label names it. */
+/* The banner's buttons: an icon and a word, outlined in on-primary, one look on every page. A setting
+   (.seg.cycle) is one button that shows the current option and takes the next on a click: its options share one cell,
+   so it keeps the longest one's width. Below 900px a banner button shows its icon only; its aria-label names it. */
 .controls { display:flex; flex-wrap:wrap; gap:var(--space-control) var(--space-item); align-items:center; color:var(--on-primary); }
 .controls > .seg.cycle { display:inline-grid; }
 .controls > .seg.cycle button { grid-area:1 / 1; justify-content:center; border:0; background:transparent; color:var(--on-primary); }
@@ -236,9 +236,6 @@ table.tbl th { font:var(--font-label); letter-spacing:.08em; text-transform:uppe
 .thread .crumb .path { font-size:var(--text-label); }
 .thread .crumb .el { font:var(--font-message); color:var(--muted); margin-top:0; }
 
-.mini { width:22px; height:20px; padding:0; border:1px solid var(--rule); background:var(--field); color:var(--ink); cursor:pointer;
-  font:var(--font-small-strong); line-height:18px; }
-.mini:hover { border-color:var(--ink); }
 /* Progress: three short bars fill as the agent sees a thread, works on it and finishes it. */
 .progress { white-space:nowrap; display:inline-flex; align-items:center; gap:var(--space-control); font:var(--font-label); letter-spacing:.08em;
   text-transform:uppercase; color:var(--muted); }
@@ -610,10 +607,9 @@ main.ref { min-height:0; overflow:auto; padding:0 20px 48px; }
     <h3>Buttons and segmented controls</h3>
     <div class="row">
       <button type="button" class="btn">Send</button>
-      <button type="button" class="btn btn--quiet">Decide…</button>
+      <button type="button" class="btn btn--quiet">Approve…</button>
       <button type="button" class="btn btn--sm">✓</button>
       <button type="button" class="btn btn--quiet btn--sm">Reply</button>
-      <button type="button" class="mini" aria-label="Good">+</button>
       <div class="seg seg--light" role="group" aria-label="Show">
         <button type="button" aria-pressed="false">All</button><button type="button" aria-pressed="true">Open (4)</button>
       </div>
@@ -674,15 +670,15 @@ main.ref { min-height:0; overflow:auto; padding:0 20px 48px; }
         <figcaption><b>Tool row and canvas</b>, research-better. Up to twenty agents scroll in the side column, so the map keeps its height.</figcaption>
       </figure>
       <figure>
-        <div class="wire" role="img" aria-label="Code dashboard: banner; agent cards that scroll, a task list fixed at the bottom; the conversation.">
+        <div class="wire" role="img" aria-label="Code dashboard: banner; a key and time range over the Working, Pending and Merged task timelines; the conversation.">
           <div class="b"></div>
           <div class="h"><div class="t">Export invoices as CSV</div><div class="r"><b>1 / 7 done</b><b>1 question</b></div></div>
           <div class="w">
-            <div class="v"><div class="lbl">Agents</div><div class="wrow fill"><div class="x"><span class="s">cards</span><br>3: Fix rounding of VAT totals</div><div class="x">2: Export endpoint</div></div><div class="lbl">Tasks: 1 of 7 done</div><div class="x"><span class="s">five rows</span><br>1 Done, CSV writer</div></div>
+            <div class="v"><div class="wrow"><div class="x">building, verifying, merged</div><div class="x fixed">1 h 2 h 6 h All</div></div><div class="lbl">Working (2)</div><div class="x">T3 Fix rounding of VAT totals</div><div class="x">T2 Export endpoint</div><div class="lbl">Merged (1)</div><div class="x">T1 CSV writer</div></div>
             <div class="n"><div class="lbl">Conversation</div><div class="x grow shade"><span class="s">thread</span><br>The question waiting for you comes last.</div><div class="x">Message to the coordinator<br><b>SEND</b></div></div>
           </div>
         </div>
-        <figcaption><b>Cards and fixed list</b>, code-better. The list stays in view under the cards.</figcaption>
+        <figcaption><b>Key and timeline tables</b>, code-better. One row per task, on a shared time axis.</figcaption>
       </figure>
       <figure>
         <div class="wire" role="img" aria-label="Architect design page: banner; tabs fixed at the top of the view over one section; the conversation.">
@@ -696,12 +692,12 @@ main.ref { min-height:0; overflow:auto; padding:0 20px 48px; }
         <figcaption><b>Tabs and sections</b>, architect-better. The tabs stay at the top while the section scrolls.</figcaption>
       </figure>
       <figure>
-        <div class="wire" role="img" aria-label="Design canvas: banner with view controls; two versions side by side on a grey surround; the conversation with Decide.">
+        <div class="wire" role="img" aria-label="Design canvas: banner with view controls; two versions side by side on a grey surround; the conversation with Approve.">
           <div class="b"></div>
           <div class="h"><div class="t">Orders<small>Which layout shows late orders first?</small></div><div class="r"><span>Desktop</span><span>Comment</span></div></div>
           <div class="w">
             <div class="v grey"><div class="wrow"><div class="x bare">A, one list</div><div class="x bare">B, late first</div></div><div class="wrow fill"><div class="x"><span class="s">each</span><br>version A</div><div class="x sel"><span class="s">each</span><br>version B</div></div></div>
-            <div class="n"><div class="lbl">Conversation</div><div class="x grow shade"><span class="s">thread</span><br>Comments on the versions</div><div class="x">Message to the agent<br><b>SEND</b>&nbsp; DECIDE&hellip;</div></div>
+            <div class="n"><div class="lbl">Conversation</div><div class="x grow shade"><span class="s">thread</span><br>Comments on the versions</div><div class="x">Message to the agent<br><b>SEND</b>&nbsp; APPROVE&hellip;</div></div>
           </div>
         </div>
         <figcaption><b>Versions side by side</b>, design-better. Each version scrolls inside its own frame.</figcaption>
@@ -990,30 +986,50 @@ function pageConversation(o) {
     toast.textContent = text; toast.className = 'toast ' + (kind || ''); toast.hidden = false;
     if (kind !== 'error' && kind !== 'busy') toastTimer = setTimeout(function () { toast.hidden = true; }, 2500);
   }
+  // Runs code that draws the page. What it throws is a bug in the page, not a lost connection: it is said once, and
+  // what called it carries on, so no event is read or sent twice.
+  var broken = false;
+  function draw(work) {
+    try { work(); } catch (e) {
+      if (typeof console !== 'undefined') console.error(e);
+      if (broken) return;
+      broken = true;
+      var why = 'This page hit an error: ' + ((e && e.message) || e) + '. Tell the ' + pageRole() + '.';
+      flash(why, 'error'); say(why, true);
+    }
+  }
+  function refusal(message) { var e = new Error(message); e.refused = true; return e; }
+  // The server's answer to a send. An answer that is no JSON, such as the one to a request too long to read, is a
+  // refusal too: the server is there.
+  function saved(r) {
+    var why = r.status === 413 ? 'It is too long to send.' : 'The server refused it (status ' + r.status + ').';
+    return r.json().then(function (answer) {
+      if (answer.error) { if (answer.error.code === -32001) pageStale(); throw refusal(answer.error.message); }
+      if (r.ok === false) throw refusal(why);
+    }, function (error) { throw r.ok === false ? refusal(why) : error; });
+  }
   // DONE runs once the server saved the action; FAIL when it did not, such as to enable a button again. The user's text
   // stays where it was typed: DONE is what clears it. A refusal by the server, such as an event its schema rejects, shows
-  // the server's reason; only an unreachable server is shown as closed.
-  function send(method, params, what, done, fail) {
+  // the server's reason; only an unreachable server is shown as closed. LEAVING: the page is going away, so the request
+  // has to outlive it.
+  function send(method, params, what, done, fail, leaving) {
     if (o.readOnly) return;
     var event = Object.assign({ type: method, at: new Date().toISOString().slice(0, 19) + 'Z', by: 'user' }, params);
-    if (o.apply) o.apply(event, true);
+    if (o.apply) draw(function () { o.apply(event, true); });
     if (!o.served) { log.push(event); renderThread(); flash(what + ' saved on this page. ' + (o.unsent || ''), 'ok'); if (done) done(); return; }
     flash('Sending ' + what.toLowerCase() + '…', 'busy');
-    pageFetch('/rpc', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    pageFetch('/rpc', { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: !!leaving,
       body: JSON.stringify({ jsonrpc: '2.0', id: ++rpcId, method: method, params: params }) })
-      .then(function (r) { return r.json(); })
-      .then(function (r) {
-        if (r.error) { if (r.error.code === -32001) pageStale(); var refused = new Error(r.error.message); refused.refused = true; throw refused; }
-        return r;
-      })
+      .then(saved)
       .then(function () {
-        flash('✓ ' + what + ' sent to the ' + agent.toLowerCase(), 'ok'); say(''); if (done) done(); if (o.afterSend) o.afterSend();
+        flash('✓ ' + what + ' sent to the ' + agent.toLowerCase(), 'ok'); say('');
+        draw(function () { if (done) done(); if (o.afterSend) o.afterSend(); });
       }, function (error) {
-        undo();
+        draw(undo);
         var refused = error && error.refused;
         flash('Not sent: ' + what.toLowerCase() + '. ' + (refused ? error.message : 'The page is closed.'), 'error');
         say(refused ? 'Not sent: ' + error.message : 'Not sent: the page is closed. Ask the ' + pageRole() + ' to restart it.', true);
-        if (fail) fail();
+        if (fail) draw(fail);
       });
   }
   // An event that was applied at once but not saved goes: the page's model is rebuilt from the log, which it never reached.
@@ -1176,12 +1192,19 @@ function pageConversation(o) {
   // so closing several threads in a row keeps an Undo for each, next to what it undoes.
   function close(t, first) {
     var k = keyOf(t);
-    closing[k] = { first: first, timer: setTimeout(function () {
-      delete closing[k]; closed[k] = true;
-      send('accept', { to: t.id }, 'Close', null, function () { delete closed[k]; renderThread(); });
-      renderThread();
-    }, CLOSE_MS) };
+    closing[k] = { first: first, id: t.id, timer: setTimeout(function () { commitClose(k); }, CLOSE_MS) };
     focusAfter = 'undo:' + k; renderThread();
+  }
+  function commitClose(k, leaving) {
+    var c = closing[k];
+    clearTimeout(c.timer); delete closing[k]; closed[k] = true;
+    send('accept', { to: c.id }, 'Close', null, function () { delete closed[k]; renderThread(); }, leaving);
+    renderThread();
+  }
+  // A page that is left never runs its timers again, so the closes still in their window are sent at once. Switching
+  // tabs leaves nothing: the timers run there, and Undo stays.
+  if (typeof addEventListener === 'function') {
+    addEventListener('pagehide', function () { Object.keys(closing).forEach(function (k) { commitClose(k, true); }); });
   }
   function closedRow(t, k) {
     var li = el('li', 'trow closing'), c = closing[k], p = el('div', 'tclosed'), g = el('span', 'tgist');
@@ -1245,7 +1268,7 @@ function pageConversation(o) {
         link('Delete', 'Delete comment ' + e0.n, function () { o.remove(it); }));
     }
     function act(b, name) { acts.append(keyed(b, 'act:' + name + ':' + k)); }
-    // The controls of the thread's state, the same for every kind (states.md, Controls): ✓ first on every thread you
+    // The controls of the thread's state, the same for every kind (docs/threads.md, Controls): ✓ first on every thread you
     // have not closed (Close, or Confirm done), then Answer or Reply, then Reopen on a done one; a thread you closed
     // offers Reopen only. A page's own kind brings its own Answer or Reply, such as a decision's Use the default and
     // Answer, which take that place. A thread without an id, such as a verdict from before verdicts had one, offers
@@ -1266,14 +1289,18 @@ function pageConversation(o) {
     return li;
   }
   // The threads as the page shows them: a close sent but not yet in the log already counts as closed.
+  // The threads depend on the log alone, so they are worked out again only once it changes. What is kept is not
+  // changed: a thread being closed is a copy.
+  var folded = { log: null, length: 0, threads: [] };
   function current() {
-    threads = pageThreads(log, itemKinds);
-    var shown = threads.filter(function (t) {
+    if (folded.log !== log || folded.length !== log.length) folded = { log: log, length: log.length, threads: pageThreads(log, itemKinds) };
+    threads = folded.threads.slice();
+    threads.forEach(function (t, i) {
       var k = keyOf(t);
       if (closed[k] && t.closedByUser) delete closed[k];
-      else if (closed[k]) { t.state = 'done'; t.closedByUser = true; }
-      return !t.deleted && (PLAIN.indexOf(t.root.type) >= 0 || kinds[t.root.type]);
+      else if (closed[k]) threads[i] = Object.assign({}, t, { state: 'done', closedByUser: true });
     });
+    var shown = threads.filter(function (t) { return !t.deleted && (PLAIN.indexOf(t.root.type) >= 0 || kinds[t.root.type]); });
     state = pinStates();
     return shown;
   }
@@ -1417,7 +1444,7 @@ function pageConversation(o) {
     if (note.textContent !== text) note.textContent = text;
   }
   function start() {
-    renderThread();
+    draw(renderThread);
     if (!o.served) return;
     (function count() {
       pageFetch('/old').then(function (r) { return r.json(); }).then(function (n) {
@@ -1432,10 +1459,18 @@ function pageConversation(o) {
     if (streaming) (function stream(after) {
       pageFetch('/events?after=' + after).then(function (r) { return r.json(); }).then(function (r) {
         connected(true);
-        r.events.forEach(function (e) { log.push(e); if (o.apply) o.apply(e, false); });
-        // A new reply from the agent is announced once, in the toast, which screen readers read as a status.
-        if (after > 0) r.events.forEach(function (e) { if (e.type === 'reply') flash(agent + ': ' + pageMarkdownText(e.text).slice(0, 120), 'ok'); });
-        if (r.events.length) renderThread();
+        // A log shorter than the place asked from was cut or replaced: what the page holds goes, and it reads again.
+        if (r.total < after) {
+          log = []; closed = {};
+          draw(function () { if (o.reset) o.reset(); renderThread(); });
+          return stream(0);
+        }
+        r.events.forEach(function (e) { log.push(e); if (o.apply) draw(function () { o.apply(e, false); }); });
+        draw(function () {
+          // A new reply from the agent is announced once, in the toast, which screen readers read as a status.
+          if (after > 0) r.events.forEach(function (e) { if (e.type === 'reply') flash(agent + ': ' + pageMarkdownText(e.text).slice(0, 120), 'ok'); });
+          if (r.events.length) renderThread();
+        });
         stream(r.total);
       }).catch(function (e) { if (e && e.stale) return; connected(false); pagePollAgain(function () { stream(after); }, 2000); });
     })(0);
@@ -1473,7 +1508,7 @@ function pageTime(at) {
   return isNaN(d) ? '' : ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
 }
 
-// The threads of a LOG, each in one state of the one machine every thread follows (.design/conversation-panel/states.md).
+// The threads of a LOG, each in one state of the one machine every thread follows (docs/threads.md).
 // Kept apart from the drawing so it can be tested without a browser; `threads` in src/better_ai/page/__init__.py gives
 // the same threads for the same log, and tests/fixtures/threads.json holds the logs both are run on.
 // ITEMKINDS: the user's kinds the agent tracks (comment, note, ...). Each thread, in the order it started:
@@ -1983,14 +2018,6 @@ function pageApprovalItem(entry, log) {
   li.append(head, body);
   if (e.label && e.text) { var note = document.createElement('p'); note.className = 'body'; note.textContent = e.text; li.append(note); }
   return li;
-}
-
-// The user's confirmation of a requirement, in the wording shown. Only where the page declares `confirm`.
-function pageConfirm(conversation, requirement, wording, text, done, fail) {
-  if (!pageCan('confirm')) return false;
-  conversation.send('confirm', { id: 'confirm-' + Date.now().toString(36), requirement: requirement, wording: wording, text: text },
-    'Confirmation', done, fail);
-  return true;
 }
 
 // Text as HTML: every character that could open markup is written as an entity.
