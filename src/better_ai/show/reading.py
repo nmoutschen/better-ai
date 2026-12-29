@@ -5,6 +5,7 @@ sub-title, each group as a heading with its components, then the links."""
 from __future__ import annotations
 
 import re
+import sys
 import textwrap
 import unicodedata
 
@@ -98,8 +99,11 @@ def _escaped(value):
     return re.sub(r"<(?=[A-Za-z/!?])", "&lt;", value) if isinstance(value, str) else value
 
 
-def render_text(spec: dict, width: int = 72, ascii: bool = False, markdown: bool = False) -> str:
-    """The canvas as plain text, or as Markdown with `markdown`."""
+def render_text(spec: dict, width: int | None = None, ascii: bool = False, markdown: bool = False) -> str:
+    """The canvas as plain text, or as Markdown with `markdown`. With no `width`, plain text keeps to 72 and Markdown
+    is not wrapped: what reads it wraps it."""
+    if width is None:
+        width = sys.maxsize if markdown else 72
     if markdown:
         spec = _escaped(spec)
     document = spec.get("document")

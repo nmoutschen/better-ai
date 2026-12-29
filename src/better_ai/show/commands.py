@@ -148,7 +148,9 @@ def _render_arguments(parser: argparse.ArgumentParser) -> None:
         default="html",
         help="html: write the page into the unit; text: plain text for a terminal; md: Markdown",
     )
-    parser.add_argument("--width", type=int, help=f"text width in characters, {NARROWEST} or more (text and md; 72)")
+    parser.add_argument(
+        "--width", type=int, help=f"text width in characters, {NARROWEST} or more (text: 72; md: unwrapped)"
+    )
     parser.add_argument("--ascii", action="store_true", help="use only ASCII characters (text and md)")
     parser.add_argument(
         "--screen-reader",
@@ -171,9 +173,8 @@ def render(args: argparse.Namespace, run: cli.Run) -> int:
     for option, used in given.items():
         if used and args.format == "html":
             raise refusal(unit.label, f"{option} works with --format text or md", "add one, or leave the option out")
-    width = 72 if args.width is None else args.width
-    if width < NARROWEST:
-        raise refusal(unit.label, f"--width {width} is too narrow", f"use {NARROWEST} or more")
+    if args.width is not None and args.width < NARROWEST:
+        raise refusal(unit.label, f"--width {args.width} is too narrow", f"use {NARROWEST} or more")
     seen = examine(unit, run.now(), run.info.cutoff)
     _report(run, seen)
     if seen.errors:
@@ -185,9 +186,9 @@ def render(args: argparse.Namespace, run: cli.Run) -> int:
         run.out(f"wrote {unit.path.resolve() / PAGE}")
         return cli.EXIT_DONE
     if args.screen_reader:
-        text = reading.render_screen_reader(record, width, args.ascii)
+        text = reading.render_screen_reader(record, args.width or 72, args.ascii)
     else:
-        text = reading.render_text(record, width, args.ascii, args.format == "md")
+        text = reading.render_text(record, args.width, args.ascii, args.format == "md")
     (run.stdout or sys.stdout).write(text)
     return cli.EXIT_DONE
 
