@@ -304,6 +304,13 @@ class Architect(unittest.TestCase):
         self.redesign(lambda design: design["flows"][0]["steps"].reverse())
         self.assertEqual(model.model(self.read())["rerun"], list(self.EVERY))
 
+    def test_the_page_still_shows_a_reviewed_design_whose_group_is_not_valid(self):
+        self.reviewed()
+        for field in ("id", "label", "members"):
+            with self.subTest(field=field):
+                self.redesign(lambda design, field=field: design["containers"]["groups"][-1].pop(field))
+                self.assertTrue(self.load()["errors"])
+
     def test_the_page_reloads_when_the_design_document_or_a_standard_changes(self):
         self.reviewed()
         seen = pagespec.revision(self.unit)
