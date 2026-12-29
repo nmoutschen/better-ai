@@ -21,7 +21,8 @@ Every check runs from the repository root. CI runs the same commands, in `.githu
 ## Tests
 
 `python3 tests/run.py` runs each `tests/test_*.py` module as its own process, in parallel, with the standard library
-only. To run some modules only, name them: `python3 tests/run.py test_core`. `tests/README.md` covers the helpers.
+only. To run some modules only, name them: `python3 tests/run.py test_core`. The tests of the pages' code need Node.
+`tests/README.md` covers the runner and the helpers.
 
 The commands run from source in a subprocess (`tests/better.py`), so a test sees what a user of the shipped
 `better.pyz` sees: exit codes, stdout and the files written.
@@ -148,6 +149,10 @@ names the file. A label with no code, such as a lock the code lacks, maps to `nu
    fails with `Mismatch`. The code and the model then differ, and the model or the mapping must be fixed. Once all
    processes have exited, `<flow>/replay.py` reads the real files and output and says which invariants they break.
    The test fails unless they break exactly the invariants the model breaks for that ordering.
+
+A replay follows the model's order, so by itself it does not notice a lock that stops locking. A second test holds one
+process inside the lock at each lock step and lets another through its own: the other must not reach its next call
+until the first has ended. A third test gives each check in `replay.py` files that break it.
 
 Without TLC, a mapping test also checks that each label of a model is mapped once, and that each function a label maps
 to exists in the code. A renamed or removed function fails it, as `create` did when it stopped writing the git exclude
