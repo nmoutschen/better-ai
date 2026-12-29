@@ -32,7 +32,6 @@ from better_ai.show.components import _common, _series  # noqa: E402
 
 SKILL = "show-better"
 UNIT = ".show/deck"
-NOW = datetime.now(timezone.utc)
 MATRIX = {"options": ["a"], "groups": [{"title": "g", "rows": [{"label": "r", "cells": [{"mark": "yes"}]}]}]}
 
 
@@ -974,7 +973,7 @@ class CreateAndSet(Cli):
             unit = commands.paths.resolve_unit(
                 str(folder), commands.cli.load(resources.build_info({"BETTER_AI_SKILL": SKILL}))
             )
-            seen = commands.examine(unit, NOW, better.TEST_CUTOFF)
+            seen = commands.examine(unit, datetime.now(timezone.utc), better.TEST_CUTOFF)
         self.assertEqual(seen.errors, [])
         self.assertIn("move for 'c7' matches no component; ignored", seen.digest)
 

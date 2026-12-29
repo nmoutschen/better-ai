@@ -3,12 +3,10 @@ and the conversation verbs, on a copy of the fixture change folder."""
 
 import json
 import re
-import shutil
 import subprocess
 import sys
 import tempfile
 import threading
-import time
 import unittest
 import urllib.error
 import urllib.request
@@ -19,6 +17,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 import architect_records as rec  # noqa: E402
+import better  # noqa: E402
 from better import call as better_call  # noqa: E402
 from better import run as better_run  # noqa: E402
 
@@ -969,22 +968,10 @@ class Architect(unittest.TestCase):
         self.assertEqual(html.count('class="unwatched"'), 1)
 
     def start_server(self):
-        """`serve <unit>` as an agent runs it: the process, and the address once it is up."""
-        process = subprocess.Popen(
-            [*better_command(), "serve", str(self.folder), "--linger", "0.2"],
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            text=True,
-            env=better_env(),
-        )
-        self.addCleanup(process.stdout.close)
-        self.addCleanup(process.wait)
-        self.addCleanup(process.terminate)
-        for _ in range(100):
-            if (self.folder / ".server").exists() and (self.folder / ".server").read_text().strip():
-                break
-            time.sleep(0.1)
-        return (self.folder / ".server").read_text().strip()
+        """`serve <unit>` as an agent runs it: the address once it is up."""
+        server = better.Server(SKILL, self.folder, self.folder, "--linger", "0.2")
+        self.addCleanup(server.stop)
+        return server.url
 
     def test_the_served_files_are_the_fixed_table_and_the_old_endpoints_are_gone(self):
         url = self.start_server()
@@ -1055,18 +1042,6 @@ class Architect(unittest.TestCase):
         self.assertEqual(answer["error"]["code"], -32601)
 
 
-def better_command():
-    from better import command
-
-    return command()
-
-
-def better_env():
-    import os
-
-    return {**os.environ, "BETTER_AI_SKILL": SKILL, "PYTHONUNBUFFERED": "1"}
-
-
 class SkillText(unittest.TestCase):
     def test_the_page_starts_and_is_watched_on_the_conditions_the_other_skills_state(self):
         text = (rec.SKILL / "modes" / "design.md").read_text(encoding="utf-8")
@@ -1122,7 +1097,6 @@ class ToolsAreOnlyThePackage(unittest.TestCase):
             text = path.read_text()
             for other in ("code", "design", "research", "show"):
                 self.assertNotRegex(text, rf"from \.\.{other}\b|import better_ai\.{other}\b", path.name)
-        shutil.which("node")  # the page script is checked by `node --check` in CI
 
 
 if __name__ == "__main__":
