@@ -99,11 +99,12 @@ class LifeTest(Fixture):
             thread, result, out, _ = self.start()
             thread.join(10)
         self.assertEqual(result, [0])
+        self.assertIn("connected for an hour", out.getvalue())
         self.assertIn("run serve", out.getvalue())
         self.assertFalse((self.unit_dir / ".server").exists())
 
-    def test_the_bound_is_24_hours_S5(self):
-        self.assertEqual(page.IDLE, 24 * 60 * 60)
+    def test_the_bound_is_one_hour_S5(self):
+        self.assertEqual(page.IDLE, 60 * 60)
 
     def test_a_page_or_a_wait_keeps_the_server_for_as_long_as_it_is_there_S5(self):
         """One request that lasts longer than the limit, as the page's stream and `wait` make them."""

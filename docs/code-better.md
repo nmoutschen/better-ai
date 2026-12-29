@@ -102,7 +102,7 @@ When it coordinates several agents, it opens a dashboard in your browser, if it 
 - **A task's detail**: click a row, or press Enter on it, for its requirements and check, its branch's changes, and each round newest first, with its agent, its logged steps and times, and the verifier's findings, blocking or not. Ask about the task from its detail.
 - **The conversation** with the coordinating agent: write to it, reply to any message, and see each message move from seen to answered. Messages on both sides show Markdown, such as lists, tables and code. Each decision the coordinator takes on its own shows there, and you can reply to change it. Its questions to you come last, next to the message box, until you answer. It also asks them in the chat and waits for your answer from either place.
 
-The dashboard reads the change's folder, `.code/<change>/`, and keeps running until you tell the agent you are done with it, or until 24 hours pass with no page open and no agent waiting on it.
+The dashboard reads the change's folder, `.code/<change>/`, and keeps running until you tell the agent you are done with it, or until an hour passes with no page open and no agent waiting on it.
 
 </details>
 

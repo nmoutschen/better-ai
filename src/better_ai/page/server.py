@@ -59,7 +59,7 @@ from .verbs import _unit, _unit_argument
 
 KEEP = 15  # seconds what was worked out from a unit's files is used again, while none of them changes
 OUT_OF_DATE = "page out of date: open the address the agent gave"  # what a page without the token is told; page.js shows it and keeps the typing
-IDLE = 24 * 60 * 60  # seconds with no page and no `wait` connected after which a page's server ends by itself
+IDLE = 60 * 60  # seconds with no page and no `wait` connected after which a page's server ends by itself
 TICK = 1  # seconds between the ticks of a served page; tests set it shorter
 POLL = 0.05  # seconds serve_forever waits for a request before it looks whether it was told to stop
 BUG_TEXT = "The page hit a bug: ask the agent to restart it and report it"
@@ -571,7 +571,7 @@ def serve(args: argparse.Namespace, run: cli.Run) -> int:
                 return 0
             if time.monotonic() - conv.contact > IDLE:
                 run.out(
-                    f"No page and no wait was connected for {IDLE // 3600} hours; the page server is exiting. "
+                    "No page and no wait was connected for an hour; the page server is exiting. "
                     f"To open the page again, run serve {unit.label}"
                 )
                 return 0
