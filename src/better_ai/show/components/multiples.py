@@ -18,7 +18,18 @@ KIND = "multiples"
 NAME = "Small multiples"
 TASK = "several series"
 SIZE = (600, 700)
+ORDER = 140  # the kind's place in the library
 LIMITS = {"series": 12, "x": 40, "values": 40, "label": 40}
+# What each field of the data means, by its path.
+MEANINGS = {
+    "metric": "what is measured, named once above the panels",
+    "unit": "its unit",
+    "x": "the steps, in order, the same in every panel",
+    "series": "one panel per series, on the same scales",
+    "series.id": "a short name a highlight can use",
+    "series.label": "the series",
+    "series.values": "one value per step of `x`",
+}
 
 _NAME = {"type": "string", "minLength": 1, "maxLength": LIMITS["label"]}
 SCHEMA = {

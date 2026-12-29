@@ -1,5 +1,5 @@
 """The data behind code-better's task timeline: the round and fix records, the task title limit, the time a task's
-status changed, and the git activity of each task's branch (design: .design/code-better-board/design.md, D1–D4)."""
+status changed, and the git activity of each task's branch."""
 
 import json
 import os

@@ -304,3 +304,71 @@ test('every figure in the banner has a one-word label, in each state of the run,
   }
 });
 
+
+// ---- What the pop-up says of an agent comes from the records (S31), and a row opens the question it names (S113).
+const agentBoard = (brief, questions, claims) => ({ brief, logs: {}, decisions: [], conversation: [], sources: [], questions, claims: claims || [] });
+const asked = (id, status, owner) => ({ id, status, owner, title: id + ' title', priority: 'high', origin: { type: 'user' }, question: 'q?' });
+const popHtml = (d, kind, id) => { const p = page(); p.setBoard(d); p.open(kind, id); return p.html(); };
+const chipOf = html => html.match(/<p class="kind">[^,]*, <span class="chip[^"]*">([^<]*)<\/span>/)[1];
+
+test('the pop-up says working or checking only while the records do', () => {
+  const busy = [asked('Q-1', 'in progress', 'w2')], done = [asked('Q-1', 'answered', 'w2')];
+  const checking = [{ id: 'C-1', question: 'Q-1', source: 'S-1', status: 'checking', checker: 'v1', claim: 'c' }];
+  const checked = [{ ...checking[0], status: 'verified' }];
+  assert.equal(chipOf(popHtml(agentBoard({ status: 'running' }, busy), 'agent', 'w2')), 'working');
+  assert.equal(chipOf(popHtml(agentBoard({ status: 'running' }, done), 'agent', 'w2')), 'not working');
+  assert.equal(chipOf(popHtml(agentBoard({ status: 'stopped' }, busy), 'agent', 'w2')), 'stopped');
+  assert.equal(chipOf(popHtml(agentBoard({ status: 'checking' }, busy, checking), 'agent', 'v1')), 'checking');
+  assert.equal(chipOf(popHtml(agentBoard({ status: 'running' }, done, checked), 'agent', 'v1')), 'not checking');
+  const stopped = popHtml(agentBoard({ status: 'stopped' }, busy, checking), 'agent', 'v1');
+  assert.equal(chipOf(stopped), 'stopped');
+  assert.doesNotMatch(stopped, /Checking now/);
+});
+
+test('a row of the agents list opens the question it names, not the first one of its agent', () => {
+  const pop = { innerHTML: '', querySelector: s => (s === 'ul.thread' ? { append() {} } : null), remove() {}, style: {}, setAttribute() {} };
+  const handlers = {};
+  const own = { getElementById: id => (id === 'pop' ? pop : stand()), activeElement: null, contains: () => false,
+    addEventListener: (type, f) => { (handlers[type] ||= []).push(f); }, querySelectorAll: () => [] };
+  const document = new Proxy(stand(), { get: (t, k) => (k in own ? own[k] : t[k]) });
+  const p = loadBoard('{setBoard: d => { D = prepare(d); }}', { document });
+  p.setBoard(agentBoard({}, [asked('Q-1', 'in progress', 'w2'), asked('Q-2', 'in progress', 'w2')]));
+  const row = { dataset: { a: 'w2', for: 'Q-2' }, closest: () => null, getBoundingClientRect: () => ({ left: 0, top: 0, bottom: 0, width: 0 }) };
+  handlers.click.forEach(f => f({ target: { closest: s => (s === '[data-a]' ? row : null) } }));
+  assert.match(pop.innerHTML, /<h3>w2 on Q-2 title<\/h3>/);
+});
+
+test('the board counts as closed every status the server names', () => {
+  const status = { innerHTML: '' };
+  const document = new Proxy(stand(), { get: (t, k) => (k === 'getElementById' ? id => (id === 'status' ? status : stand()) : t[k]) });
+  const { render } = loadBoard('{render}', { document });
+  render({ ...agentBoard({ status: 'stopped' }, [asked('Q-1', 'answered', 'w'), asked('Q-2', 'unclear', 'w')]),
+    now: 1e9, closed: ['answered', 'contested', 'not found', 'unclear'] });
+  assert.match(status.innerHTML, /<b>2<span class="of"> \/ 2<\/span><\/b>closed/);
+});
+
+// ---- A board that cannot be drawn says so (S120).
+test('data that cannot be drawn leaves a notice, which the next draw that works takes back', () => {
+  const notice = { hidden: true, innerHTML: '' };
+  let broken = true;
+  const draw = new Function('pageShowErrors', 'render', 'console', '$', 'ERRORS_NOTE', marked(boardJs, 'load') + '; return draw;')(
+    pageShowErrors, () => { if (broken) throw new Error('bad data'); }, { error() {} }, () => notice, NOTE);
+  draw({ errors: [] });
+  assert.equal(notice.hidden, false);
+  assert.match(notice.innerHTML, /could not be drawn/);
+  broken = false;
+  draw({ errors: [] });
+  assert.deepEqual([notice.hidden, notice.innerHTML], [true, '']);
+});
+
+test('a map that failed to draw is drawn again by the next poll of the same data', () => {
+  let drawn = 0, fail = true;
+  const content = { set innerHTML(v) { if (fail) throw new Error('no map'); drawn++; }, getBBox: () => ({ width: 0 }) };
+  const document = new Proxy(stand(), { get: (t, k) => (k === 'getElementById' ? id => (id === 'content' ? content : stand()) : t[k]) });
+  const { render } = loadBoard('{render}', { document });
+  const d = () => ({ ...agentBoard({}, [asked('Q-1', 'open')]), now: 1e9 });
+  assert.throws(() => render(d()), /no map/);
+  fail = false;
+  render(d());
+  assert.equal(drawn, 1);
+});

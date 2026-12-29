@@ -18,7 +18,15 @@ KIND = "decision"
 NAME = "Decision tree"
 TASK = "which condition leads where"
 SIZE = (560, 480)
-LIMITS = {"items": 30, "label": 40, "questions": 30, "yes": 40, "otherwise": 40}
+ORDER = 30  # the kind's place in the library
+LIMITS = {"label": 40, "questions": 30, "yes": 40, "otherwise": 40}
+# What each field of the data means, by its path.
+MEANINGS = {
+    "questions": "the questions, in the order they are asked; a no leads to the next one",
+    "questions.label": "the question",
+    "questions.yes": "the outcome a yes leads to",
+    "otherwise": "the outcome when every answer is no",
+}
 
 M = 12
 QUESTION_MAX, OUTCOME_MAX = 480, 380  # the widest question and outcome (18 bold) that fit

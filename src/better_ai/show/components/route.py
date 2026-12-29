@@ -19,7 +19,23 @@ KIND = "route"
 NAME = "Node-link diagram"
 TASK = "a route"
 SIZE = (700, 380)
+ORDER = 160  # the kind's place in the library
 LIMITS = {"nodes": 16, "links": 24, "label": 40, "note": 6}
+# What each field of the data means, by its path.
+MEANINGS = {
+    "nodes": "the nodes",
+    "nodes.id": "the name links and the path give it",
+    "nodes.label": "the node",
+    "nodes.note": "a few words under it",
+    "links": "the links between nodes",
+    "links.from": "the `id` of a node",
+    "links.to": "the `id` of a node",
+    "links.label": "what the link is",
+    "path": "the route the reader traces, drawn in terracotta",
+    "path.label": "what the route is",
+    "path.nodes": "the `id` of each node on the route, in order, each linked to the next",
+    "direction": "the way the drawing runs, `right` (the default) or `down`",
+}
 
 KEY_SIZE = 17
 KEY_GAP = 10  # between the drawing and the key line

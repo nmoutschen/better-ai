@@ -53,7 +53,8 @@ class TextWidths(unittest.TestCase):
         avg = sc.text_width("é", 16)
         self.assertGreater(avg, 4)
         self.assertLess(avg, 14)
-        self.assertEqual(sc.text_width("é", 16), sc.text_width("中", 16))
+        self.assertEqual(sc.text_width("é", 16), sc.text_width("ж", 16))
+        self.assertEqual(sc.text_width("中", 16), 16)  # a full-width character
 
     def test_other_weights_use_the_nearest_measured_weight(self):
         self.assertEqual(sc.text_width("Hello", 16, weight=600), sc.text_width("Hello", 16, weight=700))

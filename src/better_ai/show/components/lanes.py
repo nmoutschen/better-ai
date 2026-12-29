@@ -17,7 +17,20 @@ KIND = "lanes"
 NAME = "Swimlanes"
 TASK = "who does each step"
 SIZE = (920, 440)
+ORDER = 220  # the kind's place in the library
 LIMITS = {"actors": 6, "steps": 16, "label": 40, "note": 6}
+# What each field of the data means, by its path.
+MEANINGS = {
+    "actors": "who acts, one lane each",
+    "actors.id": "the name the steps give it",
+    "actors.label": "the actor",
+    "steps": "the steps, in order; each leads to the next",
+    "steps.id": "a short name a highlight can use",
+    "steps.label": "the step",
+    "steps.note": "a few words under it",
+    "steps.actor": "the `id` of the actor who does it",
+    "direction": "the way the steps run, `right` (the default, lanes as rows) or `down` (lanes as columns)",
+}
 
 
 def _schema():

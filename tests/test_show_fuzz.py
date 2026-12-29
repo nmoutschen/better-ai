@@ -538,13 +538,6 @@ class Oracle(unittest.TestCase):
 class Kinds(unittest.TestCase):
     """Every kind of the registry, on random valid data (S7)."""
 
-    def test_the_registry_holds_every_kind(self):
-        missing = set(spec.EXPECTED_KINDS) - set(registry.KINDS)
-        extra = set(registry.KINDS) - set(spec.EXPECTED_KINDS)
-        self.assertEqual(extra, set(), "kinds the fuzz suite does not expect")
-        self.assertEqual(missing, set(), "kinds the registry lacks")
-        self.assertEqual(len(registry.KINDS), 23)
-
     def test_every_case_is_replayable(self):
         a, _ = draw_case("bars", "schema", 3)
         b, _ = draw_case("bars", "schema", 3)

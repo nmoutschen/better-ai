@@ -246,6 +246,100 @@ class DiagramTests(unittest.TestCase):
             self.assertTrue(all(mark.get("hidden") == "hidden" for mark in marks))
             self.assertIn(".mark[hidden] { display: none; }", svg)
 
+    def test_a_full_width_character_is_about_one_em_wide(self):
+        """Chinese, Japanese and Korean characters and emoji are as wide as the type is tall; a mark that joins the
+        character before it adds no width."""
+        for text, ems in (("支払い", 3), ("주문", 2), ("🚀", 1), ("e\u0301", 0.56), ("支払 ok", 2 + 3 * 0.56)):
+            with self.subTest(text=text):
+                self.assertAlmostEqual(diagram.width(text, 10), ems * 10)
+        self.assertEqual(diagram.width("plain", 16, True), 5 * 16 * 0.6)
+
+    def test_text_wraps_by_its_width_and_breaks_long_words_at_their_parts(self):
+        lines = diagram.wrap("支払い方法が有効化されていません", 12.5, 100)
+        self.assertEqual("".join(lines), "支払い方法が有効化されていません")
+        self.assertTrue(all(diagram.width(line, 12.5) <= 100 for line in lines), lines)
+        self.assertGreater(len(lines), 1)
+        self.assertEqual(diagram.wrap("PAYMENT_METHOD_UNACTIVATED", 12.5, 120), ["PAYMENT_METHOD_", "UNACTIVATED"])
+        self.assertEqual(diagram.wrap("on PaymentMethodFailed", 12.5, 100), ["on Payment", "MethodFailed"])
+        self.assertEqual(diagram.wrap("a" * 20, 12.5, 100), ["a" * 14, "a" * 6])
+        self.assertEqual(diagram.wrap("", 12.5, 100), [""])
+
+    def marked(self, design, state):
+        """The perspectives marked in the Containers drawing and in the first flow of one version."""
+        layout = diagram.layout(design)
+        drawings = (diagram.svg_containers(layout, state), diagram.svg_flow(design["flows"][0], state, layout, "flow1"))
+        return [
+            [mark.get("data-p") for mark in ET.fromstring(svg).findall(".//svg:g[@class='mark']", NS)]
+            for svg in drawings
+        ]
+
+    def test_findings_are_marked_in_each_version_after_the_change_or_in_before_alone(self):
+        findings = {
+            "server": [("S1", "Trust boundary", "security")],
+            "edge:e3": [("O1", "Track failed posts", "observability")],
+            "step:s6": [("O1", "Track failed posts", "observability")],
+        }
+        both = [["security", "observability"], ["security", "observability"]]
+        self.design["findings"] = findings
+        self.assertEqual(self.marked(self.design, "after"), both)
+        self.assertEqual(self.marked(self.design, "before"), [[], []])  # the page hides the findings there
+
+        alternatives = copy.deepcopy(self.design)
+        alternatives["alternatives"] = [
+            {"id": ident, "name": ident, "summary": "s", "strengths": ["s"], "drawbacks": ["d"]}
+            for ident in ("one", "two")
+        ]
+        for state in ("one", "two"):
+            self.assertEqual(self.marked(alternatives, state), both, state)
+
+        def unversioned(value):
+            if isinstance(value, dict):
+                return {k: unversioned(v) for k, v in value.items() if k != "in"}
+            return [unversioned(v) for v in value] if isinstance(value, list) else value
+
+        alone = unversioned(self.design)
+        self.assertEqual(diagram.versions(alone), [("before", "Before")])
+        self.assertEqual(self.marked(alone, "before"), both)
+
+        logic = json.loads((FIXTURES / "architect-logic" / "design.json").read_text(encoding="utf-8"))
+        logic["flows"] = [flow for flow in logic["flows"] if flow.get("kind") == "logic"]
+        logic["findings"] = {
+            "flow1:step:ok": [("S1", "tip", "security")],
+            "flow1:step:e-yes": [("S2", "tip", "security")],
+        }
+        self.assertEqual(self.marked(logic, "before")[1], [])
+        self.assertEqual(self.marked(unversioned(logic), "before")[1], ["security", "security"])
+
+    def test_steps_are_numbered_without_the_ones_whose_box_a_version_does_not_draw(self):
+        nodes = [{"id": i, "kind": "service", "label": i} for i in ("a", "b")]
+        nodes.append({"id": "c", "kind": "cache", "label": "c", "in": ["after"]})
+        flow = {
+            "id": "f",
+            "name": "Flow",
+            "participants": [{"id": i, "box": i} for i in "abc"],
+            "steps": [
+                {"id": "s1", "from": "a", "to": "b", "label": "asks"},
+                {"id": "s2", "from": "b", "to": "c", "label": "looks up"},
+                {"id": "s3", "from": "b", "to": "a", "label": "answers"},
+            ],
+        }
+        design = {"containers": {"nodes": nodes}, "flows": [flow]}
+        for hide in ("box", "participant"):
+            with self.subTest(hide=hide):
+                nodes[2]["in"] = ["after"] if hide == "box" else ["before", "after"]
+                flow["participants"][2]["in"] = ["after"] if hide == "participant" else ["before", "after"]
+                layout = diagram.layout(design)
+                numbers = {
+                    state: [
+                        next((text for text in content(svg, f"flow1-{state}-step-{i}") if text[0].isdigit()), "")
+                        for i in ("s1", "s2", "s3")
+                    ]
+                    for state in ("before", "after")
+                    for svg in [diagram.svg_flow(flow, state, layout, "flow1")]
+                }
+                # A step keeps its number in both versions, as when the step itself is new.
+                self.assertEqual(numbers, {"before": ["1", "", "2"], "after": ["1", "1a", "2"]})
+
 
 if __name__ == "__main__":
     unittest.main()

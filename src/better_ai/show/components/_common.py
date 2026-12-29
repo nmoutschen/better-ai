@@ -8,6 +8,7 @@ from __future__ import annotations
 import math
 import textwrap
 
+from ...page.widths import own_width
 from .. import scene as sc
 from ..problem import Problem
 from ._numbers import apart, fit_ticks, fmt
@@ -30,7 +31,7 @@ def axis_fitting(lo, hi, left, right, frame, pad, size=14):
     return ticks, a, b
 
 
-def _around(cx, cy, r, tw, size):
+def _around(cx, cy, r, size):
     """Places for a label beside a round mark, nearest first: (x, baseline y, anchor). The farthest is one line away."""
     out = []
     gap = 6
@@ -61,8 +62,7 @@ def place_label(scene, cx, cy, r, text, size=15, weight=400, fill="ink", own=Non
     own. Returns the text, or None when no place is clean: a label is never cut, forced or left ambiguous, the caller
     leaves it out and its check refuses the data."""
     others = [(s, b) for s, b in scene.boxes() if isinstance(s, (sc.Circle, sc.Mark)) and s is not own]
-    tw = sc.text_width(text, size, weight)
-    for x, y, anchor in _around(cx, cy, r, tw, size):
+    for x, y, anchor in _around(cx, cy, r, size):
         shape = sc.Text(x, y, text, size, weight, fill=fill, anchor=anchor, role=role, attrs=dict(attrs or {}))
         b = sc.shape_box(shape)
         if bounds and (
@@ -100,23 +100,32 @@ def too_wide(path, text, size, weight, room, what=None):
     )
 
 
+class Fixed(str):
+    """A line of a text equivalent that is laid out in columns: it is never wrapped to the width."""
+
+
 # ---------- text in lines, put by its top ----------
 
 PITCH = 5  # the gap added to a text size for the next line
 
 
 def wrap(text: str, size: float, width: float, weight: int = 400) -> list[str]:
-    """`text` in lines no wider than `width`, broken at spaces; a word wider than a line is broken inside, with a hyphen."""
+    """`text` in lines no wider than `width`, broken at spaces; a word wider than a line is broken inside, with a hyphen
+    except after a full-width character, whose scripts have none."""
+
+    def part(word: str, end: int) -> str:
+        return word[:end] if own_width(word[end - 1]) == 1 else word[:end] + "-"
+
     lines, line = [], ""
     for word in str(text).split():
         while sc.text_width(word, size, weight) > width and len(word) > 1:
             fit = len(word) - 1
-            while fit > 1 and sc.text_width(word[:fit] + "-", size, weight) > width:
+            while fit > 1 and sc.text_width(part(word, fit), size, weight) > width:
                 fit -= 1
             if line:
                 lines.append(line)
                 line = ""
-            lines.append(word[:fit] + "-")
+            lines.append(part(word, fit))
             word = word[fit:]
         trial = f"{line} {word}".strip()
         if line and sc.text_width(trial, size, weight) > width:
@@ -207,4 +216,4 @@ def markdown_table(headers, rows, numeric=()) -> list[str]:
         return "| " + " | ".join(escaped) + " |"
 
     rule = "|" + "|".join(" ---: " if j in numeric else " --- " for j in range(len(headers))) + "|"
-    return [line(headers), rule, *map(line, rows)]
+    return [Fixed(x) for x in (line(headers), rule, *map(line, rows))]

@@ -10,7 +10,7 @@ const context = loadPage();
 const ITEMS = ['comment', 'note'];
 const TABLE = JSON.parse(fs.readFileSync(__dirname + '/fixtures/threads.json', 'utf8'));
 
-// The one state machine of every thread (.design/conversation-panel/states.md). `all_items` and `pending` in
+// The one state machine of every thread (docs/threads.md). `all_items` and `pending` in
 // src/better_ai/page/__init__.py give the same threads, with the same states, for every log in the table.
 const shape = t => ({ id: t.id, state: t.state, step: t.step, closedByUser: t.closedByUser });
 test('the shared table of logs gives each thread the state `pending` gives it', () => {

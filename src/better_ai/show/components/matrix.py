@@ -3,8 +3,8 @@
 A mark is yes, partly, no or unknown (a dashed ring), with an optional note of a few words. Rows carry use-case tags: the
 page filters rows by them and recounts, per option, the yes and partly over the rows in view. The scene draws every
 row and the count for all rows under each option header (`role="filter-count"`, `data-option`); each row is a
-transparent `Rect` (`role="filter-row"`, `data-row`, `data-tags`), each chip is `role="filter-use"` with `data-use`, and
-each mark carries `data-mark`, `data-option` and `data-row` (the filter's roles are its own, so no other kind's role
+transparent `Rect` (`role="filter-row"`, `data-row`, and `data-tags`: each use id percent-encoded, separated by
+spaces), each chip is `role="filter-use"` with `data-use`, and each mark carries `data-mark`, `data-option` and `data-row` (the filter's roles are its own, so no other kind's role
 can be taken for them).
 
 The scene may be wider and taller than the frame it is given (60 rows and 12 options need room): its own `frame` says
@@ -14,6 +14,7 @@ how much.
 from __future__ import annotations
 
 import random
+from urllib.parse import quote
 
 from ..problem import Problem
 from ..scene import MARKS, Box, Line, Mark, Rect, Scene, Text, text_width
@@ -24,8 +25,8 @@ KIND = "matrix"
 NAME = "Comparison matrix"
 TASK = "choosing between options"
 SIZE = (760, 600)
+ORDER = 10  # the kind's place in the library
 LIMITS = {
-    "items": 60,
     "groups": 60,
     "rows": 60,
     "options": 12,
@@ -34,6 +35,21 @@ LIMITS = {
     "label": 40,
     "note": 8,
     "uses": 6,
+}
+# What each field of the data means, by its path.
+MEANINGS = {
+    "options": "the options compared, one column each",
+    "uses": "the use cases a reader can filter the rows by",
+    "uses.id": "the name the rows' `tags` give it",
+    "uses.label": "the use case as the filter shows it",
+    "groups": "the requirements, in groups",
+    "groups.title": "the group's heading",
+    "groups.rows": "one requirement per row",
+    "groups.rows.label": "the requirement",
+    "groups.rows.tags": "the `id` of each use case the requirement matters for",
+    "groups.rows.cells": "one cell per option, in the order of `options`",
+    "groups.rows.cells.mark": "how far the option meets the requirement; `unknown` when the source does not say",
+    "groups.rows.cells.note": "why, in a few words, shown under the mark",
 }
 
 M = 8  # the margin kept inside the frame (the geometry check needs 6)
@@ -147,10 +163,6 @@ def check(data: dict, where: str = "data") -> list[tuple[str, str, str | None]]:
             for t, tag in enumerate(row.get("tags", [])):
                 if tag not in uses:
                     found.append((f"{at}.tags[{t}]", f"unknown use {tag!r}", ", ".join(uses) or "no uses are defined"))
-            for c, cell in enumerate(row.get("cells", [])):
-                n = len(str(cell.get("note", "")).split())
-                if n > LIMITS["note"]:
-                    found.append((f"{at}.cells[{c}].note", f"a note of {n} words", f"at most {LIMITS['note']} words"))
     if count > LIMITS["rows"]:
         found.append(("groups", f"{count} rows", f"at most {LIMITS['rows']} rows"))
     return [Problem(*p) for p in found]
@@ -262,7 +274,10 @@ def scene(data: dict, frame: Box, point: list[str]) -> Scene:
             notes = [wrap(c.get("note", ""), 11, cw - 10) if c.get("note") else [] for c in row["cells"]]
             note_h = max(block_height(nl, 11) if nl else 0 for nl in notes)
             h = max(8 + 22 + (4 + note_h if note_h else 0) + 8, 12 + block_height(lab, 14) + 8)
-            attrs = {"data-row": str(index), "data-tags": " ".join(row.get("tags", []))}
+            attrs = {
+                "data-row": str(index),
+                "data-tags": " ".join(quote(t, safe="", errors="replace") for t in row.get("tags", [])),
+            }
             out.add(Rect(M, y, w - 2 * M, h, fill=None, stroke=None, role="filter-row", attrs=attrs))
             put_lines(out, M + 4, y + 12, lab, 14, fill="ink", role="row-label", attrs={"data-row": str(index)})
             for j, cell in enumerate(row["cells"]):

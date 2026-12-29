@@ -18,7 +18,15 @@ KIND = "sets"
 NAME = "Linear sets"
 TASK = "items in several categories"
 SIZE = (560, 400)
+ORDER = 190  # the kind's place in the library
 LIMITS = {"items": 30, "sets": 6, "in": 6, "label": 40}
+# What each field of the data means, by its path.
+MEANINGS = {
+    "sets": "the categories",
+    "items": "the items",
+    "items.label": "the item",
+    "items.in": "each category it is in, one of `sets`; empty when it is in none",
+}
 
 CW = 100  # a set column
 R = 13  # the radius of a mark

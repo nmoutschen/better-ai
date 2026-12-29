@@ -16,7 +16,7 @@ SCHEMA = {
     "required": ["items"],
     "properties": {
         "unit": {"type": "string", "minLength": 1},
-        "items": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/item"}},
+        "items": {"type": "array", "minItems": 1, "maxItems": LIMITS["items"], "items": {"$ref": "#/$defs/item"}},
         "points": {"type": "array", "items": {"$ref": "#/$defs/point"}},
         "next": {"$ref": "#"},
     },
@@ -26,7 +26,7 @@ SCHEMA = {
             "additionalProperties": False,
             "required": ["label", "value"],
             "properties": {
-                "label": {"type": "string", "minLength": 1},
+                "label": {"type": "string", "minLength": 1, "maxLength": LIMITS["label"]},
                 "value": {"type": "number", "minimum": 0},
                 "mark": {"enum": ["yes", "partly", "no", "unknown"]},
                 "note": {"type": "string"},

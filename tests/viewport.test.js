@@ -226,7 +226,7 @@ test('the board map zooms and pans through the shared viewport: viewBox, limits,
 });
 
 // The architecture page with one Containers drawing, on the stand-in shell, with a window that keeps its listeners.
-function architect() {
+function architect(more = {}) {
   const { win, fire } = browser();
   const doc = shellDocument(), view = doc.createElement('main');
   view.className = 'view';
@@ -239,7 +239,7 @@ function architect() {
   const svg = '<svg viewBox="0 0 400 200" id="drawing"><g data-id="api" id="n-api"><rect width="10" height="10"></rect></g></svg>';
   const data = { title: 'Design', versions: [], alternatives: [], perspectives: [], reviews: [], rerun: [], overlays: [], requirements: [],
     accepted: [], errors: [], since: [], change_labels: {}, removed: [], findings: [], containers: { before: svg }, flows: [], decisions: [], spec: [],
-    parts: { api: { key: 'api', ids: ['n-api'], label: 'API', view: 'containers' } } };
+    parts: { api: { key: 'api', ids: ['n-api'], label: 'API', view: 'containers' } }, ...more };
   const carried = doc.createElement('script'); carried.id = 'page-data'; carried.textContent = JSON.stringify(data); doc.body.append(carried);
   const p = panelOn(null, null, { document: doc, config: { agent: 'architect', capabilities: ['pins', 'accept', 'confirm', 'approve'] }, globals: {
     setInterval: () => 0, addEventListener: () => {}, window: win, innerWidth: 1440, innerHeight: 900, getComputedStyle: () => stand(),
@@ -301,4 +301,24 @@ test('on an architecture drawing, a click on a part opens a comment, and the cli
   a.fire(a.part, 'pointerup', { clientX: 60, clientY: 60 });
   a.fire(a.part, 'click', { clientX: 60, clientY: 60 });
   assert.ok(!pop.hidden, 'a click without a drag opens a comment');
+});
+
+test('the findings control is hidden on Before beside a version after it, and shown on Before alone', async () => {
+  const review = { reviews: [{ perspectives: ['security'] }], perspectives: [{ id: 'security', name: 'Security', applies: true, why: '', from: { type: 'built_in' } }] };
+  const names = { before: 'Before', after: 'After' };
+  const open = async ids => {
+    const a = architect({ ...review, versions: ids.map(id => ({ id, name: names[id] })),
+      containers: Object.fromEntries(ids.map(id => [id, '<svg id="' + (id === 'before' ? 'drawing' : 'other') + '"></svg>'])) });
+    await new Promise(resolve => setImmediate(resolve));
+    const control = [...a.doc.querySelectorAll('button')].find(b => b.textContent === 'Security').closest('.seg');
+    const version = name => [...a.doc.querySelectorAll('button')].find(b => b.textContent === name);
+    return { control, version };
+  };
+  const both = await open(['before', 'after']);
+  assert.ok(!both.control.hidden, 'After has marks to show');
+  both.version('Before').click();
+  assert.ok(both.control.hidden, 'Before has none');
+  both.version('After').click();
+  assert.ok(!both.control.hidden);
+  assert.ok(!(await open(['before'])).control.hidden, 'Before alone has them');
 });

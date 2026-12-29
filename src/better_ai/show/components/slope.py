@@ -19,7 +19,20 @@ KIND = "slope"
 NAME = "Slope chart"
 TASK = "change between two states"
 SIZE = (600, 560)
+ORDER = 80  # the kind's place in the library
 LIMITS = {"items": 30, "label": 40}
+# What each field of the data means, by its path.
+MEANINGS = {
+    "metric": "what is measured",
+    "unit": "its unit",
+    "from": "the first state, such as a year",
+    "to": "the second state",
+    "items": "one line per item",
+    "items.id": "a short name a highlight can use",
+    "items.label": "the item",
+    "items.before": "its value in the first state",
+    "items.after": "its value in the second state",
+}
 
 _NAME = {"type": "string", "minLength": 1, "maxLength": LIMITS["label"]}
 SCHEMA = {

@@ -23,7 +23,7 @@ python3 <skill dir>/scripts/better.pyz pending .show/SLUG
 
 A refusal names the field, the reason and what is allowed: `components[3].data.rows[2].cells[1].mark: unknown mark 'maybe'; use yes, partly, no or unknown`, `links[2].to: no component 'x'; components: a, b, c`. A component whose data passes every check but cannot be drawn without labels or lines colliding is refused with the collision it would make: GIVE fewer items, or shorter labels and notes.
 
-`render` writes `.show/SLUG/page.html`: the canvas alone, with the user's moves, read-only, with no conversation; it opens without a server and is the same file as the page's Export. Text output takes `--width N` (default 72) and `--ascii` (ASCII characters only). `--format text --screen-reader` prints each component as sentences and value lists, without box lines, bars, rules or symbols.
+`render` writes `.show/SLUG/page.html`: the canvas alone, with the user's moves, read-only, with no conversation; it opens without a server and is the same file as the page's Export. Text output takes `--width N` (20 or more; plain text wraps at 72 by default, Markdown only when you give it) and `--ascii` (ASCII characters only); a table keeps its columns whatever the width. `--format text --screen-reader` prints each component as sentences and value lists, without box lines, bars, rules or symbols.
 
 ## Top level
 
@@ -61,7 +61,7 @@ A refusal names the field, the reason and what is allowed: `components[3].data.r
 }
 ```
 
-`type` is always `"canvas"`. `create` stamps `at`, `by` and `format`: DO NOT type them. A field that is optional may be `null`, which means the same as leaving it out.
+`type` is always `"canvas"`. `create` stamps `at`, `by` and `format`: DO NOT type them. A field outside `data` that is optional may be `null`, which means the same as leaving it out. INSIDE `data`, LEAVE an optional field out: `null` is refused there, except as the `value` of a `bars` item, where it means a value still pending.
 
 | Field | Required | Meaning |
 |---|---|---|
@@ -130,7 +130,7 @@ The fields of each kind's `data`, what its `highlight` names, and one example of
     - `tags`: the `id` of each use case the requirement matters for; a list of at most 6, each text, at most 20 characters
     - `cells` (required): one cell per option, in the order of `options`; a list of 1 to 12, each an object
       - `mark` (required): how far the option meets the requirement; `unknown` when the source does not say; one of `yes`, `partly`, `no` or `unknown`
-      - `note`: why, in a few words, shown under the mark; text, at most 8 words
+      - `note`: why, in a few words, shown under the mark; text, at most 8 words and 80 characters
 
 `highlight` names an option, by its name, or a row, by its label.
 
@@ -230,7 +230,7 @@ The fields of each kind's `data`, what its `highlight` names, and one example of
   - `label` (required): the item; text, at most 40 characters
   - `value`: the bar's total when it is not split; `null` for a value still pending, drawn dashed; a number, 0 or more
   - `segments`: the value of each part, in the order of `categories`, instead of `value`; a list of at most 4, each a number, 0 or more
-  - `note`: a note under the bar; text, at most 12 words
+  - `note`: a note under the bar; text, at most 12 words and 160 characters
 - `change`: a bracket between two bars that shows the change from one total to the other; an object
   - `from` (required): the `id` or `label` of the first bar; text, at most 40 characters
   - `to` (required): the `id` or `label` of the second bar; text, at most 40 characters
@@ -366,7 +366,7 @@ The fields of each kind's `data`, what its `highlight` names, and one example of
 - `concepts` (required): the ideas; a list of 2 to 16, each an object
   - `id` (required): the name links give it; text, at most 40 characters
   - `label` (required): the idea; text, at most 40 characters
-  - `note`: a few words under it; text, at most 6 words
+  - `note`: a few words under it; text, at most 6 words and 80 characters
 - `links` (required): the relations; each reads as `<from> <label> <to>`; a list of 1 to 24, each an object
   - `from` (required): the `id` of a concept; text, at most 40 characters
   - `to` (required): the `id` of a concept; text, at most 40 characters
@@ -384,7 +384,7 @@ The fields of each kind's `data`, what its `highlight` names, and one example of
 - `nodes` (required): the nodes; a list of 2 to 16, each an object
   - `id` (required): the name links and the path give it; text, at most 40 characters
   - `label` (required): the node; text, at most 40 characters
-  - `note`: a few words under it; text, at most 6 words
+  - `note`: a few words under it; text, at most 6 words and 80 characters
 - `links` (required): the links between nodes; a list of 1 to 24, each an object
   - `from` (required): the `id` of a node; text, at most 40 characters
   - `to` (required): the `id` of a node; text, at most 40 characters
@@ -463,7 +463,7 @@ The fields of each kind's `data`, what its `highlight` names, and one example of
 - `steps` (required): the steps, in order; a list of 1 to 12, each an object
   - `id` (required): the name the loop and the stop give it; text, at most 40 characters
   - `label` (required): the step; text, at most 40 characters
-  - `note`: a few words under it; text, at most 6 words
+  - `note`: a few words under it; text, at most 6 words and 80 characters
 - `loop`: a return to an earlier step; an object
   - `from` (required): the `id` of the step it leaves; text, at most 40 characters
   - `to` (required): the `id` of the earlier step it returns to; text, at most 40 characters
@@ -472,7 +472,7 @@ The fields of each kind's `data`, what its `highlight` names, and one example of
   - `from` (required): the `id` of the step it is reached from; text, at most 40 characters
   - `exit` (required): the condition that ends the process, written on the arrow to the stop; text, at most 40 characters
   - `label` (required): what the stop is; text, at most 40 characters
-  - `note`: a few words under it; text, at most 6 words
+  - `note`: a few words under it; text, at most 6 words and 80 characters
 
 `highlight` names a step, by its id or label, or the stop, as `stop` or by its label.
 
@@ -488,7 +488,7 @@ The fields of each kind's `data`, what its `highlight` names, and one example of
 - `steps` (required): the steps, in order; each leads to the next; a list of 1 to 16, each an object
   - `id` (required): a short name a highlight can use; text, at most 40 characters
   - `label` (required): the step; text, at most 40 characters
-  - `note`: a few words under it; text, at most 6 words
+  - `note`: a few words under it; text, at most 6 words and 80 characters
   - `actor` (required): the `id` of the actor who does it; text, at most 40 characters
 - `direction`: the way the steps run, `right` (the default, lanes as rows) or `down` (lanes as columns); one of `down` or `right`
 
