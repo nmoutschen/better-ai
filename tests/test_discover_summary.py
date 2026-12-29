@@ -6,6 +6,8 @@ are written straight into a unit made by `create`; the verbs run in this process
 
 import hashlib
 import json
+import random
+import re
 import sys
 import tempfile
 import unittest
@@ -20,7 +22,8 @@ import better  # noqa: E402
 import discover_populated as P  # noqa: E402
 import discover_records as R  # noqa: E402
 
-from better_ai.discover import brief, summary  # noqa: E402
+from better_ai import discover, paths  # noqa: E402
+from better_ai.discover import brief, derive, pagespec, summary  # noqa: E402
 
 SKILL = R.SKILL
 UNIT = ".discover/d"
@@ -553,6 +556,187 @@ class CheckPrintsWarnings(Discovery):
         done = better.call(SKILL, "check", UNIT, cwd=self.repo)
         self.assertEqual(done.returncode, 1)
         self.assertNotIn("warning:", done.stderr)
+
+
+class CurrentSetting(unittest.TestCase):
+    """A20: after a recorded change every reader uses the same setting and appetite."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.unit = P.populated(self.root)
+        self.label = str(self.unit.relative_to(self.root))
+        for name in ("E-coord-1", "E-coord-2"):
+            path = self.unit / "evidence" / f"{name}.json"
+            path.write_text(json.dumps(R.without(json.loads(path.read_text()), "summary")))
+
+    def change(self, field, to):
+        with (self.unit / "conversation.jsonl").open("a") as log:
+            edit = R.event("edit", id=f"h-{field}-{to[:3]}", record="discovery", field=field, value=to)
+            log.write(json.dumps(edit) + "\n")
+        body = {
+            "about": {"type": "discovery"},
+            "field": field,
+            "from": None,
+            "to": to,
+            "cause": {"answer": {"type": "page", "event": edit["id"]}},
+        }
+        return R.run(self.root, "add", self.label, "change", "--by", R.COORD, stdin=json.dumps(body))
+
+    def views(self):
+        head = json.loads(R.run(self.root, "summary", self.label).stdout.splitlines()[0])
+        served = pagespec.load(paths.resolve_unit(str(self.unit), discover.SKILL))["head"]
+        return [(x["setting"], x["appetite"]) for x in (head, served)]
+
+    def test_A19_A20_a_change_the_user_made_on_the_page_is_recorded_and_used(self):
+        self.assertEqual(R.run(self.root, "check", self.label).returncode, 0)
+        for field, to in (("setting", "internal"), ("appetite", "one afternoon")):
+            done = self.change(field, to)
+            self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertEqual(self.views(), [("internal", "one afternoon")] * 2)
+        checked = R.run(self.root, "check", self.label)
+        self.assertEqual(checked.returncode, 1)  # an internal discovery needs the words by role
+        self.assertIn("summary", checked.stdout + checked.stderr)
+        for name in ("E-coord-1", "E-coord-2"):
+            done = R.run(
+                self.root,
+                "set",
+                self.label,
+                name,
+                "--by",
+                R.COORD,
+                stdin=json.dumps({"summary": "someone lost a week"}),
+            )
+            self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertEqual(R.run(self.root, "check", self.label).returncode, 0)
+        self.assertEqual(R.run(self.root, "brief", self.label, "v1").returncode, 0)
+        self.assertNotIn(P.GIVEN, (self.unit / "brief" / "v1.md").read_text())
+
+    def test_A20_removed_evidence_needs_no_summary_after_the_change(self):
+        for name in ("E-coord-1", "E-coord-2"):
+            path = self.unit / "evidence" / f"{name}.json"
+            path.write_text(json.dumps({**json.loads(path.read_text()), "status": "removed", "reason": "asked"}))
+        self.assertEqual(self.change("setting", "internal").returncode, 0)
+        self.assertEqual(R.run(self.root, "check", self.label).returncode, 0)
+
+    def test_A20_a_change_to_external_never_reveals_words_until_the_head_says_so_too(self):
+        P.set_setting(self.unit, "internal")
+        self.assertEqual(self.change("setting", "external").returncode, 0)
+        self.assertEqual([s for s, _ in self.views()], ["internal"] * 2)
+        P.set_setting(self.unit, "external")
+        self.assertEqual([s for s, _ in self.views()], ["external"] * 2)
+
+
+def old_copies(d):
+    """The copies `check` warned about before A81, word for word: what the faster search is compared with."""
+
+    def strings(value):
+        if isinstance(value, str):
+            yield value
+        elif isinstance(value, dict):
+            for part in value.values():
+                yield from strings(part)
+        elif isinstance(value, list):
+            for part in value:
+                yield from strings(part)
+
+    def norm(text):
+        return " ".join(text.split()).casefold()
+
+    def occurs(text, value):
+        return re.search(r"(?<!\w)" + re.escape(text) + r"(?!\w)", norm(value)) is not None
+
+    def without_cited(test, ident):
+        result = test.get("result")
+        if isinstance(result, dict) and ident in (result.get("evidence") or []):
+            return {**test, "result": {k: v for k, v in result.items() if k != "text"}}
+        return test
+
+    def without_corrected(other, e):
+        return {k: v for k, v in other.items() if k != "page_words"} if other.get("id") == e.get("corrects") else other
+
+    events, found = derive.evidence_event_texts(d.conversation), []
+    for e in d.evidence:
+        texts = summary._evidence_texts(e, events)
+        for label, group in (
+            ("discover.json", [d.head] if d.head else []),
+            ("items.jsonl", d.items),
+            ("changes.jsonl", d.changes),
+            ("options.jsonl", d.options),
+            ("moves.jsonl", d.moves),
+            ("briefs.jsonl", d.briefs),
+            ("decisions.jsonl", d.decisions),
+            ("tests.jsonl", [without_cited(t, e.get("id")) for t in d.tests]),
+            ("evidence", [without_corrected(x, e) for x in d.evidence if x is not e]),
+            ("sources", [x for x in d.sources if x.get("id") != e.get("source")]),
+        ):
+            for record in group:
+                if any(occurs(t, s) for t in texts for s in strings(record)):
+                    ident = str(record.get("id") or record.get("field") or "line")
+                    found.append(
+                        f"the words of {e.get('id')} also occur in {label} {ident}: remove the copy and cite "
+                        f"{e.get('id')} by id"
+                    )
+    return found
+
+
+class CopySearch(unittest.TestCase):
+    WORDS = (
+        "no",
+        "No",
+        "nobody",
+        "week",
+        "Week.",
+        "lost",
+        "a",
+        "stra\u00dfe",
+        "STRASSE",
+        "x_y",
+        "(a)",
+        "[removed]",
+        "a\u0301",
+    )
+
+    def discovery(self, rng, n=8):
+        def text():
+            return rng.choice((" ", "  ", "\n", "\u00a0")).join(rng.choices(self.WORDS, k=rng.randint(1, 5)))
+
+        evidence = []
+        for i in range(n):
+            words = {"type": "event", "event": f"a{i}"} if rng.random() < 0.3 else {"type": "quote", "text": text()}
+            e = {"id": f"E-a-{i}", "source": f"S-a-{rng.randrange(n)}", "words": words, "page_words": text()}
+            e |= {"summary": text()} if rng.random() < 0.5 else {}
+            e |= {"corrects": f"E-a-{rng.randrange(n)}"} if rng.random() < 0.3 else {}
+            evidence.append(e)
+        return summary.Discovery(
+            None,
+            head={"idea": text()},
+            items=[{"id": f"P{i}", "text": text(), "risks": [{"text": text()}]} for i in range(n)],
+            changes=[{"field": "state", "cause": {"reasoning": text()}} for _ in range(n)],
+            tests=[
+                {"id": f"X{i}", "what": text(), "result": {"text": text(), "evidence": [f"E-a-{rng.randrange(n)}"]}}
+                for i in range(n)
+            ],
+            conversation=[{"type": "add_evidence", "id": f"a{i}", "text": text()} for i in range(n)],
+            evidence=evidence,
+            sources=[{"id": f"S-a-{i}", "title": text()} for i in range(n)],
+        )
+
+    def test_A81_the_warnings_are_the_ones_the_slow_search_gave(self):
+        rng, total = random.Random(81), 0
+        for _ in range(150):
+            d = self.discovery(rng)
+            wanted = old_copies(d)
+            total += len(wanted)
+            self.assertEqual([w.text for w in summary.copies_of(d)], wanted)
+        self.assertGreater(total, 500)
+
+    def test_A81_each_string_is_normalised_a_fixed_number_of_times_whatever_the_evidence(self):
+        d = self.discovery(random.Random(1), n=60)
+        with mock.patch.object(summary, "_norm", wraps=summary._norm) as norm:
+            summary.copies_of(d)
+        self.assertLess(norm.call_count, 60 * 20)
 
 
 if __name__ == "__main__":

@@ -301,6 +301,12 @@ class Transitions(Rules):
         self.put(**self.STATES["not reachable, two tries"])
         self.refused(self.set("E-a1-1", {"status": "checking", "verifier": "v3"}, COORD), "two", "unverified")
 
+    def test_A39_the_refusal_of_a_third_try_states_only_a_step_that_is_allowed(self):
+        self.put(**self.STATES["not reachable, two tries"])
+        text = self.refused(self.set("E-a1-1", {"status": "checking", "verifier": "v3"}, COORD), "leave it")
+        self.assertNotIn("set it unverified", text)
+        self.ok(self.run_("check", self.unit))
+
     def test_s14_a_retry_needs_a_new_verifier(self):
         self.put(**self.STATES["not reachable, one try"])
         self.refused(self.set("E-a1-1", {"status": "checking"}, COORD), "verifier")

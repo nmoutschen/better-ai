@@ -537,5 +537,239 @@ class Stopping(Fixture):
             guard(paths.resolve_unit(str(self.unit), discover.SKILL))
 
 
+class Copies(Fixture):
+    """A2: the words are gone from every record, log line and brief, not only from the places made to hold them."""
+
+    SAID = "I lost a WEEK to this -\u00a0and Dana, from payments, did  too"  # GIVEN with other case, space and marks
+
+    def lines(self, name, records):
+        P.write_lines(self.unit / name, records)
+
+    def test_A2_every_free_text_field_that_holds_the_words_loses_them(self):
+        said = f"They told us: {self.SAID}, twice."
+        (problem, behaviour) = lines_of(self.unit / "items.jsonl")
+        problem["text"] = said
+        problem["risks"][0]["text"] = said
+        behaviour["testable"]["text"] = said
+        behaviour["ambiguity"] = said
+        self.lines("items.jsonl", [problem, behaviour])
+        changes = lines_of(self.unit / "changes.jsonl")
+        changes[0]["cause"]["reasoning"] = said
+        appetite = R.stamped(
+            type="change",
+            about={"type": "discovery"},
+            field="appetite",
+            to=said,
+            cause={"answer": {"type": "chat", "text": said}},
+        ) | {"from": said}
+        self.lines("changes.jsonl", [*changes, appetite])
+        (option,) = lines_of(self.unit / "options.jsonl")
+        self.lines("options.jsonl", [{**option, **{k: said for k in ("text", "cost", "speed", "upkeep", "undo")}}])
+        (move,) = lines_of(self.unit / "moves.jsonl")
+        self.lines("moves.jsonl", [{**move, "why": said, "answer": {"type": "chat", "text": said}}])
+        (record,) = lines_of(self.unit / "briefs.jsonl")
+        self.lines("briefs.jsonl", [{**record, "decision": said, "why": said, "questions": ["Who?", said]}])
+        (test,) = lines_of(self.unit / "tests.jsonl")
+        self.lines("tests.jsonl", [{**test, "what": said, "rule": said, "cost": said}])
+        (decision,) = lines_of(self.unit / "decisions.jsonl")
+        self.lines("decisions.jsonl", [{**decision, "asked": said, "answer": {"type": "chat", "text": said}}])
+        head = json.loads((self.unit / "discover.json").read_text())
+        P.write_json(self.unit / "discover.json", {**head, "idea": said, "appetite": said, "brought": said})
+        source = json.loads((self.unit / "sources" / "S-a1-1.json").read_text())
+        P.write_json(self.unit / "sources" / "S-a1-1.json", {**source, "title": said})
+        with (self.unit / "conversation.jsonl").open("a") as log:
+            for event in (
+                {"type": "reply", "at": R.AT, "by": R.COORD, "id": "p1", "to": "a1", "text": said},
+                R.event("edit", value=said),
+                R.event("remove", record="X1", reason=said),
+                {"type": "note", "at": R.AT, "by": "user", "id": "n1", "text": said, "to": None},
+            ):
+                log.write(json.dumps(event) + "\n")
+        self.brief_final()
+        self.assertEqual(self.verb("check").returncode, 0)
+        self.ask_on_the_page()
+        done = self.redact()
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertNotRegex(self.everything(), r"(?i)lost\W+a\W+week\W+to\W+this\W+and")
+        self.assertEqual(lines_of(self.unit / "items.jsonl")[0]["text"], "They told us: [removed], twice.")
+        self.assertIn("They told us: [removed], twice.", (self.unit / "brief" / "v1.md").read_text())
+        for place in (
+            "discover.json:",
+            "items.jsonl:1",
+            "items.jsonl:2",
+            "changes.jsonl:1",
+            "changes.jsonl:3",
+            "options.jsonl:1",
+            "moves.jsonl:1",
+            "briefs.jsonl:1",
+            "decisions.jsonl:1",
+            "tests.jsonl:1",
+            "conversation.jsonl:2",
+            "conversation.jsonl:3",
+            "conversation.jsonl:4",
+            "conversation.jsonl:5",
+            "sources/S-a1-1.json:",
+            "brief/v1.md:",
+        ):
+            self.assertIn(place, done.stdout)
+        checked = self.verb("check")
+        self.assertEqual(checked.returncode, 0, checked.stdout + checked.stderr)
+        self.assertNotIn("also occur in", checked.stderr)
+        self.assertEqual(self.verb("brief", "v1").returncode, 0)  # the final brief has its new hash
+
+    def test_A2_text_that_only_shares_some_words_is_untouched(self):
+        near = [
+            "I lost a week to this, and Dana from sales did too.",
+            "I lost a week to this.",
+            "Dana from payments did too, she said.",
+            "A teammate lost a day.",
+        ]
+        (problem, behaviour) = lines_of(self.unit / "items.jsonl")
+        problem["risks"] = [{"id": f"R{n}", "kind": "value", "text": text} for n, text in enumerate(near, 1)]
+        self.lines("items.jsonl", [problem, behaviour])
+        self.brief_final()
+        self.ask_on_the_page()
+        before = P.files_under(self.unit)
+        self.assertEqual(self.redact().returncode, 0)
+        after = P.files_under(self.unit)
+        changed = sorted(name for name in before if before[name] != after.get(name))
+        self.assertEqual(changed, ["brief/v1.md", "briefs.jsonl", "evidence/E-coord-1.json", "sources/S-coord-1.json"])
+        self.assertEqual(sorted(before), sorted(after))
+
+    def test_A2_a_word_of_one_word_evidence_is_matched_whole_and_a_fixed_value_is_never_changed(self):
+        path = self.unit / "evidence" / f"{CHAT}.json"
+        record = json.loads(path.read_text())
+        P.write_json(path, {**record, "words": {"type": "quote", "text": "value"}, "summary": "value"})
+        source = json.loads((self.unit / "sources" / "S-coord-1.json").read_text())
+        source["origin"]["given"]["text"] = "value"
+        P.write_json(self.unit / "sources" / "S-coord-1.json", source)
+        (problem, behaviour) = lines_of(self.unit / "items.jsonl")
+        problem["text"] = "The value is undervalued."
+        self.lines("items.jsonl", [problem, behaviour])
+        self.ask_on_the_page()
+        self.assertEqual(self.redact().returncode, 0)
+        item = lines_of(self.unit / "items.jsonl")[0]
+        self.assertEqual(item["text"], "The [removed] is undervalued.")
+        self.assertEqual(item["risks"][0]["kind"], "value")
+        self.assertEqual(self.verb("check").returncode, 0)
+
+    def test_A2_other_evidence_that_holds_the_words_stays_valid(self):
+        page = f"On the call: {P.GIVEN} We should fix it."
+        found = R.record(
+            R.COUNTING, id="E-a1-2", words={"type": "quote", "text": "Dana from payments did too."}, span=page
+        )
+        whole = R.record(R.COUNTING, id="E-a1-3", words={"type": "quote", "text": page}, span=page)
+        P.write_json(self.unit / "evidence" / "E-a1-2.json", found)
+        P.write_json(self.unit / "evidence" / "E-a1-3.json", whole)
+        self.ask_on_the_page()
+        done = self.redact()
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertNotIn(P.GIVEN, self.everything())
+        self.assertIn("evidence/E-a1-2.json:", done.stdout)
+        checked = self.verb("check")
+        self.assertEqual(checked.returncode, 0, checked.stdout + checked.stderr)
+        kept = json.loads((self.unit / "evidence" / "E-a1-2.json").read_text())
+        self.assertEqual(kept["words"]["text"], "Dana from payments did too.")  # only part of the words: not a copy
+
+    def test_A2_a_place_redact_cannot_change_is_named(self):
+        origin = {"type": "file", "path": f"/notes/{P.GIVEN}", "read": "raw"}
+        P.write_json(self.unit / "sources" / "S-a1-9.json", R.record(R.SOURCE, id="S-a1-9", origin=origin, by=R.COORD))
+        (self.unit / "notes.txt").write_text(f"call: {P.GIVEN}\n")
+        with (self.unit / "conversation.jsonl").open("a") as log:
+            log.write('{"type": "note", "text": "' + P.GIVEN + "\n")  # a line cut off part way
+        self.ask_on_the_page()
+        done = self.redact()
+        self.assertEqual(done.returncode, 0, done.stderr)
+        tail = done.stdout[done.stdout.index("still hold the words") :]
+        for place in ("sources/S-a1-9.json", "origin.path", "notes.txt", "conversation.jsonl:2"):
+            self.assertIn(place, tail)
+        self.assertIn(P.GIVEN, (self.unit / "notes.txt").read_text())  # a file redact did not write is not changed
+
+    def test_A2_the_fields_that_may_name_the_person_are_named(self):
+        self.ask_on_the_page(evidence=PAGE)
+        done = self.redact(evidence=PAGE)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        tail = done.stdout[done.stdout.index("may still name the person") :]
+        self.assertIn("sources/S-coord-2.json: title, said_by_role", tail)
+        self.assertNotIn("Dana", done.stdout)
+
+    def test_A2_words_in_a_leftover_draft_outside_the_block_are_removed(self):
+        self.brief_final()
+        (self.unit / "brief" / "v2.md").write_text(f"# Brief v2\n\nWhy: {P.GIVEN}\n")
+        self.ask_on_the_page()
+        self.assertEqual(self.redact().returncode, 0)
+        self.assertEqual((self.unit / "brief" / "v2.md").read_text(), "# Brief v2\n\nWhy: [removed].\n")
+
+    def test_A2_a_stop_after_each_place_still_removes_every_copy_on_the_rerun(self):
+        def start():
+            (problem, behaviour) = lines_of(self.unit / "items.jsonl")
+            self.lines("items.jsonl", [{**problem, "text": P.EVENT_TEXT}, behaviour])
+            self.brief_final()
+            with (self.unit / "conversation.jsonl").open("a") as log:
+                reply = {"type": "reply", "at": R.AT, "by": R.COORD, "id": "p1", "to": "a1", "text": P.EVENT_TEXT}
+                log.write(json.dumps(reply) + "\n")
+            self.ask_on_the_page(evidence=PAGE)
+
+        start()
+        places = []
+        with mock.patch.object(brief, "_after_place", places.append):
+            clean = self.redact(evidence=PAGE)
+        files = P.files_under(self.unit)
+        self.assertNotIn(P.EVENT_TEXT.rstrip("."), self.everything())
+        for number, place in enumerate(places):
+            with self.subTest(place=place):
+                self.setUp()
+                start()
+                left = [number]
+
+                def killed(_, left=left):
+                    if left[0] == 0:
+                        raise KeyboardInterrupt
+                    left[0] -= 1
+
+                with mock.patch.object(brief, "_after_place", killed):
+                    self.assertEqual(self.redact(evidence=PAGE).returncode, 130)
+                self.assertNotIn(P.EVENT_TEXT, (self.unit / brief.STATE).read_text())
+                rerun = self.redact(evidence=PAGE)
+                self.assertEqual((rerun.returncode, rerun.stdout), (0, clean.stdout), rerun.stderr)
+                self.assertEqual(P.files_under(self.unit), files)
+
+
+class AfterAPlainRemoval(Fixture):
+    def test_A3_the_command_the_warning_names_clears_it(self):
+        self.brief_final()
+        with (self.unit / "conversation.jsonl").open("a") as log:
+            log.write(json.dumps(R.event("remove", id="m1", record="E-a1-1")) + "\n")
+        label = str(self.unit.relative_to(self.root))
+        patch = json.dumps({"status": "removed", "reason": "the user asked: remove m1"})
+        self.assertEqual(R.run(self.root, "set", label, "E-a1-1", "--by", R.COORD, stdin=patch).returncode, 0)
+        warned = self.verb("check").stderr
+        command = f"better.pyz redact {label} E-a1-1 --request m1"
+        self.assertIn(command, warned)
+        done = R.run(self.root, *command.split()[1:])
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertNotIn("still holds the block", self.verb("check").stderr)
+
+    def test_A3_a_remove_event_of_other_evidence_is_no_request(self):
+        with (self.unit / "conversation.jsonl").open("a") as log:
+            log.write(json.dumps(R.event("remove", id="m1", record=PAGE)) + "\n")
+        self.assertEqual(self.redact(request="m1").returncode, 1)
+
+
+class BriefWhileRedacting(Fixture):
+    def test_A4_brief_refuses_while_a_redact_is_unfinished_and_names_the_command(self):
+        self.ask_on_the_page()
+        with mock.patch.object(brief, "_after_place", mock.Mock(side_effect=KeyboardInterrupt)):
+            self.assertEqual(self.redact().returncode, 130)
+        before = P.files_under(self.unit)
+        refused = self.verb("brief", "v1")
+        self.assertEqual(refused.returncode, 1)
+        self.assertIn(f"redact {self.unit.relative_to(self.root)} {CHAT} --request d1", refused.stderr)
+        self.assertEqual(P.files_under(self.unit), before)
+        self.assertEqual(self.redact().returncode, 0)
+        self.assertEqual(self.verb("brief", "v1").returncode, 0)
+        self.assertNotIn(P.GIVEN, self.everything())
+
+
 if __name__ == "__main__":
     unittest.main()
