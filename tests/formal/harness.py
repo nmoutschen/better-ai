@@ -191,7 +191,19 @@ class Process:
         return line.decode()
 
     def step(self) -> None:
+        self.release()
+        self.arrive()
+
+    def release(self) -> None:
+        """Let the process through its gate without waiting for where it gets to."""
         os.write(self.go, b"g")
+
+    def moved(self, seconds: float) -> bool:
+        """Whether a released process reaches a gate, or exits, within `seconds`."""
+        return b"\n" in self.buffer or bool(select.select([self.report], [], [], seconds)[0])
+
+    def arrive(self) -> None:
+        """Wait for a released process to reach its next gate, or to exit."""
         self.at = self._next()
 
     @property
