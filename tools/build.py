@@ -494,17 +494,30 @@ def _is_post_310(dotted: str) -> bool:
     return any(dotted == m or dotted.startswith(m + ".") for m in POST_310_STDLIB)
 
 
-def import_failures(skill: str, files: dict[str, bytes], tree: dict[str, bytes]) -> list[tuple[str, str, str]]:
+def import_failures(
+    skill: str, files: dict[str, bytes], tree: dict[str, bytes], src: Path
+) -> tuple[list[tuple[str, str, str]], list[tuple[str, str, str]]]:
+    """`src` is looked at only for a module that is not in `tree` because git does not track it."""
     stdlib = set(sys.stdlib_module_names) | {"__future__"}
     failures = []
+    unbundled = []  # imports of a better_ai module the .pyz lacks, so it cannot start: the build refuses these
+
+    def on_disk(dotted: str) -> str | None:
+        path = dotted.replace(".", "/")
+        return next((n for n in (f"{path}.py", f"{path}/__init__.py") if (src / n).is_file()), None)
 
     def missing(dotted: str, name: str) -> None:
-        where = (
-            "is in src/ but not in this skill's .pyz: add its path to skills.json, or do not import it"
-            if _module_exists(tree, dotted)
-            else "does not exist under src/"
-        )
-        failures.append(("import", f"{skill}: {dotted}", f"imported by {name}: {where}"))
+        path = dotted.replace(".", "/")
+        if _module_exists(tree, dotted):
+            file = f"{path}.py" if f"{path}.py" in tree else f"{path}/__init__.py"
+            where = (
+                f"is in src/ but not in this skill's .pyz: add its path to skills.json, or do not import it: src/{file}"
+            )
+        elif file := on_disk(dotted):
+            where = f"src/{file} is not tracked, so the build leaves it out: `git add` it"
+        else:
+            where = "does not exist under src/"
+        unbundled.append(("import", f"{skill}: {dotted}", f"imported by {name}: {where}"))
 
     for name in sorted(files):
         if not name.endswith(".py"):
@@ -561,9 +574,9 @@ def import_failures(skill: str, files: dict[str, bytes], tree: dict[str, bytes])
                 # anywhere in src/ is an attribute and needs no file.
                 for imported in names:
                     sub = f"{dotted}.{imported}"
-                    if _module_exists(tree, sub) and not _module_exists(files, sub):
+                    if (_module_exists(tree, sub) or on_disk(sub)) and not _module_exists(files, sub):
                         missing(sub, name)
-    return sorted(set(failures))
+    return sorted(set(unbundled)), sorted(set(failures))
 
 
 # ---------------------------------------------------------------- git
@@ -663,7 +676,7 @@ def summary_text(source: Source, built: dict[str, Path], build_py: Path) -> str:
     return "\n".join(lines)
 
 
-def run_check(args, source: Source, skills: Path, root: Path | None) -> list[tuple[str, str, str]]:
+def run_check(args, source: Source, src: Path, skills: Path, root: Path | None) -> list[tuple[str, str, str]]:
     failures: list[tuple[str, str, str]] = []
     with tempfile.TemporaryDirectory(prefix="better-check-") as scratch:
         first = build_into(source, Path(scratch) / "one")
@@ -715,7 +728,8 @@ def run_check(args, source: Source, skills: Path, root: Path | None) -> list[tup
             every.update(bundled_schemas(files))
         failures += base_field_failures(every)
         for skill, files in source.files.items():
-            failures += import_failures(skill, files, source.tree)
+            unbundled, other = import_failures(skill, files, source.tree, src)
+            failures += sorted(unbundled + other)
             with zipfile.ZipFile(first[skill]) as archive:
                 held = {name: b"" for name in archive.namelist()}
             failures += bundled_file_failures(skill, source.cfg["skills"][skill]["package"], held, source.tree)
@@ -760,11 +774,13 @@ def main(argv: list[str] | None = None) -> int:
             return 0 if found else 1
         source = Source.from_dir(src)
         if args.check or args.compare:
-            failures = run_check(args, source, skills, root if args.check else None)
+            failures = run_check(args, source, src, skills, root if args.check else None)
             for kind, subject, fix in failures:
                 print(f"{kind}: {subject}: {fix}", file=sys.stderr)
             return 1 if failures else 0
         failures = all_unit_kind_failures(source)
+        for skill, files in source.files.items():
+            failures += import_failures(skill, files, source.tree, src)[0]
         if failures:
             for kind, subject, fix in failures:
                 print(f"{kind}: {subject}: {fix}", file=sys.stderr)

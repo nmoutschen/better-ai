@@ -317,10 +317,10 @@ class TestCheck(BuildTestCase):
         self.assertNotIn("beta-better", err)
 
     def test_an_import_of_a_module_another_skill_owns_is_missing_from_the_pyz(self):
+        self.built_repo()  # first: the build refuses the imports written below
         extra = "from better_ai.beta import thing\nfrom ..cli import x\n"
         self.repo.write("src/better_ai/alpha/__init__.py", extra + ALPHA_INIT)
         self.repo.write("src/better_ai/beta/thing.py", "thing = 1\n")
-        self.built_repo()
         code, err = self.check()
         self.assertEqual(code, 1)
         self.assertIn(
@@ -331,13 +331,13 @@ class TestCheck(BuildTestCase):
 
     def test_an_imported_name_that_is_another_skills_module_is_missing_from_the_pyz(self):
         # `from better_ai import beta` and `from .. import beta` import a module through the names
+        self.built_repo()  # first: the build refuses the imports written below
         self.repo.write(
             "src/better_ai/alpha/__init__.py", "from better_ai import beta\nfrom .. import beta as b2\n" + ALPHA_INIT
         )
         self.repo.write("src/better_ai/alpha/helper.py", "from . import missing_attribute\nfrom . import helper2\n")
         self.repo.write("src/better_ai/beta/helper2.py", "x = 1\n")
         self.repo.write("src/better_ai/alpha/helper2.py", "x = 2\n")
-        self.built_repo()
         code, err = self.check()
         self.assertEqual(code, 1)
         self.assertIn("import: alpha-better: better_ai.beta: imported by better_ai/alpha/__init__.py: is in src/", err)
@@ -345,9 +345,9 @@ class TestCheck(BuildTestCase):
         self.assertNotIn("helper2", err)  # a sibling module that is in the .pyz
 
     def test_a_module_that_from_dot_import_names_but_skills_json_does_not_list_is_reported(self):
+        self.built_repo()  # first: the build refuses the imports written below
         self.repo.write("src/better_ai/cli.py", "from . import extra\nfrom . import page\n")
         self.repo.write("src/better_ai/extra.py", "x = 1\n")
-        self.built_repo()
         code, err = self.check()
         self.assertEqual(code, 1)
         self.assertIn("import: alpha-better: better_ai.extra: imported by better_ai/cli.py: is in src/ but not in", err)
