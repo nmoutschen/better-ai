@@ -30,7 +30,12 @@ registers with `register(SKILL, PageSpec(...))` when it is imported:
 - `keep_data`: `load` reads nothing but the unit's files, or what may be shown KEEP seconds late: a page that polls /data
   is then given the same data until a file of the unit changes, for at most KEEP seconds;
 - `old_count(unit)`: optional, the number of old-format lines (default: `old_format_count`, which checks every record of
-  the unit each time), for a page that knows it from what it has read.
+  the unit), for a page that knows it from what it has read;
+- `problems(unit)`: optional, with `old_count`: the errors of the unit's records, for a page that keeps what it read, so
+  that `serve` does not check every record once for its warnings and once more for the page.
+
+`serve` ends by itself when its unit's folder is gone, and after IDLE seconds in which neither a page nor a `wait` was
+connected, in every skill.
 
 `serve` makes a random token, keeps it in the unit's `.server-token` (private to the user) and gives it to the browser
 only in the fragment of the address it opens (`#t=...`, which a browser does not send). `/rpc`, `/data`, `/events` and
@@ -47,11 +52,16 @@ import functools
 import hashlib
 import hmac
 import html
+import http.client
 import http.server
 import json
+import math
 import os
 import secrets
+import select
 import signal
+import socket
+import subprocess
 import sys
 import threading
 import time
@@ -78,10 +88,12 @@ KEEP = 15  # seconds what was worked out from a unit's files is used again, whil
 LINE = "_i"
 TOKEN_HEADER = "X-Page-Token"
 OUT_OF_DATE = "page out of date: open the address the agent gave"  # what a page without the token is told; page.js shows it and keeps the typing
-MAX_BODY = 200_000
+MAX_BODY = 200_000  # bytes one message holds, from the page or on an agent's stdin: longer is refused, never cut
 LISTEN_GAP = 10  # seconds without a `wait` connected before the page says the agent is not watching
 WAIT_DEFAULT = 600  # seconds `wait` waits, in every skill
 START_GRACE = 30  # seconds `wait` gives a `serve` started with it to check the records and open the page
+NO_TOKEN, UNKNOWN_METHOD = -32001, -32601  # the errors of /rpc that `served` tells a page's server by
+IDLE = 24 * 60 * 60  # seconds with no page and no `wait` connected after which a page's server ends by itself
 TICK = 1  # seconds between the ticks of a served page; tests set it shorter
 POLL = 0.05  # seconds serve_forever waits for a request before it looks whether it was told to stop
 STATES = ("seen", "asked", "working", "done", "accepted")  # `accepted` is written as its own event, `accepted`
@@ -139,6 +151,7 @@ class PageSpec:
     stopped: Callable[[Unit], bool] | None = None
     tick: Callable[[Unit, Conversation], None] | None = None
     old_count: Callable[[Unit], int] | None = None
+    problems: Callable[[Unit], list[schema.Error]] | None = None
     keep_data: bool = False
     downloads: Mapping[str, Callable[[Unit], tuple[str, bytes]]] = field(default_factory=dict)
 
@@ -241,6 +254,13 @@ def _named_in(ident: Any, prefixes: tuple[str, ...]) -> str | None:
     return None
 
 
+def _written_at(record: Mapping[str, Any]) -> datetime | None:
+    try:
+        return datetime.strptime(record["at"], schema.TIME).replace(tzinfo=timezone.utc)
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
 def last_word(records: Iterable[Any], agent: str, id_prefixes: tuple[str, ...] = ()) -> datetime | None:
     """An agent's last word: the latest `at` among the records whose `by` is the agent, or None. Every page that says
     an agent has gone quiet reads it from here, and compares it with QUIET_AFTER. A board whose records another agent
@@ -248,23 +268,27 @@ def last_word(records: Iterable[Any], agent: str, id_prefixes: tuple[str, ...] =
     agent's name and a number counts as the agent's."""
     latest = None
     for record in records:
-        if not isinstance(record, Mapping) or not isinstance(record.get("at"), str):
+        if not isinstance(record, Mapping):
             continue
         if record.get("by") != agent and (not id_prefixes or _named_in(record.get("id"), id_prefixes) != agent):
             continue
-        try:
-            at = datetime.strptime(record["at"], schema.TIME).replace(tzinfo=timezone.utc)
-        except ValueError:
-            continue
-        if latest is None or at > latest:
+        at = _written_at(record)
+        if at is not None and (latest is None or at > latest):
             latest = at
     return latest
 
 
 def last_words(records: Iterable[Any], agents: Iterable[str]) -> dict[str, str | None]:
-    """Each agent's last word as a page's data gives it: the time in the form of `at`, or None."""
-    records = list(records)
-    found = {agent: last_word(records, agent) for agent in agents}
+    """Each agent's last word as a page's data gives it: the time in the form of `at`, or None. The records are read
+    once, however many agents there are."""
+    found: dict[str, datetime | None] = dict.fromkeys(agents)
+    for record in records:
+        by = record.get("by") if isinstance(record, Mapping) else None
+        if not isinstance(by, str) or by not in found:
+            continue
+        at, latest = _written_at(record), found[by]
+        if at is not None and (latest is None or at > latest):
+            found[by] = at
     return {agent: at.strftime(schema.TIME) if at else None for agent, at in found.items()}
 
 
@@ -277,17 +301,11 @@ def page_data(data: Mapping[str, Any], spec: PageSpec | None = None) -> dict:
     return out
 
 
-def clean(value, depth=0):
-    """Keep only JSON values a page can legitimately send, with long text cut, so the log stays readable."""
-    if isinstance(value, str):
-        return value[:5000]
-    if value is None or isinstance(value, (bool, int, float)):
-        return value
-    if depth < 4 and isinstance(value, dict):
-        return {str(k)[:100]: clean(v, depth + 1) for k, v in list(value.items())[:50]}
-    if depth < 4 and isinstance(value, list):
-        return [clean(v, depth + 1) for v in value[:50]]
-    return None
+def too_long(size: int) -> str | None:
+    """Why a message of SIZE bytes is refused, or None when it fits."""
+    if size <= MAX_BODY:
+        return None
+    return f"too long: {size:,} bytes, and one message holds at most {MAX_BODY:,}"
 
 
 def from_user(event: dict) -> bool:
@@ -346,19 +364,28 @@ def unit_files(folder: str | os.PathLike) -> dict[str, tuple]:
 class Kept:
     """What `work` made of a unit's files, used again until one of them changes, for at most KEEP seconds: a page polls
     every two seconds, and most of the time nothing has changed. The limit is for what else the work looks at, such as
-    the clock. Requests run in threads of their own: one works, the others use its result, and none may change it."""
+    the clock; work that looks at the files alone is kept without one (`files_only`). `known` is what the work gave
+    before, with the files as they were then. Requests run in threads of their own: one works, the others use its
+    result, and none may change it."""
 
-    def __init__(self, unit: Unit, work: Callable[[], Any]):
+    def __init__(
+        self,
+        unit: Unit,
+        work: Callable[[], Any],
+        files_only: bool = False,
+        known: tuple[dict[str, tuple] | None, Any] = (None, None),
+    ):
         self.unit, self.work, self.lock = unit, work, threading.Lock()
-        self.files: dict[str, tuple] | None = None
-        self.until, self.value = 0.0, None
+        self.keep = math.inf if files_only else KEEP
+        self.files, self.value = known
+        self.until = time.monotonic() + self.keep
 
     def get(self) -> Any:
         with self.lock:
             files = unit_files(self.unit.path)  # before the work: a file written meanwhile is seen next time
             if files != self.files or time.monotonic() >= self.until:
                 self.value = self.work()
-                self.files, self.until = files, time.monotonic() + KEEP
+                self.files, self.until = files, time.monotonic() + self.keep
             return self.value
 
 
@@ -388,6 +415,86 @@ def old_count_of(unit: Unit) -> int:
     return old_format_count(unit, load_docs(unit.skill), resources.build_info().cutoff)
 
 
+# ---------------------------------------------------------------- where a unit is served
+
+
+def address_of(unit: Unit) -> str | None:
+    """The address `.server` holds, or None when the file is not there. The file stays when the server is killed."""
+    try:
+        text = paths.read_bytes(unit, ADDRESS).decode("utf-8", errors="replace").strip()
+    except FileNotFoundError:
+        return None
+    if not text.startswith("http://127.0.0.1:"):
+        raise paths.refusal(f"{unit.label}/{ADDRESS}", "does not hold an address", "delete it and run serve again")
+    return text
+
+
+def token_of(unit: Unit) -> str:
+    """The token of the unit's server, or "" when there is none (a server from before the token wrote no file)."""
+    try:
+        return paths.read_bytes(unit, TOKEN).decode("ascii", errors="replace").strip()
+    except FileNotFoundError:
+        return ""
+
+
+def served(unit: Unit) -> str | None:
+    """The address of the server that serves this unit now, or None: another program can have taken the port of a server
+    that was killed. The proof is the token, asked for with a method that no page has: the unit's server knows no such
+    method, and refuses the same request with another token, in every version since the token. A server from before the
+    token wrote none: there, page data at its address counts."""
+    try:
+        address, token = address_of(unit), token_of(unit)
+        if address is None:
+            return None
+        if not token:
+            # Longer than an answer takes on a busy machine; the port of a killed server refuses at once.
+            with urllib.request.urlopen(f"{address}data", timeout=10) as answer:
+                return address if isinstance(json.load(answer), dict) else None
+        if _rpc_refusal(address, token) == UNKNOWN_METHOD and _rpc_refusal(address, f"not-{token}") == NO_TOKEN:
+            return address
+    except (OSError, ValueError, http.client.HTTPException, Refused):  # no server, not a page's, or no address
+        pass
+    return None
+
+
+def _rpc_refusal(address: str, token: str) -> Any:
+    """The code of the error a page's server answers to a method it does not have, or None for any other answer."""
+    body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "served", "params": {}}).encode()
+    headers = {"Content-Type": "application/json", "Origin": address.rstrip("/"), TOKEN_HEADER: token}
+    with urllib.request.urlopen(urllib.request.Request(f"{address}rpc", body, headers), timeout=10) as response:
+        answer = json.load(response)
+    error = answer.get("error") if isinstance(answer, dict) else None
+    return error.get("code") if isinstance(error, dict) else None
+
+
+def server_pid(address: str) -> int | None:
+    """The process that listens at a served address, as `lsof` says; None where it cannot be found out."""
+    port = urllib.parse.urlsplit(address).port
+    try:
+        done = subprocess.run(
+            ["lsof", "-nP", f"-iTCP:{port}", "-sTCP:LISTEN", "-t"],
+            capture_output=True,
+            text=True,
+            timeout=5,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    first = done.stdout.split()
+    return int(first[0]) if first and first[0].isdigit() else None
+
+
+def folder_gone(unit: Unit) -> bool:
+    """Whether the unit's folder was deleted or moved. Any other failure to read it may pass, and says nothing."""
+    try:
+        os.stat(unit.path)
+    except (FileNotFoundError, NotADirectoryError):
+        return True
+    except OSError:
+        return False
+    return False
+
+
 # ---------------------------------------------------------------- the conversation
 
 
@@ -404,6 +511,9 @@ class Conversation:
         # instead), then True while one is connected or reconnected within LISTEN_GAP seconds. The page warns the user
         # when it is False.
         self.waiters: dict[str, Any] = {"open": 0, "last": None}
+        # When a page or a `wait` was last connected, for IDLE. The clock stands still while the machine sleeps, so an
+        # open page has its time to ask again once the machine wakes.
+        self.contact = time.monotonic()
 
     # ---------- The log ----------
 
@@ -478,19 +588,23 @@ class Conversation:
             return None
         return self.waiters["open"] > 0 or time.time() - self.waiters["last"] < LISTEN_GAP
 
-    def wait_for_more(self, after: int, seconds: float) -> int:
+    def wait_for_more(self, after: int, seconds: float, gone: Callable[[], bool] = lambda: False) -> int:
+        """The number of events, as soon as it is not `after`: more events, or fewer when the log was replaced by a
+        shorter one, which tells the reader that its place is no longer in the log. Also once `seconds` are over, or the
+        reader is `gone`."""
         deadline = time.time() + seconds
-        while len(self.lines()) <= after and time.time() < deadline:
+        while (total := len(self.lines())) == after and time.time() < deadline and not gone():
+            self.contact = time.monotonic()
             time.sleep(0.25)
-        return len(self.lines())
+        return total
 
-    def waited(self, after: int, seconds: float = 25) -> int:
-        """Long poll for `wait`: the number of events, as soon as there are more than `after`."""
+    def waited(self, after: int, seconds: float = 25, gone: Callable[[], bool] = lambda: False) -> int:
+        """Long poll for `wait`, as `wait_for_more`."""
         with self.lock:
             self.waiters["open"] += 1
             self.waiters["last"] = time.time()
         try:
-            return self.wait_for_more(after, min(seconds, 25))
+            return self.wait_for_more(after, min(seconds, 25), gone)
         finally:
             with self.lock:
                 self.waiters["open"] -= 1
@@ -498,28 +612,9 @@ class Conversation:
 
     # ---------- The agent's side ----------
 
-    def address(self) -> str | None:
-        """The served address from `.server`, or None when the file is not there."""
-        try:
-            text = paths.read_bytes(self.unit, ADDRESS).decode("utf-8", errors="replace").strip()
-        except FileNotFoundError:
-            return None
-        if not text.startswith("http://127.0.0.1:"):
-            raise paths.refusal(
-                f"{self.unit.label}/{ADDRESS}", "does not hold an address", "delete it and run serve again"
-            )
-        return text
-
     def answering(self) -> bool:
-        """Whether a server answers at the address file's address: the file stays when the server is killed."""
-        try:
-            address = self.address()
-            if address is None:
-                return False
-            with urllib.request.urlopen(f"{address}listening", timeout=2):
-                return True
-        except (OSError, ValueError, Refused):  # no server there, or an address file that holds no address
-            return False
+        """Whether the unit is served now (`served`)."""
+        return served(self.unit) is not None
 
     def seen(self) -> int:
         try:
@@ -614,6 +709,13 @@ def _text(run: cli.Run, what: str) -> str:
     return text
 
 
+def _check_length(what: str, text: str) -> str:
+    problem = too_long(len(text.encode("utf-8", "surrogatepass")))
+    if problem:
+        raise paths.refusal(what, problem, "send it in parts, or save it as a file and name the file")
+    return text
+
+
 def _wait_arguments(parser: argparse.ArgumentParser) -> None:
     _unit_argument(parser)
     parser.add_argument("--timeout", type=float, default=WAIT_DEFAULT, help=f"seconds to wait (default {WAIT_DEFAULT})")
@@ -628,7 +730,10 @@ def wait(args: argparse.Namespace, run: cli.Run) -> int:
 
     An agent starts `serve` and `wait` together, so until a server first answers, `wait` tries again for START_GRACE
     seconds: the address file may not be there yet, or be the one a killed server left. A server that ends because the
-    unit stopped is the normal end of the page, not a refusal."""
+    unit stopped is the normal end of the page, not a refusal.
+
+    A log shorter than the saved place is not the log that place was in: `wait` starts from the beginning of it, since a
+    message shown twice costs less than one never shown."""
     unit = _unit(args, run)
     conv = _conversation(run, unit)
     seen = conv.seen()
@@ -642,6 +747,7 @@ def wait(args: argparse.Namespace, run: cli.Run) -> int:
         try:
             total = _long_poll(conv, seen, seconds)
         except Refused as error:
+            _refuse_gone(unit)
             if conv.spec.stopped and conv.spec.stopped(unit):
                 run.out(
                     f"{unit.label} stopped, so its page is no longer served. Do not start wait again. "
@@ -654,6 +760,10 @@ def wait(args: argparse.Namespace, run: cli.Run) -> int:
             time.sleep(0.2)
             continue
         connected = True
+        if total < seen:
+            _refuse_gone(unit)
+            seen = 0
+            paths.write_state(unit, SEEN, b"0")
         if total <= seen:
             continue
         events = conv.events()[seen:total]
@@ -668,16 +778,20 @@ def wait(args: argparse.Namespace, run: cli.Run) -> int:
     raise cli.TimedOut("no new action before the timeout (not a failure)")
 
 
+def _refuse_gone(unit: Unit) -> None:
+    if folder_gone(unit):
+        raise paths.refusal(unit.label, "its folder is gone, so its page is no longer served")
+
+
 def _long_poll(conv: Conversation, seen: int, seconds: int) -> int:
-    """Ask the served page for the number of events once there are more than `seen`, or a refusal that says why no
+    """Ask the served page for the number of events once it is not `seen`, or a refusal that says why no
     server answers. The address and the token are read each time: a server that starts writes new ones."""
     label = conv.unit.label
-    address = conv.address()
+    address = address_of(conv.unit)
     if address is None:
         raise paths.refusal(label, "no page is served", f"run serve {label} first")
-    headers = {}
-    with contextlib.suppress(FileNotFoundError):  # a server from before the token has no file, and ignores the header
-        headers[TOKEN_HEADER] = paths.read_bytes(conv.unit, TOKEN).decode("ascii", errors="replace").strip()
+    token = token_of(conv.unit)
+    headers = {TOKEN_HEADER: token} if token else {}
     request = urllib.request.Request(f"{address}wait?after={seen}&seconds={seconds}", headers=headers)
     try:
         with urllib.request.urlopen(request, timeout=30) as response:
@@ -732,7 +846,7 @@ def reply(args: argparse.Namespace, run: cli.Run) -> int:
     unit = _unit(args, run)
     conv = _conversation(run, unit)
     by = paths.check_by(args.by) if args.by else conv.agent
-    text = _text(run, f"{unit.label}: reply")[:5000]
+    text = _check_length(f"{unit.label}: reply", _text(run, f"{unit.label}: reply"))
     ident = "r-" + str(time.time_ns())
     events = [{"type": "reply", "by": by, "id": ident, "text": text, "to": args.to}]
     read = {} if args.read is None else {"read": args.read}
@@ -775,7 +889,7 @@ def status(args: argparse.Namespace, run: cli.Run) -> int:
     by = paths.check_by(args.by) if args.by else conv.agent
     words = None
     if args.text:
-        words = run.stdin_text().strip()
+        words = _check_length(f"{unit.label}: status", run.stdin_text().strip())
     if args.state == "accepted" and not words:
         raise paths.refusal(
             unit.label, "accepted needs the user's words that accept it", "pass them on stdin with --text"
@@ -815,7 +929,7 @@ def log_records(read: schema.Read) -> list[dict]:
 
 def threads(events: list, item_types: tuple[str, ...]) -> list[dict]:
     """The threads of a log, each in one state of the one machine every thread follows
-    (.design/conversation-panel/states.md): page.js `pageThreads` gives the same threads for the same log, and
+    (docs/threads.md): page.js `pageThreads` gives the same threads for the same log, and
     tests/fixtures/threads.json holds the logs both are run on. Each thread, in the order it started, holds `id`, `root`
     (the latest form of the event that started it), `messages`, `state` (`you`, `agent` or `done`), `step` (`new`,
     `seen` or `working`), `closed_by_user` (also from the start, for the user's action that is no message to the agent,
@@ -1167,6 +1281,15 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def finish(self) -> None:
         self.guarded(super().finish)
 
+    def gone(self) -> bool:
+        """Whether the client closed its connection, such as a `wait` that was ended: a client that is there has sent
+        its request and sends nothing more."""
+        try:
+            readable = select.select([self.connection], [], [], 0)[0]
+            return bool(readable) and not self.connection.recv(1, socket.MSG_PEEK)
+        except OSError:
+            return True
+
     def local(self) -> bool:
         # Only answer requests addressed to this machine, so a web page cannot reach it via DNS rebinding.
         return (self.headers.get("Host") or "").rsplit(":", 1)[0] in ("127.0.0.1", "localhost")
@@ -1187,7 +1310,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if not self.token:
             return False  # a server made without a token answers nobody
         given = self.headers.get(TOKEN_HEADER) or ""
-        return hmac.compare_digest(given.encode("utf-8", "replace"), self.token.encode())
+        if not hmac.compare_digest(given.encode("utf-8", "replace"), self.token.encode()):
+            return False
+        self.conversation.contact = time.monotonic()  # only the unit's own page and agent have the token
+        return True
 
     def send_json(self, value) -> None:
         self.send(200, json.dumps(value).encode(), "application/json")
@@ -1235,14 +1361,15 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if path == "/listening":
             return self.send_json(c.listening())
         if path == "/events":
-            # Long poll for the page: every event after the first `after`, the agent's included.
+            # Long poll for the page: every event after the first `after`, the agent's included. A `total` under
+            # `after` says that the log got shorter, so what the page holds is no longer the log.
             after = self.after(parts.query)
-            total = c.wait_for_more(after, 20)
+            total = c.wait_for_more(after, 20, self.gone)
             return self.send_json({"total": total, "events": c.events()[after:total]})
         if path == "/wait":
             seconds = urllib.parse.parse_qs(parts.query).get("seconds", ["25"])[0]
             seconds = int(seconds) if seconds.isdigit() and len(seconds) <= 4 else 25
-            return self.send(200, str(c.waited(self.after(parts.query), seconds)).encode(), "text/plain")
+            return self.send(200, str(c.waited(self.after(parts.query), seconds, self.gone)).encode(), "text/plain")
         return self.send_error(404)
 
     @answers_any_failure
@@ -1252,16 +1379,24 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if not self.local() or self.path != "/rpc" or origin != "http://" + (self.headers.get("Host") or ""):
             return self.send_error(403)
         if not self.has_token():
-            return self.send_json(rpc_error(None, -32001, OUT_OF_DATE))
+            return self.send_json(rpc_error(None, NO_TOKEN, OUT_OF_DATE))
         if not (self.headers.get("Content-Type") or "").startswith("application/json"):
             return self.send_error(415)
         size = int(self.headers.get("Content-Length") or 0)
-        if not 0 < size <= MAX_BODY:
+        if size <= 0:
             return self.send_error(413)
-        try:
-            msg = json.loads(self.rfile.read(size))
-        except ValueError:
-            return self.send_json(rpc_error(None, -32700, "Parse error"))
+        problem = too_long(size)
+        if problem:
+            while size > 0:  # a browser reads no answer before it has sent all of its message
+                piece = self.rfile.read(min(size, 65536))
+                if not piece:
+                    break
+                size -= len(piece)
+            return self.send_json(rpc_error(None, -32602, problem))
+        try:  # as `Conversation.events` reads it back: what it could not read is refused, not saved and lost
+            msg = schema.page_value(self.rfile.read(size).decode("utf-8"))
+        except ValueError as error:
+            return self.send_json(rpc_error(None, -32700, f"Parse error: {error}"))
         rid = msg.get("id") if isinstance(msg, dict) else None
         if (
             not isinstance(msg, dict)
@@ -1269,10 +1404,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
             or msg.get("method") not in self.methods
             or not isinstance(msg.get("params"), dict)
         ):
-            return self.send_json(rpc_error(rid, -32601, "Unknown method"))
+            return self.send_json(rpc_error(rid, UNKNOWN_METHOD, "Unknown method"))
         # The page sets only its own fields: the type is the method, the time is the server's, and "by" is the user's,
         # so a page cannot write an event as the agent's or hide one from `wait`.
-        params = clean(msg["params"])
+        params = msg["params"]
         if "by" in params:
             return self.send_json(rpc_error(rid, -32602, "by: not allowed in what a page sends; the server sets it"))
         params = {k: v for k, v in params.items() if k not in ("type", "at")}
@@ -1289,8 +1424,16 @@ class Handler(http.server.BaseHTTPRequestHandler):
         pass
 
 
-def make_server(unit: Unit, spec: PageSpec, conv: Conversation, info: resources.BuildInfo, port: int = 0):
-    """The HTTP server for a unit's page, on 127.0.0.1; not started. Its `token` is made here, new for each server."""
+def make_server(
+    unit: Unit,
+    spec: PageSpec,
+    conv: Conversation,
+    info: resources.BuildInfo,
+    port: int = 0,
+    old: tuple[dict[str, tuple] | None, int | None] = (None, None),
+):
+    """The HTTP server for a unit's page, on 127.0.0.1; not started. Its `token` is made here, new for each server.
+    `old` is the old-format count when the caller has it, with the files (`unit_files`) it was counted in."""
 
     class PageHandler(Handler):
         pass
@@ -1301,7 +1444,9 @@ def make_server(unit: Unit, spec: PageSpec, conv: Conversation, info: resources.
     PageHandler.data = (lambda: spec.load(unit)) if not spec.keep_data else Kept(unit, lambda: spec.load(unit)).get
     known = spec.old_count
     PageHandler.old_format_count = (
-        (lambda: known(unit)) if known else Kept(unit, lambda: old_format_count(unit, conv.docs, info.cutoff)).get
+        (lambda: known(unit))
+        if known
+        else Kept(unit, lambda: old_format_count(unit, conv.docs, info.cutoff), files_only=True, known=old).get
     )
     PageHandler.token = secrets.token_urlsafe(32)
     server = http.server.ThreadingHTTPServer(("127.0.0.1", port), PageHandler)
@@ -1323,6 +1468,80 @@ def publish(unit: Unit, server: http.server.HTTPServer) -> str:
     return page_url(server)
 
 
+def unpublish(unit: Unit, server: http.server.HTTPServer) -> None:
+    """Remove the address and the token `publish` wrote, unless another server has written its own since."""
+    try:
+        ours = token_of(unit) == server.token  # type: ignore[attr-defined]
+    except (OSError, Refused):
+        ours = False
+    if not ours:
+        return
+    for name in (ADDRESS, TOKEN):
+        with contextlib.suppress(OSError, Refused):
+            os.unlink(unit.target(name))
+
+
+def _open_page(url: str, run: cli.Run) -> None:
+    if not webbrowser.open(url):
+        run.out(
+            "Could not open a browser on this machine. If the user's browser runs on another machine, "
+            "this address does not reach it."
+        )
+
+
+def _check_unit(unit: Unit, spec: PageSpec, docs: dict[str, dict], run: cli.Run) -> int:
+    """Check every record once, with a warning on stderr for each problem; the number of old-format lines."""
+    if spec.problems and spec.old_count:  # the page's own reading, which it keeps
+        errors, old = spec.problems(unit), spec.old_count(unit)
+        notices = [old_note_text(old)] if old else []
+    else:
+        notices = []
+        errors = schema.check_paths([unit.path], docs=docs, now=run.now(), cutoff=run.info.cutoff, notices=notices)
+        old = len(notices)
+    for error in errors:
+        run.err(f"warning: {error}")
+    for notice in notices:  # a line in the format before this change is reported, not a warning of a bad record
+        run.err(f"notice: {notice}")
+    return old
+
+
+@contextlib.contextmanager
+def _one_at_a_time(unit: Unit):
+    """The unit's lock, or a refusal when others kept it for too long."""
+    lock = paths.lock_unit(unit)
+    try:
+        lock.__enter__()
+    except BlockingIOError:
+        raise cli.Busy(f"{unit.label}: another command is writing to it. Run serve again") from None
+    try:
+        yield
+    finally:
+        lock.__exit__(None, None, None)
+
+
+def _server(unit: Unit, spec: PageSpec, conv: Conversation, run: cli.Run, port: int, old: tuple):
+    try:
+        return make_server(unit, spec, conv, run.info, port, old)
+    except OSError as error:  # a port that is taken or not allowed is a refusal with a way out, not a bug
+        reason = (error.strerror or type(error).__name__).lower()
+        raise paths.refusal(
+            unit.label, f"cannot be served on port {port} ({reason})", f"serve {unit.label} on a free port"
+        ) from None
+
+
+def _already_served(unit: Unit, address: str, opening: bool, run: cli.Run) -> int:
+    pid, token = server_pid(address), token_of(unit)
+    url = f"{address}#t={token}" if token else address
+    run.out(
+        f"{unit.label} is already served, so this serve ends. The one that runs prints each action the user takes, and"
+        f" wait {unit.label} reads them. Only to replace it, such as after an update of the skill:"
+        f" {f'stop process {pid}' if pid else 'stop that serve'}, then run serve again. Serving {unit.label} at {url}"
+    )
+    if opening:
+        _open_page(url, run)
+    return 0
+
+
 def _serve_arguments(parser: argparse.ArgumentParser) -> None:
     _unit_argument(parser)
     parser.add_argument("--port", type=int, default=0, help="port to serve on (default: any free port)")
@@ -1339,62 +1558,73 @@ def _serve_arguments(parser: argparse.ArgumentParser) -> None:
     arguments=_serve_arguments,
 )
 def serve(args: argparse.Namespace, run: cli.Run) -> int:
-    """Check every record, then serve the page until the unit stops (or Ctrl+C). A record that is not valid is a warning
-    on stderr: the page still opens and shows it."""
+    """Check every record, then serve the page until the unit stops, its folder is gone, or neither a page nor a `wait`
+    was connected for IDLE seconds (or Ctrl+C). A record that is not valid is a warning on stderr: the page still opens
+    and shows it. One server serves a unit: when one does, this gives its address and ends."""
     unit = _unit(args, run)
     use_theme(run)
     for guard in SERVE_GUARDS.get(run.skill.name, []):
         guard(unit)
     spec = spec_of(run.skill)
     docs = load_docs(run.skill)
-    notices: list[schema.Error] = []
-    for error in schema.check_paths([unit.path], docs=docs, now=run.now(), cutoff=run.info.cutoff, notices=notices):
-        run.err(f"warning: {error}")
-    for notice in notices:  # a line in the format before this change is reported, not a warning of a bad record
-        run.err(f"notice: {notice}")
+    files = unit_files(unit.path)  # before the check: a file written meanwhile is counted again
+    old = _check_unit(unit, spec, docs, run)
     conv = Conversation(unit, spec, docs)
-    conv.lines()  # a log that cannot be read is refused here, not found by the first request
+    length = len(conv.lines())  # a log that cannot be read is refused here, not found by the first request
+    server = serving = None
     try:
-        server = make_server(unit, spec, conv, run.info, args.port)
-    except OSError as error:  # a port that is taken or not allowed is a refusal with a way out, not a bug
-        reason = (error.strerror or type(error).__name__).lower()
-        raise paths.refusal(
-            unit.label, f"cannot be served on port {args.port} ({reason})", f"serve {unit.label} on a free port"
-        ) from None
-    url = page_url(server)
-    # Printed before the address file is written: a reader that waits for the file and then stops the server has the
-    # address already.
-    run.out(
-        f"Each action the user takes is printed here as one JSON line, with its line in the log as {LINE}."
-        f" Serving {unit.label} at {url}"
-    )  # the address last: no full stop after it
-    # Set before the address file is written, and the file written inside the try: a stop that comes as soon as the
-    # file exists still removes it.
-    stop_like_ctrl_c()
-    serving = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": POLL}, daemon=True)
-    try:
-        publish(unit, server)
-        if not unit.target(SEEN).exists():  # a resumed run keeps its place, so it sees what came in while it was away
-            paths.write_state(unit, SEEN, b"0")
-        if args.open and not webbrowser.open(url):
-            run.out(
-                "Could not open a browser on this machine. If the user's browser runs on another machine, "
-                "this address does not reach it."
-            )
+        # Looked for after the check, which can take a while, and under the unit's lock: of two that start at the same
+        # moment, the second finds the address of the first.
+        with _one_at_a_time(unit):
+            running = served(unit)
+            if running is None:
+                server = _server(unit, spec, conv, run, args.port, (files, old))
+                url = page_url(server)
+                # Printed before the address file is written: a reader that waits for the file and then stops the server
+                # has the address already. The address last: no full stop after it.
+                run.out(
+                    f"Each action the user takes is printed here as one JSON line, with its line in the log as {LINE}."
+                    f" Serving {unit.label} at {url}"
+                )
+                # Set before the address file is written: a stop that comes as soon as the file exists still removes it.
+                stop_like_ctrl_c()
+                publish(unit, server)
+        if server is None:
+            return _already_served(unit, running, args.open, run)
+        # A resumed run keeps its place, so it sees what came in while it was away; a place past the end of the log is
+        # not in it, and the log could grow over it before `wait` looks. `wait` names a place file it cannot read.
+        with contextlib.suppress(Refused):
+            if not unit.target(SEEN).exists() or conv.seen() > length:
+                paths.write_state(unit, SEEN, b"0")
+        if args.open:
+            _open_page(url, run)
         if args.once:
             server.daemon_threads = False  # server_close then waits for the thread that answers, so the answer is sent
             server.handle_request()
             return 0
+        serving = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": POLL}, daemon=True)
         serving.start()
-        stopped_at = None
+        stopped_at = failure = None
         while True:
             time.sleep(TICK)
-            try:  # a tick that fails is reported and the next one tries again
+            if folder_gone(unit):
+                run.out(f"{unit.label}: its folder is gone; the page server is exiting.")
+                return 0
+            if time.monotonic() - conv.contact > IDLE:
+                run.out(
+                    f"No page and no wait was connected for {IDLE // 3600} hours; the page server is exiting. "
+                    f"To open the page again, run serve {unit.label}"
+                )
+                return 0
+            try:  # a tick that fails is reported, once for the same failure, and the next one tries again
                 if spec.tick:
                     spec.tick(unit, conv)
                 stopped = bool(spec.stopped and spec.stopped(unit))
             except Exception as error:
-                run.err(f"page server: tick failed: {type(error).__name__}: {error}")
+                said = f"page server: tick failed: {type(error).__name__}: {error}"
+                if said != failure:
+                    run.err(said)
+                failure = said
                 continue
             if stopped_at is None and stopped:
                 stopped_at = time.time()
@@ -1406,12 +1636,11 @@ def serve(args: argparse.Namespace, run: cli.Run) -> int:
     except KeyboardInterrupt:
         return 0
     finally:
-        if not args.once and serving.is_alive():
-            server.shutdown()
-        server.server_close()
-        for name in (ADDRESS, TOKEN):
-            with contextlib.suppress(OSError, Refused):
-                os.unlink(unit.target(name))
+        if server:
+            unpublish(unit, server)  # first, so that a `serve` started now does not take this for a running server
+            if serving and serving.is_alive():
+                server.shutdown()
+            server.server_close()
 
 
 def revision_of(*parts: Any) -> str:
@@ -1427,6 +1656,7 @@ __all__ = [
     "PageSpec",
     "make_server",
     "publish",
+    "served",
     "old_count_of",
     "with_old_note",
     "old_format_count",
