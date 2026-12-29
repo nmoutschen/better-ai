@@ -186,10 +186,10 @@ class UnknownFiles(Repo):
         (unit / ".hidden.json").write_text("{}")
         (unit / "checks" / "fixtures").mkdir(parents=True)  # copies of the checks, which a skill keeps there
         (unit / "checks" / "fixtures" / "input.json").write_text("{}")
-        code, out, _ = call("code-better", "check", unit)
-        self.assertEqual(code, 1, out)
+        done = run("code-better", "check", ".code/x", cwd=self.repo)
+        self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
         self.assertEqual(
-            sorted(out.splitlines()),
+            sorted(done.stdout.splitlines()),
             [
                 ".code/x/decision.jsonl:1: (file): no schema describes this file",
                 ".code/x/notes.json:1: (file): no schema describes this file",

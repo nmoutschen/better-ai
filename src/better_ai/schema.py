@@ -77,7 +77,9 @@ import json
 import math
 import os
 import re
+import sys
 import time
+import traceback
 from collections.abc import Callable
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -126,7 +128,9 @@ EXTENSIONS = {
 TYPE_NAMES = {"string", "integer", "number", "boolean", "null", "object", "array"}
 PAUSE = 0.05  # seconds before a file that failed to parse is read once more
 ROOT = "(record)"
+SUPPORTED = KEYWORDS | ANNOTATIONS | EXTENSIONS  # built once: every keyword of every schema node is looked up here
 SKIPPED_FOLDERS = {"__pycache__", "node_modules"}
+CHECK_COPIES = "checks"  # a unit's folder for copies of test files, whose .json files are not records
 CLOCK_SLACK = timedelta(minutes=5)  # how far ahead of this machine's clock an `at` may be (a typed time is a guess)
 TIME = "%Y-%m-%dT%H:%M:%SZ"  # the form of every `at`
 ENTRY_ID = re.compile(r"\w[\w.-]{0,199}")  # an id that can be the name of its file, `<id>.json`
@@ -463,7 +467,7 @@ class Validator:
         if not isinstance(schema, dict):
             raise SchemaError(f"a schema must be an object, got {show(schema)}")
         for keyword in schema:
-            if keyword not in KEYWORDS | ANNOTATIONS | EXTENSIONS:
+            if keyword not in SUPPORTED:
                 raise SchemaError(f"unsupported keyword {keyword!r} in a schema")
         problems: list[Problem] = []
         at = _render(path)
@@ -611,8 +615,12 @@ class Validator:
                 raise SchemaError(f"x-check {name!r}: no hook of that name is registered")
             try:
                 found = HOOKS[name](value, context)
-            except Exception:  # a hook is code: whatever it meets, the answer is an error, not a traceback
-                return [*problems, Problem(ROOT, f"check failed: {name}", "cross")]
+            except Exception as error:  # a hook is code: whatever it meets, the answer is an error, not a crash
+                if os.environ.get("BETTER_AI_TRACEBACK") == "1":
+                    traceback.print_exception(error, file=sys.stderr)
+                what = plain(f"{type(error).__name__}: {error}" if str(error) else type(error).__name__)
+                said = f"bug in the check {name} ({what}), not in this record"
+                return [*problems, Problem(ROOT, said, "cross")]
             for field, message in found:
                 problems.append(Problem(_render(_join(path, field)) if path else field, plain(message), "cross"))
         return problems
@@ -883,7 +891,7 @@ def _audit(node: Any, where: str, boolean_ok: bool = False) -> None:
     if not isinstance(node, dict):
         raise SchemaError(f"{where}: a schema must be an object, got {show(node)}")
     for keyword in node:
-        if keyword not in KEYWORDS | ANNOTATIONS | EXTENSIONS:
+        if keyword not in SUPPORTED:
             raise SchemaError(f"{where}: unsupported keyword {keyword!r}")
     if "type" in node:
         names = node["type"] if isinstance(node["type"], list) else [node["type"]]
@@ -1069,10 +1077,13 @@ def check_text(
     notices: list[Error] | None = None,
     pointers: list[tuple[int, Path, str]] | None = None,
     root: Path | None = None,
+    valid: dict | None = None,
 ) -> list[Error]:
     """The errors of a file's text, which the caller has read once: it validates that text and shows the same lines.
     With `pointers`, each pointer that resolves is added to it as (line, file or folder it names, id). `root` is the
-    repository's root (`Unit.root`), which a pointer into another folder of the repository starts from.
+    repository's root (`Unit.root`), which a pointer into another folder of the repository starts from. `valid` is what
+    a command keeps between its checks: a line it holds was found valid in this file, so only what depends on the other
+    lines (a duplicate id, a time ahead of the clock) is looked at again.
 
     With `now`, a record whose `at` is more than five minutes ahead of it is an error (a typed time, or a skewed
     clock). With `cutoff` (a UTC time like the `at`s) and `notices`, a record that fails its schema but has a shape the
@@ -1083,6 +1094,8 @@ def check_text(
     if not found:
         return [Error(where, 1, "(file)", "no schema describes this file")]
     context = Context(path.resolve().parent, path.name, {} if cache is None else cache, root)
+    if valid is not None and pointers is None:
+        pointers = []  # kept with the line, for a caller that asks for them the next time
     context.pointers = pointers
     errors: list[Error] = []
     seen: dict[str, int] = {}
@@ -1105,15 +1118,27 @@ def check_text(
             errors.append(Error(where, number, ROOT, f"expected object, got {_type_name(record)}"))
             continue
         context.line = number
-        problems = validate_record(record, [schema for _, schema in found], docs, context)
-        if (
-            problems
-            and cutoff is not None
-            and notices is not None
-            and _meets_old_format(record, found, docs, context, cutoff)
-        ):
-            notices.append(Error(where, number, "(format)", OLD_FORMAT))
+        known = None if valid is None else valid.get((where, line))
+        if known is None:
+            before = 0 if pointers is None else len(pointers)
+            problems = validate_record(record, [schema for _, schema in found], docs, context)
+            old = bool(
+                problems
+                and cutoff is not None
+                and notices is not None
+                and _meets_old_format(record, found, docs, context, cutoff)
+            )
+            if old:
+                problems = []
+            if valid is not None and not problems:
+                valid[where, line] = (old, [] if pointers is None else [p[1:] for p in pointers[before:]])
+        else:
+            old, pointed = known
             problems = []
+            if pointers is not None:
+                pointers += [(number, *p) for p in pointed]
+        if old:
+            notices.append(Error(where, number, "(format)", OLD_FORMAT))
         for problem in problems:
             errors.append(Error(where, number, problem.field, problem.message))
         skew = _clock_skew(record, now) if now is not None else None
@@ -1286,6 +1311,22 @@ def check_record(
     return list(dict.fromkeys(problems))
 
 
+def _pointed_files(node: Any) -> set[str]:
+    """The files of a unit that a pointer of the schema names: they belong there, even where no schema describes them,
+    such as the requirements a change with no design folder keeps itself."""
+    found: set[str] = set()
+    if isinstance(node, dict):
+        rule = node.get("x-points-to")
+        if rule:
+            file = rule["file"]
+            found.add(file if isinstance(file, str) else file["else"])
+        node = list(node.values())
+    if isinstance(node, list):
+        for child in node:
+            found |= _pointed_files(child)
+    return found
+
+
 def check_paths(
     paths: list[Path],
     schemas: Path | None = None,
@@ -1303,10 +1344,12 @@ def check_paths(
         docs = load_schemas(schemas) if schemas else docs_for()
     cache: dict[str, Any] = {}
     errors: list[Error] = []
+    pointed = _pointed_files(list(docs.values()))
     for path in paths:
         if path.is_dir():
             matched = False
-            for folder, names, files in os.walk(path):
+            unlisted: list[OSError] = []  # a folder that cannot be listed would otherwise pass unchecked
+            for folder, names, files in os.walk(path, onerror=unlisted.append):
                 names[:] = sorted(n for n in names if n not in SKIPPED_FOLDERS and not n.startswith("."))
                 needed: list[str] = []
                 for name in sorted(files):
@@ -1316,6 +1359,15 @@ def check_paths(
                         errors.append(Error(str(file), 1, "(file)", "is a symlink: copy the file into the unit"))
                         continue
                     found = _match(file, docs)
+                    relative = file.relative_to(path)
+                    if (
+                        not found
+                        and file.suffix in (".json", ".jsonl")
+                        and not name.startswith(".")
+                        and CHECK_COPIES not in relative.parts[:-1]
+                        and relative.as_posix() not in pointed
+                    ):
+                        errors.append(Error(str(file), 1, "(file)", "no schema describes this file"))
                     if found:
                         matched = True
                         errors += check_file(file, docs, cache, now=now, cutoff=cutoff, notices=notices, root=root)
@@ -1325,6 +1377,8 @@ def check_paths(
                     for n in needed
                     if not (Path(folder) / n).exists()
                 ]
+            if unlisted:
+                raise unlisted[0]
             if not matched:
                 errors.append(Error(str(path), 1, "(folder)", "no file here has a schema"))
         elif path.exists():

@@ -19,19 +19,20 @@ Exit codes: 0 done, 1 refused or invalid (nothing written), 2 usage error (argpa
 file changed during the command: run it again), 5 internal error, 6 the record to `take` is not free. `add` and `set` of
 several records exit 1 when any was not written, and say which. An internal error is one line,
 `bug in better.pyz <skill> <hash>: <what> ...; set BETTER_AI_TRACEBACK=1 for the full trace`, and the full traceback
-when that variable is 1.
+when that variable is 1. A file the system will not let the command read or write is not one: it is a refusal (exit 1).
+A command whose reader closes early, as `| head` does, stops quietly (exit 141).
 """
 
 from __future__ import annotations
 
 import argparse
 import contextlib
+import errno
 import os
 import sys
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from importlib import import_module
 from pathlib import Path
 from typing import Any
 
@@ -41,7 +42,9 @@ from .paths import Refused, Unit
 from .skill import Skill
 
 EXIT_DONE, EXIT_REFUSED, EXIT_USAGE, EXIT_TIMEOUT, EXIT_BUSY, EXIT_BUG, EXIT_TAKEN = 0, 1, 2, 3, 4, 5, 6
-SHARED_VERB_MODULES = ("records", "page")  # imported if present; each registers its verbs
+EXIT_PIPE = 141  # what a shell reports for a command stopped because its reader closed
+# What the system answers when it will not let a file be read or written: the folder's to fix, not a bug.
+NO_ACCESS = {errno.EACCES, errno.EPERM, errno.EROFS, errno.ENOSPC, errno.EDQUOT, errno.EIO}
 
 
 class Busy(Exception):
@@ -65,6 +68,8 @@ class Run:
     stdin: Any = None  # a text stream, read with `stdin_text`
     stdout: Any = field(default=None)
     stderr: Any = field(default=None)
+    # The lines this command has found valid, so that a batch checks a line of a file once (`schema.check_text`).
+    valid: dict = field(default_factory=dict)
 
     def out(self, text: str = "") -> None:
         print(text, file=self.stdout or sys.stdout, flush=True)  # a served page's address must reach a reader at once
@@ -122,12 +127,8 @@ def _verbs_of(skill: Skill) -> list[Verb]:
 def load(info: resources.BuildInfo) -> Skill:
     """Import the skill package and the shared verb modules, so every verb is registered; the skill package's `SKILL`."""
     module = resources.skill_package(info.package)
-    for name in SHARED_VERB_MODULES:
-        try:
-            import_module(f"{resources.PACKAGE}.{name}")
-        except ModuleNotFoundError as error:  # a module another task adds; any other missing module is a bug
-            if error.name != f"{resources.PACKAGE}.{name}":
-                raise
+    from . import page, records  # noqa: F401, PLC0415  (they import this module, so they cannot be imported at its top)
+
     return module.SKILL
 
 
@@ -153,7 +154,7 @@ def main(argv: list[str] | None = None, *, stdin: Any = None) -> int:
     for stream in (sys.stdout, sys.stderr):  # a value that is not text prints escaped, never as a failure
         with contextlib.suppress(Exception):
             stream.reconfigure(errors="backslashreplace")
-    skill_name, hash = "unknown", "unknown"
+    skill_name, hash, args = "unknown", "unknown", None
     try:
         try:
             info = resources.build_info()
@@ -184,8 +185,29 @@ def main(argv: list[str] | None = None, *, stdin: Any = None) -> int:
         return stop.code if isinstance(stop.code, int) else (EXIT_DONE if stop.code is None else EXIT_USAGE)
     except KeyboardInterrupt:
         return 130
+    except BrokenPipeError:
+        _discard_output()
+        return EXIT_PIPE
     except Exception as error:
+        if isinstance(error, OSError) and error.errno in NO_ACCESS:
+            where = error.filename or getattr(args, "unit", "the unit")
+            cause = (error.strerror or type(error).__name__).lower()
+            then = "Fix its permissions or free the disk, then run the command again."
+            print(f"{skill_name}: {where}: cannot be read or written ({cause}). {then}", file=sys.stderr)
+            return EXIT_REFUSED
         return report_bug(skill_name, hash, error)
+
+
+def _discard_output() -> None:
+    """Point stdout and stderr at nothing once their reader has gone, so that no later write, or the flush when Python
+    exits, fails on it."""
+    nowhere = os.open(os.devnull, os.O_WRONLY)
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.flush()
+        except BrokenPipeError:
+            os.dup2(nowhere, stream.fileno())
+    os.close(nowhere)
 
 
 # ---------------------------------------------------------------- check
