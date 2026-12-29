@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from typing import Any
 
 from ..schema import Context, hook
@@ -57,86 +56,11 @@ def _walk_merges(start: str, context: Context, results: dict[str, str | None]) -
             results[one] = f"merge loop: {' → '.join([*turned, one])}"
 
 
-def _merge_reach(context: Context) -> tuple[dict[str, str | None], Callable[[str, str], bool]]:
-    """The merge links of every question file in the folder, and `reaches(x, y)`: whether following the links from x
-    arrives at y. Worked out once per load: the links form a forest hanging off ends and loops, and a walk of it
-    numbers each node on the way down, so x reaches y when y is an ancestor of x (or, for a loop, in x's component)."""
-    key = f"merge-reach:{context.directory}"
-    if key not in context.cache:
-        links: dict[str, str | None] = {}
-        for path in sorted(context.directory.glob("*.json")):
-            link = _next_merge(path.stem, context)
-            links[path.stem] = link if _linkable(link) else None
-        nodes = set(links) | {t for t in links.values() if t is not None}
-        below: dict[str, list[str]] = {}
-        for node, link in links.items():
-            if link is not None:
-                below.setdefault(link, []).append(node)
-        tin: dict[str, int] = {}
-        tout: dict[str, int] = {}
-        group: dict[str, str] = {}
-        on_loop: set[str] = set()
-        clock = 0
-
-        def descend(root: str, name: str) -> None:
-            nonlocal clock
-            stack = [(root, False)]
-            while stack:
-                node, done = stack.pop()
-                if done:
-                    tout[node] = clock
-                    continue
-                tin[node] = clock = clock + 1
-                group[node] = name
-                stack.append((node, True))
-                stack.extend((n, False) for n in below.get(node, []) if n not in on_loop)
-
-        for node in sorted(nodes):  # ends first: a node that links nowhere
-            if links.get(node) is None:
-                descend(node, node)
-        for node in sorted(nodes):  # what is left is on a loop or hangs off one
-            if node in group:
-                continue
-            walk, seen_at = [], {}
-            at: str | None = node
-            while at is not None and at not in group and at not in seen_at:
-                seen_at[at] = len(walk)
-                walk.append(at)
-                at = links.get(at)
-            if at is not None and at in seen_at:
-                loop = walk[seen_at[at] :]
-                on_loop.update(loop)
-                for member in loop:
-                    group[member] = loop[0]
-                for member in loop:
-                    descend(member, loop[0])
-                for member in loop:
-                    tin.pop(member, None)
-            # a tail of nodes that hang off the loop (or off a node already placed) is placed by its descend
-        context.cache[key] = (links, tin, tout, group, on_loop)
-    links, tin, tout, group, on_loop = context.cache[key]
-
-    def reaches(x: str, y: str) -> bool:
-        if x == y or x not in group or y not in group:
-            return False
-        if y in on_loop:
-            return group[x] == group[y]
-        return y in tin and x in tin and tin[y] < tin[x] <= tout[y]
-
-    return links, reaches
-
-
 def _stray_loop(start: str, at: Any, context: Context) -> str | None:
     """The loop of a record whose own link is not the one its file holds: it loops if the chain from `at` comes back
-    to it. The chain is only built, one file a step, when there is a loop to report."""
-    if at == start:
-        return None
-    links, reaches = _merge_reach(context)
-    if not reaches(at, start):
-        return None
-    chain, seen = [start], {start}
-    while isinstance(at, str) and at not in seen:
+    to it."""
+    chain = [start]
+    while _linkable(at) and at not in chain:
         chain.append(at)
-        seen.add(at)
-        at = links.get(at)
-    return f"merge loop: {' → '.join([*chain, start])}" if at == start else None
+        at = _next_merge(at, context)
+    return f"merge loop: {' → '.join([*chain, start])}" if at == start and len(chain) > 1 else None

@@ -14,8 +14,7 @@ const STATE = { "answered": ["answered", "ok"], "in progress": ["working", "work
   "contested": ["contested", "error"], "not found": ["not found", "error"], "unclear": ["unclear", "error"] };
 const FILL = { ok: "var(--done-fill)", working: "var(--highlight)", plain: "var(--border)", error: "var(--error)" };
 const SIZE = { high: 10, medium: 7, low: 4.5 };  // dot radius by priority; a question without one is drawn as medium
-const CLOSED = new Set(["answered", "contested", "not found"]);
-let D = null, LAYOUT = "", OPEN = null, REPLIES = -1, SCROLLED = false, CLOSED_PAGE = false;  // OPEN: what the open pop-up shows, as {kind, id}
+let D = null, LAYOUT = "", OPEN = null, REPLIES = -1, CLOSED_PAGE = false;  // OPEN: what the open pop-up shows, as {kind, id}
 
 // ---------- Shape the board ----------
 function prepare(d) {
@@ -247,7 +246,7 @@ const pop = pagePopup({
   },
   closed: () => { OPEN = null; document.querySelectorAll(".map .sel").forEach(g => g.classList.remove("sel")); },
 });
-const openPop = (kind, id, anchor) => { PENDING = {kind, id, anchor}; pop.open(anchor); };
+const openPop = (kind, id, anchor, about) => { PENDING = {kind, id, anchor, about}; pop.open(anchor); };  // about: the question a row names
 const closePop = () => pop.close();
 function placePop(anchor) {
   const el = $("pop"); if (!el || !anchor) return;
@@ -260,7 +259,8 @@ function placePop(anchor) {
 function fillPop() {
   const el = $("pop"); if (!el || !D) return;
   const ta = el.querySelector("textarea"), typed = ta ? ta.value : "", focused = ta && document.activeElement === ta;
-  const {kind, id} = OPEN;
+  const {kind, id, about} = OPEN, stopped = D.brief.status === "stopped";
+  const chip = (busy, word) => stopped ? '<span class="chip">stopped</span>' : busy ? `<span class="chip working">${word}</span>` : `<span class="chip">not ${word}</span>`;
   let html, match;
   if (kind === "question") {
     const q = D.byId[id]; if (!q) return closePop();
@@ -284,19 +284,20 @@ function fillPop() {
   } else if (D.claims.some(c => c.checker === id)) {
     const mine = D.claims.filter(c => c.checker === id), v = x => x.status;
     const holding = mine.filter(c => v(c) === "checking"), failed = mine.filter(c => v(c) === "unverified");
-    html = `<div class="hd"><p class="kind">Verifier, <span class="chip working">checking</span></p><h3>${esc(id)}</h3></div>
+    html = `<div class="hd"><p class="kind">Verifier, ${chip(holding.length, "checking")}</p><h3>${esc(id)}</h3></div>
       <div class="bd"><p>Checked ${plural(mine.length - holding.length, "claim")}: ${mine.filter(c => v(c) === "verified").length} verified, ${failed.length} failed.</p>
-      ${holding.length ? `<div class="sec"><h4 class="section-h">Checking now</h4><ul>${holding.map(c => `<li dir="auto">${esc(c.claim)}</li>`).join("")}</ul></div>` : ""}
+      ${holding.length ? `<div class="sec"><h4 class="section-h">${stopped ? "Left unchecked" : "Checking now"}</h4><ul>${holding.map(c => `<li dir="auto">${esc(c.claim)}</li>`).join("")}</ul></div>` : ""}
       ${failed.length ? `<div class="sec"><h4 class="section-h">Failed</h4><ul>${failed.map(c => `<li dir="auto">${esc(c.claim)} <span class="muted">${esc(c.reason)}</span></li>`).join("")}</ul></div>` : ""}
       <div class="sec"><h4 class="section-h">Conversation</h4><ul class="thread"></ul>`;
     match = e => e.on && e.on.kind === "agent" && e.on.id === id;
   } else {
-    const log = (D.logs || {})[id] || {}, q = D.byId[(D.qs.find(x => x.view === "in progress" && x.owner === id) || {}).id];
+    const log = (D.logs || {})[id] || {}, mine = D.qs.filter(x => x.view === "in progress" && (has(x.owner) ? x.owner : "unassigned") === id);
+    const q = mine.find(x => x.id === about) || mine[0];
     // Repeated searches collapse into one line with a count, so an agent going in circles shows at a glance.
     const counts = new Map();
     (log.searches || []).slice().reverse().forEach(r => counts.set(r.query, (counts.get(r.query) || 0) + 1));
     const s = [...counts].slice(0, 5).map(([q, n]) => n > 1 ? `${q} (${n} times)` : q);
-    html = `<div class="hd"><p class="kind">Agent, <span class="chip working">working</span></p><h3>${esc(id)}${q ? " on " + esc(q.label) : ""}</h3></div>
+    html = `<div class="hd"><p class="kind">Agent, ${chip(q, "working")}</p><h3>${esc(id)}${q ? " on " + esc(q.label) : ""}</h3></div>
       <div class="bd"><div class="sec"><h4 class="section-h">Latest searches</h4>
       <ul>${s.map(x => `<li dir="auto">${esc(x)}</li>`).join("") || "<li>None logged yet.</li>"}</ul></div>
       <div class="sec"><h4 class="section-h">Conversation</h4><ul class="thread"></ul>`;
@@ -326,7 +327,7 @@ document.addEventListener("click", ev => {
   const t = ev.target;
   if (pop.click(t)) return;
   const g = t.closest(".map .q"); if (g) return openPop("question", g.dataset.q, g);
-  const a = t.closest("[data-a]"); if (a) return openPop("agent", a.dataset.a, a);
+  const a = t.closest("[data-a]"); if (a) return openPop("agent", a.dataset.a, a, a.dataset.for);
   const o = t.closest("[data-open]"); if (o) { const [kind, id] = o.dataset.open.split(/:(.*)/s); return openPop(kind, id, o); }
   if ($("pop") && !t.closest("form, .why")) closePop();
 });
@@ -343,7 +344,8 @@ function render(d) {
   pageHeading(d.heading);
   $("briefbad").textContent = notValid(b); $("briefbad").hidden = !notValid(b);
   const start = Math.min(now, ...[...d.questions, ...d.claims, ...d.sources].map(e => e._born));
-  const answered = qs.filter(q => CLOSED.has(q.view)).length, workers = qs.filter(q => q.view === "in progress").length;
+  const closed = new Set(d.closed);  // the server's list
+  const answered = qs.filter(q => closed.has(q.view)).length, workers = qs.filter(q => q.view === "in progress").length;
   const left = qs.filter(q => ["open", "in progress", "proposed"].includes(q.view)).length;
   const rate = answered / Math.max(1, now - start), eta = answered >= 3 && left ? ` ${left / rate < 90 ? "Under 2 min" : "About " + Math.round(left / rate / 60) + " min"} left at this pace.` : "";
   const stat = (n, label, cls) => `<span class="stat${cls ? " " + cls : ""}"><b>${n}</b>${label}</span>`;
@@ -359,7 +361,7 @@ function render(d) {
     + (live ? stat(workers, workers === 1 ? "worker" : "workers") + (answered >= 3 && left ? stat(leftText, "left") : "") : "")
     + phase);
   const key = JSON.stringify(qs.map(q => [q.id, q.parent, q.view, q.label, q.searches, q.owner, q._errors && q._errors[0], OPEN && OPEN.id === q.id]).concat([b.short]));
-  if (key !== LAYOUT) { LAYOUT = key; drawMap(D); if (FITTED) fit(); }
+  if (key !== LAYOUT) { drawMap(D); if (FITTED) fit(); LAYOUT = key; }  // a map that failed is drawn again
   const replies = (d.conversation || []).filter(e => e.type === "reply");
   if (REPLIES >= 0 && replies.length > REPLIES) conv.flash("Coordinator: " + pageMarkdownText(replies[replies.length - 1].text).slice(0, 120), "ok");
   REPLIES = replies.length;
@@ -378,12 +380,23 @@ const notValid = r => r && r._errors && r._errors.length ? `not valid: ${r._erro
 const invalidHTML = r => notValid(r) ? `<span class="invalid">${esc(notValid(r))}</span>` : "";
 // invalid:end
 // ---------- Polling ----------
+// load:begin
+// Draws the data under the errors band; data that cannot be drawn leaves what the page last drew, so the band says that
+// this is old. The next draw that works takes the notice back.
+function draw(d) {
+  try { pageShowErrors($("errors"), d.errors, ERRORS_NOTE); render(d); } catch (e) {
+    console.error(e);
+    $("errors").hidden = false;
+    $("errors").innerHTML = '<h2 id="errors-h">The newest data could not be drawn</h2><p>What the page shows may be out of date.</p>';
+  }
+}
+// load:end
 let fails = 0;
 function tick() {
   return pageFetch("/data", {cache: "no-store"}).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
-    .then(d => { fails = 0; CLOSED_PAGE = false; pageShowErrors($("errors"), d.errors, ERRORS_NOTE); render(d); },
+    .then(d => { fails = 0; CLOSED_PAGE = false; draw(d); },
       e => { if (e && e.stale) return; if (++fails >= 2 && !CLOSED_PAGE) { CLOSED_PAGE = true; $("errors").hidden = true; if (D) render(D); } });
 }
-if (SNAPSHOT) { pageShowErrors($("errors"), SNAPSHOT.errors, ERRORS_NOTE); render(SNAPSHOT); document.querySelectorAll("#noteform").forEach(f => f.remove()); }
+if (SNAPSHOT) { draw(SNAPSHOT); document.querySelectorAll("#noteform").forEach(f => f.remove()); }
 else { conv.start(); tick(); setInterval(tick, 2000); }
 setView();

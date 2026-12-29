@@ -978,6 +978,11 @@ class Found:
     record: dict
 
 
+def locate(unit: Unit, lay: Layout, ref: str) -> Found:
+    """The record `ref` names, as `change` takes it, for a skill's own verb."""
+    return _locate(unit, lay, ref)
+
+
 def _locate(unit: Unit, lay: Layout, ref: str, for_agent: str | None = None) -> Found:
     """The record `ref` names, an id or the type of a single-record file, or a refusal. An id is looked for in the file
     named for it, then in the JSONL files, and in every entry of the folders only when neither has it, so a write does

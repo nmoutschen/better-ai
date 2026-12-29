@@ -425,6 +425,30 @@ class Invalid(unittest.TestCase):
             with mock.patch.object(board, "scan", side_effect=KeyError("bug")), self.assertRaises(KeyError):
                 board.load(unit(folder))  # a bug in the board's own code is not a record error: it reaches the bug path
 
+    def test_each_close_of_a_question_posts_one_message_also_after_a_reopen(self):
+        with tempfile.TemporaryDirectory() as d:
+            folder = unit_folder(d)
+            board.ANNOUNCED.clear()
+            conv = board.conversation(unit(folder))
+
+            def tick(status, initial=False):
+                question = {"id": "Q-w1-1", "status": status, "owner": "w2", "gist": "It fell."}
+                board.announce_closes(conv, initial=initial, data={"questions": [question]})
+                return sum(e["type"] == "closed" for e in conv.events())
+
+            self.assertEqual([tick("answered"), tick("answered")], [1, 1])
+            self.assertEqual([tick("in progress"), tick("answered"), tick("answered")], [1, 2, 2])
+            board.ANNOUNCED.clear()  # a new server: the log says what was posted
+            self.assertEqual(tick("answered", initial=True), 2)
+            board.ANNOUNCED.clear()  # reopened while no server ran, closed again under this one
+            self.assertEqual([tick("open", initial=True), tick("answered"), tick("answered")], [2, 3, 3])
+
+    def test_the_payload_names_the_statuses_that_close_a_question(self):
+        with tempfile.TemporaryDirectory() as d:
+            folder = unit_folder(d)
+            board.SCANS.clear()
+            self.assertEqual(board.load(unit(folder))["closed"], ["answered", "contested", "not found", "unclear"])
+
     def test_an_invalid_brief_is_kept_marked_and_its_status_still_stops_the_watch(self):
         with tempfile.TemporaryDirectory() as d:
             folder = unit_folder(d)
@@ -653,7 +677,7 @@ class MergeCycles(unittest.TestCase):
         self.assertEqual(loops, [])
         self.assertLess(steps.call_count, 4 * count)
 
-    def test_misnamed_copies_that_link_elsewhere_are_linear_too(self):
+    def test_misnamed_copies_that_link_elsewhere_report_their_loops(self):
         """Each question has its own file, and a copy named otherwise that merges two further on."""
         count = COUNT // 2
         for loop in (False, True):
@@ -670,11 +694,8 @@ class MergeCycles(unittest.TestCase):
                     copy = seeded(one(k), status="merged", merged_into=one(k + 2))
                     write_json(folder, f"questions/{one(k)}-copy.json", copy)
                 board.SCANS.clear()
-                with self.counting() as steps:
-                    data = board.load(unit(folder))
-                loops = [e for e in data["errors"] if "merge loop" in e["message"]]
+                loops = [e for e in board.load(unit(folder))["errors"] if "merge loop" in e["message"]]
             self.assertEqual(len(loops), 2 * count if loop else 0)
-            self.assertLess(steps.call_count, 8 * count)
 
     def test_two_questions_merged_into_each_other_are_both_reported_and_drawn_marked(self):
         with tempfile.TemporaryDirectory() as d:
@@ -723,6 +744,19 @@ class MergeCycles(unittest.TestCase):
             board.SCANS.clear()
             files = {e["file"] for e in board.load(unit(folder))["errors"] if "merge loop" in e["message"]}
         self.assertEqual(files, {"questions/Q-w2-1.json", "questions/Q-w2-2.json"})
+
+    def test_a_file_named_for_another_id_is_followed_along_its_own_chain_only(self):
+        with tempfile.TemporaryDirectory() as d:
+            folder = unit_folder(d)
+            support(folder)
+            for n in range(100, 140):
+                write_entry(folder, seeded(f"Q-w2-{n}"))
+            copy = seeded("Q-w2-100", status="merged", merged_into="Q-w2-101")
+            write_json(folder, "questions/copy.json", copy)
+            board.SCANS.clear()
+            with self.counting() as steps:
+                board.load(unit(folder))
+        self.assertLess(steps.call_count, 5)  # not one read for every question of the board
 
     def test_many_questions_merged_into_one_load_quickly(self):
         with tempfile.TemporaryDirectory() as d:

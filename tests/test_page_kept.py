@@ -107,8 +107,7 @@ class KeptTest(unittest.TestCase):
         self.assertEqual(self.made, 1)
 
     def test_only_the_pages_that_poll_and_read_their_unit_alone_keep_their_data(self):
-        self.assertTrue(dashboard.SPEC.keep_data and pagespec.SPEC.keep_data)
-        self.assertFalse(board.SPEC.keep_data)  # its scan already reads only what changed
+        self.assertTrue(dashboard.SPEC.keep_data and pagespec.SPEC.keep_data and board.SPEC.keep_data)
 
     def test_a_server_keeps_the_data_only_for_a_spec_that_says_so_and_always_the_count(self):
         for keeps, loads in ((True, 1), (False, 3)):
@@ -134,6 +133,92 @@ class KeptTest(unittest.TestCase):
                 self.assertEqual([get("/data")["made"] for _ in range(3)][-1], loads)
                 C.write(self.folder, NAME, [{"keeps": keeps}])
                 self.assertEqual(get("/data")["made"], loads + 1)
+
+
+class Board(unittest.TestCase):
+    """A served board that did not change does no per-record work, and shows every change to what its answer depends
+    on: the records, claims, logs, decisions, brief, conversation and clock."""
+
+    def setUp(self):
+        import test_board_formats as B
+
+        self.B = B
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.folder = B.unit_folder(tmp.name)
+        B.support(self.folder)
+        self.unit = B.unit(self.folder)
+        board.SCANS.clear()
+        board.ANNOUNCED.clear()
+
+    def serve(self):
+        conv = board.conversation(self.unit)
+        info = resources.BuildInfo(self.unit.skill, "research", "source", resources.cutoff())
+        server = page.make_server(self.unit, board.SPEC, conv, info)
+        self.addCleanup(server.server_close)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.shutdown)
+        address = f"http://127.0.0.1:{server.server_address[1]}/data"
+
+        def get():
+            asked = urllib.request.Request(address, headers={page.TOKEN_HEADER: server.token})  # noqa: S310
+            with urllib.request.urlopen(asked, timeout=30) as answer:  # noqa: S310
+                return json.loads(answer.read())
+
+        return get
+
+    def test_a_poll_reads_no_record_until_something_the_answer_depends_on_changes(self):
+        B, folder = self.B, self.folder
+        with mock.patch.object(board, "load", wraps=board.load) as load:
+            spec = dataclasses.replace(board.SPEC, load=board.load)
+            with mock.patch.object(board, "SPEC", spec):
+                get = self.serve()
+            first = get()
+            with mock.patch.object(time, "time", return_value=first["now"] + 5):
+                second = get()
+            self.assertEqual((load.call_count, second["now"]), (1, first["now"] + 5))  # the clock is each poll's own
+            log = {"type": "search", "at": "2026-11-21T10:00:00Z", "by": "w9", "query": "q"}
+            log |= {"question": "Q-w2-4", "new_terms": []}
+            changes = {
+                "question": lambda: B.write_entry(folder, B.seeded("Q-w1-9")),
+                "claim": lambda: B.write_entry(folder, B.claim("C-w2-9")),
+                "source": lambda: B.write_entry(folder, B.source("S-w2-9")),
+                "log": lambda: B.write_lines(folder, "logs/w9.jsonl", [log]),
+                "decision": lambda: B.write_lines(
+                    folder, "decisions.jsonl", [B.example("decisions.jsonl", "answered on the page")]
+                ),
+                "brief": lambda: B.write_json(folder, "brief.json", {"title": "new"}),
+                "conversation": lambda: board.conversation(self.unit).append(
+                    {"type": "note", "by": "user", "id": "m-9", "text": "hi", "to": None}
+                ),
+                "removal": lambda: (folder / "claims" / "C-w2-9.json").unlink(),
+            }
+            before = second
+            for loads, (name, change) in enumerate(changes.items(), 2):
+                with self.subTest(name):
+                    change()
+                    after = get()
+                    get()
+                    self.assertEqual(load.call_count, loads)
+                    kept = ("now", "listening")
+                    self.assertNotEqual(
+                        {k: v for k, v in after.items() if k not in kept},
+                        {k: v for k, v in before.items() if k not in kept},
+                    )
+                    before = after
+
+    def test_a_tick_reads_the_conversation_only_when_the_board_changed(self):
+        conv = board.conversation(self.unit)
+        with mock.patch.object(conv, "events", wraps=conv.events) as events:
+            for _ in range(3):
+                board.tick(self.unit, conv)
+            self.assertEqual(events.call_count, 1)
+            answered = self.B.seeded("Q-w1-9", status="answered", owner="w2", summary="s", gist="It fell.")
+            self.B.write_entry(self.folder, answered)
+            for _ in range(3):
+                board.tick(self.unit, conv)
+        closed = [e["question"] for e in conv.events() if e["type"] == "closed"]
+        self.assertEqual(closed, ["Q-w1-9"])
 
 
 class Git(unittest.TestCase):
