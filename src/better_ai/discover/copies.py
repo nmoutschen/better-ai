@@ -1,8 +1,9 @@
 """discover-better: where the words of a piece of evidence occur outside it, and how `redact` takes them out.
 
 A copy is found by its words: the same words in the same order, whatever the case, the whitespace and the punctuation
-between them, so it finds each copy `check` warns about and more. One word is different: "no" stands in much text that
-is no copy. It is a copy only as a whole field or as a quotation, and any other place that holds it is left and named.
+between them, so it finds each copy `check` warns about and more. A text of up to `SHORT` words is different:
+"no" and "not sure" stand in much text that is no copy. It is a copy only as a whole field or as a quotation, and any
+other place that holds it is left and named.
 
 `FREE_TEXT` lists the fields of each record that hold text someone wrote: only those are changed. The words in any other
 field, such as a file's path, are found by `elsewhere`, and the ones left in free text by `holding`, for `redact` to
@@ -12,13 +13,14 @@ name.
 from __future__ import annotations
 
 import re
+import unicodedata
 from collections.abc import Iterable, Iterator
 from typing import Any
 
 from ..quotes import quote_in_span
-from .derive import WORDS_EVENTS
 
 REMOVED = "[removed]"
+SHORT = 3  # the most words of a text that is a copy only as a whole field or a quotation
 
 # The fields that hold free text, by the file or the folder of the record. A field inside a list is one for each entry.
 FREE_TEXT: dict[str, tuple[str, ...]] = {
@@ -38,7 +40,7 @@ FREE_TEXT: dict[str, tuple[str, ...]] = {
 FIXED = ("type", "at", "by", "id", "kind", "status", "field", "direction", "read", "move", "step", "note", "outcome")
 FIXED += ("form", "setting", "about", "runner", "coordinator", "since", "updated_at", "answered_at", "sha256")
 # The fields that hold what someone said in that record itself, by the file or the folder: other evidence, and the user's
-# own answers. The same one word there is no copy. In the log, those of an event the user gave words in.
+# own answers. The same short text there is no copy. In the log, what the user wrote.
 SAID = {
     "evidence": ("words.text", "summary", "span", "page_words"),
     "sources": ("origin.given.text",),
@@ -46,7 +48,7 @@ SAID = {
     "moves.jsonl": ("answer.text",),
     "changes.jsonl": ("cause.answer.text",),
 }
-_MARKS = " .,;:!?\u2026\"'\u201c\u201d\u201e\u2018\u2019\u00ab\u00bb()[]*_"  # what can stand around one word
+_MARKS = " .,;:!?\u2026\"'\u201c\u201d\u201e\u2018\u2019\u00ab\u00bb()[]*_"  # what can stand around a short text
 
 
 def _folded(value: str) -> tuple[str, list[int]]:
@@ -59,12 +61,14 @@ def _folded(value: str) -> tuple[str, list[int]]:
     return "".join(folded), places
 
 
-def one_word(text: str) -> str | None:
-    """The word of a text that is one word, without case and the marks around it, or None. `don't` is one word."""
-    bare = text.casefold().strip().strip(_MARKS).strip()
-    if re.fullmatch(r"\w+(?:['\u2019-]\w+)*", bare) or len(re.findall(r"\w+", bare)) < 2:
-        return bare or text.casefold().strip()
-    return None
+def composed(text: str) -> str:
+    """The text with each accent and its letter as one character."""
+    return unicodedata.normalize("NFC", text)
+
+
+def is_short(text: str) -> bool:
+    """Whether a text has at most `SHORT` words. `don't` and `5.00` are one word each."""
+    return len(re.findall(r"\w+(?:['\u2019.,-]\w+)*", text)) <= SHORT
 
 
 class Words:
@@ -72,26 +76,28 @@ class Words:
     the words are found as the brief shows them, on one line."""
 
     def __init__(self, texts: Iterable[str], ids: Iterable[str] = (), rendered=None):
-        self._long, self._quoted, self._single = [], [], []
+        self._long, self._quoted, self._short = [], [], []
         shown = rendered or (lambda text: text)
         for text in dict.fromkeys(t for t in texts if t.strip() and t != REMOVED):
-            word = one_word(text)
-            if word is not None:
-                body = r"\s+".join(re.escape(part) for part in shown(word).casefold().split())
-                self._single.append(re.compile(rf"(?<!\w){body}(?!\w)"))
-                self._quoted += self._quotations(body, [re.escape(shown(i).casefold()) for i in ids], bool(rendered))
-                continue
             tokens = re.findall(r"\w+", text.casefold())
-            if rendered:
+            if len(tokens) < 2:  # its own signs count, as in `C++`
+                bare = text.strip().strip(_MARKS) or text.strip()
+                body = r"\s+".join(re.escape(part) for part in shown(bare).casefold().split())
+            elif rendered:
                 # the marks a brief puts before a character, or in place of one, stand between the words
                 body = r"(?:&(?:amp|lt|gt);|[^\w\n])+".join(re.escape(t).replace("_", r"\\?_") for t in tokens)
             else:
                 body = r"\W+".join(re.escape(t) for t in tokens)
-            self._long.append(re.compile(rf"(?<!\w){body}(?!\w)"))
+            pattern = re.compile(rf"(?<!\w){body}(?!\w)")
+            if is_short(text):
+                self._short.append(pattern)
+                self._quoted += self._quotations(body, [re.escape(shown(i).casefold()) for i in ids], bool(rendered))
+            else:
+                self._long.append(pattern)
 
     @staticmethod
     def _quotations(body: str, ids: list[str], in_brief: bool) -> list[re.Pattern]:
-        """Where one word is a copy: it is the whole field, it stands in quote marks, or the evidence's id is given for
+        """Where a short text is a copy: it is the whole field, it stands in quote marks, or the evidence's id is given for
         it, as in `E-coord-1: No.` and `No (E-coord-1)`."""
         marks, quote = rf"[\s\\{re.escape(_MARKS)}]*", "[\"'\u201c\u201d\u201e\u2018\u2019\u00ab\u00bb]"
         # in a brief, a line that shows one field and nothing else
@@ -117,11 +123,21 @@ class Words:
 
     def occurs(self, value: str) -> bool:
         """Whether the words are anywhere in the value, also where `removed_from` leaves them."""
-        return bool(self._found(self._long + self._single, value))
+        return bool(self._found(self._long + self._short, value))
+
+    def occurs_in_file(self, text: str) -> bool:
+        """Whether the words are in a file of any form: as they are, or with JSON's escapes read."""
+
+        def character(escape: re.Match) -> str:
+            return chr(int(escape[1], 16)) if escape[1] else " " if escape[2] in "bfnrt" else escape[2]
+
+        read = re.sub(r"\\(?:u([0-9a-fA-F]{4})|(.))", character, text)
+        read = read.encode("utf-16", "surrogatepass").decode("utf-16", "replace")
+        return any(self.occurs(composed(" ".join(form.split()))) for form in (text, read))
 
     def removed_from(self, value: str, *, own: bool = False) -> str:
         """The value with each copy replaced by one mark; copies that overlap are one. `own` says that the value is what
-        someone said there, such as an answer: the same one word is theirs, and no copy."""
+        someone said there, such as an answer: the same short text is theirs, and no copy."""
         out, end = [], 0
         for start, stop in self._found(self._long + ([] if own else self._quoted), value):
             if start >= end:
@@ -137,7 +153,7 @@ def _free(relative: str, record: dict) -> tuple[str, ...]:
 
 def _said(relative: str, record: dict) -> tuple[str, ...]:
     if relative == "conversation.jsonl":
-        return ("text", "source") if record.get("type") in WORDS_EVENTS else ()
+        return FREE_TEXT[relative] if record.get("by") == "user" or record.get("type") == "accepted" else ()
     return SAID.get(relative.split("/", 1)[0], ())
 
 
@@ -198,6 +214,6 @@ def elsewhere(relative: str, record: dict, words: Words) -> list[str]:
 
 
 def holding(relative: str, record: dict, words: Words) -> list[str]:
-    """The free-text fields that hold the words anywhere, also as one word inside other text."""
+    """The free-text fields that hold the words anywhere, also as a short text inside other text."""
     free = _free(relative, record)
     return list(dict.fromkeys(at for at, value in _strings(record) if at in free and words.occurs(value)))

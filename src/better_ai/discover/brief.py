@@ -579,8 +579,8 @@ def _keeps_words(data: Data, linked: list[str]) -> Callable[[str, dict], bool]:
     )
 
 
-def _records_of(unit: Unit, relative: str) -> list[tuple[str, dict | None, str]]:
-    """Each record of a file, as (its place, the record or None when it does not parse, its text)."""
+def _records_of(unit: Unit, relative: str) -> list[tuple[str, dict | None]]:
+    """Each record of a file, as (its place, the record or None when it does not parse)."""
     text = paths.read_bytes(unit, relative).decode("utf-8", errors="replace")
     pieces = enumerate(text.split("\n"), 1) if relative.endswith(".jsonl") else [(0, text)]
     found = []
@@ -590,7 +590,7 @@ def _records_of(unit: Unit, relative: str) -> list[tuple[str, dict | None, str]]
         except (ValueError, RecursionError):
             value = None
         place = f"{relative}:{number}" if number else relative
-        found.append((place, value if isinstance(value, dict) else None, piece))
+        found.append((place, value if isinstance(value, dict) else None))
     return found
 
 
@@ -601,7 +601,7 @@ def _plan(unit: Unit, data: Data, evidence_id: str) -> list[dict]:
     steps = _brief_places(unit, data, linked)
     words, keeps = _words(data, linked), _keeps_words(data, linked)
     for relative in _record_files(unit):
-        found = [record for _, record, _ in _records_of(unit, relative) if record and not keeps(relative, record)]
+        found = [record for _, record in _records_of(unit, relative) if record and not keeps(relative, record)]
         if any(copies.without(relative, record, words)[1] for record in found):
             steps.append({"do": "copies", "ref": relative})
     for ident in linked:
@@ -646,13 +646,14 @@ def _brief_places(unit: Unit, data: Data, linked: list[str]) -> list[dict]:
 
 def _to_read(unit: Unit, data: Data, evidence_id: str) -> dict[str, dict[str, list[str]]]:
     """What redact does not change and the agent must read, as the fields or lines of each place: `kept`, which hold the
-    words where redact cannot take them out; `inside`, which hold the evidence's one word inside other text; and
+    words where redact cannot take them out; `inside`, which hold evidence of a few words inside other text; and
     `names`, which may name the person in other words. None quotes a word."""
     linked = _linked(data, evidence_id)
     words, keeps = _words(data, linked), _keeps_words(data, linked)
     events = {event for ident in linked for event in _events_of(data, ident)}
     given = [e.get("source") for e in data.conversation if e.get("id") in events and e.get("type") == "add_evidence"]
     shown = _words(data, linked, inline)
+    anywhere = copies.Words(copies.composed(text) for text in _texts(data, linked))
     people = copies.Words(s for s in given if isinstance(s, str))  # where the user says it comes from: often a name
     kept: dict[str, list[str]] = {}
     inside: dict[str, list[str]] = {}
@@ -664,23 +665,31 @@ def _to_read(unit: Unit, data: Data, evidence_id: str) -> dict[str, dict[str, li
         fields += [f"origin.{f} (it cannot be changed)" for f in ("url", "path", "ref") if origin.get(f)]
         names[f"sources/{ident}.json"] = fields
     for relative in _record_files(unit):
-        for place, record, text in _records_of(unit, relative):
+        for place, record in _records_of(unit, relative):
             if record is None:
-                kept[place] = ["it does not parse"] if words.occurs(text) else []
+                kept[place] = ["it does not parse"]
             elif not keeps(relative, record):
                 kept[place] = copies.elsewhere(relative, record, words)
                 inside[place] = copies.holding(relative, copies.without(relative, record, words)[0], words)
+                if record.get("id") in own:
+                    inside[place] = [f for f in inside[place] if f != "origin.given.text"]  # a step empties it
+                if relative == "tests.jsonl" and set(linked) & set(_cited_by(record)):
+                    inside[place] = [f for f in inside[place] if f != "result.text"]  # and this
                 names.setdefault(place, [] if record.get("id") in own else copies.holding(relative, record, people))
-    known = {*_record_files(unit), STATE, SERVER}
+    known = {*_record_files(unit), STATE, SERVER, BRIEF_FOLDER, "evidence", "sources"}
     final = [b.get("file") for b in data.briefs if b.get("status") == "final"]
     for path in sorted(unit.path.rglob("*")):
         relative = path.relative_to(unit.path).as_posix()
-        if path.is_symlink() or not path.is_file() or relative in known:
+        if relative in known:
+            continue
+        if anywhere.occurs_in_file(path.name.replace("_", " ")):
+            kept[relative] = ["its name holds the words"]
+        if path.is_symlink() or not path.is_file():
             continue
         try:
             text = paths.read_bytes(unit, relative).decode("utf-8", errors="replace")
         except (OSError, Refused):
-            kept[relative] = ["it could not be read, so look in it"]
+            kept.setdefault(relative, []).append("it could not be read, so look in it")
             continue
         if relative.startswith(f"{BRIEF_FOLDER}/"):
             blocks = [_block(ident) for ident in linked]
@@ -690,8 +699,10 @@ def _to_read(unit: Unit, data: Data, evidence_id: str) -> dict[str, dict[str, li
                 text = block.sub(REMOVED, text)
             lines = enumerate(_without_words(text, shown).split("\n"), 1)
             inside[relative] = [f"line {n}" for n, line in lines if shown.occurs(line)]
-        elif words.occurs(text):
-            kept[relative] = ["it is not a file of the discovery's records"]
+            if not inside[relative] and anywhere.occurs_in_file(_without_words(text, shown)):
+                kept.setdefault(relative, []).append("the words are split over its lines")
+        elif anywhere.occurs_in_file(text):
+            kept.setdefault(relative, []).append("it is not a file of the discovery's records")
     found = {"kept": kept, "inside": inside, "names": names}
     return {name: {place: what for place, what in places.items() if what} for name, places in found.items()}
 
@@ -713,21 +724,14 @@ def _search_again(unit: Unit, data: Data, state: dict) -> None:
     found = _to_read(unit, data, state["evidence"])
     if any(s["done"] or "lines" in s for s in begun.values()):
         saved = unit.target(STATE).stat().st_mtime_ns  # written after each place, so what is newer is not redact's
-        writing = {_file_of(s) for s in left[:1]}  # but the place it stopped in
         for relative in _record_files(unit):
-            if relative not in writing and unit.target(relative).stat().st_mtime_ns > saved:
+            if unit.target(relative).stat().st_mtime_ns > saved:
                 found["kept"].setdefault(relative, []).append("it changed after the words were erased, so look in it")
     for name, places in found.items():
         before = state.setdefault(name, {})
         for place, what in places.items():
             before[place] = list(dict.fromkeys([*before.get(place, []), *what]))
     _write_state(unit, state)
-
-
-def _file_of(step: dict) -> str:
-    """The record file one of the last places is in."""
-    files = {"event": "conversation.jsonl", "test": "tests.jsonl"}
-    return files.get(step["do"]) or f"{'sources' if step['do'] == 'source' else 'evidence'}/{step['ref']}.json"
 
 
 def _places(data: Data, evidence_id: str) -> list[dict]:
@@ -992,7 +996,7 @@ def _work(unit: Unit, run: cli.Run, state: dict, request: str) -> None:
         run.out("These still hold the words, or may, and redact cannot change them. Tell the user:")
         _listed(run, state["kept"])
     if state.get("inside"):
-        run.out("These hold the evidence's one word inside other text, which redact leaves. Read each:")
+        run.out("These hold the evidence's few words inside other text, which redact leaves. Read each:")
         _listed(run, state["inside"])
     if state.get("names"):
         run.out("These may still name the person. Read each, and set what names them to a role:")

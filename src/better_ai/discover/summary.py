@@ -207,15 +207,16 @@ def _normed(record: dict) -> list[str]:
 
 def _copied(texts: list[str], ident: Any) -> Callable[[str, dict, list[str]], bool]:
     """Whether a record, given with its file or folder and its normalised strings, holds a copy of one of the texts.
-    One word is a copy only where `redact` would replace it."""
-    single = {t: copies.one_word(t) for t in texts}
-    long, words = [t for t in texts if single[t] is None], [w for w in single.values() if w is not None]
-    known = copies.Words(words, [ident] if isinstance(ident, str) else [])
+    A short text is a copy only where `redact` would replace it."""
+    short = [t for t in texts if copies.is_short(t)]
+    long = [t for t in texts if t not in short]
+    known = copies.Words(short, [ident] if isinstance(ident, str) else [])
+    first = [(re.findall(r"\w+", t) or [t])[0] for t in short]  # a quick look before the full search
 
     def holds(label: str, record: dict, strings: list[str]) -> bool:
         if any(_occurs(t, s) for t in long for s in strings):
             return True
-        return any(w in s for w in words for s in strings) and bool(copies.without(label, record, known)[1])
+        return any(w in s for w in first for s in strings) and bool(copies.without(label, record, known)[1])
 
     return holds
 
