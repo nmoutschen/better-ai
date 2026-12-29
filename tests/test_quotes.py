@@ -50,6 +50,7 @@ SAME = [  # (quote, page)
     ("5% of users", "Only **5%** of users stayed."),
     ("rose to $5 last year", "Costs rose to $5 last year."),
     ("shipped 5", "We shipped 5. Then we stopped."),
+    ("40 patients joined", "In all, n = 40 patients joined."),
     ("The result\nConversion moved", "The result\n==========\n\nConversion moved."),
     ("价格是5", "价格是5元。"),
 ]

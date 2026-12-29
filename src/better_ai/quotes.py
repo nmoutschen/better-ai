@@ -21,7 +21,7 @@ CURRENCIES = "$¢-¥֏؋߾߿৲৳৻૱௹฿៛₠-⃀﷼"  # inside [...]: ¢
 MINUS = "−"
 WORDS_AND_SIGNS = re.compile(rf"[^\W_]+|[{COMPARISONS}{CURRENCIES}{MINUS}%‰]")
 # A sign the words of a quote cannot leave out when the page has it just before a number, or just after one.
-SIGN_BEFORE = re.compile(rf"[{COMPARISONS}{CURRENCIES}{MINUS}]")
+SIGN_BEFORE = re.compile(rf"(?!=)[{COMPARISONS}{CURRENCIES}{MINUS}]")  # leaving out "=" changes nothing: n = 40
 SIGN_AFTER = re.compile(rf"[{CURRENCIES}%‰±]")
 
 
