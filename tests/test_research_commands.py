@@ -85,6 +85,25 @@ class Take(Board):
         self.assertEqual(self.read("Q-w1-1")["owner"], names[codes.index(0)])
 
 
+class ListByQuestion(Board):
+    def test_it_keeps_every_record_that_names_the_question(self):
+        self.ok(self.add("claim", self.claim()))
+        named = [
+            self.question(kind="gap", raised_in="Q-w1-1"),
+            self.question(status="merged", merged_into="Q-w1-1"),
+            self.question(origin={"type": "question", "question": "Q-w1-1"}),
+        ]
+        for record in named:
+            self.ok(self.add("question", record))
+        self.ok(self.add("question", self.question()))  # names no question
+        done = self.ok(self.run_("list", "--question", "Q-w1-1"))
+        self.assertEqual(done.stdout.split(), ["C-w1-1", "Q-w1-2", "Q-w1-3", "Q-w1-4"])
+        log = {"type": "empty_lenses", "after": "Q-w1-1", "empty_lenses": ["people"]}
+        self.ok(self.run_("add", "log", "--for", "w1", stdin=json.dumps(log)))
+        done = self.ok(self.run_("list", "empty_lenses", "--question", "Q-w1-1"))
+        self.assertEqual(done.stdout, "logs/w1.jsonl:1\n")
+
+
 class Owner(Board):
     def setUp(self):
         super().setUp()
