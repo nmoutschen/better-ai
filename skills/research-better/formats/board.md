@@ -6,7 +6,7 @@ A board holds records of five types, `brief`, `decision`, `question`, `claim` an
 
 - `add` and `set` take several records on stdin, as a JSON array or one JSON object a line. FOR `set`, leave the id off the command and give each record its `id`: `python3 <skill dir>/scripts/better.pyz set <board> --by <your agent name>`. Each record is checked and written on its own. The command prints `<n>: <id>` or `<n>: not written: <reason>` for each, and exits with code 1 if any was not written: SEND only those again. A flag, such as `--unset`, applies to every record.
 - `python3 <skill dir>/scripts/better.pyz take <board> <id> --by <your agent name>` makes an `open` question yours (`owner`, `in progress`) or an `unchecked` claim (`checker`, `checking`). Exit code 6: it is not free, so take another.
-- `python3 <skill dir>/scripts/better.pyz list <board> <type>` prints the ids of a type. `--status` and `--priority` filter, and can be repeated; `--agent` keeps what an agent added, owns or checks; `--question` and `--source` keep the records that name that one. `--group-by source` prints a line for each source. `--json` prints the records, and `--fields id,title,status` only those fields.
+- `python3 <skill dir>/scripts/better.pyz list <board> <type>` prints the ids of a type. `--status` and `--priority` filter, and can be repeated; `--agent` keeps what an agent added, owns or checks; `--question` keeps the records that name that question, as `question`, `raised_in`, `merged_into`, `origin` or `after`, and `--source` those whose `source` is that one. `--group-by source` prints a line for each source. `--json` prints the records, and `--fields id,title,status` only those fields.
 
 ## Conventions
 
