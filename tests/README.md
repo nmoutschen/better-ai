@@ -1,7 +1,7 @@
 # Tests
 
-Run them from the repository root with the standard library only. The tests of the pages' code also need Node 22 or
-later (`node` on PATH): without it some of them fail and the others skip.
+Run them from the repository root with the standard library only. The tests of the pages' code also need Node (CI uses
+22) as `node` on PATH: without it some of them fail and the others skip.
 
 ```
 python3 tests/run.py
