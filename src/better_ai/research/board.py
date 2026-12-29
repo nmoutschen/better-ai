@@ -263,7 +263,8 @@ TICKED: dict[Path, dict] = {}  # board path -> the scan's data the last tick ann
 def announce_closes(conv: page.Conversation, initial: bool, data: dict | None = None) -> None:
     """Post a message from the worker each time it closes a question, once its one-line answer (gist) is written. On a
     board's first viewer, questions already closed get no message, so an old board does not flood the conversation; a
-    resumed viewer posts the closes it missed while it was away."""
+    resumed viewer posts the closes it missed while it was away. It knows a second close by a state it saw in between, so
+    a question reopened and closed again by the same worker while no viewer runs gets no second message."""
     unit = conv.unit
     events = conv.events()
     posted = {e.get("question"): (e.get("by"), e.get("status")) for e in events if e.get("type") == "closed"}

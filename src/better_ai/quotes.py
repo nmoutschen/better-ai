@@ -16,46 +16,48 @@ from pathlib import Path
 
 from . import paths, records
 
-# The signs that change what the words next to them say. They are compared like words; other punctuation is set aside.
-COMPARISONS = "<>=≤≥≠≈±∓≪≫≦≧≲≳≮≯"
-CURRENCIES = "$¢-¥֏؋߾߿৲৳৻૱௹฿៛₠-⃀﷼"  # inside [...]: ¢-¥ and ₠-⃀ are ranges
-MINUS = "−"
-WORDS_AND_SIGNS = re.compile(rf"[^\W_]+|[{COMPARISONS}{CURRENCIES}{MINUS}%‰]")
-# A sign the words of a quote cannot leave out when the page has it just before a number, or just after one.
-SIGN_BEFORE = re.compile(rf"(?!=)[{COMPARISONS}{CURRENCIES}{MINUS}]")  # leaving out "=" changes nothing: n = 40
-SIGN_AFTER = re.compile(rf"[{CURRENCIES}%‰±]")
-
-
-# The brackets of an HTML tag are no comparison signs. Only a tag of a known element, or of a custom one (named with a
-# hyphen), with well-formed attributes, and a comment or doctype: a saved page mixes tags with text such as "x<y", which
-# an HTML parser would take for a tag too.
-ELEMENTS = (
-    "a abbr acronym address article aside b bdi bdo big blockquote body br button caption cite code col colgroup data dd "
-    "del details dfn dialog div dl dt em figcaption figure font footer form h[1-6] head header hr html i iframe img input "
-    "ins kbd label legend li link main mark menu meta nav noscript ol option p picture pre q rp rt ruby s samp script "
-    "section select small source span strike strong style sub summary sup svg table tbody td template textarea tfoot th "
-    "thead time title tr tt u ul var video wbr"
-).split()
-ATTRIBUTE = r"""\s+[^\s<>"'=/]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s<>"'=`]+))?"""
-TAG = re.compile(
-    rf"<!--.*?-->|<!doctype[^<>]*>|</?(?:{'|'.join(ELEMENTS)}|[a-z][a-z0-9]*-[\w-]*)(?:{ATTRIBUTE})*\s*/?>",
-    re.IGNORECASE | re.DOTALL,
+CURRENCIES = "$\u00a2-\u00a5\u20a0-\u20cf\u0e3f\u17db"  # inside [...], with two ranges
+COMPARISONS = "<>=\u2264\u2265\u2260\u2248\u00b1\u2213\u226a\u226b"
+MINUS = "\u2212"
+# A minus is a dash written onto a number, after a space or an opening mark: not the dash of "10-20", "COVID-19" or
+# "kg-1". Markdown's emphasis can stand before it.
+_MINUS = re.compile(
+    rf"(^|[\s(\[{{|/~\"'\u2018\u201c{COMPARISONS}])[*_]*[-\u2010\u2013{MINUS}]([{CURRENCIES}]?)[.,]?(?=\d)"
 )
-# A tag that follows a hyphen or dash is taken out whole, so "-<b>5</b>" stays a minus five; any other leaves a space.
-TAG_AFTER_DASH = re.compile(rf"(?<=[-–−])(?:{TAG.pattern})", TAG.flags)
+_MATH = re.compile(r"\$([^$\s]{1,60})\$(?!\d)")  # LaTeX: the "$" of "$95\%$" is no currency
+_TOKEN = re.compile(rf"([{COMPARISONS}])|{MINUS}?[{CURRENCIES}]?[^\W_]+(?:(?<=\d) ?[{CURRENCIES}](?!\d))?")
+
+
+def _read(text: str) -> tuple[str, dict[int, str]]:
+    """The words of `text` for comparing, and the comparison signs before a word, by the place the word starts at. The
+    minus and the currency of a number are part of it, so a quote cannot leave them out, as it cannot cut a word."""
+    folded = unicodedata.normalize("NFKC", html.unescape(text)).casefold()
+    for written, sign in (
+        ("<=", "\u2264"),
+        (">=", "\u2265"),
+        ("\u2a7d", "\u2264"),
+        ("\u2a7e", "\u2265"),
+        ("!=", "\u2260"),
+    ):
+        folded = folded.replace(written, sign)
+    folded = re.sub(r"<?-+>|<-+(?![\d-])", " ", folded.replace("+/-", "\u00b1"))  # an arrow is no comparison
+    folded = _MINUS.sub(rf"\1{MINUS}\2", _MATH.sub(r" \1 ", folded.replace(MINUS, "-")))
+    words, signs, place, before = [], {}, 0, ""
+    for found in _TOKEN.finditer(folded):
+        if found[1]:
+            before += found[1]
+            continue
+        if before:
+            signs[place], before = before, ""
+        words.append(found[0].replace(" ", ""))
+        place += len(words[-1]) + 1
+    return " ".join(words), signs
 
 
 def normalise(text: str) -> str:
-    """The words and signs of `text` for comparing: lower case, one space between them, other punctuation set aside.
-    A hyphen or dash written onto the number after it is a minus sign. HTML tags are left out, and its character
-    references, such as "&gt;", are read."""
-    text = html.unescape(TAG.sub(" ", TAG_AFTER_DASH.sub("", text)))
-    folded = unicodedata.normalize("NFKC", text).casefold().replace("\u00ad", "")  # a soft hyphen is no break
-    folded = re.sub(r"(?m)^[ \t]*(?:>[ \t]*)+(?=[^\W\d_]|[\"'“‘*\[(#])", "", folded)  # a quoted block's ">"
-    folded = re.sub(r"(?m)^[ \t]*={2,}[ \t]*$", "", folded)  # the line under a heading
-    folded = folded.replace("<=", "≤").replace(">=", "≥").replace("⩽", "≤").replace("⩾", "≥")
-    folded = re.sub(rf"(?<![\w.%)\]])[-–](?=[{CURRENCIES}]?[.,]?\d)", MINUS, folded)  # not "10-20" or "COVID-19"
-    return " ".join(WORDS_AND_SIGNS.findall(folded))
+    """The words of `text` for comparing: lower case, one space between them, and punctuation set aside except the minus
+    and the currency of a number."""
+    return _read(text)[0]
 
 
 # Scripts that put no space between words: Han (with its marks), Hiragana, Katakana, Thai, Lao, Burmese and Khmer.
@@ -67,35 +69,22 @@ UNSPACED = re.compile(
 
 
 def quote_in_span(quote: str, span: str) -> bool:
-    """The quote's words occur in the span as whole words, with the same signs, after whitespace and other punctuation
-    are normalised. Where the quote starts or ends with a number, the span has no sign next to it that the quote leaves
-    out. A word the span breaks over two lines with a hyphen may be whole in the quote."""
-    words = normalise(quote)
+    """The quote's words occur in the span as whole words, after whitespace and punctuation are normalised, and each
+    comparison sign of the quote is the span's too. A sign that only the span has does not count: it can be markup, such
+    as the ">" of a tag or of a quoted block, and leaving it out is like leaving out "more than". Where a character on
+    either side of an end of the quote is of a script that puts no space between words, no boundary can be seen there,
+    and none is asked for."""
+    (words, signs), (text, spans) = _read(quote), _read(span)
     if not words:
         return False
-    joined = re.sub(r"(?<=[^\W\d_])-[ \t]*\n\s*(?=[^\W\d_])", "", span)
-    return any(_occurs(words, normalise(text)) for text in dict.fromkeys((span, joined)))
-
-
-def _occurs(words: str, text: str) -> bool:
-    """Where a character on either side of an end of the quote is of a script that puts no space between words, no
-    boundary can be seen there, and none is asked for."""
-    first, last = words.split()[0], words.split()[-1]
     start = text.find(words)
     while start >= 0:
         end = start + len(words)
-        if _parted(text[start - 1 : start], words[0]) and _parted(words[-1], text[end : end + 1]):
-            before, after = text[:start].split()[-1:], text[end:].split()[:1]
-            if not (_left_out(first, before, SIGN_BEFORE) or _left_out(last, after, SIGN_AFTER)):
-                return True
+        whole = _parted(text[start - 1 : start], words[0]) and _parted(words[-1], text[end : end + 1])
+        if whole and all(sign in spans.get(start + place, "") for place, sign in signs.items()):
+            return True
         start = text.find(words, start + 1)
     return False
-
-
-def _left_out(end: str, beside: list[str], signs: re.Pattern) -> bool:
-    """Whether the span has a sign beside the quote's end, where that end is a number or a sign itself."""
-    numeric = any(c.isdecimal() for c in end) or bool(SIGN_BEFORE.fullmatch(end))
-    return numeric and bool(beside) and bool(signs.fullmatch(beside[0]))
 
 
 def _parted(left: str, right: str) -> bool:
