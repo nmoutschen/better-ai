@@ -235,18 +235,24 @@ function drawAgents(d) {
 function setHTML(el, html) { if (el._html !== html) el.innerHTML = el._html = html; }
 
 // ---------- Pop-ups ----------
-// pagePopup holds the pop-up's element, focus, Tab and Escape; the board says what it shows and where it goes.
+// pagePopup holds the pop-up, its message box, focus, Tab and Escape; the board says what it shows, where it goes and
+// which record a message is about.
 let PENDING = null;  // what openPop asks for, taken by fill once the pop-up is open
 const pop = pagePopup({
+  conversation: conv, id: uid,
+  about: () => {
+    const q = OPEN.kind === "question" ? D.byId[OPEN.id] : null;
+    return {kind: OPEN.kind, id: OPEN.id, title: q ? q.label : OPEN.id};
+  },
   fill: () => { if (PENDING) { OPEN = PENDING; PENDING = null; } fillPop(); },
   place: anchor => placePop(anchor),
   opened: el => {
     document.querySelectorAll(".map .q").forEach(g => g.classList.toggle("sel", OPEN.kind === "question" && g.dataset.q === OPEN.id));
-    el.addEventListener("toggle", () => placePop(OPEN && OPEN.anchor), true);
+    el.addEventListener("toggle", () => placePop(pop.at()), true);
   },
   closed: () => { OPEN = null; document.querySelectorAll(".map .sel").forEach(g => g.classList.remove("sel")); },
 });
-const openPop = (kind, id, anchor, about) => { PENDING = {kind, id, anchor, about}; pop.open(anchor); };  // about: the question a row names
+const openPop = (kind, id, anchor, about) => { PENDING = {kind, id, about}; pop.open(anchor); };  // about: the question a row names
 const closePop = () => pop.close();
 function placePop(anchor) {
   const el = $("pop"); if (!el || !anchor) return;
@@ -254,11 +260,10 @@ function placePop(anchor) {
   let left = anchor.closest("aside") ? r.left - w - 12 : r.left + r.width / 2 - w / 2, top = anchor.closest("aside") ? r.top : r.bottom + 8;
   el.style.maxHeight = (innerHeight - 20) + "px";
   left = Math.max(10, Math.min(left, innerWidth - w - 10)); if (top + h > innerHeight - 10) top = Math.max(10, (anchor.closest("aside") ? innerHeight : r.top - 8) - h - (anchor.closest("aside") ? 10 : 0));
-  el.style.left = left + "px"; el.style.top = top + "px";
+  el.style.left = left + "px"; el.style.top = Math.max(10, top) + "px";
 }
 function fillPop() {
   const el = $("pop"); if (!el || !D) return;
-  const ta = el.querySelector("textarea"), typed = ta ? ta.value : "", focused = ta && document.activeElement === ta;
   const {kind, id, about} = OPEN, stopped = D.brief.status === "stopped";
   const chip = (busy, word) => stopped ? '<span class="chip">stopped</span>' : busy ? `<span class="chip working">${word}</span>` : `<span class="chip">not ${word}</span>`;
   let html, match;
@@ -304,25 +309,12 @@ function fillPop() {
     match = e => e.on && e.on.kind === "agent" && e.on.id === id;
   }
   const label = kind === "question" ? "Ask or comment on this question" : `Message about ${id}'s work`;
-  html = `<button type="button" class="x" aria-label="Close">×</button>` + html + (SNAPSHOT ? "" :
-    `<form class="ask popask"><textarea aria-label="${esc(label)}" placeholder="${esc(label)}"></textarea><button type="submit" class="btn">Send</button></form>`) + "</div></div>";
-  const mine = conv.nodes(match), key = html + mine.map(n => n.outerHTML).join("");
-  if (el._html === key) return;
-  el.innerHTML = html; el._html = key;
-  el.querySelector("ul.thread").append(...mine);
-  const h3 = el.querySelector("h3"); if (h3) { h3.id = "pop-title"; h3.setAttribute("tabindex", "-1"); }
-  const t = el.querySelector("textarea"); if (t) { t.value = typed; if (focused) t.focus({preventScroll: true}); }
-  placePop(OPEN && OPEN.anchor);
+  if (!pop.draw(el, html + (SNAPSHOT ? "" : pop.box(label)) + "</div></div>", conv.nodes(match))) return;
+  placePop(pop.at());
 }
 
 // ---------- Sending to the coordinator: the message box and replies are page.js's; the pop-ups and decisions are the board's ----------
-document.addEventListener("submit", ev => {
-  ev.preventDefault();
-  const f = ev.target; if (!f.classList.contains("popask")) return;
-  const ta = f.querySelector("textarea"), text = ta.value.trim(); if (!text) return ta.focus();
-  const q = OPEN.kind === "question" ? D.byId[OPEN.id] : null;  // a failed send keeps the box and its text
-  conv.send("comment", {id: uid("c"), on: {kind: OPEN.kind, id: OPEN.id, title: q ? q.label : OPEN.id}, text}, "Comment", () => { ta.value = ""; fillPop(); });
-});
+document.addEventListener("submit", ev => pop.submit(ev));
 document.addEventListener("click", ev => {
   const t = ev.target;
   if (pop.click(t)) return;
@@ -334,7 +326,6 @@ document.addEventListener("click", ev => {
 document.addEventListener("keydown", ev => {
   if (pop.key(ev)) return;
   if ((ev.key === "Enter" || ev.key === " ") && ev.target.matches && ev.target.matches(".map .q")) { ev.preventDefault(); openPop("question", ev.target.dataset.q, ev.target); }
-  if (ev.key === "Enter" && !ev.shiftKey && ev.target.matches && ev.target.matches("form.popask textarea")) { ev.preventDefault(); ev.target.form.requestSubmit(); }
 });
 
 // ---------- Render ----------

@@ -253,8 +253,8 @@ const stepWords = l => l.type === "step" ? str(l.text) : l.type === "handed_back
   : l.type === "start" ? str(l.text) || "start" : `${l.type}: ${str(l.text)}`;
 const reqsOf = (t, d) => list(t.requirements).map(id => [String(id), (d.requirements || {})[id]]);
 // The task's detail, inside the shared pop-up: what it must make true, its branch, each phase newest first, and the
-// conversation about it.
-function popupHTML(t, d) {
+// conversation about it, with BOX, the message box, under it.
+function popupHTML(t, d, box = "") {
   const s = statusOf(t, d), round = roundOf(t, d), last = lastChange(t, d);
   const reqs = reqsOf(t, d).map(([id, text]) => `<li dir="auto"><b>${esc(id)}</b><span>${typeof text === "string" ? esc(text) : '<span class="missing">not in the spec</span>'}</span></li>`).join("");
   const branch = [...new Set(agentsOf(t, d).map(a => str(a.branch)).filter(Boolean))].map(b => {
@@ -280,8 +280,7 @@ function popupHTML(t, d) {
     + `<h3 dir="auto">${esc(t.task)}</h3></div><div class="bd">`
     + `<div class="sec"><h4 class="section-h">Must make true</h4>${reqs ? `<ul class="req-list">${reqs}</ul>` : '<p class="muted">No requirement named.</p>'}`
     + `${typeof t.check === "string" && t.check.trim() && t.check.trim() !== "none" ? `<p class="check">Check: <code>${esc(t.check)}</code></p>` : ""}${branch}</div>`
-    + phases + `<div class="sec"><h4 class="section-h">Conversation</h4><ul class="thread"></ul>`
-    + `<form class="ask popask"><textarea aria-label="Message about ${esc(t.id)}" placeholder="Message about ${esc(t.id)}"></textarea><button type="submit" class="btn">Send</button></form></div></div>`;
+    + phases + `<div class="sec"><h4 class="section-h">Conversation</h4><ul class="thread"></ul>${box}</div></div>`;
 }
 // The axis of a table: a label and a thin line at each step of the range, and the now line.
 function axisHTML(t0, t1) {
@@ -341,7 +340,10 @@ const dec = pageDecision({conversation: conv, now: () => D.now, md, esc, id: uid
 
 // ---------- The pop-up for a task: its detail and a box to ask about it ----------
 // The pop-up itself is page.js's (pagePopup); the task it shows is OPENID, and `$("pop")` says whether it is open.
-const popup = pagePopup({modal: true, fill: () => fillPop(), place: anchor => placePop(anchor)});
+const popup = pagePopup({
+  modal: true, fill: () => fillPop(), place: anchor => placePop(anchor), conversation: conv, id: uid,
+  about: () => ({kind: "task", id: OPENID, title: `${OPENID} ${str((tasksOf(D).find(x => x.id === OPENID) || {}).task)}`.trim()}),
+});
 let OPENID = null;
 function openPop(id, anchor) { OPENID = id; popup.open(anchor); }
 // The pop-up stays inside the view column, under its row if it fits, never over the conversation; its body scrolls.
@@ -350,32 +352,18 @@ function placePop(anchor) {
   const m = main.getBoundingClientRect(), r = anchor.getBoundingClientRect(), w = Math.min(el.offsetWidth, m.width - 20);
   el.style.width = w + "px";
   const left = Math.max(m.left + 10, Math.min(r.left + 40, m.right - w - 10));
-  let top = r.bottom + 6;
+  let top = Math.max(m.top + 10, r.bottom + 6);
   if (top + 240 > innerHeight) top = Math.max(m.top + 10, innerHeight - Math.min(el.scrollHeight, innerHeight - m.top - 20) - 10);
   el.style.left = left + "px"; el.style.top = top + "px"; el.style.maxHeight = (innerHeight - top - 10) + "px";
 }
 function fillPop() {
   const el = $("pop"); if (!el || !D) return;
   const t = tasksOf(D).find(x => x.id === OPENID); if (!t) return popup.close();
-  const ta = el.querySelector("textarea"), typed = ta ? ta.value : "", focused = ta && document.activeElement === ta;
-  const html = `<button type="button" class="x" aria-label="Close">×</button>` + popupHTML(t, D);
-  const mine = conv.nodes(e => e.on && e.on.kind === "task" && e.on.id === t.id), key = html + mine.map(n => n.outerHTML).join("");
-  if (el._html === key) return;
-  const scroll = el.scrollTop;
-  el.innerHTML = html; el._html = key;
-  el.querySelector("ul.thread").append(...mine);
-  const box = el.querySelector("textarea"); box.value = typed; if (focused) box.focus({preventScroll: true});
-  el.scrollTop = scroll;
+  popup.draw(el, popupHTML(t, D, popup.box(`Message about ${t.id}`)), conv.nodes(e => e.on && e.on.kind === "task" && e.on.id === t.id));
 }
 
 // ---------- Sending: the message box and replies are page.js's; the pop-up and the answers are the dashboard's ----------
-document.addEventListener("submit", ev => {
-  ev.preventDefault();
-  const f = ev.target; if (!f.classList.contains("popask")) return;
-  const ta = f.querySelector("textarea"), text = ta.value.trim(); if (!text) return ta.focus();
-  const t = tasksOf(D).find(x => x.id === OPENID) || {};
-  conv.send("comment", {id: uid("c"), on: {kind: "task", id: OPENID, title: `${OPENID} ${str(t.task)}`.trim()}, text}, "Comment", () => { ta.value = ""; fillPop(); });
-});
+document.addEventListener("submit", ev => popup.submit(ev));
 document.addEventListener("click", ev => {
   const t = ev.target;
   const r = t.closest("[data-range]");
@@ -386,10 +374,7 @@ document.addEventListener("click", ev => {
   const row = t.closest("[data-t]"); if (row) return openPop(row.dataset.t, (row.closest(".row") || row).querySelector(".lab") || row);
   if ($("pop") && !t.closest("form, .why")) popup.close();
 });
-document.addEventListener("keydown", ev => {
-  if (popup.key(ev)) return;
-  if (ev.key === "Enter" && !ev.shiftKey && ev.target.matches && ev.target.matches("form.popask textarea")) { ev.preventDefault(); ev.target.form.requestSubmit(); }
-});
+document.addEventListener("keydown", ev => popup.key(ev));
 
 // ---------- Render ----------
 function drawRange() {
@@ -400,7 +385,6 @@ function drawTables(d) {
   setHTML($("tables"), tablesHTML(d, RANGE));
   // A refresh every two seconds redraws the rows: focus stays on the row it was on.
   if (focused && !document.contains(focused)) { const again = $("tables").querySelector(`[data-t="${CSS.escape(focused.dataset.t)}"]`); if (again) again.focus({preventScroll: true}); }
-  if ($("pop")) { const again = $("tables").querySelector(`[data-t="${CSS.escape(OPENID)}"]`); if (again) popup.anchor = again; }
 }
 function render(d) {
   D = d;
@@ -418,7 +402,7 @@ function render(d) {
   const replies = (d.conversation || []).filter(e => e.type === "reply");
   if (REPLIES >= 0 && replies.length > REPLIES) conv.flash("Coordinator: " + pageMarkdownText(replies[replies.length - 1].text).slice(0, 120), "ok");
   REPLIES = replies.length;
-  if ($("pop")) { fillPop(); placePop(popup.anchor); }
+  if ($("pop")) { fillPop(); placePop(popup.at()); }
 }
 
 // load:begin
