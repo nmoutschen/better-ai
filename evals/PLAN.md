@@ -1,7 +1,8 @@
 # Evaluation plan: code-better
 
-Status (2026-11-19): 79 cases cover every rule of the skill and have run on
-Sonnet 5.5 in four conditions. The harness runs the real Claude Code CLI in a
+Status: there are 98 cases, naming 30 behaviours;
+`uv run python -m tools.check_coverage code-better` lists the parts of the skill no case
+points to. On 2026-11-19 the 79 cases of that date ran on Sonnet 5.5 in four conditions. The harness runs the real Claude Code CLI in a
 Docker sandbox; a scripted fake agent runs the whole pipeline over every case and
 condition without a model. The judge agreed with hand labels on 9 of 10 hard
 calls; the one miss was a rubric fault, since fixed. See "Results so far" and
@@ -20,10 +21,11 @@ would write it, and the facts the agent should find in the files, such as a
 README constraint, a caller with its own test, or a sample payload. Each case
 has a `situation` line with the planted fact and the expected behaviour.
 
-The code-better set has 79 cases covering every rule. Each rule has cases
+The code-better set has 98 cases, each naming the behaviour it tests in `rule`. A rule has cases
 where the rule should change the behaviour and, where it applies, a case where
 it should not, such as a plain change that needs no question, design or plan.
-Rules about long or shared work (3, 8.2, 8.3) are planted as one turn of a
+Rules about long or shared work (`plan-when-needed`, `handover`,
+`long-runs-on-track`) are planted as one turn of a
 longer task, such as a repository with a half-done plan.
 
 Rubrics grade the outcomes the user asked about and the case's own rule. They
@@ -77,8 +79,8 @@ use it only for the final comparison.
 
 Runs use a Claude subscription through the real Claude Code CLI, which calls
 the API itself; Anthropic's terms point automated use to API keys, so keep
-subscription runs small. The plan has weekly limits: one full comparison (53
-cases × 3 conditions, one run each, Sonnet agent and judge) used about 1% of a
+subscription runs small. The plan has weekly limits: one full comparison (the
+53 cases of that time × 3 conditions, one run each, Sonnet agent and judge) used about 1% of a
 weekly allowance; three runs per case used about 3%. Run two or three samples
 in parallel: ten parallel sessions hit rate-limit (429) errors with an earlier
 harness.
@@ -87,14 +89,17 @@ harness.
 
 These are development-set results: the cases were written and repaired
 against these runs, and the 4.2 change was diagnosed and checked on the same
-cases. Confirm them on a held-out set before treating them as results.
+cases. Confirm them on a held-out set before treating them as results. Section
+numbers, here and under "Next steps", are the skill's of that date.
 
 79 cases × 4 conditions × 3 runs (948 runs, 0 errors). Each case and condition
 uses its latest run with the current rubrics and skill: the no-skill and
 one-sentence runs of the first 53 cases date from 2026-11-18 (rule 7.1 re-run
 on 2026-11-19); everything else ran on 2026-11-19. Pass rate per case, compared
 case by case (each case's runs averaged first; bootstrap 95% interval;
-sign-flip permutation p-value, Holm-corrected). The table comes from
+sign-flip permutation p-value, Holm-corrected). The report has since replaced
+the bootstrap interval with a t-interval, so this command now prints other
+intervals. The table came from
 
 ```sh
 uv run python -m tools.report --latest logs/comparison-sonnet-x3/*.eval \

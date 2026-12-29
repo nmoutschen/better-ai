@@ -51,7 +51,7 @@ From `evals/`:
 
 ```sh
 uv run --frozen inspect eval browsecomp_plus.py --max-samples 6 --no-fail-on-error --log-dir logs/browsecomp-plus
-uv run --frozen python -m tools.report logs/browsecomp-plus --latest --pr \
+uv run --frozen python -m tools.report logs/browsecomp-plus/*.eval --latest --pr \
     --priorities benchmarks/browsecomp-plus/priorities.yaml --chart chart.svg
 ```
 

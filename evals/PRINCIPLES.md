@@ -80,7 +80,7 @@ GROUP the cases into the skill's priority categories, in the order `cases/<skill
 SHOW two things:
 
 - a chart of the change in each category, new minus old (or skill minus no skill for a new skill), as a dot with its 95% interval over cases, with one note: "A 95% interval crossing zero means no clear change". The case is the unit: AVERAGE a case's runs first;
-- a table with the category, its number of cases, the pass rate in percent in each condition, and a centred Change column that holds only a mark and the number: ▲ +28, ▼ −12, or a bare = when the interval crosses zero.
+- a table with the category, its number of cases, the pass rate in percent in each condition, and a centred Change column that holds only a mark and the number: ▲ +28, ▼ −12, a bare = when the interval crosses zero, or a bare – when no interval could be computed: nothing was compared, the category has one case, or every case changed by the same amount and the sign-flip test on those changes does not show a clear change.
 
 | Category | Cases | No skill | Short skill | Before | After | Change |
 | --- | ---: | ---: | ---: | ---: | ---: | :---: |

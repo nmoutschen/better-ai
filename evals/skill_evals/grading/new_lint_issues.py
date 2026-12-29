@@ -6,7 +6,8 @@ Run inside a copy of the submitted repository, with `$START_COMMIT` set, as a hi
     python new_lint_issues.py --isolated --select F,B   # a fixed rule set, ignoring the repository's
 
 An issue is new when its file, rule code and the stripped text of its line were not already flagged in
-the planted version of that file, so moving a line does not make its issue new. The last line printed is
+the planted version of that file, so moving a line does not make its issue new. A renamed file is compared with
+the planted file Git says it came from. The last line printed is
 `<n> new issue(s)`, or `no Python file changed`. The exit code is 1 when there is a new issue, else 0.
 Files Git ignores, such as an agent's working notes, are not checked.
 """
@@ -22,16 +23,24 @@ from pathlib import Path
 Issue = tuple[str, str, str]
 
 
-def changed_python_files(start: str) -> list[str]:
-    """Return the Python files added, changed or renamed since `start`, including untracked ones."""
+def changed_python_files(start: str) -> dict[str, str]:
+    """Map each Python file added, changed or renamed since `start`, untracked ones included, to its planted path.
+
+    An added file maps to itself, which the planted commit does not hold.
+    """
     subprocess.run(["git", "add", "-A"], check=True, capture_output=True)
     listing = subprocess.run(
-        ["git", "diff", "--cached", "--name-only", "--diff-filter=AMR", start, "--", "*.py"],
+        ["git", "diff", "--cached", "--name-status", "-z", "-M", "--diff-filter=AMR", start, "--", "*.py"],
         check=True,
         capture_output=True,
         text=True,
     )
-    return [path for path in listing.stdout.splitlines() if path]
+    fields = iter(listing.stdout.split("\0"))
+    changed = {}
+    for status in filter(None, fields):
+        old = next(fields)
+        changed[next(fields) if status.startswith("R") else old] = old
+    return changed
 
 
 def issues(root: Path, files: list[str], ruff_args: list[str]) -> Counter[Issue]:
@@ -56,11 +65,13 @@ def main(ruff_args: list[str]) -> int:
     if not changed:
         print("no Python file changed")
         return 0
-    now = issues(Path.cwd(), changed, ruff_args)
+    now = issues(Path.cwd(), list(changed), ruff_args)
     with tempfile.TemporaryDirectory() as planted:
         archive = subprocess.run(["git", "archive", start], check=True, capture_output=True).stdout
         subprocess.run(["tar", "-x", "-C", planted], input=archive, check=True)
-        before = issues(Path(planted), [path for path in changed if (Path(planted) / path).exists()], ruff_args)
+        found = issues(Path(planted), [old for old in changed.values() if (Path(planted) / old).exists()], ruff_args)
+    renamed = {old: path for path, old in changed.items()}
+    before = Counter({(renamed[path], code, line): count for (path, code, line), count in found.items()})
     new = now - before
     for (path, code, line), count in sorted(new.items()):
         print(f"{path}: {code}: {line}" + (f" (x{count})" if count > 1 else ""))

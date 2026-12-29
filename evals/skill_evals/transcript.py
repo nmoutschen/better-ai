@@ -107,13 +107,18 @@ class _Builder:
                 self.run.messages.append(ChatMessageUser(content=block["text"]))
 
     def result(self, event: dict[str, Any]) -> None:
-        """Record the final reply, usage, cost, duration and any error the CLI reported."""
+        """Record the final reply, usage, cost, duration and any error the CLI reported.
+
+        A background task that finishes can start another turn with its own result: tokens, duration and turns
+        are that turn's alone, so they add up; the cost is the run's total so far.
+        """
         self.run.reply = event.get("result") or ""
+        before = self.run.stats.get("usage") or {}
         self.run.stats.update(
-            usage=usage_of(event),
+            usage={key: before.get(key, 0) + value for key, value in usage_of(event).items()},
             total_cost_usd=float(event.get("total_cost_usd") or 0.0),
-            duration_ms=int(event.get("duration_ms") or 0),
-            num_turns=int(event.get("num_turns") or 0),
+            duration_ms=self.run.stats.get("duration_ms", 0) + int(event.get("duration_ms") or 0),
+            num_turns=self.run.stats.get("num_turns", 0) + int(event.get("num_turns") or 0),
             subtype=event.get("subtype"),
         )
         if event.get("is_error") or event.get("subtype") != "success":
