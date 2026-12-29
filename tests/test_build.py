@@ -143,6 +143,28 @@ class TestBuild(BuildTestCase):
         self.assertIn("better_ai/nope.py: no such file", result.stderr)
         self.assertFalse((self.repo.root / "skills").exists())
 
+    def test_an_import_of_an_untracked_module_stops_the_build_and_names_git_add(self):
+        # A101: the build reads tracked files only, so the .pyz would lack the module and could not start
+        for line in ("from better_ai import extra\n", "from . import extra\n", "import better_ai.extra\n"):
+            with self.subTest(line):
+                self.repo.write("src/better_ai/cli.py", line)
+                self.repo.write("src/better_ai/extra.py", "x = 1\n", tracked=False)
+                result = self.repo.run()
+                self.assertEqual(result.returncode, 1, result.stdout)
+                self.assertIn("src/better_ai/extra.py", result.stderr)
+                self.assertIn("git add", result.stderr)
+                self.assertFalse((self.repo.root / "skills").exists())
+
+    def test_an_import_of_a_module_skills_json_does_not_list_stops_the_build(self):
+        # A101
+        self.repo.write("src/better_ai/cli.py", "from . import extra\n")
+        self.repo.write("src/better_ai/extra.py", "x = 1\n")
+        result = self.repo.run()
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("src/better_ai/extra.py", result.stderr)
+        self.assertIn("skills.json", result.stderr)
+        self.assertFalse((self.repo.root / "skills").exists())
+
     def test_a_symlink_in_the_source_is_refused(self):
         os.symlink("/etc/hosts", self.repo.root / "src" / "better_ai" / "page" / "link.js")
         git(self.repo.root, "add", "-f", "src/better_ai/page/link.js")
