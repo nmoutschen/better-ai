@@ -26,7 +26,7 @@ import show_demo_kind  # noqa: E402
 from better import call  # noqa: E402
 
 from better_ai import resources, schema  # noqa: E402
-from better_ai.show import commands, reading, registry, spec  # noqa: E402
+from better_ai.show import commands, docs, reading, registry, spec  # noqa: E402
 
 SKILL = "show-better"
 UNIT = ".show/deck"
@@ -553,6 +553,15 @@ class Registry(unittest.TestCase):
     def test_the_library_lists_the_23_kinds_S6(self):
         self.assertEqual(len(spec.EXPECTED_KINDS), 23)
         self.assertEqual(set(registry.KINDS), set(spec.EXPECTED_KINDS))
+
+    def test_a_kinds_module_holds_its_order_and_field_meanings_A88(self):
+        orders = [module.ORDER for module in registry.KINDS.values()]
+        self.assertEqual(len(set(orders)), len(orders))
+        for name, module in registry.KINDS.items():
+            with self.subTest(name):
+                self.assertEqual(sorted(module.MEANINGS), sorted(docs.field_paths(module)))
+        for required in ("ORDER", "MEANINGS", "highlights(data)", "spoken(data)", "unnamed(", "test_show_spec"):
+            self.assertIn(required, registry.__doc__)
 
     def test_no_retired_name_is_a_live_kind_S4(self):
         self.assertFalse(set(registry.RETIRED) & set(spec.EXPECTED_KINDS))
