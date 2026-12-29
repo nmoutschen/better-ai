@@ -184,7 +184,7 @@ class Board(unittest.TestCase):
                 "claim": lambda: B.write_entry(folder, B.claim("C-w2-9")),
                 "source": lambda: B.write_entry(folder, B.source("S-w2-9")),
                 "log": lambda: B.write_lines(folder, "logs/w9.jsonl", [log]),
-                "decision": lambda: B.write_lines(folder, "decisions.jsonl", [B.example("decisions.jsonl")]),
+                "decision": lambda: B.write_lines(folder, "decisions.jsonl", [B.example("decisions.jsonl", "answered on the page")]),
                 "brief": lambda: B.write_json(folder, "brief.json", {"title": "new"}),
                 "conversation": lambda: board.conversation(self.unit).append(
                     {"type": "note", "by": "user", "id": "m-9", "text": "hi", "to": None}
