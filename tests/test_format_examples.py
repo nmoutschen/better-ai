@@ -8,6 +8,7 @@ its fields.
 
 from __future__ import annotations
 
+import json
 import re
 import sys
 import unittest
@@ -18,14 +19,11 @@ ROOT = HERE.parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(ROOT / "src"))
 
-from better_ai import architect, code, design, paths, records, research, schema, show  # noqa: E402
+from better_ai import code, design, paths, records, research, resources, schema, show  # noqa: E402
 
 SKILLS = {
-    "architect-better": architect.SKILL,
-    "code-better": code.SKILL,
-    "design-better": design.SKILL,
-    "research-better": research.SKILL,
-    "show-better": show.SKILL,
+    name: resources.skill_package(entry["package"]).SKILL
+    for name, entry in json.loads((ROOT / "src" / "better_ai" / "skills.json").read_text())["skills"].items()
 }
 
 

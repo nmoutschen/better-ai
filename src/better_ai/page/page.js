@@ -743,7 +743,7 @@ function pageTime(at) {
 }
 
 // The threads of a LOG, each in one state of the one machine every thread follows (docs/threads.md).
-// Kept apart from the drawing so it can be tested without a browser; `threads` in src/better_ai/page/__init__.py gives
+// Kept apart from the drawing so it can be tested without a browser; `threads` in src/better_ai/page/conversation.py gives
 // the same threads for the same log, and tests/fixtures/threads.json holds the logs both are run on.
 // ITEMKINDS: the user's kinds the agent tracks (comment, note, ...). Each thread, in the order it started:
 //   { id, root, messages, state: 'you' | 'agent' | 'done', step: 'new' | 'seen' | 'working', closedByUser, deleted,
@@ -998,7 +998,7 @@ function pageMarkdown(text) {
 }
 
 // ---------- The shared capabilities ----------
-// The server fills the shell with the page's config (see page/__init__.py, PageSpec): `{agent, title, capabilities}`.
+// The server fills the shell with the page's config (see page/pages.py, PageSpec): `{agent, title, capabilities}`.
 // A page uses a capability only when it declares it; the server refuses the events of one it does not declare.
 function pageConfig() {
   var node = typeof document !== 'undefined' && document.getElementById && document.getElementById('page-config');

@@ -1,7 +1,7 @@
 ----------------------------- MODULE talk ------------------------------
 (***************************************************************************)
 (* How the page server and the agent's `reply` append to one unit's       *)
-(* `conversation.jsonl` at the same time (src/better_ai/page/__init__.py, *)
+(* `conversation.jsonl` at the same time (page/conversation.py,           *)
 (* src/better_ai/paths.py).                                                *)
 (*                                                                         *)
 (* A user sends a comment from the page: the server's handler appends it  *)

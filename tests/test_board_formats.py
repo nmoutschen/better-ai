@@ -35,6 +35,7 @@ import wrong_types  # noqa: E402
 from research_records import EXAMPLES, example, made_board  # noqa: E402
 
 from better_ai import cli, page, paths, research, resources, schema  # noqa: E402
+from better_ai.page import server as page_server  # noqa: E402
 from better_ai.research import board  # noqa: E402
 
 DOCS = schema.docs_for("research")
@@ -52,7 +53,7 @@ SKILL = "research-better"
 def setUpModule():
     """A served board checks its brief every 0.05 s, not every second, so a test that waits for a tick waits briefly."""
     global _tick
-    _tick = mock.patch.object(page, "TICK", 0.05)
+    _tick = mock.patch.object(page_server, "TICK", 0.05)
     _tick.start()
 
 

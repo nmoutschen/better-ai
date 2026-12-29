@@ -27,6 +27,10 @@ sys.path.insert(0, str(HERE.parent / "src"))
 import better  # noqa: E402
 
 from better_ai import cli, code, page, paths, resources, schema  # noqa: E402
+from better_ai.page import conversation as page_conversation  # noqa: E402
+from better_ai.page import pages  # noqa: E402
+from better_ai.page import server as page_server  # noqa: E402
+from better_ai.page import verbs as page_verbs  # noqa: E402
 
 assert code  # imported so its own registration, if any, happens before the tests replace it
 
@@ -101,18 +105,20 @@ class Fixture(unittest.TestCase):
             return bundled[name].encode() if name in bundled else real_bytes(name)
 
         for target in (
-            mock.patch.object(page, "PAGES", {"code-better": self.spec}),
-            mock.patch.object(page, "load_docs", lambda skill: self.docs),
+            mock.patch.object(pages, "PAGES", {"code-better": self.spec}),
+            mock.patch.object(page_server, "load_docs", lambda skill: self.docs),
+            mock.patch.object(pages, "load_docs", lambda skill: self.docs),
+            mock.patch.object(page_verbs, "load_docs", lambda skill: self.docs),
             mock.patch.object(resources, "read_text", text),
             mock.patch.object(resources, "read_bytes", data),
-            mock.patch.object(page.webbrowser, "open", return_value=True),  # never a real browser
-            mock.patch.object(page, "TICK", 0.05),
+            mock.patch.object(page_server.webbrowser, "open", return_value=True),  # never a real browser
+            mock.patch.object(page_server, "TICK", 0.05),
             mock.patch.dict(os.environ, {"BETTER_AI_SKILL": "code-better"}),
             mock.patch.object(sys, "stdout", io.StringIO()),  # the server prints each user event, as `serve` does
         ):
             target.start()
             self.addCleanup(target.stop)
-        self.opened = page.webbrowser.open
+        self.opened = page_server.webbrowser.open
         self.tokens = {}
 
     # --- helpers
@@ -236,7 +242,7 @@ class ShellTest(Fixture):
         )  # every page's data holds the threshold
         self.assertLess(text.index('id="page-data"'), text.index('id="page-config"'))
         with (
-            mock.patch.object(page, "shell", return_value="<p>no links</p>"),
+            mock.patch.object(pages, "shell", return_value="<p>no links</p>"),
             self.assertRaisesRegex(ValueError, "does not link /page.css"),
         ):
             page.static_page(self.spec, data)
@@ -436,7 +442,7 @@ class ServerTest(Fixture):
     def test_listening_is_none_until_a_wait_connects_then_true_then_false(self):
         _, host = self.serve()
         self.assertEqual(json.loads(self.get(host, "/listening")[1]), None)
-        with mock.patch.object(page, "LISTEN_GAP", 0.2):
+        with mock.patch.object(page_conversation, "LISTEN_GAP", 0.2):
             self.conv.waiters.update({"open": 0, "last": time.time()})
             self.assertTrue(self.conv.listening())
             time.sleep(0.3)
@@ -955,7 +961,7 @@ class VerbsTest(Fixture):
                 self.assertEqual(self.wait_with_serve(before)[0], 0)
 
     def test_wait_refuses_once_the_time_for_a_server_to_start_is_over(self):
-        with mock.patch.object(page, "START_GRACE", 0.3):
+        with mock.patch.object(page_verbs, "START_GRACE", 0.3):
             started = time.time()
             code_, _, err = self.cli("wait", self.unit_arg, "--timeout", "60")
         self.assertEqual(code_, 1)
@@ -977,14 +983,14 @@ class VerbsTest(Fixture):
                 return total
             raise paths.refusal(conv.unit.label, "the page's server is not answering", "run serve again")
 
-        with mock.patch.object(page, "_long_poll", poll):
+        with mock.patch.object(page_verbs, "_long_poll", poll):
             self.assertEqual(self.cli("wait", self.unit_arg, "--timeout", "20")[0], 1)
         self.assertEqual(asked[0], 1, "the first request is short")
         self.assertEqual(len(asked), 2, "no second chance once a server has answered")
 
     def test_wait_does_not_ask_to_serve_a_unit_that_stopped(self):
         """The server ends when its unit stops: `run serve again` would send the agent round in a loop."""
-        with mock.patch.object(page, "PAGES", {"code-better": fixture_spec(stopped=lambda unit: True)}):
+        with mock.patch.object(pages, "PAGES", {"code-better": fixture_spec(stopped=lambda unit: True)}):
             code_, out, err = self.cli("wait", self.unit_arg, "--timeout", "20")
         self.assertEqual((code_, err), (0, ""))
         self.assertIn("Do not start wait again", out)
@@ -1005,7 +1011,7 @@ class VerbsTest(Fixture):
                 self.assertIn(f"{name}: {saying}", refusal[0])
 
     def test_a_skill_without_a_page_refuses(self):
-        with mock.patch.object(page, "PAGES", {}):
+        with mock.patch.object(pages, "PAGES", {}):
             code_, _, err = self.cli("pending", self.unit_arg)
         self.assertEqual(code_, 1)
         self.assertIn("has no page", err)
@@ -1082,7 +1088,7 @@ class ServeTest(Fixture):
     def test_linger_ends_the_server_after_the_unit_stops(self):
         flag = {"stopped": False}
         spec = page.PageSpec(**{**self.spec.__dict__, "stopped": lambda unit: flag["stopped"]})
-        page.PAGES["code-better"] = spec
+        pages.PAGES["code-better"] = spec
         thread, result, url, out, _ = self.run_serve("--linger", "0.2")
         time.sleep(0.6)
         self.assertTrue(thread.is_alive())  # not stopped: it serves on
@@ -1108,12 +1114,12 @@ class RegisterTest(unittest.TestCase):
             ({"js": ("/x.js",)}, "not in the asset table"),
             ({"main": "page/missing.html"}, "not bundled"),
         ):
-            with mock.patch.object(page, "PAGES", {}), self.assertRaises(ValueError, msg=str(fields)) as caught:
+            with mock.patch.object(pages, "PAGES", {}), self.assertRaises(ValueError, msg=str(fields)) as caught:
                 page.register(skill, page.PageSpec(**{**base, **fields}))
             self.assertIn(message, str(caught.exception))
 
     def test_a_good_spec_registers_and_the_shared_files_are_bundled(self):
-        with mock.patch.object(page, "PAGES", {}):
+        with mock.patch.object(pages, "PAGES", {}):
             spec = page.register(
                 code.SKILL,
                 page.PageSpec(
@@ -1125,7 +1131,7 @@ class RegisterTest(unittest.TestCase):
                     heading=lambda data: ("t", "s"),
                 ),
             )
-            self.assertIs(page.PAGES["code-better"], spec)
+            self.assertIs(pages.PAGES["code-better"], spec)
         for name in ("page/shell.html", "page/page.js", "page/page.css"):
             self.assertTrue(resources.exists(name), name)
 

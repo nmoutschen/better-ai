@@ -46,16 +46,23 @@ class PageThreadRule(unittest.TestCase):
 
     def test_every_ask_names_the_thread(self):
         # An ASK about a note under an item goes back in that thread, never in a message of its own.
+        found = []
         for name in SKILL_FILES:
             for line in (ROOT / name).read_text().splitlines():
                 if "ASK in one sentence" in line:
+                    found.append(name)
                     self.assertIn("--to <id> --read <n> --state asked", normal(line), name)
+        # A reworded rule leaves this count short, so it cannot pass unchecked.
+        self.assertEqual(found, ["skills/design-better/SKILL.md", "skills/research-better/SKILL.md"])
 
     def test_acceptance_in_words_gives_the_command(self):
+        found = []
         for name in SKILL_FILES:
             for line in (ROOT / name).read_text().splitlines():
                 if "accept a thread in words" in line:
+                    found.append(name)
                     self.assertIn("accepted <id>... --text", normal(line), name)
+        self.assertEqual(found, ["skills/architect-better/modes/design.md"])
 
     def test_every_status_and_reply_to_command_passes_read(self):
         # Without --read the CLI refuses them (D12): every command the agent is told to run carries it.

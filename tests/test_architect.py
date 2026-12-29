@@ -24,6 +24,7 @@ from better import run as better_run  # noqa: E402
 
 from better_ai import page, schema  # noqa: E402
 from better_ai.architect import commands, diagram, model, pagespec  # noqa: E402
+from better_ai.page import server as page_server  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 PACKAGE = ROOT / "src" / "better_ai" / "architect"
@@ -46,7 +47,7 @@ class Architect(unittest.TestCase):
         self.repo = Path(temp.name)
         self.folder = rec.example_folder(self.repo)
         self.unit = rec.unit_of(self.folder)
-        browser = mock.patch.object(page.webbrowser, "open", return_value=True)
+        browser = mock.patch.object(page_server.webbrowser, "open", return_value=True)
         self.browser = browser.start()
         self.addCleanup(browser.stop)
 

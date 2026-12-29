@@ -18,6 +18,7 @@ its seed; `random_log(seed)` makes it again.
 Run with `python3 tests/run.py test_page_fuzz`.
 """
 
+import functools
 import json
 import random
 import shutil
@@ -55,9 +56,11 @@ def read_log(lines: list) -> list[dict]:
     return kept
 
 
+@functools.cache
 def random_log(seed: int) -> list[dict]:
     """A random conversation log as the folds read it (`read_log`): events of the user, the agent and a worker on
-    several threads, among broken lines that the reader leaves out."""
+    several threads, among broken lines that the reader leaves out. Built once per process: the tests share it and must
+    not change it."""
     rng = random.Random(SEED * 100_000 + seed)
     log: list = []
     ids: list[str] = []  # the ids of events so far, which later events point to
@@ -220,7 +223,7 @@ class Generator(unittest.TestCase):
         self.assertGreater(gaps, 100)
 
     def test_a_seed_gives_the_same_log(self):
-        self.assertEqual(random_log(7), random_log(7))
+        self.assertEqual(random_log(7), random_log.__wrapped__(7))
 
 
 class Threads(unittest.TestCase):

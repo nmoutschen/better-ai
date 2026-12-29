@@ -8,11 +8,8 @@ semantics stay in its own test file; the shell's details are tested in test_page
 
 import json
 import os
-import signal
-import subprocess
 import sys
 import tempfile
-import time
 import unittest
 import urllib.request
 from pathlib import Path
@@ -158,27 +155,10 @@ PAGES = {
 UNSAVED: dict[str, set[str]] = {}
 
 
-def serve(root: Path, folder: Path, skill: str) -> subprocess.Popen:
-    """`serve` as an agent runs it, once the unit has its address."""
-    process = subprocess.Popen(
-        better.command("serve", str(folder), "--no-browser", "--linger", "0.2"),
-        cwd=root,
-        env={**os.environ, "BETTER_AI_SKILL": skill},
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-        text=True,
-    )
-    for _ in range(100):
-        if (folder / ".server").exists() and (folder / ".server").read_text().strip():
-            break
-        time.sleep(0.1)
-    return process
-
-
 def rpc(url: str, method: str, params: dict, token: str) -> dict:
     body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params}).encode()
     headers = {"Content-Type": "application/json", "Origin": url.rstrip("/"), "X-Page-Token": token}
-    with urllib.request.urlopen(urllib.request.Request(url + "rpc", body, headers), timeout=10) as response:
+    with urllib.request.urlopen(urllib.request.Request(url + "rpc", body, headers), timeout=better.WAIT) as response:
         return json.loads(response.read())
 
 
@@ -197,11 +177,9 @@ class PageContract(unittest.TestCase):
                 folder = make_unit(root)
                 self.assertEqual(set(spec.sendable()) - set(samples), set(), "a method without a sample")
                 self.assertEqual(set(samples) - set(spec.sendable()), set(), "a sample the page cannot send")
-                process = serve(root, folder, skill)
-                self.addCleanup(process.stdout.close)
-                self.addCleanup(process.kill)
-                url = (folder / ".server").read_text().strip()
-                token = (folder / ".server-token").read_text().strip()
+                server = better.Server(skill, folder, root, "--linger", "0.2")
+                self.addCleanup(server.stop)
+                url, token = server.url, server.token
                 kept = [m for m in samples if m not in UNSAVED.get(skill, ())]
                 for method, params in samples.items():
                     answer = rpc(url, method, params, token)
@@ -222,7 +200,7 @@ class PageContract(unittest.TestCase):
                 self.assertEqual(log.read_text(), saved)
                 last = str(len(log.read_text().splitlines()) - 1)  # the agent read the whole log (D12)
                 for verb, extra, text in (
-                    ("wait", ["--timeout", "10"], None),
+                    ("wait", ["--timeout", "60"], None),
                     ("reply", ["--to", "m-x", "--read", last], "seen it"),
                     ("status", ["accepted", "m-x", "--text"], "fine"),
                     ("pending", [], None),
@@ -230,8 +208,7 @@ class PageContract(unittest.TestCase):
                     done = better.call(skill, verb, str(folder), *extra, stdin=text, cwd=root)
                     self.assertEqual(done.returncode, 0, f"{verb}: {done.stdout}{done.stderr}")
                 self.assertEqual(better.call(skill, "check", str(folder), cwd=root).returncode, 0)
-                process.send_signal(signal.SIGTERM)
-                process.communicate(timeout=20)
+                server.stop()
                 self.assertFalse((folder / ".server").exists())
                 self.assertFalse((folder / ".server-token").exists())
 
