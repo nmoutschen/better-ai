@@ -332,15 +332,30 @@ def layout(design: dict) -> dict:
         ident: max(box_heights[ident], sum(15 * len(labels[edge["id"]]) + 14 for edge in incoming[ident]) + 16)
         for ident in nodes
     }
-    x = {item: column * (COLW + GAP) for column, slot in enumerate(slots) for item in slot}
-    width = len(slots) * (COLW + GAP) - GAP
-    # Each grouping keeps every box in its column and stacks the rows by its own groups.
+    column = {item: at for at, slot in enumerate(slots) for item in slot}
+    kinds = {key: kind for key, (kind, _) in OVERLAYS.items() if key == "systems" or key in dict(overlays(design))}
+
+    def place(lefts, clear):
+        """Each grouping with its columns at `lefts`: where its boxes, outlines, lines and labels are. With `clear`,
+        the lines run down left of the labels in each gap."""
+        x = {item: lefts[at] for item, at in column.items()}
+        for key, kind in kinds.items():
+            y, bands, total = place_bands(slots, heights, [g for g in groups if group_kind(g) == kind], chains, x)
+            routed = route_edges(edges, chains, incoming, outgoing, labels, x, y, heights, total, clear)
+            yield key, x, y, bands, total, routed, place_labels(edges, routed[0], labels, x)
+
+    # Each grouping keeps every box in its column and stacks the rows by its own groups. Where a line runs through a
+    # label, the lines move left of the labels, and a gap is as wide as the grouping with most lines in it needs.
+    lefts = [at * (COLW + GAP) for at in range(len(slots))]
+    placed = list(place(lefts, False))
+    if any(crossed for *_, (_, crossed) in placed):
+        needs = [routed[2] for *_, routed, _ in place(lefts, True)]
+        gaps = [0, *(max(GAP, *(need.get(left, 0) for need in needs)) for left in lefts[1:])]
+        lefts = [at * COLW + sum(gaps[: at + 1]) for at in range(len(slots))]
+        placed = list(place(lefts, True))
+    width = lefts[-1] + COLW
     drawn = {}
-    for key, (kind, _) in OVERLAYS.items():
-        if key != "systems" and key not in dict(overlays(design)):
-            continue
-        y, bands, total = place_bands(slots, heights, [g for g in groups if group_kind(g) == kind], chains, x)
-        routes, extra = route_edges(edges, chains, incoming, outgoing, labels, x, y, heights, total)
+    for key, x, y, bands, total, (routes, extra, _), (label_at, _) in placed:
         # Return lanes may sit outside the outer columns, and the outline of a group holding another further out than
         # the 16 the drawing's margin already holds; the drawing spans them all.
         xs = [point[0] for points in routes.values() for point in points]
@@ -351,6 +366,7 @@ def layout(design: dict) -> dict:
             "y": y,
             "groups": bands,
             "routes": routes,
+            "label_at": label_at,
             "left": left,
             "width": right - left,
             "height": total + extra,
@@ -466,8 +482,33 @@ def place_bands(slots, heights, groups, chains, x, above=None):
     return positions, bands, total + 16
 
 
-def route_edges(edges, chains, incoming, outgoing, labels, x, y, heights, total):
-    """Use shared ports and gap tracks for both states."""
+def place_labels(edges, routes, labels, x):
+    """Where the last line of each edge's label ends, and whether a line of another edge runs through a label. A label
+    ends before its edge's target; for a return edge, which enters its target from the left, it is on the lower leg of
+    the line, so that it stays inside the view even in the first column: at the leg's right end, or below the source's
+    column, where no line runs down, when another line runs through that place."""
+    segments = {ident: list(pairwise(points)) for ident, points in routes.items()}
+    label_at = {}
+
+    def crossed(ident, right, baseline):
+        if not any(labels[ident]):
+            return False
+        box = _label_box(right - max(width(line, LABEL) for line in labels[ident]), baseline, labels[ident])
+        return any(_segment_through(s, box) for other, parts in segments.items() if other != ident for s in parts)
+
+    for edge in edges:
+        ident, points = edge["id"], routes[edge["id"]]
+        end, line = points[-1] if x[edge["from"]] < x[edge["to"]] else points[2]
+        if x[edge["from"]] >= x[edge["to"]] and crossed(ident, end - 12, line - 6):
+            end = x[edge["from"]] + COLW
+        label_at[ident] = (end - 12, line - 6)
+    return label_at, any(crossed(ident, *at) for ident, at in label_at.items())
+
+
+def route_edges(edges, chains, incoming, outgoing, labels, x, y, heights, total, clear=False):
+    """Use shared ports and gap tracks for both states. With `clear`, the lines that run down a gap keep left of the
+    labels beside the next column. Returns each edge's points, the room the return edges take below `total`, and, by
+    the left edge of each column, how wide the gap before it must be for that."""
     ports_in, ports_out = {}, {}
     for node, edges_in in incoming.items():
         port = y[node] + 8
@@ -480,6 +521,13 @@ def route_edges(edges, chains, incoming, outgoing, labels, x, y, heights, total)
         for i, edge in enumerate(edges_out, 1):
             ports_out[edge["id"]] = y[node] + heights[node] * i / (len(edges_out) + 1)
 
+    lefts = sorted(set(x.values()))
+    gap_before = {left: before + COLW for before, left in pairwise([lefts[0] - GAP - COLW, *lefts])} if lefts else {}
+    beside = {}  # by gap, how wide the labels its lines keep clear of are
+    for edge in edges if clear else ():
+        if x[edge["from"]] < x[edge["to"]]:
+            gap = gap_before[x[edge["to"]]]
+            beside[gap] = max(beside.get(gap, 0), *(width(line, LABEL) for line in labels[edge["id"]]))
     routes, gaps, returns, return_space = {}, {}, [], 0
     for edge in edges:
         ident = edge["id"]
@@ -500,7 +548,7 @@ def route_edges(edges, chains, incoming, outgoing, labels, x, y, heights, total)
 
     # Every vertical segment in a gap is a lane: (key, top, bottom, side). Forward runs and the lane a return edge
     # leaves its source by take tracks from the gap's left side; the lane a return edge enters its target by takes
-    # them from the right side. Two lanes share a track only when their spans keep apart, so no two edges read as one.
+    # them from the right side, left of the labels there with `clear`. Two lanes share a track only when their spans keep apart, so no two edges read as one.
     # A lane runs in from the gap's left at `enter` and out to its right at `leave` (None where it does not). Where one
     # lane enters at the height another leaves, the first takes a track left of the second, or their two horizontal
     # pieces lie on one line between the tracks (#191). Every left-side track is left of every right-side one.
@@ -512,8 +560,9 @@ def route_edges(edges, chains, incoming, outgoing, labels, x, y, heights, total)
             lanes.setdefault(gap, []).append((run, min(run[1], run[2]), max(run[1], run[2]), 1, run[1], run[2]))
     for ident, source, target, start, end, lower in returns:
         lanes.setdefault(x[source] + COLW, []).append(((ident, "out"), start, lower, 1, start, None))
-        lanes.setdefault(x[target] - GAP, []).append(((ident, "in"), end, lower, -1, None, None))
-    tracks = {}
+        lanes.setdefault(gap_before[x[target]], []).append(((ident, "in"), end, lower, -1, None, None))
+    tracks, needs = {}, {}
+    after = {gap: left for left, gap in gap_before.items()}
     for gap, entries in lanes.items():
         left_of = {
             entry[0]: [
@@ -539,9 +588,12 @@ def route_edges(edges, chains, incoming, outgoing, labels, x, y, heights, total)
                 index += 1
             taken.setdefault((side, index), []).append((top, bottom))
             chosen[key] = side, index
-        step = min(14, (GAP - 44) / len(taken))
+        end = after.get(gap, gap + GAP)  # the last column's lanes run beside no other column
+        step = min(14, (end - gap - 44) / len(taken))
+        labels_end = 22 + beside[gap] if beside.get(gap) else 18  # 12 between a label and its box, 10 before it
+        needs[end] = 18 + 14 * (len(taken) - 1) + labels_end if beside.get(gap) else 0
         for key, (side, index) in chosen.items():
-            tracks[key] = gap + 18 + step * index if side == 1 else gap + GAP - 18 - step * index
+            tracks[key] = gap + 18 + step * index if side == 1 else end - labels_end - step * index
 
     for ident, source, target, start, end, lower in returns:
         right, left = tracks[(ident, "out")], tracks[(ident, "in")]
@@ -562,7 +614,7 @@ def route_edges(edges, chains, incoming, outgoing, labels, x, y, heights, total)
             routes[ident].append((destination, end))
             if not last:
                 routes[ident].append((destination + COLW, end))
-    return routes, return_space
+    return routes, return_space, needs
 
 
 def start_svg(viewbox, title, width, height, x=0, y=0):
@@ -743,16 +795,14 @@ def svg_containers(layout: dict, state: str, overlay: str = "systems") -> str:
         )
         if trust and zone.get(edge["from"]) != zone.get(edge["to"]):
             out.append(crossing_mark(points))
-        # A return edge enters from the left. Put its label on the lower
-        # horizontal leg so it remains inside the view even in column zero.
-        x, y = points[2] if layout["x"][edge["from"]] >= layout["x"][edge["to"]] else points[-1]
+        x, y = layout["label_at"][ident]
         lines = layout["labels"][ident]
         if removable(edge) and status != "removed":
             lines = lines[:-1]  # the removal tag the layout reserved room for
         for i, line in enumerate(lines):
-            yy = y - 6 - 15 * (len(lines) - 1 - i)
+            yy = y - 15 * (len(lines) - 1 - i)
             out.append(
-                f'<text x="{x - 12:.1f}" y="{yy:.1f}" text-anchor="end" font-size="{LABEL}" fill="{color}"{italic} '
+                f'<text x="{x:.1f}" y="{yy:.1f}" text-anchor="end" font-size="{LABEL}" fill="{color}"{italic} '
                 f'paint-order="stroke" stroke="{C.CREAM}" stroke-width="4">{esc(line)}</text>'
             )
         out.append("</g>")
@@ -761,8 +811,8 @@ def svg_containers(layout: dict, state: str, overlay: str = "systems") -> str:
                 badges(
                     layout["findings"],
                     f"edge:{ident}",
-                    x - 20 - max(width(line, LABEL) for line in lines),
-                    y - 10 - 15 * (len(lines) - 1),
+                    x - 8 - max(width(line, LABEL) for line in lines),
+                    y - 4 - 15 * (len(lines) - 1),
                 )
             )
     for ident, node in nodes.items():
@@ -1338,7 +1388,7 @@ def _place_logic(flow, nodes, back, forward, level, jumps, no_arc, boxes_of, nar
                     break
                 port += 8
             y[ident] = port - START / 2
-    routes, _ = route_edges(routed, chains, incoming, outgoing, labels, x, y, heights, total)
+    routes, *_ = route_edges(routed, chains, incoming, outgoing, labels, x, y, heights, total)
     boxes = {
         ident: (x[ident] + COLW - START, y[ident], START, START)
         if nodes[ident]["type"] == "start"
