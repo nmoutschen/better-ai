@@ -194,4 +194,4 @@ def sample(rng: random.Random) -> dict:
 
 def highlights(data: dict) -> list[str]:
     """The names `highlight` accepts for this data: a node, by its id or label; the path is always drawn in terracotta."""
-    return name_list(x for it in data["nodes"] for x in (it.get("id"), it["label"]))
+    return name_list((it.get("id"), it["label"]) for it in data["nodes"])

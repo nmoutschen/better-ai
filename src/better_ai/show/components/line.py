@@ -9,8 +9,9 @@ from __future__ import annotations
 import random
 
 from .. import scene as sc
+from . import _numbers as num
 from . import _series as c
-from ._common import name_list, wrap
+from ._common import duplicate_names, name_list, wrap
 from ._sample import note_words, settle_draws
 
 KIND = "line"
@@ -75,7 +76,7 @@ def check(data, where):
     if len(set(xs)) != len(xs):
         out.append(c.Problem("x", "a step appears twice", "a different label for each step"))
     series = data.get("series") or []
-    c.unique_names(out, where, "series", series)
+    out += duplicate_names("series", series)
     for i, s in enumerate(series):
         vals = s.get("values") or []
         if len(vals) != len(xs):
@@ -87,7 +88,7 @@ def check(data, where):
                 )
             )
         for j, v in enumerate(vals):
-            c.need_finite(out, f"series[{i}].values[{j}]", v)
+            num.in_range(out, f"series[{i}].values[{j}]", v)
     for i, n in enumerate(data.get("notes") or []):
         if _series(series, n["line"]) is None:
             out.append(c.Problem(f"notes[{i}].line", f"no series {n['line']!r}", "the id or label of a series"))
@@ -196,8 +197,8 @@ def _axes(data, W):
     """The series name lines and the x of the plot's two sides: the layout the drawing and `check` share."""
     xs = [str(v) for v in data["x"]]
     vals = [v for sr in data["series"] for v in sr["values"]]
-    ticks = c.nice_ticks(min(vals), max(vals), 4)
-    tickw = max(c.width(c.fmt(t), TS) for t in ticks)
+    ticks = num.nice_ticks(min(vals), max(vals), 4)
+    tickw = max(c.width(num.fmt(t), TS) for t in ticks)
     lab = [wrap(sr["label"], LS, 0.24 * W, 700) for sr in data["series"]]
     rw = max(c.width(line, LS, 700) for ls in lab for line in ls)
     x0 = c.PAD + max(tickw + 12, c.width(xs[0], TS) / 2)
@@ -211,7 +212,7 @@ def _build(data, W, point, plot_h):
     n = len(xs)
     s = sc.Scene(sc.Box(0, 0, W, 10))
     vals = [v for sr in series for v in sr["values"]]
-    ticks = c.nice_ticks(min(vals), max(vals), 4)
+    ticks = num.nice_ticks(min(vals), max(vals), 4)
     ymin, ymax = ticks[0], ticks[-1]
     hl = [c.ref(sr, point) for sr in series]
     lab, x0, x1 = _axes(data, W)
@@ -228,7 +229,7 @@ def _build(data, W, point, plot_h):
         if t != ymin:
             s.add(sc.Line(x0, yy, x1, yy, stroke="rule", width=1, role="grid"))
         s.add(sc.Line(x0 - 4, yy, x0, yy, stroke="ink", width=1, role="axis"))
-        tx = c.add_text(s, x0 - 8, yy + TS * 0.3, c.fmt(t), TS, fill="muted", anchor="end", role="tick")
+        tx = c.add_text(s, x0 - 8, yy + TS * 0.3, num.fmt(t), TS, fill="muted", anchor="end", role="tick")
         texts.append(sc.shape_box(tx))
     s.add(sc.Line(x0, top, x0, bot, stroke="ink", width=1, role="axis"))
     s.add(sc.Line(x0, bot, x1, bot, stroke="ink", width=1, role="axis"))
@@ -253,7 +254,7 @@ def _build(data, W, point, plot_h):
                 role="point" if hl[k] else "value",
                 attrs={
                     "data-label": sr["label"],
-                    "data-value": f"{sr['label']}: " + ", ".join(c.fmt(v) for v in sr["values"]),
+                    "data-value": f"{sr['label']}: " + ", ".join(num.fmt(v) for v in sr["values"]),
                 },
             )
         )  # noqa: E501
@@ -266,7 +267,7 @@ def _build(data, W, point, plot_h):
                         R,
                         fill="series-1",
                         role="value",
-                        attrs={"data-value": f"{sr['label']}, {xl}: {c.fmt(v)}", "data-label": str(xl)},
+                        attrs={"data-value": f"{sr['label']}, {xl}: {num.fmt(v)}", "data-label": str(xl)},
                     )
                 )
                 dots.append(sc.Box(px - R, py - R, 2 * R, 2 * R))
@@ -298,7 +299,8 @@ def _build(data, W, point, plot_h):
         P = (X(i), Y(sr["values"][i]))
         found = _place_note(note["text"], NS, P, region, texts, segs, dots, leaders)
         if not found:
-            listed.append(f"{note['at']}: {note['text']}")
+            of = "" if len(series) == 1 else f" ({sr['label']})"
+            listed.append(f"{note['at']}{of}: {note['text']}")
             continue
         box, a, b = found
         s.add(sc.Line(a[0], a[1], b[0], b[1], stroke="ink", width=1))
@@ -319,10 +321,10 @@ def scene(data, frame, point):
 def text(data, width, markdown):
     xs = [str(v) for v in data["x"]]
     head = [data["x_name"]] + [sr["label"] for sr in data["series"]]
-    rows = [[xs[i]] + [c.fmt(sr["values"][i]) for sr in data["series"]] for i in range(len(xs))]
+    rows = [[xs[i]] + [num.fmt(sr["values"][i]) for sr in data["series"]] for i in range(len(xs))]
     out = [f"Unit: {data['unit']}."] + c.table_lines(head, rows, markdown)
     for n in data.get("notes") or []:
-        out.append(f"At {n['at']} ({n['line']}): {n['text']}")
+        out.append(f"At {n['at']} ({_series(data['series'], n['line'])['label']}): {n['text']}")
     return out
 
 
@@ -371,4 +373,4 @@ def _make(rng, easy):
 
 def highlights(data: dict) -> list[str]:
     """The names `highlight` accepts for this data: a series, by its id or label."""
-    return name_list(x for it in data["series"] for x in (it.get("id"), it["label"]))
+    return name_list((it.get("id"), it["label"]) for it in data["series"])

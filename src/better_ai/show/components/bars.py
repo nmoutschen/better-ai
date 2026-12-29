@@ -8,10 +8,12 @@ total at the bar's end, a note under each bar, an item with value null drawn as 
 from __future__ import annotations
 
 import random
+from decimal import ROUND_CEILING
 
 from .. import scene as sc
+from . import _numbers as num
 from . import _series as c
-from ._common import name_list, wrap
+from ._common import duplicate_names, name_list, wrap
 from ._sample import note_words, settle_draws
 
 KIND = "bars"
@@ -69,9 +71,10 @@ BAR_H = 26
 
 
 def _total(it):
+    """The bar's total as written, exact, or None when pending."""
     if "segments" in it:
-        return sum(it["segments"])
-    return it.get("value")
+        return num.total(it["segments"])
+    return None if it.get("value") is None else num.exact(it["value"])
 
 
 def _find(items, name):
@@ -87,7 +90,7 @@ def check(data, where):
     cats = data.get("categories") or []
     if len(set(cats)) != len(cats):
         out.append(c.Problem("categories", "a category name appears twice", "a different name for each"))
-    c.unique_names(out, where, "items", items)
+    out += duplicate_names("items", items)
     totals = []
     for i, it in enumerate(items):
         at = f"items[{i}]"
@@ -99,9 +102,11 @@ def check(data, where):
             v = it["value"]
             if v is None:
                 continue
-            if c.need_finite(out, f"{at}.value", v) and v < 0:
+            if not num.in_range(out, f"{at}.value", v):
+                continue
+            if v < 0:
                 out.append(c.Problem(f"{at}.value", f"{v} is below zero", "a value of 0 or more: bars start at zero"))
-            elif c.is_finite(v):
+            else:
                 totals.append(v)
             continue
         seg = it["segments"]
@@ -114,7 +119,7 @@ def check(data, where):
                 )
             )
             continue
-        ok = all(c.need_finite(out, f"{at}.segments[{j}]", v) for j, v in enumerate(seg))
+        ok = all(num.in_range(out, f"{at}.segments[{j}]", v) for j, v in enumerate(seg))
         if ok and any(v < 0 for v in seg):
             out.append(c.Problem(f"{at}.segments", "a segment is below zero", "segments of 0 or more"))
         elif ok:
@@ -142,18 +147,37 @@ def _narrow(data):
     out = []
     for i, it in enumerate(data["items"]):
         for j, v in enumerate(it.get("segments") or []):
-            need = c.width(c.fmt(v), VS, 700) + 6
             w = v / m["axis_max"] * m["L"]
-            if v > 0 and w < need:
-                least = need / m["L"] * m["axis_max"]
+            if v > 0 and w < _need(v):
                 out.append(
                     c.Problem(
                         f"items[{i}].segments[{j}]",
-                        f"{c.fmt(v)} is drawn {w:.0f} units wide, too narrow for its value ({need:.0f} needed)",
-                        f"at least {c.fmt(round(least + 0.5))} when the longest total is {c.fmt(m['axis_max'])}, or its own bar",
+                        f"{num.fmt(v)} is drawn {w:.0f} units wide, too narrow for its value ({_need(v):.0f} needed)",
+                        f"at least {num.fmt(_least(data, i, j))}, fewer digits, or its own bar",
                     )
                 )
     return out
+
+
+def _need(v):
+    return c.width(num.fmt(v), VS, 700) + 6
+
+
+def _least(data, i, j):
+    """A value, of two digits, that fits in place of segment `j` of item `i`: measured again with it in place, as a
+    longer segment can lengthen the axis and a longer text needs more room."""
+    value = data["items"][i]["segments"][j]
+    for _ in range(20):
+        items = list(data["items"])
+        segments = list(items[i]["segments"])
+        segments[j] = value
+        items[i] = {**items[i], "segments": segments}
+        m = _metrics({**data, "items": items}, SIZE[0])
+        if value / m["axis_max"] * m["L"] >= _need(value):
+            break
+        least = num.exact(max(_need(value) / m["L"] * m["axis_max"], value * 1.05))
+        value = float(least.quantize(num.exact(1).scaleb(least.adjusted() - 1), rounding=ROUND_CEILING))
+    return value
 
 
 LS, NS, TS, VS, TOT = 15, 13, 13, 14, 16
@@ -163,23 +187,23 @@ def _metrics(data, W):
     """The horizontal layout the drawing and `check` share: label column, bar area, ticks and the room right of it."""
     items = data["items"]
     totals = [_total(it) for it in items]
-    top = max([t for t in totals if t is not None] + [0]) or 1
-    ticks = c.nice_ticks(0, top, 4)
+    top = float(max([t for t in totals if t is not None] + [0])) or 1
+    ticks = num.nice_ticks(0, top, 4)
     lab = [wrap(it["label"], LS, 0.36 * W, 700) for it in items]
     lw = max(c.width(line, LS, 700) for ls in lab for line in ls)
-    texts = ["pending" if t is None else c.fmt(t) for t in totals]
+    texts = ["pending" if t is None else num.fmt(t) for t in totals]
     tw = max(c.width(t, TOT, 700) for t in texts)
     change = data.get("change")
     bx_off, delta_text = 0, ""
     if change:
         a, b = _find(items, change["from"]), _find(items, change["to"])
-        delta_text = c.signed(_total(b) - _total(a))
+        delta_text = num.signed(_total(b) - _total(a))
         bx_off = 18 + 8 + c.width(delta_text, TOT, 700)
     right = 8 + tw + 5 + bx_off
     x0 = c.PAD + lw + 14
-    x1 = W - c.PAD - max(right, c.width(c.fmt(ticks[-1]), TS) / 2)
+    x1 = W - c.PAD - max(right, c.width(num.fmt(ticks[-1]), TS) / 2)
     L = x1 - x0
-    ticks = c.fit_ticks(0, top, L * 0.9, TS)
+    ticks = num.fit_ticks(0, top, L * 0.9, TS)
     return {
         "totals": totals, "lab": lab, "texts": texts, "tw": tw, "delta": delta_text,
         "x0": x0, "x1": x1, "L": L, "ticks": ticks, "axis_max": ticks[-1],
@@ -254,14 +278,14 @@ def _build(data, W, point, gap):
                         fill=FILLS[k],
                         stroke="border",
                         role="value",
-                        attrs={"data-value": f"{it['label']}, {cats[k]}: {c.fmt(v)}", "data-category": cats[k]},
+                        attrs={"data-value": f"{it['label']}, {cats[k]}: {num.fmt(v)}", "data-category": cats[k]},
                     )
                 )
-                c.add_text(s, x + w / 2, mid + VS * 0.3, c.fmt(v), VS, weight=700, fill=ON[FILLS[k]], anchor="middle")
+                c.add_text(s, x + w / 2, mid + VS * 0.3, num.fmt(v), VS, weight=700, fill=ON[FILLS[k]], anchor="middle")
                 x += w
             end = x
         else:
-            w = total / axis_max * L
+            w = float(total) / axis_max * L
             if w > 0:
                 s.add(
                     sc.Rect(
@@ -272,7 +296,7 @@ def _build(data, W, point, gap):
                         fill="series-1",
                         stroke="border",
                         role="value",
-                        attrs={"data-value": f"{it['label']}: {c.fmt(total)}"},
+                        attrs={"data-value": f"{it['label']}: {num.fmt(total)}"},
                     )
                 )
             end = x0 + w
@@ -286,7 +310,7 @@ def _build(data, W, point, gap):
             weight=700,
             fill="heading" if total is not None else "muted",
             role="value",
-            attrs={"data-value": f"{it['label']}: {c.fmt(total) if total is not None else 'pending'}"},
+            attrs={"data-value": f"{it['label']}: {num.fmt(total) if total is not None else 'pending'}"},
         )
         trect = (tx - 5, mid - TOT * 0.5 - 3, c.width(texts[i], TOT, 700) + 10, TOT + 6)
         if c.ref(it, point):
@@ -318,7 +342,7 @@ def _build(data, W, point, gap):
     for v in ticks:
         x = x0 + v / axis_max * L
         s.add(sc.Line(x, axis_y, x, axis_y + 5, stroke="ink", width=1, role="axis"))
-        c.add_text(s, x, axis_y + 9 + TS * 0.8, c.fmt(v), TS, fill="muted", anchor="middle", role="tick")
+        c.add_text(s, x, axis_y + 9 + TS * 0.8, num.fmt(v), TS, fill="muted", anchor="middle", role="tick")
     bottom = c.caption(s, unit, TS, x1, axis_y + 9 + TS + 12, W, anchor="end")
     return s, bottom + c.PAD
 
@@ -336,16 +360,16 @@ def text(data, width, markdown):
     rows = []
     for it in items:
         t = _total(it)
-        total = "pending" if t is None else c.fmt(t)
+        total = "pending" if t is None else num.fmt(t)
         if cats:
-            seg = [c.fmt(v) for v in it["segments"]] if "segments" in it else [""] * len(cats)
+            seg = [num.fmt(v) for v in it["segments"]] if "segments" in it else [""] * len(cats)
             rows.append([it["label"]] + seg + [total, it.get("note", "")])
         else:
             rows.append([it["label"], total, it.get("note", "")])
     out = [f"Unit: {data['unit']}. Bars start at zero."] + c.table_lines(head, rows, markdown)
     if data.get("change"):
         a, b = _find(items, data["change"]["from"]), _find(items, data["change"]["to"])
-        out.append(f"Change from {a['label']} to {b['label']}: {c.signed(_total(b) - _total(a))} {data['unit']}.")
+        out.append(f"Change from {a['label']} to {b['label']}: {num.signed(_total(b) - _total(a))} {data['unit']}.")
     return out
 
 
@@ -388,4 +412,4 @@ def _make(rng, easy):
 def highlights(data: dict) -> list[str]:
     """The names `highlight` accepts for this data: a bar, by its id or label; a change is drawn in terracotta when both its
     bars are named."""
-    return name_list(x for it in data["items"] for x in (it.get("id"), it["label"]))
+    return name_list((it.get("id"), it["label"]) for it in data["items"])

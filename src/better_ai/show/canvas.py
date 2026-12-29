@@ -246,7 +246,7 @@ def _cells(record: dict, events: list | None) -> tuple[list[Cell], dict[str, dic
     cells, taken = [], set()
     for c in record.get("components") or []:
         module = registry.KINDS[c["kind"]]
-        highlight = list(c.get("highlight") or [])
+        highlight = specs.point_of(module, c)
         fills = c.get("fills")
         box = boxes.get(fills) if fills not in taken else None
         if box is not None:

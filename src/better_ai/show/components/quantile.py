@@ -5,7 +5,8 @@ from __future__ import annotations
 import random
 
 from .. import scene as sc
-from ._common import Problem, axis_fitting, fmt, is_num, name_list, too_wide
+from ._common import Problem, axis_fitting, name_list, too_wide
+from ._numbers import fmt, in_range
 from ._sample import settle, wide
 
 KIND = "quantile"
@@ -85,10 +86,9 @@ def check(data, where):
     if len(data["values"]) < 2:
         out.append(Problem("values", "one value is no spread of outcomes", "at least 2 values"))
     for j, v in enumerate(data["values"]):
-        if not is_num(v):
-            out.append(Problem(f"values[{j}]", f"{v!r} is not a finite number", "a number"))
-    if not is_num(data["threshold"]["value"]):
-        out.append(Problem("threshold.value", "is not a finite number", "a number"))
+        in_range(out, f"values[{j}]", v)
+    if not in_range(out, "threshold.value", data["threshold"]["value"]):
+        return out
     name = data["threshold"].get("label") or f"{fmt(data['threshold']['value'])} {data['unit']}"
     problem = too_wide("threshold.label", name, 15, 700, 255, "the threshold label")
     if problem:
@@ -229,4 +229,4 @@ def highlights(data: dict) -> list[str]:
     """The names `highlight` accepts for this data: the threshold, as `threshold`, by its label, or by its value as drawn,
     such as 1 or 0.25."""
     thr = data["threshold"]
-    return name_list(["threshold", thr.get("label") or f"{fmt(thr['value'])} {data['unit']}", fmt(thr["value"])])
+    return name_list([("threshold", thr.get("label") or f"{fmt(thr['value'])} {data['unit']}", fmt(thr["value"]))])

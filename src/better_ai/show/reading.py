@@ -4,12 +4,30 @@ sub-title, each group as a heading with its components, then the links."""
 
 from __future__ import annotations
 
+import re
 import unicodedata
 
 from . import registry
 from .spec import points, source_text, text_of
 
 ASCII = {
+    "\u2212": "-",  # the minus sign of every number
+    "±": "+/-",
+    "≈": "~",
+    "÷": "/",
+    "°": " deg",
+    "\u00b5": "u",  # the micro sign, and the Greek letter
+    "\u03bc": "u",
+    "∞": "infinity",
+    "√": "sqrt ",
+    "Δ": "delta",
+    "σ": "sigma",
+    "€": "EUR",
+    "£": "GBP",
+    "¥": "JPY",
+    "₹": "INR",
+    "₩": "KRW",
+    "¢": "c",
     "→": "->",
     "←": "<-",
     "↔": "<->",
@@ -34,6 +52,8 @@ def plain_ascii(text: str) -> str:
     """The text with each character that is not ASCII replaced by an ASCII one, or by a question mark."""
     for char, ascii_ in ASCII.items():
         text = text.replace(char, ascii_)
+    text = re.sub("[⁰¹²³⁴⁵⁶⁷⁸⁹⁻]+", lambda m: "^" + unicodedata.normalize("NFKD", m[0]).replace("\u2212", "-"), text)
+    text = re.sub("[¼-¾⅐-⅞]", lambda m: " " + unicodedata.normalize("NFKD", m[0]).replace("\u2044", "/"), text)
     return unicodedata.normalize("NFKD", text).encode("ascii", "replace").decode("ascii")
 
 
@@ -93,7 +113,9 @@ def render_screen_reader(spec: dict, width: int = 72) -> str:
             module = registry.KINDS.get(c.get("kind"))
             label = f"{module.NAME}, for {module.TASK}: " if module else ""
             lines += ["", f"{label}{c['point']}"]
-            lines += [v.strip() for v in text_of(c, width, False) if v.strip() and not set(v) <= RULE]
+            spoken = getattr(module, "spoken", None)
+            values = spoken(c.get("data")) if spoken else text_of(c, width, False)
+            lines += [v.strip() for v in values if v.strip() and not set(v) <= RULE]
             lines.append(f"Source: {_sentence(source_text(c.get('source'), document))}")
     names = points(spec)
     links = [

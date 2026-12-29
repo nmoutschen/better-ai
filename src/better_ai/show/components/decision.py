@@ -167,4 +167,6 @@ def sample(rng: random.Random) -> dict:
 def highlights(data: dict) -> list[str]:
     """The names `highlight` accepts for this data: a question or an outcome, by its label, or the `otherwise` outcome by
     its text."""
-    return name_list([*(x for q in data["questions"] for x in (q["label"], q["yes"])), data["otherwise"]])
+    qs = data["questions"]
+    outcomes = dict.fromkeys(q["yes"] for q in qs)  # an outcome of several questions is one outcome
+    return name_list([*(q["label"] for q in qs), *outcomes, data["otherwise"]])

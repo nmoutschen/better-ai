@@ -9,8 +9,9 @@ from __future__ import annotations
 import random
 
 from .. import scene as sc
+from . import _numbers as num
 from . import _series as c
-from ._common import name_list, wrap
+from ._common import duplicate_names, name_list, wrap
 
 KIND = "dotplot"
 NAME = "Dot plot"
@@ -44,9 +45,9 @@ SCHEMA = {
 def check(data, where):
     out = []
     items = data.get("items") or []
-    c.unique_names(out, where, "items", items)
+    out += duplicate_names("items", items)
     for i, it in enumerate(items):
-        if c.need_finite(out, f"items[{i}].value", it.get("value")) and it["value"] < 0:
+        if num.in_range(out, f"items[{i}].value", it.get("value")) and it["value"] < 0:
             out.append(
                 c.Problem(
                     f"items[{i}].value",
@@ -66,15 +67,15 @@ def _build(data, W, point, gap):
     items = _ordered(data)
     LS, TS, VS, R, RING = 15, 13, 15, 6, 11
     s = sc.Scene(sc.Box(0, 0, W, 10))
-    ticks = c.nice_ticks(0, max(it["value"] for it in items) or 1, 4)
+    ticks = num.nice_ticks(0, max(it["value"] for it in items) or 1, 4)
     top = ticks[-1]
     lab = [wrap(it["label"], LS, 0.36 * W, 700) for it in items]
     lw = max(c.width(line, LS, 700) for ls in lab for line in ls)
-    vw = max(c.width(c.fmt(it["value"]), VS, 700) for it in items)
+    vw = max(c.width(num.fmt(it["value"]), VS, 700) for it in items)
     x0 = c.PAD + lw + 14
-    x1 = W - c.PAD - max(RING + 6 + vw, c.width(c.fmt(ticks[-1]), TS) / 2)
+    x1 = W - c.PAD - max(RING + 6 + vw, c.width(num.fmt(ticks[-1]), TS) / 2)
     L = x1 - x0
-    ticks = c.fit_ticks(0, max(it["value"] for it in items) or 1, L * 0.9, TS)
+    ticks = num.fit_ticks(0, max(it["value"] for it in items) or 1, L * 0.9, TS)
     top = ticks[-1]
     pitch = LS * c.LINE_H
     rows, y = [], c.PAD + 4
@@ -111,18 +112,18 @@ def _build(data, W, point, gap):
                 R,
                 fill="series-1",
                 role="value",
-                attrs={"data-value": f"{it['label']}: {c.fmt(it['value'])} {data['unit']}"},
+                attrs={"data-value": f"{it['label']}: {num.fmt(it['value'])} {data['unit']}"},
             )
         )
         if hl:
             s.add(sc.Circle(cx, cy, RING, fill=None, stroke="highlight", width=2, role="point"))
-        c.add_text(s, cx + RING + 6, cy + VS * 0.35, c.fmt(it["value"]), VS, weight=700, fill="heading")
+        c.add_text(s, cx + RING + 6, cy + VS * 0.35, num.fmt(it["value"]), VS, weight=700, fill="heading")
     s.add(sc.Line(x0, c.PAD, x0, axis_y, stroke="ink", width=1.5, role="axis"))
     s.add(sc.Line(x0, axis_y, x1, axis_y, stroke="ink", width=1, role="axis"))
     for v in ticks:
         x = x0 + v / top * L
         s.add(sc.Line(x, axis_y, x, axis_y + 5, stroke="ink", width=1, role="axis"))
-        c.add_text(s, x, axis_y + 9 + TS * 0.8, c.fmt(v), TS, fill="muted", anchor="middle", role="tick")
+        c.add_text(s, x, axis_y + 9 + TS * 0.8, num.fmt(v), TS, fill="muted", anchor="middle", role="tick")
     bottom = c.caption(s, data["unit"], TS, x1, axis_y + 9 + TS + 12, W, anchor="end")
     return s, bottom + c.PAD
 
@@ -134,7 +135,7 @@ def scene(data, frame, point):
 
 
 def text(data, width, markdown):
-    rows = [[it["label"], c.fmt(it["value"])] for it in _ordered(data)]
+    rows = [[it["label"], num.fmt(it["value"])] for it in _ordered(data)]
     note = "kept in the order given" if data.get("keep_order") else "largest first"
     return [f"Unit: {data['unit']}. Axis starts at zero; {note}."] + c.table_lines(["Item", "Value"], rows, markdown)
 
@@ -156,4 +157,4 @@ def sample(rng: random.Random):
 
 def highlights(data: dict) -> list[str]:
     """The names `highlight` accepts for this data: an item, by its id or label."""
-    return name_list(x for it in data["items"] for x in (it.get("id"), it["label"]))
+    return name_list((it.get("id"), it["label"]) for it in data["items"])

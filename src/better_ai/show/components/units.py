@@ -113,6 +113,12 @@ def text(data, width, markdown):
     return [part for line in lines for part in (text_wrap(line, width, "  ") or [""])]
 
 
+def spoken(data):
+    """The text for a screen reader: the sentence, without the rows of marks."""
+    total, count = data["total"], data["count"]
+    return [f"{count} of {total} {data['unit']}: {data['label']}; {total - count}: {data['rest_label']}."]
+
+
 def sample(rng: random.Random):
     limit = rng.random() < 0.3  # at every limit: the most marks, the longest labels with runs of the widest characters
     total = LIMITS["total"] if limit else rng.choice([1, 2, 3, 7, 10, 15, 24, 40, 64, 100])

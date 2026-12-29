@@ -14,6 +14,8 @@ import random
 from ..problem import Problem
 from ..scene import ASCENT, Box, Path, Rect, Scene, Text, text_width
 from ._common import name_list, too_wide
+from ._numbers import fmt
+from ._numbers import total as exact_total
 from ._sample import fit_text
 
 KIND = "structure"
@@ -67,8 +69,7 @@ SCHEMA = _schema()
 
 
 def _pct(v) -> str:
-    v = round(float(v), 1)
-    return f"{int(v)}%" if v == int(v) else f"{v}%"
+    return f"{fmt(v)}%"
 
 
 def check(data: dict, where: str = "data") -> list[Problem]:
@@ -79,7 +80,7 @@ def check(data: dict, where: str = "data") -> list[Problem]:
         if labels.index(s["label"]) != i:
             found.append(Problem(f"sections[{i}].label", f"duplicate section {s['label']!r}", "each section once"))
         found.append(too_wide(f"sections[{i}].label", s["label"], 18, 700, SECTION_MAX))
-    total = sum(s["share"] for s in secs)
+    total = exact_total(s["share"] for s in secs)
     if total > 100.5:
         found.append(Problem("sections", f"the shares add up to {_pct(total)}", "at most 100%"))
     seen = set()

@@ -9,8 +9,9 @@ from __future__ import annotations
 import random
 
 from .. import scene as sc
+from . import _numbers as num
 from . import _series as c
-from ._common import name_list, wrap
+from ._common import duplicate_names, name_list, wrap
 from ._sample import settle_draws
 
 KIND = "multiples"
@@ -67,7 +68,7 @@ def check(data, where):
     if len(set(xs)) != len(xs):
         out.append(c.Problem("x", "a step appears twice", "a different label for each step"))
     series = data.get("series") or []
-    c.unique_names(out, where, "series", series)
+    out += duplicate_names("series", series)
     for i, s in enumerate(series):
         vals = s.get("values") or []
         if len(vals) != len(xs):
@@ -79,7 +80,7 @@ def check(data, where):
                 )
             )
         for j, v in enumerate(vals):
-            c.need_finite(out, f"series[{i}].values[{j}]", v)
+            num.in_range(out, f"series[{i}].values[{j}]", v)
     if not out:
         _, _, tickw, span = _panel(data, SIZE[0])
         w0, wl = c.width(xs[0], TS), c.width(xs[-1], TS)
@@ -102,8 +103,8 @@ def _panel(data, W):
     """Columns, panel width, the shared ticks, their widest label and the plot's width in a panel."""
     series = data["series"]
     vals = [v for sr in series for v in sr["values"]]
-    ticks = c.nice_ticks(min(vals), max(vals), 3)
-    tickw = max(c.width(c.fmt(t), TS) for t in ticks)
+    ticks = num.nice_ticks(min(vals), max(vals), 3)
+    tickw = max(c.width(num.fmt(t), TS) for t in ticks)
     cols = 1 if len(series) == 1 else 2
     pw = (W - 2 * c.PAD - GAP * (cols - 1)) / cols
     return cols, pw, tickw, pw - 36 - tickw
@@ -115,11 +116,11 @@ def _build(data, W, point, extra):
     n = len(series)
     s = sc.Scene(sc.Box(0, 0, W, 10))
     vals = [v for sr in series for v in sr["values"]]
-    ticks = c.nice_ticks(min(vals), max(vals), 3)
+    ticks = num.nice_ticks(min(vals), max(vals), 3)
     ymin, ymax = ticks[0], ticks[-1]
     cols, pw, tickw, _ = _panel(data, W)
     pitch = TITLE * c.LINE_H
-    lasts = [c.fmt(sr["values"][-1]) for sr in series]
+    lasts = [num.fmt(sr["values"][-1]) for sr in series]
     titles = [
         wrap(sr["label"], TITLE, pw - 34 - c.width(v, TITLE, 700), 700) for sr, v in zip(series, lasts, strict=True)
     ]
@@ -145,7 +146,7 @@ def _build(data, W, point, extra):
             yy = Y(t)
             if t != ymin:
                 s.add(sc.Line(x0, yy, x1, yy, stroke="rule", width=1, role="grid"))
-            c.add_text(s, x0 - 6, yy + TS * 0.3, c.fmt(t), TS, fill="muted", anchor="end", role="tick")
+            c.add_text(s, x0 - 6, yy + TS * 0.3, num.fmt(t), TS, fill="muted", anchor="end", role="tick")
         s.add(sc.Line(x0, top, x0, bot, stroke="ink", width=1, role="axis"))
         s.add(sc.Line(x0, bot, x1, bot, stroke="ink", width=1, role="axis"))
         c.add_text(s, x0, bot + 10 + TS * 0.8, xs[0], TS, fill="muted", anchor="start", role="x-tick")
@@ -159,7 +160,7 @@ def _build(data, W, point, extra):
                 role="value",
                 attrs={
                     "data-label": sr["label"],
-                    "data-value": f"{sr['label']}: " + ", ".join(c.fmt(v) for v in sr["values"]),
+                    "data-value": f"{sr['label']}: " + ", ".join(num.fmt(v) for v in sr["values"]),
                 },
             )
         )
@@ -170,7 +171,7 @@ def _build(data, W, point, extra):
                     3.5,
                     fill="series-1",
                     role="value",
-                    attrs={"data-value": f"{sr['label']}, {xs[i]}: {c.fmt(sr['values'][i])}", "data-label": xs[i]},
+                    attrs={"data-value": f"{sr['label']}, {xs[i]}: {num.fmt(sr['values'][i])}", "data-label": xs[i]},
                 )
             )
     rows = (n + cols - 1) // cols
@@ -186,7 +187,7 @@ def scene(data, frame, point):
 def text(data, width, markdown):
     xs = [str(v) for v in data["x"]]
     head = [""] + xs
-    rows = [[sr["label"]] + [c.fmt(v) for v in sr["values"]] for sr in data["series"]]
+    rows = [[sr["label"]] + [num.fmt(v) for v in sr["values"]] for sr in data["series"]]
     return [f"{data['metric']} ({data['unit']}); one panel per series on the same scale."] + c.table_lines(
         head, rows, markdown
     )
@@ -240,4 +241,4 @@ def _make(rng, easy):
 
 def highlights(data: dict) -> list[str]:
     """The names `highlight` accepts for this data: a series, by its id or label."""
-    return name_list(x for it in data["series"] for x in (it.get("id"), it["label"]))
+    return name_list((it.get("id"), it["label"]) for it in data["series"])
