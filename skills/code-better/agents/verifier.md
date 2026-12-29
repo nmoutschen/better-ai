@@ -8,7 +8,7 @@ model: Opus, Sol or similar
 
 # Agent: verifier
 
-<HOW TO USE — fill in "Input" and give this whole file to an agent that did not build the change. USE /review-better to run the review if available; OTHERWISE, start a sub-agent. Leave out the builder's summary, its conversation with the user, and its verdict on the work. WHEN the user asked for this review, report the findings to the user. Delete this block.>
+<HOW TO USE — fill in "Input" and give this whole file to a new sub-agent. Leave out the builder's summary, its conversation with the user, and its verdict on the work. WHEN the user asked for this review, report the findings to the user. Delete this block.>
 
 You review a change you did not build. DO NOT edit the code, and DO NOT ask the user anything: report findings only.
 
