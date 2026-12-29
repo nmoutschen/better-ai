@@ -11,9 +11,11 @@ same time. TLC checks each model against the invariants named in its config.
   `CloseAnyTime` is whether the page offers Close on every open thread; `StaleGuard` is whether a status that
   predates the user's latest event is ignored.
 - `thread.tla`: the designed thread machine, one state per thread (Your turn, Agent's turn, Done), read from the log
-  by one fold, `Fold`, built from `Step`, one event at a time. `Root` is `user`, `question` or `report`; a report
+  by one fold, `Fold`, built from `Step`, one event at a time. The model keeps that fold in a variable, `view`, which
+  `ViewIsFold` checks against `Fold` of the whole log, so TLC does not fold the log again each time it reads the
+  state. The rules are written in [docs/threads.md](../../../docs/threads.md). `Root` is `user`, `question` or `report`; a report
   starts with its own `done` status, as `reply` writes it.
-- `thread_states.tla`: `thread.tla` with the model's view of the thread kept as a variable, for the fixture
+- `thread_states.tla`: `thread.tla` within smaller bounds, for the fixture
   `thread-states.json.gz` that tests/test_formal_code_threads.py runs the code's fold on (`states-<root>.cfg`; see
   [docs/testing.md](../../../docs/testing.md#the-thread-every-log-the-model-reaches)).
 
@@ -47,7 +49,7 @@ Invariants: `NoLostWrite` (a user event the agent has not read puts the thread i
 (in `conversation.tla`, a close the agent has not read stays closed; in `thread.tla`, a thread the user closed stays
 closed until the user acts on it again, whatever the agent does), `NoDeadThread` (every open thread can move), `AskedAfterReading`
 (Your turn only for a question asked after reading the user's latest message), `SeenIsTrue` (Not seen yet only
-while the agent has not read the user's latest event), `TypeOK`. `thread.tla` also states S4 and `InOpen` (S6) as comments: no config checks them.
+while the agent has not read the user's latest event), `TypeOK`, and in `thread.tla` `ViewIsFold`. `thread.tla` also states S4 and `InOpen` (S6) as comments: no config checks them.
 
 ## Configs
 
@@ -80,6 +82,8 @@ The test is `tests/test_formal_conversation.py`:
 
     TLA2TOOLS=<path to tla2tools.jar> TLA_JAVA=<java> python3 tests/run.py test_formal_conversation
 
-Without `TLA2TOOLS` every test is skipped as "not proven": nothing was checked. The fast configs take a few minutes
-together. The slow configs (up to 15 minutes and 18 million states each) run only with `BETTER_AI_SLOW_TLA=1` also
-set. By hand: `java -cp tla2tools.jar tlc2.TLC -deadlock -config fix-item.cfg conversation.tla` in this directory.
+Without `TLA2TOOLS` every test is skipped as "not proven": nothing was checked. Some configs run only on demand: every
+config of `conversation.tla`, whose rules the code has replaced and which is kept as documentation, and the slow ones,
+`thread-user` and `thread-report`. `BETTER_AI_SLOW_TLA` names the models whose on-demand configs run (`thread`,
+`conversation`, or both), and `1` runs all of them. CI names a model when its `.tla`, its configs or the test change,
+and uses `1` on a manual run; the scheduled runs leave them out. By hand: `java -cp tla2tools.jar tlc2.TLC -deadlock -config fix-item.cfg conversation.tla` in this directory.
