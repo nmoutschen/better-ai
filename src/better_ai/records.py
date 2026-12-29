@@ -1167,6 +1167,8 @@ def change(run: Run, unit: Unit, lay: Layout, ref: str, found: Found, fields: di
         return Outcome(ref)
     with _writing(unit, found.relative, found.stat):
         paths.write_atomic(unit, found.relative, _encode(_new_text(found, record)))
+    if found.index is None:
+        run.valid.clear()  # the lines of other files can depend on this one, as a task's status does on the mode
     return Outcome(ref, warnings=warnings)
 
 

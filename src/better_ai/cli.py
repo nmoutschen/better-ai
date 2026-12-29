@@ -45,6 +45,7 @@ EXIT_DONE, EXIT_REFUSED, EXIT_USAGE, EXIT_TIMEOUT, EXIT_BUSY, EXIT_BUG, EXIT_TAK
 EXIT_PIPE = 141  # what a shell reports for a command stopped because its reader closed
 # What the system answers when it will not let a file be read or written: the folder's to fix, not a bug.
 NO_ACCESS = {errno.EACCES, errno.EPERM, errno.EROFS, errno.ENOSPC, errno.EDQUOT, errno.EIO}
+WRONG_PATH = {errno.ENOTDIR, errno.EISDIR, errno.ENAMETOOLONG}  # a file where a folder must be, or the reverse
 
 
 class Busy(Exception):
@@ -182,6 +183,11 @@ def main(argv: list[str] | None = None, *, stdin: Any = None) -> int:
             return EXIT_TIMEOUT
         return EXIT_DONE if code is None else int(code)
     except SystemExit as stop:  # argparse: --help is 0, a usage error is 2
+        try:
+            sys.stdout.flush()
+        except BrokenPipeError:
+            _discard_output()
+            return EXIT_PIPE
         return stop.code if isinstance(stop.code, int) else (EXIT_DONE if stop.code is None else EXIT_USAGE)
     except KeyboardInterrupt:
         return 130
@@ -189,10 +195,12 @@ def main(argv: list[str] | None = None, *, stdin: Any = None) -> int:
         _discard_output()
         return EXIT_PIPE
     except Exception as error:
-        if isinstance(error, OSError) and error.errno in NO_ACCESS:
+        if isinstance(error, OSError) and error.errno in NO_ACCESS | WRONG_PATH:
             where = error.filename or getattr(args, "unit", "the unit")
             cause = (error.strerror or type(error).__name__).lower()
             then = "Fix its permissions or free the disk, then run the command again."
+            if error.errno in WRONG_PATH:
+                then = "Look at what is there, and move it away or give another path."
             print(f"{skill_name}: {where}: cannot be read or written ({cause}). {then}", file=sys.stderr)
             return EXIT_REFUSED
         return report_bug(skill_name, hash, error)

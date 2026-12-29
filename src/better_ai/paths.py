@@ -297,8 +297,12 @@ def _write_all(fd: int, data: bytes) -> None:
 def read_bytes(unit: Unit, relative: str) -> bytes:
     """A file of the unit, opened with O_NOFOLLOW. FileNotFoundError if it is not there."""
     fd = _open(unit, relative, os.O_RDONLY)
-    with os.fdopen(fd, "rb") as handle:
-        return handle.read()
+    try:
+        with os.fdopen(fd, "rb") as handle:
+            return handle.read()
+    except OSError as error:
+        error.filename = str(unit.target(relative))  # Python names the open file's number
+        raise
 
 
 def read_folder(unit: Unit, folder: str, suffix: str) -> Iterator[tuple[str, bytes | None]]:

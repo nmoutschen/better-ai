@@ -104,6 +104,15 @@ class NoPermission(Repo):
         self.shut(unit / "logs", 0o000)
         self.refused(call("code-better", "check", unit), unit / "logs")
 
+    def test_s21_a_path_that_is_not_what_the_command_needs_is_refused(self):
+        unit = self.code_change()
+        (unit / "decisions.jsonl").mkdir()
+        done = call("code-better", "add", unit, "decision", "--by", "c", stdin=DECISION)
+        self.assertEqual(done[0], 1, done)
+        self.assertNotIn("bug in better.pyz", done[2])
+        self.assertIn("decisions.jsonl", done[2])
+        self.assertNotIn("permissions", done[2])
+
 
 class Disk(Repo):
     def test_s119_a_disk_without_lock_support_is_a_refusal_that_says_so(self):
@@ -176,6 +185,17 @@ class ClosedReader(Repo):
                 self.assertEqual(done.returncode, 141)
                 self.assertFalse(done.stderr)
 
+    def test_s60_help_for_a_reader_that_has_gone_is_quiet_too(self):
+        read, write = os.pipe()
+        os.close(read)
+        env = {**os.environ, "BETTER_AI_SKILL": "code-better"}
+        try:
+            done = subprocess.run(better.command("--help"), stdout=write, stderr=subprocess.PIPE, text=True, env=env,
+                                  check=False, timeout=60)  # fmt: skip
+        finally:
+            os.close(write)
+        self.assertEqual((done.returncode, done.stderr), (141, ""))
+
 
 class UnknownFiles(Repo):
     def test_s59_check_names_each_record_file_no_schema_describes(self):
@@ -219,6 +239,20 @@ class Retries(Repo):
             done = call("code-better", "set", unit, "D1", "--by", "c", stdin={"asked": "other?"})
         self.assertEqual(done[:2], (0, "D1\n"), done)
         self.assertEqual([r["asked"] for r in lines_of(unit / "decisions.jsonl")], ["other?", DECISION["asked"]])
+
+    def test_s80_a_batch_that_changes_the_mode_validates_the_other_files_again(self):
+        unit = self.code_change()
+        self.assertEqual(call("code-better", "set", unit, "code", "--by", "c", stdin={"mode": "coordinate"})[0], 0)
+        spec = {"statement": "s", "source": {"type": "request", "sentence": "x"}, "checked_by": "c"}
+        self.assertEqual(call("code-better", "add", unit, "spec", "--by", "c", stdin=spec)[0], 0)
+        task = {**TASK, "requirements": ["S1"], "status": "verifying"}
+        for _ in range(3):
+            done = call("code-better", "add", unit, "task", "--by", "coordinator", stdin=task)
+            self.assertEqual(done[0], 0, done)
+        batch = [{"id": "T1", "task": "one"}, {"id": "code", "mode": "feature"}, {"id": "T2", "status": "todo"}]
+        done = call("code-better", "set", unit, "--by", "coordinator", stdin=batch)
+        warned = [line for line in (done[1] + done[2]).splitlines() if "tasks.jsonl:" in line and "status" in line]
+        self.assertTrue(any("tasks.jsonl:1:" in w for w in warned) and any("tasks.jsonl:3:" in w for w in warned), done)
 
     def test_s80_a_batch_validates_the_lines_already_in_a_file_at_most_once(self):
         unit = self.code_change()
