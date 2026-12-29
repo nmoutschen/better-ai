@@ -7,6 +7,10 @@ const assert = require('node:assert/strict');
 const { stand, loadBoard, read } = require('./harness');
 const { shellDocument, mixedDocument, panelOn, text } = require('./dom');
 
+// Two elements are the same one. Not assert.equal: its message for two stand-in elements walks the whole document.
+const name = x => x && `<${x.tagName} class="${x.className}" id="${x.id}">`;
+const same = (got, want) => assert.ok(got === want, `${name(got)} is not ${name(want)}`);
+
 const NOW = Date.parse('2026-11-28T12:00:00Z') / 1000;
 const at = h => new Date((NOW - h * 3600) * 1000).toISOString().slice(0, 19) + 'Z';
 
@@ -95,7 +99,7 @@ for (const [name, load] of PAGES) {
     assert.equal(p.pop().getAttribute('role'), 'dialog');
     assert.equal(p.pop().getAttribute('aria-modal'), p.modal);
     const title = p.pop().querySelector('h3');
-    assert.equal(p.doc.activeElement, title);
+    same(p.doc.activeElement, title);
     assert.deepEqual([title.id, p.pop().getAttribute('aria-labelledby')], ['pop-title', 'pop-title']);
     assert.equal(p.box().getAttribute('aria-label'), p.label);
     assert.equal(p.box().getAttribute('placeholder'), p.label);
@@ -108,17 +112,17 @@ for (const [name, load] of PAGES) {
     const all = p.pop().querySelectorAll('button, textarea, [tabindex]'), first = all[0], last = all[all.length - 1];
     last.focus();
     assert.ok(last.key('Tab').defaultPrevented);
-    assert.equal(p.doc.activeElement, first);
+    same(p.doc.activeElement, first);
     assert.ok(first.key('Tab', { shiftKey: true }).defaultPrevented);
-    assert.equal(p.doc.activeElement, last);
+    same(p.doc.activeElement, last);
   });
 
   test(`${name}: Escape and the × close the pop-up and give the focus back to what opened it`, () => {
     for (const close of [p => p.box().key('Escape'), p => p.pop().querySelector('.x').click()]) {
       const p = load(), anchor = p.open();
       close(p);
-      assert.equal(p.pop(), null);
-      assert.equal(p.doc.activeElement, anchor);
+      same(p.pop(), null);
+      same(p.doc.activeElement, anchor);
     }
   });
 
@@ -132,9 +136,10 @@ for (const [name, load] of PAGES) {
     why.className = 'why';
     p.doc.body.append(why);
     why.click();
+    why.key('Escape');  // Escape in a thread's box is that box's: it does not close the pop-up
     assert.ok(p.pop());
     p.doc.querySelector('#toast').click();
-    assert.equal(p.pop(), null);
+    same(p.pop(), null);
   });
 
   test(`${name}: what is typed, the focus and the scroll stay while the page redraws the pop-up`, () => {
@@ -145,9 +150,9 @@ for (const [name, load] of PAGES) {
     before.focus();
     p.pop().scrollTop = 40;
     p.redraw();
-    assert.notEqual(p.box(), before, 'the pop-up was drawn again');
+    assert.ok(p.box() !== before, 'the pop-up was drawn again');
     assert.equal(p.box().value, 'half a sentence');
-    assert.equal(p.doc.activeElement, p.box());
+    same(p.doc.activeElement, p.box());
     assert.equal(p.pop().scrollTop, 40);
   });
 
@@ -159,7 +164,7 @@ for (const [name, load] of PAGES) {
     elsewhere.focus();
     p.redraw();
     assert.equal(p.box().value, 'kept');
-    assert.equal(p.doc.activeElement, elsewhere);
+    same(p.doc.activeElement, elsewhere);
   });
 
   test(`${name}: the thread about the record is open inside the pop-up, and stays so over a redraw`, () => {
@@ -194,7 +199,7 @@ for (const [name, load] of PAGES) {
     p.box().input('   ');
     p.submit();
     assert.deepEqual(p.comments(), []);
-    assert.equal(p.doc.activeElement, p.box());
+    same(p.doc.activeElement, p.box());
   });
 
   test(`${name}: the pop-up closes when its record is gone`, () => {
@@ -202,15 +207,25 @@ for (const [name, load] of PAGES) {
     const p = load();
     p.open();
     p.gone();
-    assert.equal(p.pop(), null);
+    same(p.pop(), null);
   });
 }
+
+test('the dashboard puts the scroll back after a redraw, also where new content would reset it', () => {
+  const p = dashboard();
+  p.open();
+  const pop = p.pop(), written = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(pop), 'innerHTML');
+  Object.defineProperty(pop, 'innerHTML', { get: written.get, set(v) { written.set.call(this, v); this.scrollTop = 0; } });
+  pop.scrollTop = 40;
+  p.redraw();
+  assert.equal(p.pop().scrollTop, 40);
+});
 
 test('a board written by render has a pop-up with the conversation and no message box', () => {
   const data = boardData('First.', null, { kind: 'question', id: 'Q-1', title: 'Page speed' });
   const p = board('question', data);
   p.open();
-  assert.equal(p.pop().querySelector('textarea'), null);
-  assert.equal(p.pop().querySelector('form'), null);
+  same(p.pop().querySelector('textarea'), null);
+  same(p.pop().querySelector('form'), null);
   assert.match(text(p.pop().querySelector('ul.thread')), /Check it\./);
 });

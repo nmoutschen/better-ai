@@ -2079,13 +2079,17 @@ function pageAgents(rows, o) {
   }).join('');
 }
 
+// ---------- The pop-up ----------
 // The details pop-up (.qpop) of a page, one at a time, over the page: it opens with its title in focus, keeps Tab inside
-// and closes on Escape or on its ×; focus goes back to the element it opened from.
-//   o.fill()          writes the pop-up's content into it, and again whenever the page's data changes
+// and closes on Escape or on its ×; focus goes back to the element it opened from. It may hold a message box.
+//   o.fill()          builds what the pop-up shows and gives it to pop.draw, and does so again whenever the page's data changes
 //   o.place(anchor)   puts it where it belongs, next to ANCHOR
 //   o.modal           it is a modal dialog      o.opened(el), o.closed()   called after it opened and after it closed
+// For the message box, o.conversation sends the message, o.id(prefix) gives its id, and o.about() says which record the
+// message is about, as the comment's `on`.
 // The page calls click(target) first in its click handler and key(event) in its keydown handler: each returns true when
-// it took the event. `anchor` is the element the pop-up opened from, which the page may set again after a redraw.
+// it took the event. Its submit handler gives every submit to submit(event). `anchor` is the element the pop-up opened
+// from, which the page may set again after a redraw.
 function pagePopup(o) {
   var pop = { anchor: null };
   pop.el = function () { return document.getElementById('pop'); };
@@ -2108,19 +2112,48 @@ function pagePopup(o) {
     if (back && document.contains(back)) back.focus({ preventScroll: true });
     if (o.closed) o.closed();
   };
+  // The message box, which the page puts in its HTML; LABEL names it and says what to write.
+  pop.box = function (label) {
+    return '<form class="ask popask"><textarea aria-label="' + pageEscape(label) + '" placeholder="' + pageEscape(label) +
+      '"></textarea><button type="submit" class="btn">Send</button></form>';
+  };
+  // Writes into EL, the pop-up: HTML under the ×, and ROWS, the conversation's, into its <ul class="thread">. Nothing is
+  // written when neither changed, and it returns false. A rewrite keeps what was typed in the box, its focus and the scroll.
+  pop.draw = function (el, html, rows) {
+    html = '<button type="button" class="x" aria-label="Close">×</button>' + html;
+    var key = html + rows.map(function (n) { return n.outerHTML; }).join('');
+    if (el._html === key) return false;
+    var ta = el.querySelector('textarea'), typed = ta ? ta.value : '', focused = ta && document.activeElement === ta, scroll = el.scrollTop;
+    el.innerHTML = html; el._html = key;
+    var thread = el.querySelector('ul.thread');
+    thread.append.apply(thread, rows);
+    var box = el.querySelector('textarea');
+    if (box) { box.value = typed; if (focused) box.focus({ preventScroll: true }); }
+    el.scrollTop = scroll;
+    return true;
+  };
   pop.click = function (target) {
     if (target.closest('.qpop .x')) { pop.close(); return true; }
     return !!target.closest('.qpop');
   };
+  // No form of the page is sent by the browser. An empty box keeps the focus; a message that was not sent stays in it.
+  pop.submit = function (ev) {
+    ev.preventDefault();
+    var f = ev.target;
+    if (!f.classList.contains('popask')) return;
+    var ta = f.querySelector('textarea'), text = ta.value.trim();
+    if (!text) return ta.focus();
+    o.conversation.send('comment', { id: o.id('c'), on: o.about(), text: text }, 'Comment', function () { ta.value = ''; o.fill(); });
+  };
   pop.key = function (ev) {
     var el = pop.el();
-    if (!el) return false;
-    if (ev.key === 'Tab' && el.contains(ev.target)) {
+    if (el && ev.key === 'Tab' && el.contains(ev.target)) {
       var f = Array.prototype.slice.call(el.querySelectorAll('button, textarea, [tabindex]')), i = f.indexOf(ev.target);
       if (ev.shiftKey && i <= 0) { ev.preventDefault(); f[f.length - 1].focus(); return true; }
       if (!ev.shiftKey && i === f.length - 1) { ev.preventDefault(); f[0].focus(); return true; }
     }
-    if (ev.key === 'Escape' && !(ev.target.closest && ev.target.closest('.why'))) { ev.preventDefault(); pop.close(); return true; }
+    if (el && ev.key === 'Escape' && !(ev.target.closest && ev.target.closest('.why'))) { ev.preventDefault(); pop.close(); return true; }
+    if (ev.key === 'Enter' && !ev.shiftKey && ev.target.matches && ev.target.matches('form.popask textarea')) { ev.preventDefault(); ev.target.form.requestSubmit(); return true; }
     return false;
   };
   return pop;

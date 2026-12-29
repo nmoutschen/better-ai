@@ -235,9 +235,15 @@ function drawAgents(d) {
 function setHTML(el, html) { if (el._html !== html) el.innerHTML = el._html = html; }
 
 // ---------- Pop-ups ----------
-// pagePopup holds the pop-up's element, focus, Tab and Escape; the board says what it shows and where it goes.
+// pagePopup holds the pop-up, its message box, focus, Tab and Escape; the board says what it shows, where it goes and
+// which record a message is about.
 let PENDING = null;  // what openPop asks for, taken by fill once the pop-up is open
 const pop = pagePopup({
+  conversation: conv, id: uid,
+  about: () => {
+    const q = OPEN.kind === "question" ? D.byId[OPEN.id] : null;
+    return {kind: OPEN.kind, id: OPEN.id, title: q ? q.label : OPEN.id};
+  },
   fill: () => { if (PENDING) { OPEN = PENDING; PENDING = null; } fillPop(); },
   place: anchor => placePop(anchor),
   opened: el => {
@@ -258,7 +264,6 @@ function placePop(anchor) {
 }
 function fillPop() {
   const el = $("pop"); if (!el || !D) return;
-  const ta = el.querySelector("textarea"), typed = ta ? ta.value : "", focused = ta && document.activeElement === ta;
   const {kind, id, about} = OPEN, stopped = D.brief.status === "stopped";
   const chip = (busy, word) => stopped ? '<span class="chip">stopped</span>' : busy ? `<span class="chip working">${word}</span>` : `<span class="chip">not ${word}</span>`;
   let html, match;
@@ -304,25 +309,13 @@ function fillPop() {
     match = e => e.on && e.on.kind === "agent" && e.on.id === id;
   }
   const label = kind === "question" ? "Ask or comment on this question" : `Message about ${id}'s work`;
-  html = `<button type="button" class="x" aria-label="Close">×</button>` + html + (SNAPSHOT ? "" :
-    `<form class="ask popask"><textarea aria-label="${esc(label)}" placeholder="${esc(label)}"></textarea><button type="submit" class="btn">Send</button></form>`) + "</div></div>";
-  const mine = conv.nodes(match), key = html + mine.map(n => n.outerHTML).join("");
-  if (el._html === key) return;
-  el.innerHTML = html; el._html = key;
-  el.querySelector("ul.thread").append(...mine);
+  if (!pop.draw(el, html + (SNAPSHOT ? "" : pop.box(label)) + "</div></div>", conv.nodes(match))) return;
   const h3 = el.querySelector("h3"); if (h3) { h3.id = "pop-title"; h3.setAttribute("tabindex", "-1"); }
-  const t = el.querySelector("textarea"); if (t) { t.value = typed; if (focused) t.focus({preventScroll: true}); }
   placePop(OPEN && OPEN.anchor);
 }
 
 // ---------- Sending to the coordinator: the message box and replies are page.js's; the pop-ups and decisions are the board's ----------
-document.addEventListener("submit", ev => {
-  ev.preventDefault();
-  const f = ev.target; if (!f.classList.contains("popask")) return;
-  const ta = f.querySelector("textarea"), text = ta.value.trim(); if (!text) return ta.focus();
-  const q = OPEN.kind === "question" ? D.byId[OPEN.id] : null;  // a failed send keeps the box and its text
-  conv.send("comment", {id: uid("c"), on: {kind: OPEN.kind, id: OPEN.id, title: q ? q.label : OPEN.id}, text}, "Comment", () => { ta.value = ""; fillPop(); });
-});
+document.addEventListener("submit", ev => pop.submit(ev));
 document.addEventListener("click", ev => {
   const t = ev.target;
   if (pop.click(t)) return;
@@ -334,7 +327,6 @@ document.addEventListener("click", ev => {
 document.addEventListener("keydown", ev => {
   if (pop.key(ev)) return;
   if ((ev.key === "Enter" || ev.key === " ") && ev.target.matches && ev.target.matches(".map .q")) { ev.preventDefault(); openPop("question", ev.target.dataset.q, ev.target); }
-  if (ev.key === "Enter" && !ev.shiftKey && ev.target.matches && ev.target.matches("form.popask textarea")) { ev.preventDefault(); ev.target.form.requestSubmit(); }
 });
 
 // ---------- Render ----------
