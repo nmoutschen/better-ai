@@ -18,7 +18,22 @@ KIND = "line"
 NAME = "Line with notes"
 TASK = "a trend"
 SIZE = (600, 440)
+ORDER = 90  # the kind's place in the library
 LIMITS = {"series": 4, "x": 40, "values": 40, "notes": 6, "label": 40}
+# What each field of the data means, by its path.
+MEANINGS = {
+    "unit": "the unit of the values",
+    "x_name": "what the steps of the horizontal axis are, such as months",
+    "x": "the steps, in order, evenly spaced",
+    "series": "one line per series",
+    "series.id": "a short name a highlight or a note can use",
+    "series.label": "the series, named at its end",
+    "series.values": "one value per step of `x`",
+    "notes": "notes at chosen points",
+    "notes.line": "the `id` or `label` of the series",
+    "notes.at": "the step, one of the values of `x`",
+    "notes.text": "the note",
+}
 
 _NAME = {"type": "string", "minLength": 1, "maxLength": LIMITS["label"]}
 _X = {"type": ["string", "number"]}

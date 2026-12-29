@@ -61,7 +61,6 @@ BODY_MARGIN = 12
 SOURCE_RULE = 5  # the rule above the source line and its padding
 
 DIRS = ((1, 0), (0, 1), (-1, 0), (0, -1))  # right, down, left, up
-SIDES = ("right", "bottom", "left", "top")  # the side a direction leaves a cell from
 
 
 @dataclass
@@ -123,21 +122,8 @@ def _name(module) -> str:
     return f"{module.NAME}, for {module.TASK}"
 
 
-def _source(component: dict, document: dict | None) -> dict:
-    """The source as the page reads it: text, section, quote and url, each null when the spec has none. A section with
-    no url links to the section of the document's address."""
-    source = component.get("source")
-    if not isinstance(source, dict):
-        return {"text": str(source or ""), "section": None, "quote": None, "url": None}
-    section, url = source.get("section"), source.get("url")
-    address = (document or {}).get("address")
-    if not url and address and section not in (None, ""):
-        url = f"{str(address).split('#')[0]}#{specs._slug(section)}"
-    return {"text": str(source.get("text") or ""), "section": section, "quote": source.get("quote"), "url": url}
-
-
 def _source_line(source: dict) -> str:
-    return "Source: " + source["text"] + (f", {source['section']}" if source["section"] not in (None, "") else "")
+    return "Source: " + source["text"] + (f", {source['section']}" if source["section"] else "")
 
 
 def _chrome(inner: float, component: dict, module, document: dict | None) -> float:
@@ -148,7 +134,7 @@ def _chrome(inner: float, component: dict, module, document: dict | None) -> flo
         + _block(component.get("point", ""), inner, POINT)
         + BODY_MARGIN
         + SOURCE_RULE
-        + _block(_source_line(_source(component, document)), inner, SOURCE)
+        + _block(_source_line(specs.source_parts(component.get("source"), document)), inner, SOURCE)
     )
 
 
@@ -209,33 +195,15 @@ def narrow(module, box: dict) -> float | None:
     return needed if _number(box.get("w")) and box["w"] < needed else None
 
 
+# The smallest box every registered kind's documented example fits (D24), (width, height): the widest frame any example
+# needs plus the cell's edges, and the tallest at that width plus the cell's kind label, a one-line point and a one-line
+# source. Stored, as drawing every example takes seconds; a test recomputes the pair and shows the new one.
+BOX_MIN = (962, 1022)
+
+
 def box_min() -> dict:
-    """The smallest box every registered kind's documented example fits (D24): the widest frame any example needs (at
-    least the kind's preferred width) plus the cell's edges; and the tallest frame any example needs at that width, plus
-    the cell's kind label, a one-line point and a one-line source. The page draws a new box at least this size."""
-    return dict(_box_min(tuple(sorted((name, id(m)) for name, m in registry.KINDS.items()))))
-
-
-@functools.cache
-def _box_min(key: tuple) -> tuple:
-    from . import docs  # docs reads the kinds through spec, which imports this module
-
-    kinds = [registry.KINDS[name] for name, _ in key]
-    if not kinds:
-        return (("w", 0), ("h", 0))
-    examples = [(m, docs.example(m)) for m in kinds]
-    inner = max(max(float(m.SIZE[0]), m.scene(data, sc.Box(0, 0, *m.SIZE), []).frame.w) for m, data in examples)
-    one_line = {"point": "x", "source": "x"}
-    h = 0.0
-    for m, data in examples:
-        tall = float(m.SIZE[1])
-        for _ in range(4):  # a drawing given more height may ask for more: draw again at what it asked
-            drawn = m.scene(data, sc.Box(0, 0, inner, tall), []).frame
-            if drawn.h <= tall + 0.5:
-                break
-            tall = drawn.h
-        h = max(h, tall + _chrome(inner, one_line, m, None))
-    return (("w", math.ceil(inner + 2 * CELL_EDGE)), ("h", math.ceil(h)))
+    """The page draws a new box at least this size."""
+    return {"w": BOX_MIN[0], "h": BOX_MIN[1]}
 
 
 def _cells(record: dict, events: list | None) -> tuple[list[Cell], dict[str, dict]]:
@@ -675,7 +643,7 @@ def page_data(spec: dict, events: list[dict]) -> dict:
                 "moved": cell.moved,
                 "svg": sc.to_svg(cell.scene, c.get("point", ""), prefix=cell.id),
                 "text": "\n".join(cell.module.text(c.get("data"), 72, False)),
-                "source": _source(c, document),
+                "source": specs.source_parts(c.get("source"), document),
                 "links": [{"to": k["to"], "label": k["label"]} for k in links if k["from"] == cell.id],
             }
         )

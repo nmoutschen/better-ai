@@ -20,7 +20,15 @@ KIND = "distribution"
 NAME = "Strip and box"
 TASK = "the spread of values"
 SIZE = (560, 400)
+ORDER = 120  # the kind's place in the library
 LIMITS = {"groups": 6, "values": 60, "label": 30}
+# What each field of the data means, by its path.
+MEANINGS = {
+    "unit": "the unit of the values",
+    "groups": "one strip and box per group, on one scale",
+    "groups.label": "the group",
+    "groups.values": "every value observed in the group",
+}
 
 SCHEMA = {
     "type": "object",

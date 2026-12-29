@@ -22,7 +22,18 @@ KIND = "structure"
 NAME = "Structure map"
 TASK = "a long document"
 SIZE = (560, 640)
-LIMITS = {"items": 30, "label": 40, "sections": 30, "relations": 30, "relation": 30}
+ORDER = 200  # the kind's place in the library
+LIMITS = {"label": 40, "sections": 30, "relations": 30, "relation": 30}
+# What each field of the data means, by its path.
+MEANINGS = {
+    "sections": "the sections of the document, in reading order",
+    "sections.label": "the section heading",
+    "sections.share": "its share of the text, in percent",
+    "relations": "how sections relate, drawn to the side",
+    "relations.from": "the `label` of a section",
+    "relations.to": "the `label` of a section",
+    "relations.label": "the relation, such as gives the evidence for",
+}
 
 SECTION_MAX, RELATION_MAX = 480, 280  # the widest section name (18 bold) and relation label (15) that fit
 

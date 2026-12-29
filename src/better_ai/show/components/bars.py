@@ -20,7 +20,22 @@ KIND = "bars"
 NAME = "Segmented bars"
 TASK = "a total and its make-up"
 SIZE = (600, 640)
+ORDER = 70  # the kind's place in the library
 LIMITS = {"items": 30, "label": 40, "note": 12, "categories": 4, "segments": 4}
+# What each field of the data means, by its path.
+MEANINGS = {
+    "unit": "the unit of the values",
+    "categories": "the parts each bar is split into, in order, when the bars have `segments`",
+    "items": "one bar per item",
+    "items.id": "a short name a highlight or `change` can use",
+    "items.label": "the item",
+    "items.value": "the bar's total when it is not split; `null` for a value still pending, drawn dashed",
+    "items.segments": "the value of each part, in the order of `categories`, instead of `value`",
+    "items.note": "a note under the bar",
+    "change": "a bracket between two bars that shows the change from one total to the other",
+    "change.from": "the `id` or `label` of the first bar",
+    "change.to": "the `id` or `label` of the second bar",
+}
 
 _ID = {"type": "string", "minLength": 1, "maxLength": LIMITS["label"]}
 SCHEMA = {

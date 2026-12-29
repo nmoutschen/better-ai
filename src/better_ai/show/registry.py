@@ -1,20 +1,32 @@
 """The component kinds, what is retired, and the limits.
 
 `KINDS` maps each kind name to its module in `components/` (a module there whose name does not start with `_`). A kind
-module holds:
+module holds everything the library needs of it:
 
     KIND = "bars"                       the name; the file is components/bars.py
     TASK = "a total and its make-up"    "<NAME>, for <TASK>" labels the kind
     NAME = "Segmented bars"
     SIZE = (600, 600)                   the preferred frame (w, h) in canvas units
+    ORDER = 70                          its place in the library's lists
     LIMITS = {"items": 30}              the limits that differ from `LIMITS` here
-    SCHEMA = {...}                      JSON Schema of `data`, additionalProperties false; it may use `#/$defs/...` of
-                                        its own and `#` for itself: `spec.build_schema` renames them when it joins the
-                                        schemas
+    MEANINGS = {"items.id": "..."}      what each field of `data` means, by its path: one for every field
+    SCHEMA = {...}                      JSON Schema of `data`, additionalProperties false, with every list and text
+                                        bounded by its limit; it may use `#/$defs/...` of its own and `#` for itself:
+                                        `spec.build_schema` renames them when it joins the schemas
     check(data, where) -> list[Problem]
     scene(data, frame, point) -> Scene
     text(data, width, markdown) -> list[str]
     sample(rng) -> dict
+    highlights(data) -> list[str]       the names `highlight` accepts; its docstring begins with
+                                        `docs.HIGHLIGHT_LEAD` and says what they are
+
+and, only where the kind needs them:
+
+    spoken(data) -> list[str]           the text for a screen reader, when `text` reads badly aloud
+    unnamed(data, scene, point) -> list[str]   the names the scene found no place for, which `check` refuses
+
+A new kind also needs: the count of kinds in tests/test_show_spec.py, the list of components in docs/show-better.md,
+and the generated files rewritten (`docs.write()`, `spec.write_schema()`).
 
 `RETIRED` names each kind and field of the slides, with what replaces it; `REPLACED_BY` holds the same replacements as
 names, so that a test checks them without reading the advice.
@@ -107,3 +119,8 @@ def _load() -> dict[str, ModuleType]:
 
 
 KINDS: dict[str, ModuleType] = _load()
+
+
+def ordered() -> list[str]:
+    """The registered kinds in the order of the library; a kind with no `ORDER` comes last, by name."""
+    return sorted(KINDS, key=lambda name: (getattr(KINDS[name], "ORDER", float("inf")), name))

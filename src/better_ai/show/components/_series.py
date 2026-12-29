@@ -10,12 +10,11 @@ from __future__ import annotations
 
 from .. import scene as sc
 from ..problem import Problem
-from ._common import markdown_table, wrap
+from ._common import Fixed, markdown_table, wrap
 
 __all__ = ["Problem"]  # the kinds' problems, as `c.Problem`
 
 PAD = 16  # the space kept inside the frame: twice the 6-unit margin
-SANS_SIZE = {"label": 15, "note": 13, "tick": 13, "value": 14, "total": 16, "head": 15}
 LINE_H = 1.6  # a text line's pitch in text sizes: boxes stay over 4 units apart (7.8 at size 13)
 
 
@@ -79,15 +78,14 @@ def place(scene_local, frame, nat_w, nat_h):
     and as tall as the content."""
     out = sc.Scene(sc.Box(frame.x, frame.y, max(frame.w, nat_w), nat_h), direction=scene_local.direction)
     for s in scene_local.shapes:
-        out.add(_move(s, 1.0, frame.x, frame.y))
+        out.add(_move(s, frame.x, frame.y))
     return out
 
 
-def _move(s, k, dx, dy):
-    P = lambda x, y: (x * k + dx, y * k + dy)  # noqa: E731
+def _move(s, dx, dy):
+    P = lambda x, y: (x + dx, y + dy)  # noqa: E731
     if isinstance(s, sc.Text):
         s.x, s.y = P(s.x, s.y)
-        s.size *= k
     elif isinstance(s, sc.Line):
         s.x1, s.y1 = P(s.x1, s.y1)
         s.x2, s.y2 = P(s.x2, s.y2)
@@ -95,11 +93,8 @@ def _move(s, k, dx, dy):
         s.points = [P(x, y) for x, y in s.points]
     elif isinstance(s, sc.Rect):
         s.x, s.y = P(s.x, s.y)
-        s.w *= k
-        s.h *= k
     else:
         s.cx, s.cy = P(s.cx, s.cy)
-        s.r *= k
     return s
 
 
@@ -113,7 +108,7 @@ def table_lines(headers, rows, markdown):
         [max(len(h), *(len(r[i]) for r in rows)) for i, h in enumerate(headers)] if rows else [len(h) for h in headers]
     )
     fmt_row = lambda r: "  ".join(c.ljust(widths[i]) for i, c in enumerate(r)).rstrip()  # noqa: E731
-    return [fmt_row(headers)] + [fmt_row(r) for r in rows]
+    return [Fixed(fmt_row(r)) for r in [headers, *rows]]
 
 
 POOL = [
