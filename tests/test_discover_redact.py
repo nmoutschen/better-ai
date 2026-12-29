@@ -797,6 +797,10 @@ class Copies(Fixture):
             ("Not sure", "See E-coord-1: not sure.", "See E-coord-1: [removed]."),
             ("$5.00 a month", "It costs $5.00 a month now.", None),
             ("Not for us today", "It is not for us today, they said.", "It is [removed], they said."),
+            ("jane.doe@acme.example", "Write to jane.doe@acme.example.", "Write to [removed]."),
+            ("+1 555 0100 234", "Call +1 555 0100 234 first.", "Call +[removed] first."),
+            ("no", "They said _no_ to it.", None),
+            ("Le re\u0301sume\u0301 e\u0301tait", "Bref, le r\u00e9sum\u00e9 \u00e9tait long.", None),
         ):
             with self.subTest(words=words, text=text):
                 self.setUp()
@@ -808,6 +812,27 @@ class Copies(Fixture):
                 self.assertEqual(lines_of(self.unit / "items.jsonl")[0]["text"], wanted or text)
                 self.assertEqual("- items.jsonl:1: text" in done.stdout, wanted is None)
                 self.assertNotIn("also occur in", self.verb("check").stderr)
+
+    def test_D20_redact_finds_words_in_emphasis_and_with_split_accents(self):
+        for words, text, wanted in (
+            ("I lost a week here", "They said _I lost a week here_ and left.", "They said _[removed]_ and left."),
+            ("Zo\u00eb lost a caf\u00e9 week", "Zoe\u0308 lost a cafe\u0301 week.", "[removed]."),
+        ):
+            with self.subTest(text):
+                self.setUp()
+                self.one_word(words, text=text)
+                self.assertEqual(self.redact().returncode, 0)
+                self.assertEqual(lines_of(self.unit / "items.jsonl")[0]["text"], wanted)
+
+    def test_D20_the_users_own_idea_and_appetite_are_kept_and_named(self):
+        self.one_word("A week")
+        path = self.unit / "discover.json"
+        head = {**json.loads(path.read_text()), "appetite": "A week"}
+        P.write_json(path, head)
+        done = self.redact()
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(json.loads(path.read_text())["appetite"], "A week")
+        self.assertIn("- discover.json: appetite", done.stdout)
 
     def test_D20_a_line_that_does_not_parse_is_always_named(self):
         with (self.unit / "conversation.jsonl").open("a") as log:
@@ -1019,6 +1044,20 @@ class AddedAfterAStop(Fixture):
         path = self.unit / "sources" / "S-coord-1.json"
         path.write_text(path.read_text())
         self.assertIn("- sources/S-coord-1.json: it changed after", self.redact().stdout)
+
+    def test_D20_a_rerun_names_any_file_added_once_the_words_were_erased(self):
+        self.start()
+        write = brief._write_state
+
+        def stops(unit, state):
+            write(unit, state)
+            if any(step["do"] == "source" and "lines" in step for step in state["steps"]):
+                raise KeyboardInterrupt
+
+        with mock.patch.object(brief, "_write_state", stops):
+            self.assertEqual(self.redact().returncode, 130)
+        (self.unit / "notes.md").write_text("written in between")
+        self.assertIn("- notes.md: it changed after", self.redact().stdout)
 
     def test_D14_a_correction_added_after_a_stop_is_redacted_too(self):
         self.stopped_at(0)

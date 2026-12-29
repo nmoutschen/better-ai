@@ -46,7 +46,8 @@ SAID = {
     "sources": ("origin.given.text",),
     "decisions.jsonl": ("answer.text",),
     "moves.jsonl": ("answer.text",),
-    "changes.jsonl": ("cause.answer.text",),
+    "changes.jsonl": ("cause.answer.text", "from", "to"),
+    "discover.json": ("idea", "appetite", "brought"),
 }
 _MARKS = " .,;:!?\u2026\"'\u201c\u201d\u201e\u2018\u2019\u00ab\u00bb()[]*_"  # what can stand around a short text
 
@@ -67,8 +68,11 @@ def composed(text: str) -> str:
 
 
 def is_short(text: str) -> bool:
-    """Whether a text has at most `SHORT` words. `don't` and `5.00` are one word each."""
-    return len(re.findall(r"\w+(?:['\u2019.,-]\w+)*", text)) <= SHORT
+    """Whether a text has at most `SHORT` words. `don't` and `5.00` are one word each. A text with an email address or a
+    phone number is never short: it points to one person wherever it stands."""
+    if re.search(r"\S@\S", text) or sum(map(str.isdigit, text)) >= 9:
+        return False
+    return len(re.findall(r"\w+(?:['\u2019.,-]\w+)*", composed(text))) <= SHORT
 
 
 class Words:
@@ -78,7 +82,8 @@ class Words:
     def __init__(self, texts: Iterable[str], ids: Iterable[str] = (), rendered=None):
         self._long, self._quoted, self._short = [], [], []
         shown = rendered or (lambda text: text)
-        for text in dict.fromkeys(t for t in texts if t.strip() and t != REMOVED):
+        given = [t for t in texts if t.strip() and t != REMOVED]
+        for text in dict.fromkeys(form for t in given for form in (t, composed(t), unicodedata.normalize("NFD", t))):
             tokens = re.findall(r"\w+", text.casefold())
             if len(tokens) < 2:  # its own signs count, as in `C++`
                 bare = text.strip().strip(_MARKS) or text.strip()
@@ -88,7 +93,8 @@ class Words:
                 body = r"(?:&(?:amp|lt|gt);|[^\w\n])+".join(re.escape(t).replace("_", r"\\?_") for t in tokens)
             else:
                 body = r"\W+".join(re.escape(t) for t in tokens)
-            pattern = re.compile(rf"(?<!\w){body}(?!\w)")
+            # an underscore is no part of a word: Markdown puts it around one
+            pattern = re.compile(rf"(?<![^\W_]){body}(?![^\W_])")
             if is_short(text):
                 self._short.append(pattern)
                 self._quoted += self._quotations(body, [re.escape(shown(i).casefold()) for i in ids], bool(rendered))

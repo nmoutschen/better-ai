@@ -724,8 +724,9 @@ def _search_again(unit: Unit, data: Data, state: dict) -> None:
     found = _to_read(unit, data, state["evidence"])
     if any(s["done"] or "lines" in s for s in begun.values()):
         saved = unit.target(STATE).stat().st_mtime_ns  # written after each place, so what is newer is not redact's
-        for relative in _record_files(unit):
-            if unit.target(relative).stat().st_mtime_ns > saved:
+        files = (p for p in unit.path.rglob("*") if p.is_file() and not p.is_symlink())
+        for relative in sorted(p.relative_to(unit.path).as_posix() for p in files):
+            if not relative.startswith(".") and unit.target(relative).stat().st_mtime_ns > saved:
                 found["kept"].setdefault(relative, []).append("it changed after the words were erased, so look in it")
     for name, places in found.items():
         before = state.setdefault(name, {})
