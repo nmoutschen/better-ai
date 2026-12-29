@@ -461,11 +461,46 @@ test('a task row says when its current agent is blocked or waiting', () => {
   const d = verifying('blocked', [line('start', '2026-11-23T10:43:00Z'), line('blocked', '2026-11-23T10:50:00Z')]);
   assert.deepEqual([rowWord(d, 'T4').cls, rowWord(d, 'T4').word], ['warn', 'verifying, blocked']);
   const b = fixture();
-  Object.assign(b.agents[2], { state: 'blocked' });
+  b.agents[2].lines.push(line('asked', '2026-11-23T10:50:00Z'));
+  Object.assign(b.agents[2], { state: 'blocked', last_word: '2026-11-23T10:50:00Z' });
   assert.deepEqual([rowWord(b, 'T4').cls, rowWord(b, 'T4').word], ['warn', 'building, blocked']);
   b.agents[2].state = 'waiting';
   assert.deepEqual([rowWord(b, 'T4').cls, rowWord(b, 'T4').word], ['', 'building, waiting']);
   assert.match(TL.rowName(b.tasks[0], b), /building, waiting/);
+});
+
+// T4's builder asked at 10:50 and has been silent since; the page is read 180 minutes later.
+const askedThenSilent = state => {
+  const d = fixture();
+  d.agents[2].lines.push(line('asked', '2026-11-23T10:50:00Z'));
+  Object.assign(d.agents[2], { state, last_word: '2026-11-23T10:50:00Z' });
+  d.now = E('2026-11-23T13:50:00Z');
+  return d;
+};
+
+test('a waiting or blocked agent that has gone silent says both, in the warning colour', () => {
+  for (const state of ['waiting', 'blocked']) {
+    const d = askedThenSilent(state);
+    assert.deepEqual([rowWord(d, 'T4').cls, rowWord(d, 'T4').word], ['warn', `building, ${state}, quiet 180 min`]);
+  }
+});
+
+test('an agent whose branch changed after it asked is working, not waiting', () => {
+  const d = askedThenSilent('waiting');
+  d.now = E('2026-11-23T11:00:00Z');
+  d.git['task/t4'].last = E('2026-11-23T10:55:00Z');
+  assert.equal(rowWord(d, 'T4').word, 'building');
+});
+
+test("the state is only an agent's whose role fits the status", () => {
+  const d = fixture();  // the current agent is a builder that handed back; the task already says verifying
+  d.agents[2].lines.push(line('handed_back', '2026-11-23T10:50:00Z', { result: 'done' }));
+  d.agents[2].state = 'finished';
+  d.tasks[0].status = 'verifying';
+  assert.equal(rowWord(d, 'T4').word, 'verifying');
+  const v = verifying('finished', [line('start', '2026-11-23T10:43:00Z'), line('handed_back', '2026-11-23T10:50:00Z', { result: 'fails' })]);
+  v.tasks[0].status = 'building';
+  assert.equal(rowWord(v, 'T4').word, 'building');
 });
 
 test('a task that still says building or verifying says when its agent handed back', () => {
@@ -503,6 +538,21 @@ test('no phase of a merged task extends past its merge', () => {
   d.agents.at(-1).lines = [line('start', '2026-11-23T10:50:00Z')];
   d.agents.at(-1).at = '2026-11-23T10:50:00Z';
   assert.ok(TL.phasesOf(t, d).filter(p => p.start < merged).every(p => p.end <= merged));
+});
+
+test('a verify that starts after the merge keeps its real end and the time it failed', () => {
+  const d = fixture();
+  const t = d.tasks[0];
+  Object.assign(t, { status: 'merged', status_at: '2026-11-23T10:44:00Z' });
+  d.agents.push({ name: 'verifier-whole', role: 'verifier', task: 'T4', branch: 'task/t4', at: '2026-11-23T10:46:00Z',
+    lines: [line('start', '2026-11-23T10:46:00Z'), line('handed_back', '2026-11-23T10:55:00Z', { result: 'fails' })] });
+  const last = () => TL.phasesOf(t, d).at(-1);
+  assert.deepEqual([last().start, last().end], [E('2026-11-23T10:46:00Z'), E('2026-11-23T10:55:00Z')]);
+  const [t0, t1] = TL.rangeOf(d, '2h');
+  assert.match(TL.marksHTML(t, d, t0, t1), /verify failed at 10:55/);
+  // still open: it ends at its last line
+  d.agents.at(-1).lines = [line('start', '2026-11-23T10:46:00Z'), line('step', '2026-11-23T10:52:00Z')];
+  assert.equal(last().end, E('2026-11-23T10:52:00Z'));
 });
 
 test('a done task with no merge time ends an open phase at its last logged line, not now', () => {
