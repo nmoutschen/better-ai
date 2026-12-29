@@ -371,7 +371,7 @@ def layout(design: dict) -> dict:
             "width": right - left,
             "height": total + extra,
         }
-    return {
+    positions = {
         **drawn["systems"],
         "overlays": drawn,
         "nodes": nodes,
@@ -381,7 +381,19 @@ def layout(design: dict) -> dict:
         "labels": labels,
         "findings": design.get("findings", {}),
         "step_counts": Counter(step["id"] for flow in design.get("flows", []) for step in flow_parts(flow)),
+        "before_alone": len(versions(design)) == 1,
     }
+    # Each logic flow by the name of its drawing: one layout for every version, and the check's proof that it has one.
+    positions["logic"] = {
+        f"flow{i}": logic_layout(flow, positions) for i, flow in enumerate(design.get("flows", []), 1) if is_logic(flow)
+    }
+    return positions
+
+
+def marks_findings(layout, state):
+    """Whether a version's drawings carry the marks of the findings: each version after the change, or Before when it is
+    the only one. The findings are on the design after the change, so beside it Before has none."""
+    return state != "before" or layout["before_alone"]
 
 
 def place_bands(slots, heights, groups, chains, x, above=None):
@@ -806,7 +818,7 @@ def svg_containers(layout: dict, state: str, overlay: str = "systems") -> str:
                 f'paint-order="stroke" stroke="{C.CREAM}" stroke-width="4">{esc(line)}</text>'
             )
         out.append("</g>")
-        if state == "after":
+        if marks_findings(layout, state):
             edge_marks.extend(
                 badges(
                     layout["findings"],
@@ -819,7 +831,7 @@ def svg_containers(layout: dict, state: str, overlay: str = "systems") -> str:
         if visible(node, state):
             x, y = layout["x"][ident], layout["y"][ident]
             out.extend(draw_box(node, ident, x, y, layout["heights"][ident], prefix, appearance(node, state)))
-            if state == "after":
+            if marks_findings(layout, state):
                 box_marks.extend(badges(layout["findings"], ident, x + COLW - 6, y - 9))
     if trust:
         ky = geometry["height"] + pad + 4
@@ -832,12 +844,23 @@ def svg_containers(layout: dict, state: str, overlay: str = "systems") -> str:
     return finish_svg(out, box_marks + edge_marks)
 
 
-def step_numbers(flow, state="after"):
-    """The number of each step in one version: steps the change adds take a letter after the step before them, and a
-    step the version does not draw has none ("")."""
+def drawn_steps(flow, state, nodes):
+    """Whether one version draws each step of a sequence flow: it has the step, and the participant and the box at each
+    end."""
+    ends = {
+        p["id"]: visible(p, state) and visible(nodes[p["box"]], state)
+        for p in flow["participants"]
+        if p["box"] in nodes
+    }
+    return [visible(step, state) and ends.get(step["from"]) and ends.get(step["to"]) for step in flow["steps"]]
+
+
+def step_numbers(flow, state, nodes):
+    """The number of each step in one version: steps Before does not draw take a letter after the step before them, and
+    a step the version does not draw has none ("")."""
     steps = flow["steps"]
-    drawn = [visible(step, state) for step in steps]
-    new = [appearance(step, state) == "new" for step in steps]
+    drawn = drawn_steps(flow, state, nodes)
+    new = [now and not earlier for now, earlier in zip(drawn, drawn_steps(flow, "before", nodes), strict=True)]
     if appearance(flow, state) == "new" or all(n for n, d in zip(new, drawn, strict=True) if d):
         count = iter(range(1, len(steps) + 1))
         return [str(next(count)) if d else "" for d in drawn]
@@ -915,7 +938,6 @@ def svg_flow(flow: dict, state: str, layout: dict, view: str) -> str:
         return "\n".join(out + ["</svg>"])
     out.extend(markers(prefix, ARROWS))
     marks = []
-    shown = set()
     for participant in participants:
         box = participant["box"]
         node = nodes[box]
@@ -923,7 +945,6 @@ def svg_flow(flow: dict, state: str, layout: dict, view: str) -> str:
             continue
         ident = participant["id"]
         status = appearance(node, state)
-        shown.add(ident)
         center = centers[ident]
         hbox = heights[box]
         out.append(
@@ -936,16 +957,16 @@ def svg_flow(flow: dict, state: str, layout: dict, view: str) -> str:
                 f'<text x="{center + 8}" y="{top + 16}" font-size="9.5" font-weight="700" '
                 f'fill="{C.SEC}"{ITALIC}>REMOVED</text>'
             )
-        if state == "after":
+        if marks_findings(layout, state):
             marks.extend(badges(layout["findings"], box, center + COLW / 2 - 6, top - hbox - 9))
-    for i, (step, number) in enumerate(zip(steps, step_numbers(flow, state), strict=True)):
-        source, target = step["from"], step["to"]
-        if not visible(step, state) or source not in shown or target not in shown:
+    for i, (step, number) in enumerate(zip(steps, step_numbers(flow, state, nodes), strict=True)):
+        if not number:
             continue
+        source, target = step["from"], step["to"]
         status = flow_status(step, flow, state)
         y = top + 44 + 50 * i
         out.extend(draw_step(step, y, centers[source], centers[target], number, prefix, status))
-        if state == "after":
+        if marks_findings(layout, state):
             target = f"step:{step['id']}"
             scoped_target = f"{view}:{target}"
             findings = layout["findings"]
@@ -1007,21 +1028,25 @@ def back_edges(flow):
         outgoing[edge["from"]].append(edge)
     starts = [node["id"] for node in flow["nodes"] if node["type"] == "start"]
     back, visited, on_path = set(), set(), set()
-
-    def walk(node):
-        visited.add(node)
-        on_path.add(node)
-        for edge in outgoing[node]:
-            target = edge["to"]
-            if target in on_path:
+    for first in [*starts, *nodes]:
+        if first in visited:
+            continue
+        # The path of the walk, each node with its edges still to follow: a list, so that a long flow can be walked.
+        path = [(first, iter(outgoing[first]))]
+        visited.add(first)
+        on_path.add(first)
+        while path:
+            node, edges = path[-1]
+            edge = next(edges, None)
+            if edge is None:
+                path.pop()
+                on_path.discard(node)
+            elif edge["to"] in on_path:
                 back.add(edge["id"])
-            elif target not in visited:
-                walk(target)
-        on_path.discard(node)
-
-    for node in [*starts, *nodes]:
-        if node not in visited:
-            walk(node)
+            elif edge["to"] not in visited:
+                visited.add(edge["to"])
+                on_path.add(edge["to"])
+                path.append((edge["to"], iter(outgoing[edge["to"]])))
     return back
 
 
@@ -1575,7 +1600,7 @@ def svg_logic(flow: dict, state: str, layout: dict, view: str) -> str:
     """Render a logic flow from its layout (see `logic_layout`), the same in every version: what a version does not
     have is left out, what it removes is drawn removed and what it adds is drawn new."""
     prefix = f"{quote(view, safe='')}-{state}"
-    shape = logic_layout(flow, layout)
+    shape = layout["logic"][view] if view in layout["logic"] else logic_layout(flow, layout)
     left, top, right, bottom = shape["bounds"]
     pad = 24
     w, h = right - left + 2 * pad, bottom - top + 2 * pad
@@ -1628,7 +1653,7 @@ def svg_logic(flow: dict, state: str, layout: dict, view: str) -> str:
             anchor = "middle" if loop["kind"] == "arc" else "start"
             out.extend(logic_label(lines, lx, ly, color, italic, anchor))
         out.append("</g>")
-        if state == "after" and ident in shape["label_boxes"]:
+        if marks_findings(layout, state) and ident in shape["label_boxes"]:
             bx, by_, _, _ = shape["label_boxes"][ident]
             marks.extend(badges(findings, target(ident), bx - 4, by_ + 6))
     boxes_of = layout["nodes"]
@@ -1638,7 +1663,7 @@ def svg_logic(flow: dict, state: str, layout: dict, view: str) -> str:
         actor = boxes_of.get(node.get("by"))
         box = shape["boxes"][ident]
         out.extend(draw_logic_node(node, box, prefix, flow_status(node, flow, state), actor))
-        if state == "after":
+        if marks_findings(layout, state):
             marks.extend(badges(findings, target(ident), box[0] + box[2] - 6, box[1] - 9))
     return finish_svg(out, marks)
 

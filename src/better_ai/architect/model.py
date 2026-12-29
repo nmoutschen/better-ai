@@ -199,10 +199,10 @@ def text_hashes(
     )
 
 
-def step_label_numbers(flow, states):
+def step_label_numbers(flow, states, nodes):
     """The number of each step for its label: the one of the first version after the change that draws it, else the one
     Before gives it."""
-    numbers = [diagram.step_numbers(flow, state) for state in (*states[1:], states[0])]
+    numbers = [diagram.step_numbers(flow, state, nodes) for state in (*states[1:], states[0])]
     return [next((n for n in column if n), "") for column in zip(*numbers, strict=True)]
 
 
@@ -262,7 +262,7 @@ def diagram_parts(design):
         participants = {p["id"]: nodes[p["box"]]["label"] for p in flow["participants"]}
         for participant in flow["participants"]:
             parts[f"box:{participant['box']}"]["ids"].extend(ids(view, "box", participant["id"]))
-        for step, number in zip(flow["steps"], step_label_numbers(flow, states), strict=True):
+        for step, number in zip(flow["steps"], step_label_numbers(flow, states, nodes), strict=True):
             ident = step["id"]
             route = f"{participants[step['from']]} to {participants[step['to']]}"
             description = f"{step.get('label', '')} (Flows, step {number})"
