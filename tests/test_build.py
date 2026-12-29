@@ -165,6 +165,14 @@ class TestBuild(BuildTestCase):
         self.assertIn("skills.json", result.stderr)
         self.assertFalse((self.repo.root / "skills").exists())
 
+    def test_a_class_named_as_a_module_but_for_case_is_not_taken_for_the_module(self):
+        # on a case-insensitive disk, theme.py also answers to the class name Theme
+        self.repo.write("src/better_ai/page/__init__.py", "from .theme import Theme\n")
+        self.repo.write("src/better_ai/page/theme.py", "class Theme:\n    pass\n")
+        self.repo.write("src/better_ai/cli.py", "from .page import Theme\n")
+        result = self.repo.run()
+        self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_a_symlink_in_the_source_is_refused(self):
         os.symlink("/etc/hosts", self.repo.root / "src" / "better_ai" / "page" / "link.js")
         git(self.repo.root, "add", "-f", "src/better_ai/page/link.js")

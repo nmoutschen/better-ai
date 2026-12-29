@@ -503,8 +503,11 @@ def import_failures(
     unbundled = []  # imports of a better_ai module the .pyz lacks, so it cannot start: the build refuses these
 
     def on_disk(dotted: str) -> str | None:
-        path = dotted.replace(".", "/")
-        return next((n for n in (f"{path}.py", f"{path}/__init__.py") if (src / n).is_file()), None)
+        path = src / dotted.replace(".", "/")
+        # by listed name: on a case-insensitive disk, is_file() also finds theme.py for a class named Theme
+        listed = {p.name for p in path.parent.iterdir()} if path.parent.is_dir() else set()
+        names = [(f"{path.name}.py", path.with_name(f"{path.name}.py")), (path.name, path / "__init__.py")]
+        return next((f.relative_to(src).as_posix() for entry, f in names if entry in listed and f.is_file()), None)
 
     def missing(dotted: str, name: str) -> None:
         path = dotted.replace(".", "/")
