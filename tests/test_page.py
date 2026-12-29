@@ -2,8 +2,10 @@
 shorter, long text, and work that is not done twice. The page under test is the fixture of test_page_shell.py."""
 
 import http.client
+import http.server
 import io
 import json
+import os
 import shutil
 import sys
 import tempfile
@@ -194,6 +196,108 @@ class OneServerTest(Fixture):
         self.assertEqual(code, 0, err)
         self.assertIn("Reply saved; the page shows it when served.", out)
         self.assertIsNone(brief._server_answering(self.unit()))
+
+    def stale_address(self, handler):
+        """This unit's files as a killed server left them, on a port that another program took since."""
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+        threading.Thread(target=server.serve_forever, kwargs={"poll_interval": page.POLL}, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        (self.unit_dir / ".server").write_text(f"http://127.0.0.1:{server.server_address[1]}/")
+        (self.unit_dir / ".server-token").write_text("stale")
+
+    def test_a_program_that_answers_200_to_everything_does_not_serve_the_unit_S26(self):
+        for body in (b"<html>app</html>", b"true", b"{}"):
+
+            class Anything(http.server.BaseHTTPRequestHandler):
+                def do_GET(self, body=body):
+                    self.rfile.read(int(self.headers.get("Content-Length") or 0))
+                    self.send_response(200)
+                    self.send_header("Content-Length", str(len(body)))
+                    self.end_headers()
+                    self.wfile.write(body)
+
+                do_POST = do_GET
+
+                def log_message(self, *args):
+                    pass
+
+            with self.subTest(body):
+                self.stale_address(Anything)
+                self.assertIsNone(page.served(self.unit()))
+
+        class Html(Anything):
+            def do_GET(self):
+                Anything.do_GET(self, b"<html>app</html>")
+
+        self.stale_address(Html)
+        (self.unit_dir / ".server-token").unlink()  # as a server from before the token left them
+        self.assertIsNone(page.served(self.unit()))
+        stop = self.stoppable()
+        thread, *_ = self.start("--linger", "0")  # so the unit can be served
+        stop.set()
+        thread.join(10)
+
+    def test_a_server_that_ignores_the_token_does_not_serve_the_unit_S26(self):
+        """Another unit's server: of the released version, which checks no token at /listening, and of one from before
+        the token, which checks none at all."""
+        real = page.Handler.do_GET
+
+        def released(handler):
+            return handler.send_json(True) if handler.path == "/listening" else real(handler)
+
+        with mock.patch.object(page.Handler, "do_GET", released):
+            self.other_unit_on_the_address()
+            self.assertIsNone(page.served(self.unit()))
+            (self.unit_dir / ".server").unlink()
+            _, host = self.serve()  # and a released server of this unit's own is found
+            self.assertEqual(page.served(self.unit()), f"http://{host}/")
+            with mock.patch.object(page.Handler, "has_token", lambda handler: True):
+                self.assertIsNone(page.served(self.unit()))
+
+    def test_of_two_serves_started_at_once_one_runs_and_the_other_gives_its_address_S13(self):
+        self.stoppable()
+        both, real = threading.Barrier(2), page._check_unit
+
+        def together(*args):
+            old = real(*args)
+            both.wait(10)  # both have checked their records, and look for a server at the same moment
+            return old
+
+        runs = []
+        with mock.patch.object(page, "_check_unit", together):
+            starting = [threading.Thread(target=lambda: runs.append(self.start())) for _ in range(2)]
+            for thread in starting:
+                thread.start()
+            for thread in starting:
+                thread.join(20)
+        self.assertEqual(len(runs), 2)
+        self.assertTrue(self.until(lambda: any(result for _, result, *_ in runs), 5), "both run")
+        self.assertEqual(sorted(thread.is_alive() for thread, *_ in runs), [False, True])
+        (said,) = [out.getvalue() for thread, _, out, _ in runs if not thread.is_alive()]
+        self.assertIn((self.unit_dir / ".server").read_text(), said)
+
+    def test_a_serve_stopped_while_it_writes_its_address_leaves_no_file_S13(self):
+        real = page.paths.write_state
+
+        def stopped(unit, name, *args):
+            real(unit, name, *args)
+            if name == page.ADDRESS:
+                raise KeyboardInterrupt
+
+        with mock.patch.object(page.paths, "write_state", stopped):
+            self.assertEqual(self.cli("serve", self.unit_arg)[0], 0)
+        self.assertFalse((self.unit_dir / ".server").exists())
+        self.assertFalse((self.unit_dir / ".server-token").exists())
+
+    def test_a_second_serve_says_how_to_stop_the_one_that_runs_S13(self):
+        self.stoppable()
+        self.start()
+        said = self.cli("serve", self.unit_arg)[1]
+        self.assertIn("run serve again", said)
+        self.assertIn(f"stop process {os.getpid()}" if shutil.which("lsof") else "stop that serve", said)
+        with mock.patch.object(page, "server_pid", return_value=None):
+            self.assertIn("stop that serve", self.cli("serve", self.unit_arg)[1])
 
     def test_whether_a_unit_is_served_is_a_function_of_the_unit_alone_S109(self):
         self.assertIsNone(page.served(self.unit()))
@@ -390,6 +494,7 @@ class ThreadRulesTest(unittest.TestCase):
     def test_the_rules_the_code_cites_are_in_a_tracked_file_S84(self):
         root = HERE.parent
         self.assertIn("docs/threads.md", page.threads.__doc__)
+        self.assertIn("docs/threads.md", (root / "src" / "better_ai" / "page" / "page.js").read_text())
         text = (root / "docs" / "threads.md").read_text()
         for state in ("Your turn", "Agent's turn", "Done"):
             self.assertIn(state, text)
