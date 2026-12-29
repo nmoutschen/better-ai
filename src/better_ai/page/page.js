@@ -220,30 +220,50 @@ function pageConversation(o) {
     toast.textContent = text; toast.className = 'toast ' + (kind || ''); toast.hidden = false;
     if (kind !== 'error' && kind !== 'busy') toastTimer = setTimeout(function () { toast.hidden = true; }, 2500);
   }
+  // Runs code that draws the page. What it throws is a bug in the page, not a lost connection: it is said once, and
+  // what called it carries on, so no event is read or sent twice.
+  var broken = false;
+  function draw(work) {
+    try { work(); } catch (e) {
+      if (typeof console !== 'undefined') console.error(e);
+      if (broken) return;
+      broken = true;
+      var why = 'This page hit an error: ' + ((e && e.message) || e) + '. Tell the ' + pageRole() + '.';
+      flash(why, 'error'); say(why, true);
+    }
+  }
+  function refusal(message) { var e = new Error(message); e.refused = true; return e; }
+  // The server's answer to a send. An answer that is no JSON, such as the one to a request too long to read, is a
+  // refusal too: the server is there.
+  function saved(r) {
+    var why = r.status === 413 ? 'It is too long to send.' : 'The server refused it (status ' + r.status + ').';
+    return r.json().then(function (answer) {
+      if (answer.error) { if (answer.error.code === -32001) pageStale(); throw refusal(answer.error.message); }
+      if (r.ok === false) throw refusal(why);
+    }, function (error) { throw r.ok === false ? refusal(why) : error; });
+  }
   // DONE runs once the server saved the action; FAIL when it did not, such as to enable a button again. The user's text
   // stays where it was typed: DONE is what clears it. A refusal by the server, such as an event its schema rejects, shows
-  // the server's reason; only an unreachable server is shown as closed.
-  function send(method, params, what, done, fail) {
+  // the server's reason; only an unreachable server is shown as closed. LEAVING: the page is going away, so the request
+  // has to outlive it.
+  function send(method, params, what, done, fail, leaving) {
     if (o.readOnly) return;
     var event = Object.assign({ type: method, at: new Date().toISOString().slice(0, 19) + 'Z', by: 'user' }, params);
-    if (o.apply) o.apply(event, true);
+    if (o.apply) draw(function () { o.apply(event, true); });
     if (!o.served) { log.push(event); renderThread(); flash(what + ' saved on this page. ' + (o.unsent || ''), 'ok'); if (done) done(); return; }
     flash('Sending ' + what.toLowerCase() + '…', 'busy');
-    pageFetch('/rpc', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    pageFetch('/rpc', { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: !!leaving,
       body: JSON.stringify({ jsonrpc: '2.0', id: ++rpcId, method: method, params: params }) })
-      .then(function (r) { return r.json(); })
-      .then(function (r) {
-        if (r.error) { if (r.error.code === -32001) pageStale(); var refused = new Error(r.error.message); refused.refused = true; throw refused; }
-        return r;
-      })
+      .then(saved)
       .then(function () {
-        flash('✓ ' + what + ' sent to the ' + agent.toLowerCase(), 'ok'); say(''); if (done) done(); if (o.afterSend) o.afterSend();
+        flash('✓ ' + what + ' sent to the ' + agent.toLowerCase(), 'ok'); say('');
+        draw(function () { if (done) done(); if (o.afterSend) o.afterSend(); });
       }, function (error) {
-        undo();
+        draw(undo);
         var refused = error && error.refused;
         flash('Not sent: ' + what.toLowerCase() + '. ' + (refused ? error.message : 'The page is closed.'), 'error');
         say(refused ? 'Not sent: ' + error.message : 'Not sent: the page is closed. Ask the ' + pageRole() + ' to restart it.', true);
-        if (fail) fail();
+        if (fail) draw(fail);
       });
   }
   // An event that was applied at once but not saved goes: the page's model is rebuilt from the log, which it never reached.
@@ -406,12 +426,20 @@ function pageConversation(o) {
   // so closing several threads in a row keeps an Undo for each, next to what it undoes.
   function close(t, first) {
     var k = keyOf(t);
-    closing[k] = { first: first, timer: setTimeout(function () {
-      delete closing[k]; closed[k] = true;
-      send('accept', { to: t.id }, 'Close', null, function () { delete closed[k]; renderThread(); });
-      renderThread();
-    }, CLOSE_MS) };
+    closing[k] = { first: first, id: t.id, timer: setTimeout(function () { commitClose(k); }, CLOSE_MS) };
     focusAfter = 'undo:' + k; renderThread();
+  }
+  function commitClose(k, leaving) {
+    var c = closing[k];
+    clearTimeout(c.timer); delete closing[k]; closed[k] = true;
+    send('accept', { to: c.id }, 'Close', null, function () { delete closed[k]; renderThread(); }, leaving);
+    renderThread();
+  }
+  // A page hidden or left may never run a timer again, so the closes still in their window are sent at once.
+  if (typeof addEventListener === 'function') {
+    var leave = function () { Object.keys(closing).forEach(function (k) { commitClose(k, true); }); };
+    addEventListener('pagehide', leave);
+    addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') leave(); });
   }
   function closedRow(t, k) {
     var li = el('li', 'trow closing'), c = closing[k], p = el('div', 'tclosed'), g = el('span', 'tgist');
@@ -475,7 +503,7 @@ function pageConversation(o) {
         link('Delete', 'Delete comment ' + e0.n, function () { o.remove(it); }));
     }
     function act(b, name) { acts.append(keyed(b, 'act:' + name + ':' + k)); }
-    // The controls of the thread's state, the same for every kind (states.md, Controls): ✓ first on every thread you
+    // The controls of the thread's state, the same for every kind (docs/threads.md, Controls): ✓ first on every thread you
     // have not closed (Close, or Confirm done), then Answer or Reply, then Reopen on a done one; a thread you closed
     // offers Reopen only. A page's own kind brings its own Answer or Reply, such as a decision's Use the default and
     // Answer, which take that place. A thread without an id, such as a verdict from before verdicts had one, offers
@@ -496,14 +524,18 @@ function pageConversation(o) {
     return li;
   }
   // The threads as the page shows them: a close sent but not yet in the log already counts as closed.
+  // The threads depend on the log alone, so they are worked out again only once it changes. What is kept is not
+  // changed: a thread being closed is a copy.
+  var folded = { log: null, length: 0, threads: [] };
   function current() {
-    threads = pageThreads(log, itemKinds);
-    var shown = threads.filter(function (t) {
+    if (folded.log !== log || folded.length !== log.length) folded = { log: log, length: log.length, threads: pageThreads(log, itemKinds) };
+    threads = folded.threads.slice();
+    threads.forEach(function (t, i) {
       var k = keyOf(t);
       if (closed[k] && t.closedByUser) delete closed[k];
-      else if (closed[k]) { t.state = 'done'; t.closedByUser = true; }
-      return !t.deleted && (PLAIN.indexOf(t.root.type) >= 0 || kinds[t.root.type]);
+      else if (closed[k]) threads[i] = Object.assign({}, t, { state: 'done', closedByUser: true });
     });
+    var shown = threads.filter(function (t) { return !t.deleted && (PLAIN.indexOf(t.root.type) >= 0 || kinds[t.root.type]); });
     state = pinStates();
     return shown;
   }
@@ -647,7 +679,7 @@ function pageConversation(o) {
     if (note.textContent !== text) note.textContent = text;
   }
   function start() {
-    renderThread();
+    draw(renderThread);
     if (!o.served) return;
     (function count() {
       pageFetch('/old').then(function (r) { return r.json(); }).then(function (n) {
@@ -662,10 +694,18 @@ function pageConversation(o) {
     if (streaming) (function stream(after) {
       pageFetch('/events?after=' + after).then(function (r) { return r.json(); }).then(function (r) {
         connected(true);
-        r.events.forEach(function (e) { log.push(e); if (o.apply) o.apply(e, false); });
-        // A new reply from the agent is announced once, in the toast, which screen readers read as a status.
-        if (after > 0) r.events.forEach(function (e) { if (e.type === 'reply') flash(agent + ': ' + pageMarkdownText(e.text).slice(0, 120), 'ok'); });
-        if (r.events.length) renderThread();
+        // A log shorter than the place asked from was cut or replaced: what the page holds goes, and it reads again.
+        if (r.total < after) {
+          log = []; closed = {};
+          draw(function () { if (o.reset) o.reset(); renderThread(); });
+          return stream(0);
+        }
+        r.events.forEach(function (e) { log.push(e); if (o.apply) draw(function () { o.apply(e, false); }); });
+        draw(function () {
+          // A new reply from the agent is announced once, in the toast, which screen readers read as a status.
+          if (after > 0) r.events.forEach(function (e) { if (e.type === 'reply') flash(agent + ': ' + pageMarkdownText(e.text).slice(0, 120), 'ok'); });
+          if (r.events.length) renderThread();
+        });
         stream(r.total);
       }).catch(function (e) { if (e && e.stale) return; connected(false); pagePollAgain(function () { stream(after); }, 2000); });
     })(0);
@@ -703,7 +743,7 @@ function pageTime(at) {
   return isNaN(d) ? '' : ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
 }
 
-// The threads of a LOG, each in one state of the one machine every thread follows (.design/conversation-panel/states.md).
+// The threads of a LOG, each in one state of the one machine every thread follows (docs/threads.md).
 // Kept apart from the drawing so it can be tested without a browser; `threads` in src/better_ai/page/__init__.py gives
 // the same threads for the same log, and tests/fixtures/threads.json holds the logs both are run on.
 // ITEMKINDS: the user's kinds the agent tracks (comment, note, ...). Each thread, in the order it started:
@@ -1213,14 +1253,6 @@ function pageApprovalItem(entry, log) {
   li.append(head, body);
   if (e.label && e.text) { var note = document.createElement('p'); note.className = 'body'; note.textContent = e.text; li.append(note); }
   return li;
-}
-
-// The user's confirmation of a requirement, in the wording shown. Only where the page declares `confirm`.
-function pageConfirm(conversation, requirement, wording, text, done, fail) {
-  if (!pageCan('confirm')) return false;
-  conversation.send('confirm', { id: 'confirm-' + Date.now().toString(36), requirement: requirement, wording: wording, text: text },
-    'Confirmation', done, fail);
-  return true;
 }
 
 // Text as HTML: every character that could open markup is written as an entity.

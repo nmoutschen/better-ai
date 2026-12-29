@@ -177,7 +177,11 @@ class Design(unittest.TestCase):
 
     def test_the_parts_no_page_uses_are_gone(self):
         src = ROOT / "src" / "better_ai"
-        for file, gone in (("page/page.js", "pageConfirm"), ("page/page.css", ".mini"), ("design/canvas.css", ".deleted")):
+        for file, gone in (
+            ("page/page.js", "pageConfirm"),
+            ("page/page.css", ".mini"),
+            ("design/canvas.css", ".deleted"),
+        ):
             self.assertNotIn(gone, (src / file).read_text(encoding="utf-8"), file)
 
 

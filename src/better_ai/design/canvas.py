@@ -3,7 +3,7 @@
 `serve` (the shared page module) shows it live; `render` writes the same page as one file, `index.html`, in the unit.
 The page builds its frames from the data `load` returns, so what the unit holds is never put into the page's markup.
 A version's HTML is read from the unit, and the files it links by a relative path, when they are in the unit, are
-embedded in it, so the page needs no other file.
+embedded in it, so the page needs no other file. `render` and `serve` warn about each link that stays as it was.
 """
 
 from __future__ import annotations
@@ -12,22 +12,25 @@ import base64
 import html
 import json
 import mimetypes
+import os
 import posixpath
 import re
+import sys
+import urllib.parse
+from html.parser import HTMLParser
 
 from .. import cli, page, paths
 from ..paths import Refused, Unit
 from ..skill import Skill
-from .checks import is_page, page_reason, version_path
+from .checks import PAGE, is_page, page_reason, version_path
 
 SIZE = re.compile(r"(\d{3,4})(?:x(\d{3,4}))?")  # the whole value: fullmatch
-# `src` of any element, and `href` of a <link> (a style sheet, an icon): files that a version needs to look right. A link
-# to another page (<a href>) is left alone.
-SRC = re.compile(r"""(\bsrc\s*=\s*)(["'])([^"'#?]+)(?:[?#][^"']*)?\2""", re.I)
-LINK = re.compile(r"<link\b[^>]*>", re.I)
-HREF = re.compile(r"""(\bhref\s*=\s*)(["'])([^"'#?]+)(?:[?#][^"']*)?\2""", re.I)
-STYLE = re.compile(r"(<style\b[^>]*>)(.*?)(</style>)", re.I | re.S)
-URL = re.compile(r"""url\(\s*(["']?)([^"')]+)\1\s*\)""", re.I)
+# What a style sheet loads: url() and @import. A comment is matched first, so a link inside one is left alone.
+CSS_LINK = re.compile(
+    r"""/\*.*?\*/|url\(\s*(?:"([^"]*)"|'([^']*)'|([^"'()\s]+))\s*\)|@import\s+(?:"([^"]*)"|'([^']*)')""", re.I | re.S
+)
+# One candidate of a `srcset`: its address, which may hold commas (a data: address does), and its descriptor.
+CANDIDATE = re.compile(r"[\s,]*(\S*[^\s,])(?:,+|(\s[^,]*))?")
 REMOTE = re.compile(r"^(?:[a-z][a-z0-9+.-]*:|//|#)", re.I)
 MAX_EMBED = 5_000_000  # bytes of one embedded file; a larger one stays a link
 DEFAULTS = ("1280x800", "375x700")
@@ -61,56 +64,131 @@ def read_head(unit: Unit) -> dict:
     return head
 
 
-def _embed(unit: Unit, folder: str, link: str, warnings: set, seen: tuple = ()) -> str | None:
-    """The `data:` address of the file a relative `link` (from a file in `folder`) names, if it is a file of the unit."""
-    if REMOTE.match(link) or "\0" in link:
-        return None
-    path = version_path(posixpath.normpath(posixpath.join(folder, link)))
+def _read(unit: Unit, path: str | None) -> tuple[bytes, str]:
+    """The bytes of a file of the unit, or why it cannot be had, as words that follow "which is"."""
+    if path is None:
+        return b"", "outside the unit"
     try:
-        if path is None:
-            raise FileNotFoundError(link)
-        data = paths.read_bytes(unit, path)
-    except (OSError, ValueError, Refused):
-        warnings.add(link)
-        return None
-    if len(data) > MAX_EMBED:
-        warnings.add(link)
-        return None
-    kind = mimetypes.guess_type(path)[0] or "application/octet-stream"
-    if kind == "text/css" and path not in seen:  # a style sheet's own url() are relative to the sheet
-        text = _urls(unit, posixpath.dirname(path), data.decode("utf-8", "replace"), warnings, (*seen, path))
-        data = text.encode("utf-8")
-    if kind in ("text/css", "text/javascript", "application/javascript", "text/html"):
-        kind += ";charset=utf-8"
-    return f"data:{kind};base64,{base64.b64encode(data).decode('ascii')}"
+        return paths.read_bytes(unit, path), ""
+    except FileNotFoundError:
+        return b"", "not a file of the unit"
+    except Refused as error:
+        if "symlink" in str(error):
+            return b"", "a symlink (copy the file into the unit)"
+        return b"", "not a file of the unit"
+    except (OSError, ValueError) as error:
+        return b"", f"not readable ({getattr(error, 'strerror', None) or error})"
 
 
-def _urls(unit: Unit, folder: str, css: str, warnings: set, seen: tuple = ()) -> str:
-    def swap(match):
-        found = _embed(unit, folder, match.group(2), warnings, seen)
-        return f'url("{found}")' if found else match.group(0)
+class _Embedder:
+    """Puts into one file of the unit the files it links by a relative path. `file` is the file read, `seen` the files
+    it was reached through, so that two files that link each other end."""
 
-    return URL.sub(swap, css)
+    def __init__(self, unit: Unit, file: str, warnings: set, seen: tuple = ()):
+        self.unit, self.file, self.warnings, self.seen = unit, file, warnings, (*seen, file)
+
+    def warn(self, link: str, reason: str) -> None:
+        self.warnings.add(f"{self.file} links {link}, which {reason}: the page may not show it.")
+
+    def address(self, link: str) -> str | None:
+        """The `data:` address of the file a relative `link` names, or None: the link then stays as it was."""
+        link = link.strip()
+        if REMOTE.match(link):
+            return None
+        named = urllib.parse.unquote(link.split("#")[0].split("?")[0])
+        if not named:
+            return None
+        path = version_path(posixpath.normpath(posixpath.join(posixpath.dirname(self.file), named)))
+        data, reason = _read(self.unit, path)
+        if not reason and len(data) > MAX_EMBED:
+            reason = f"over {MAX_EMBED // 1_000_000} MB"
+        if reason:
+            self.warn(link, f"is {reason}")
+            return None
+        kind = mimetypes.guess_type(path)[0] or "application/octet-stream"
+        if kind in ("text/css", "text/html") and path not in self.seen:  # its own links are relative to it
+            inner = _Embedder(self.unit, path, self.warnings, self.seen)
+            text = data.decode("utf-8", "replace")
+            data = (inner.css(text) if kind == "text/css" else inner.html(text)).encode("utf-8")
+        if kind in ("text/css", "text/javascript", "application/javascript", "text/html"):
+            kind += ";charset=utf-8"
+        return f"data:{kind};base64,{base64.b64encode(data).decode('ascii')}"
+
+    def css(self, text: str) -> str:
+        def swap(match):
+            link = next((g for g in match.groups() if g is not None), None)
+            found = self.address(link) if link is not None else None
+            if not found:
+                return match.group(0)
+            return f'url("{found}")' if match.group(0)[:1] != "@" else f'@import url("{found}")'
+
+        return CSS_LINK.sub(swap, text)
+
+    def attribute(self, tag: str, name: str, value: str) -> str:
+        """The value an attribute of a start tag gets."""
+        if name == "style":
+            return self.css(value)
+        if name in ("srcset", "imagesrcset"):
+            found = [(url, self.address(url) or url, size or "") for url, size in CANDIDATE.findall(value)]
+            if all(url == new for url, new, _ in found):
+                return value
+            return ", ".join(new + size for _, new, size in found)
+        if tag == "use" and name in ("href", "xlink:href"):
+            # A browser does not load a `data:` address here, so embedding the file would not help.
+            if value.strip() and not REMOTE.match(value.strip()):
+                self.warn(value, "an embedded page cannot load (put the symbol in the version)")
+            return value
+        linked = name in ("src", "poster", "background") or (tag == "object" and name == "data")
+        linked = linked or (tag in ("link", "image", "feimage", "script") and name in ("href", "xlink:href"))
+        return (self.address(value) or value) if linked else value
+
+    def html(self, document: str) -> str:
+        parser = _Tags(self, document)
+        try:
+            parser.feed(document)
+            parser.close()
+        except AssertionError:  # what Python's parser raises for some broken markup
+            self.warnings.add(f"{self.file} cannot be read as HTML: the files it links are not all embedded.")
+        out, done = [], 0
+        for start, end, text in parser.edits:
+            out += [document[done:start], text]
+            done = end
+        return "".join(out) + document[done:]
 
 
-def embed_links(unit: Unit, file: str, doc: str, warnings: set) -> str:
-    """The version's HTML with the files it links by a relative path, when they are in the unit, embedded."""
-    folder = posixpath.dirname(file)
+class _Tags(HTMLParser):
+    """The parts of a document to replace, as (start, end, text): each start tag with a link to embed, and each style
+    sheet. Everything else stays as it is written."""
 
-    def source(match):
-        found = _embed(unit, folder, match.group(3).strip(), warnings)
-        return f"{match.group(1)}{match.group(2)}{found}{match.group(2)}" if found else match.group(0)
+    def __init__(self, embedder: _Embedder, document: str):
+        super().__init__(convert_charrefs=False)
+        self.embedder, self.edits, self.style = embedder, [], False
+        self.lines = [0, *(m.end() for m in re.finditer("\n", document))]
 
-    def link(match):
-        tag = match.group(0)
-        return HREF.sub(lambda m: source(m), tag)
+    def replace(self, old: str, new: str) -> None:
+        line, column = self.getpos()
+        start = self.lines[line - 1] + column
+        if new != old:
+            self.edits.append((start, start + len(old), new))
 
-    def style(match):
-        return match.group(1) + _urls(unit, folder, match.group(2), warnings) + match.group(3)
+    def handle_starttag(self, tag, attrs):
+        self.style = tag == "style"
+        changed = [(n, v if v is None else self.embedder.attribute(tag, n, v)) for n, v in attrs]
+        if changed != attrs:
+            raw = self.get_starttag_text()
+            written = "".join(f" {n}" if v is None else f' {n}="{html.escape(v)}"' for n, v in changed)
+            self.replace(raw, f"<{tag}{written}{'/' if raw.endswith('/>') else ''}>")
 
-    doc = LINK.sub(link, doc)
-    doc = SRC.sub(source, doc)
-    return STYLE.sub(style, doc)
+    def handle_startendtag(self, tag, attrs):
+        self.handle_starttag(tag, attrs)
+        self.style = False
+
+    def handle_endtag(self, tag):
+        self.style = False
+
+    def handle_data(self, data):
+        if self.style:
+            self.replace(data, self.embedder.css(data))
 
 
 def version_data(unit: Unit, version: dict, warnings: list) -> dict:
@@ -123,20 +201,15 @@ def version_data(unit: Unit, version: dict, warnings: list) -> dict:
         return {"label": label, "src": version["address"]}
     file = version.get("file")
     path = version_path(file)
-    try:
-        if path is None:
-            raise Refused(f"{file} is not a path inside the unit")
-        doc = paths.read_bytes(unit, path).decode("utf-8", "replace")
-    except (OSError, ValueError, Refused):
-        warnings.append(f"{file} is not a file of the unit.")
-        return {
-            "label": label,
-            "srcdoc": f"<p style='font:16px sans-serif;padding:1em'>{html.escape(str(file), quote=False)} is not a file of the unit.</p>",
-        }
+    data, reason = _read(unit, path)
+    if reason:
+        problem = f"{file} is {reason}."
+        warnings.append(problem)
+        shown = html.escape(problem, quote=False)
+        return {"label": label, "srcdoc": f"<p style='font:16px sans-serif;padding:1em'>{shown}</p>"}
     missed: set = set()
-    doc = embed_links(unit, path, doc, missed)
-    for link in sorted(missed):
-        warnings.append(f"{file} links {link}, which is not a file of the unit: the page may not show it.")
+    doc = _Embedder(unit, path, missed).html(data.decode("utf-8", "replace"))
+    warnings.extend(sorted(missed))
     return {"label": label, "srcdoc": doc}
 
 
@@ -158,34 +231,35 @@ def data_of(unit: Unit) -> tuple[dict, list]:
     return data, warnings
 
 
+REPORTED: set = set()  # the warnings `serve` has printed, as (unit, warning): each is printed once
+
+
+@page.serve_guard("design-better")  # so that `serve` warns as it starts, before any page asks for the data
 def load(unit: Unit) -> dict:
-    """`/data`: a head or a version that cannot be read is an `error` the page shows, never a failed request."""
+    """`/data`: a head or a version that cannot be read is an `error` the page shows, never a failed request. `serve`
+    prints what `render` warns about."""
     try:
-        data, _ = data_of(unit)
+        data, warnings = data_of(unit)
     except Refused as error:
         return {"error": str(error), "title": "Versions", "question": "", "sizes": [], "versions": []}
+    for warning in warnings:
+        if (unit.path, warning) not in REPORTED:
+            REPORTED.add((unit.path, warning))
+            print(f"warning: {warning}", file=sys.stderr, flush=True)
     return data
 
 
 def revision(unit: Unit) -> str:
-    """What the page reloads on: the head, and each version's file."""
-    parts = []
+    """What the page reloads on: the head, and every file of the unit, since a version may embed any of them. The log
+    and the page `render` writes are left out: neither changes what a version shows."""
     try:
         head = read_head(unit)
     except Refused:
         return "missing"
-    parts.append(json.dumps(head, sort_keys=True))
-    for version in head.get("versions") if isinstance(head.get("versions"), list) else []:
-        path = version_path(version.get("file")) if isinstance(version, dict) else None
-        if path is None:
-            continue
-        try:
-            stat = unit.target(path).stat()
-        except (OSError, ValueError, Refused):
-            parts.append(f"{path}:missing")
-        else:
-            parts.append(f"{path}:{stat.st_mtime_ns}:{stat.st_size}")
-    return page.revision_of(*parts)
+    own = {os.path.join(unit.path, name) for name in (page.LOG, PAGE)}
+    files = sorted(page.unit_files(unit.path).items())
+    changed = [f"{path}:{stat}" for path, stat in files if path not in own and not path.endswith(".tmp")]
+    return page.revision_of(json.dumps(head, sort_keys=True), *changed)
 
 
 def static_data(unit: Unit, run: cli.Run) -> dict:

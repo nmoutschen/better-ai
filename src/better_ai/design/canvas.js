@@ -89,13 +89,12 @@
   var status = document.getElementById('status'); status.replaceChildren(controls); controls.hidden = false;
   var labels = data.versions.map(function (v) { return v.label; }), current = 0;
   var viewButtons = document.querySelectorAll('[data-view]'), pickButtons = document.querySelectorAll('[data-pick]');
-  // In the bar, a two-option setting shows only its current option; clicking it picks the other one.
+  // In the bar, a setting shows only its current option; clicking it picks the next one, round to the first.
   document.querySelectorAll('.controls > .seg.cycle').forEach(function (seg) {
     seg.addEventListener('click', function (e) {
       var b = e.target.closest('button'); if (!b || b.getAttribute('aria-pressed') !== 'true' || seg.dataset.cycling) return;
-      var other = Array.prototype.filter.call(seg.querySelectorAll('button'), function (x) { return x !== b; })[0];
-      if (!other) return;
-      e.stopImmediatePropagation(); seg.dataset.cycling = '1'; other.click(); delete seg.dataset.cycling; other.focus();
+      var options = Array.prototype.slice.call(seg.querySelectorAll('button')), next = options[(options.indexOf(b) + 1) % options.length];
+      e.stopImmediatePropagation(); seg.dataset.cycling = '1'; next.click(); delete seg.dataset.cycling; next.focus();
     }, true);
   });
   // Every setting in the toolbar is one segmented choice between options; the chosen one is filled.
@@ -230,7 +229,7 @@
     if (e.target.closest('input, textarea, select, [contenteditable]')) return;
     if (e.key === ' ' || e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
       if (e.target.tagName === 'BUTTON' && e.key === ' ') return;
-      show((current + 1) % labels.length); e.preventDefault();
+      show((current + (e.key === 'ArrowLeft' ? labels.length - 1 : 1)) % labels.length); e.preventDefault();
     }
   });
   // Full size is the switch view opened on that version: one version fills the viewer, the tabs pick another,
@@ -607,11 +606,15 @@
   }
   }
 
+  function complain(words) { var problem = document.getElementById('canvas-problem'); problem.textContent = words; problem.hidden = false; }
+  // An error while the page draws is a bug in it, which a restart does not fix: it says what failed.
+  function draw(data) {
+    try { boot(data); } catch (e) { complain('The page could not draw its versions: ' + e.message + '. Tell the agent.'); }
+  }
   var carried = document.getElementById('page-data');
-  if (carried) boot(JSON.parse(carried.textContent));
-  else pageFetch('/data').then(function (r) { return r.json(); }).then(boot).catch(function (e) {
+  if (carried) draw(JSON.parse(carried.textContent));
+  else pageFetch('/data').then(function (r) { return r.json(); }).then(draw).catch(function (e) {
     if (e && e.stale) return;  // page.js shows that the page is out of date; nothing else is true
-    var problem = document.getElementById('canvas-problem');
-    problem.textContent = 'The page could not load its versions: ask the agent to restart it.'; problem.hidden = false;
+    complain('The page could not load its versions: ask the agent to restart it.');
   });
 })();

@@ -2,7 +2,7 @@
 
 better-ai's pages share one look: the live pages the skills serve (boards) and the better-ai website. It is the n14n "Journal" language, applied to two kinds of page:
 
-- **Board**: a live page a skill serves while an agent works, such as research-better's board, code-better's dashboard, design-better's canvas, show-better's canvas and architect-better's design page. One window, no page scroll, the conversation with the agent in a fixed right column.
+- **Board**: a live page a skill serves while an agent works, such as research-better's board, code-better's dashboard, design-better's canvas, show-better's canvas, architect-better's design page and discover-better's board. One window, no page scroll, the conversation with the agent in a fixed right column.
 - **Article page**: a page to read, such as a page of the website or a document a skill writes. Scrolls, with a column of prose.
 
 [DESIGN.html](DESIGN.html) shows the colours, type and components rendered from the shared stylesheet.
@@ -13,7 +13,7 @@ better-ai's pages share one look: the live pages the skills serve (boards) and t
 |---|---|---|
 | Tokens and shared components | `src/better_ai/page/page.css` | The one copy. Every board's page loads it, and no board restyles what it defines. |
 | The conversation column | `src/better_ai/page/page.js`, `shell.html` | The one copy, as page.css. |
-| What only one board shows | `src/better_ai/*/` (`board.css`, `dashboard.css`, `canvas.css`, `show.css`, `page.css` in architect) | Uses only the tokens and components below. |
+| What only one board shows | `src/better_ai/*/` (`board.css`, `dashboard.css`, `canvas.css`, `show.css`, `page.css` in architect and discover) | Uses only the tokens and components below. |
 | This document | `DESIGN.md`, `DESIGN.html` | The names here are the names in page.css. DESIGN.html holds copies of page.css and page.js, so it works as a single file: after changing either, paste it again into DESIGN.html (the test says which). |
 
 `tests/test_design.py` fails when a page uses a colour that is not in the colour table below, a raw px value for a space or a type size, a `font` shorthand that is not a `--font-*` token, or when this document and page.css disagree.
@@ -196,8 +196,8 @@ Every board has the same banner, drawn by `page/banner.py`: the shell and show-b
 | Pattern | Layout of the view | Board |
 |---|---|---|
 | Tool row and canvas | `.tools`: the legend on the left, the view's buttons on the right; then one drawing that takes the rest of the height and pans and zooms inside its frame | research, show |
-| Cards and fixed list | the agents at work as cards: a section label and legend, then cards in a grid that scroll; under them a list fixed at the bottom of the view, five rows high, scrolling on its own | code |
-| Tabs and sections | `.tabs` fixed at the top of the view, then one section at a time; the view scrolls under the tabs | architect |
+| Key and timeline tables | a legend and the time range on one row, then the Working, Pending and Merged tables, one row per task with its state and a timeline on a shared time axis; the view scrolls | code |
+| Tabs and sections | `.tabs` fixed at the top of the view, then one section at a time; the view scrolls under the tabs | architect, discover |
 | Versions side by side | a label row per version (its name, Full size, and thumbs up and down from three versions), then the versions in equal columns on the neutral surround, each scrolling inside its frame | canvas |
 
 - A new board uses one of these patterns. A new pattern is a change to this document.
@@ -210,11 +210,11 @@ From top to bottom:
 
 The side column holds the conversation, and above it a list of the agents at work when they are not what the view shows.
 
-1. Optional: the agents at work, with a section label, at most 30% of the height, scrolling on its own (research). Put them here when a run can have many agents, up to about twenty, and the view shows something else, such as the map. Put them in the view, as cards, when the agents are what the user watches (code).
+1. Optional: the agents at work, with a section label, at most 30% of the height, scrolling on its own (research, architect, discover). Put them here when the view shows something else, such as the map. When the view shows the agents' work itself, as code-better's task rows do, leave the list out.
 2. `.notes-top`: the label "Conversation", and the All / Open filter when the board has items the user accepts.
 3. `p.empty` until the first message; it says what the user can click to comment, and that they can write below.
 4. `ol.thread`: the items in time order. What waits for the user comes last, next to the message box.
-5. `.composer`: a panel for a decision when one is open (`.decide`), the `.unwatched` notice, the label "Message to …" naming the agent, the box, then `.send`: Send first, then the quiet buttons (Decide…, Copy all, Review again…), then the status line.
+5. `.composer`: a panel for a decision when one is open (`.decide`), the `.unwatched` notice, the label "Message to …" naming the agent, the box, then `.send`: Send first, then the quiet buttons (Approve… or Review again…, and Copy all), then the status line.
 
 - What waits for the user comes last in the thread. A button figure in the banner may also count it and go to it.
 - A page opened as a file, with no agent, hides the side column and the view takes the whole width (show-better).
@@ -245,7 +245,7 @@ All of these are in page.css. A board that needs one uses it; it does not restyl
 ### Banner buttons
 
 - Use for: the board's modes, views and actions in the banner, such as Comment, Switch and Export.
-- Markup: `button.tool`, `button.morebtn` for a menu, or `.seg.cycle` for a setting with two options, which shows the current option as one button. Each holds an 18px icon and a `<span>` with its word, and has an `aria-label`.
+- Markup: `button.tool`, `button.morebtn` for a menu, or `.seg.cycle` for a setting with a few options, which shows the current option as one button and takes the next on a click. Each holds an 18px icon and a `<span>` with its word, and has an `aria-label`.
 - Every banner button looks the same: on-primary outline, icon and word in small capitals, no fill. The word says which option is on.
 - States: hover fills on-primary; an open menu's button stays filled while the menu is open.
 - Under 900px a banner button shows its icon only.
@@ -270,9 +270,8 @@ All of these are in page.css. A board that needs one uses it; it does not restyl
 | Class | Use |
 |---|---|
 | `.btn` | the main action of a place: Send, Answer |
-| `.btn--quiet` | the other actions: Reply, Decide…, Copy all |
+| `.btn--quiet` | the other actions: Reply, Approve…, Copy all |
 | `.btn--sm` | an action inside a conversation item |
-| `.mini` | a small square action, such as a thumbs up |
 
 - Labels are uppercase `--font-small-strong` (`--font-label` on a small button). Square corners. A button names its action.
 
@@ -391,3 +390,4 @@ None. A conflict between a rule above and a page is listed here until the user d
 - 2026-11-21: pop-ups lost the 2px ink border for the n14n band (the user's decision): the outline read heavy against the Journal style. Details pop-ups now open with a header (what, title, full question) and labelled sections; the research board shows a question's claims open, not folded, and states its status as a phrase instead of a dot-joined line.
 - 2026-11-28: one banner for every board (the user's decision), replacing the stats header and the question header: the skill's mark (Key Frets, 7 × 7 cells, also the tab icon) and name, a one-line title and sub-title from each skill's `heading`, figures then buttons, all centred. Every board has a sub-title; show-better's `subtitle` replaced its `question`. Figure labels are one word and the progress meters are gone. Banner buttons have one outlined look: the canvas's two-option buttons are no longer filled.
 - 2026-12-01: colours named by role (`--background`, `--primary`, `--highlight`…) instead of by hue, with n14n's values unchanged, so that a brand theme (`.better/theme.json`) can give each role its own value. show-better's drawings use the same roles and four series colours.
+- 2026-12-29: brought up to date with the boards: code-better's view is its task timeline, discover-better's board is listed, the canvas's button reads Approve…, a `.seg.cycle` can hold more than two options, and `.mini`, which no page used, is gone.
