@@ -243,6 +243,13 @@ def old_count(unit: Unit) -> int:
     return scan_cached(unit)["old"]
 
 
+def problems(unit: Unit) -> list[schema.Error]:
+    return [
+        schema.Error(str(unit.path / e["file"]), e["line"], e["field"], e["message"])
+        for e in scan_cached(unit)["errors"]
+    ]
+
+
 # ---------- Closed questions: a message from the worker, once its one-line answer (gist) is written ----------
 
 ANNOUNCED: set = set()  # (board, question, worker, status) closes already in the log or present when the viewer started
@@ -326,6 +333,7 @@ SPEC = page.register(
         empty="Nothing yet. Click a question or an agent to ask about it, or write to the coordinator below.",
         stopped=board_stopped,
         old_count=old_count,
+        problems=problems,
         tick=tick,
         rendered=RENDERED,
     ),
