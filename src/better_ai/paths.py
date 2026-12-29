@@ -144,12 +144,15 @@ def _nearest_existing(path: Path) -> Path:
     return Path(path.anchor or "/")
 
 
+def git_env() -> dict[str, str]:
+    """The environment to run git in: without what a caller such as a git hook set, which would make git answer for the
+    caller's repository or index and not for the folder it is asked about."""
+    return {k: v for k, v in os.environ.items() if k not in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE")}
+
+
 def git_toplevel(folder: Path) -> Path | None:
     """The top level of the repository that holds `folder` (`git rev-parse --show-toplevel`), or None outside one or
-    when git cannot be run. `folder` is the unit's nearest existing parent, never the caller's working directory.
-    A GIT_DIR or GIT_WORK_TREE from the caller, such as a git hook's, would answer for the caller's repository, so git
-    is run without them."""
-    env = {k: v for k, v in os.environ.items() if k not in ("GIT_DIR", "GIT_WORK_TREE")}
+    when git cannot be run. `folder` is the unit's nearest existing parent, never the caller's working directory."""
     try:
         done = subprocess.run(
             ["git", "-C", str(folder), "rev-parse", "--show-toplevel"],
@@ -157,7 +160,7 @@ def git_toplevel(folder: Path) -> Path | None:
             text=True,
             timeout=20,
             check=False,
-            env=env,
+            env=git_env(),
         )
     except (OSError, subprocess.SubprocessError):
         return None

@@ -249,9 +249,11 @@ class FoundByTheVerifier(unittest.TestCase):
             git(other, "init", "-q", "-b", "other")
             git(other, "commit", "-q", "--allow-empty", "-m", "elsewhere")
             hook = {"GIT_DIR": str(Path(other) / ".git"), "GIT_WORK_TREE": other}
-            with mock.patch.dict(os.environ, hook):
-                found = activity.branch_activity(self.repo, "main", self.now - 10000)
-        self.assertEqual((found or {}).get("added"), 1)
+            expected = activity.branch_activity(self.repo, "main", self.now - 10000)
+            self.assertEqual(expected["added"], 1)
+            for inherited in (hook, {"GIT_INDEX_FILE": str(Path(other) / "index")}):
+                with self.subTest(sorted(inherited)), mock.patch.dict(os.environ, inherited):
+                    self.assertEqual(activity.branch_activity(self.repo, "main", self.now - 10000), expected)
 
     def test_add_refuses_a_typed_status_at(self):
         change(self.repo)
