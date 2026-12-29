@@ -9,6 +9,7 @@ call or reads another file.
 from __future__ import annotations
 
 import hashlib
+import html
 import re
 import unicodedata
 from pathlib import Path
@@ -25,9 +26,30 @@ SIGN_BEFORE = re.compile(rf"(?!=)[{COMPARISONS}{CURRENCIES}{MINUS}]")  # leaving
 SIGN_AFTER = re.compile(rf"[{CURRENCIES}%‰±]")
 
 
+# The brackets of an HTML tag are no comparison signs. Only a tag of a known element, or of a custom one (named with a
+# hyphen), with well-formed attributes, and a comment or doctype: a saved page mixes tags with text such as "x<y", which
+# an HTML parser would take for a tag too.
+ELEMENTS = (
+    "a abbr acronym address article aside b bdi bdo big blockquote body br button caption cite code col colgroup data dd "
+    "del details dfn dialog div dl dt em figcaption figure font footer form h[1-6] head header hr html i iframe img input "
+    "ins kbd label legend li link main mark menu meta nav noscript ol option p picture pre q rp rt ruby s samp script "
+    "section select small source span strike strong style sub summary sup svg table tbody td template textarea tfoot th "
+    "thead time title tr tt u ul var video wbr"
+).split()
+ATTRIBUTE = r"""\s+[^\s<>"'=/]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s<>"'=`]+))?"""
+TAG = re.compile(
+    rf"<!--.*?-->|<!doctype[^<>]*>|</?(?:{'|'.join(ELEMENTS)}|[a-z][a-z0-9]*-[\w-]*)(?:{ATTRIBUTE})*\s*/?>",
+    re.IGNORECASE | re.DOTALL,
+)
+# A tag that follows a hyphen or dash is taken out whole, so "-<b>5</b>" stays a minus five; any other leaves a space.
+TAG_AFTER_DASH = re.compile(rf"(?<=[-–−])(?:{TAG.pattern})", TAG.flags)
+
+
 def normalise(text: str) -> str:
     """The words and signs of `text` for comparing: lower case, one space between them, other punctuation set aside.
-    A hyphen or dash written onto the number after it is a minus sign."""
+    A hyphen or dash written onto the number after it is a minus sign. HTML tags are left out, and its character
+    references, such as "&gt;", are read."""
+    text = html.unescape(TAG.sub(" ", TAG_AFTER_DASH.sub("", text)))
     folded = unicodedata.normalize("NFKC", text).casefold().replace("\u00ad", "")  # a soft hyphen is no break
     folded = re.sub(r"(?m)^[ \t]*(?:>[ \t]*)+(?=[^\W\d_]|[\"'“‘*\[(#])", "", folded)  # a quoted block's ">"
     folded = re.sub(r"(?m)^[ \t]*={2,}[ \t]*$", "", folded)  # the line under a heading

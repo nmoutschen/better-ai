@@ -30,6 +30,11 @@ DIFFERS = [  # (quote, page)
     ("it moved 3 points", "Overall it moved -3 points."),
     ("5 mg a day", "The dose was ±5 mg a day."),
     ("a mean of 12", "We saw a mean of 12 ± 4."),
+    ("5", "<p>p <b>>5</b></p>"),
+    ("5", "p > 5"),
+    ("5", "<td>p &gt; 5</td>"),
+    ("5 degrees", "It was -<b>5</b> degrees."),
+    ("40 users", "if x<y and y>40 users"),
 ]
 
 SAME = [  # (quote, page)
@@ -53,6 +58,11 @@ SAME = [  # (quote, page)
     ("40 patients joined", "In all, n = 40 patients joined."),
     ("The result\nConversion moved", "The result\n==========\n\nConversion moved."),
     ("价格是5", "价格是5元。"),
+    ("2020 was a record year", "<p>2020 was a record year</p>"),
+    ("40", "<tr><td>40</td></tr>"),
+    ("40 users joined", "<div class=\"a b\"\n data-x='1'>40 users joined<br/></div>"),
+    ("40 users joined", "<!-- note --><my-count>40</my-count> users joined"),
+    ("the p > 5 group", "In <em>the</em> p &gt; 5 group."),
 ]
 
 
