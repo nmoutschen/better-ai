@@ -41,7 +41,7 @@ SHARED_SCRIPTS = {"/viewport.js": "page/viewport.js"}
 
 @dataclass(frozen=True)
 class PageSpec:
-    """What a skill fills in the shared page; see the module's docstring."""
+    """What a skill fills in the shared page; the docstring of page/__init__.py describes each field."""
 
     title: str
     agent: str
