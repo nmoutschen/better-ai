@@ -162,6 +162,24 @@ class Design(unittest.TestCase):
         colours = [name[2:] for name, value in design_table().items() if COLOUR.fullmatch(value)]
         self.assertEqual(listed, colours)
 
+    def test_design_md_describes_the_boards_there_are(self):
+        text = (ROOT / "DESIGN.md").read_text(encoding="utf-8").split("## Changes and exceptions")[0]
+        for said in ("discover-better", "Approve…"):
+            self.assertIn(said, text)
+        for gone in ("as cards", "Cards and fixed list", "Decide…"):
+            self.assertNotIn(gone, text)
+
+    def test_page_css_says_it_is_one_file_built_into_every_page(self):
+        head = PAGE_CSS.read_text(encoding="utf-8").split("*/", 1)[0]
+        self.assertNotIn("identical", head)
+        self.assertNotIn("workflow", head)
+        self.assertIn("discover-better", head)
+
+    def test_the_parts_no_page_uses_are_gone(self):
+        src = ROOT / "src" / "better_ai"
+        for file, gone in (("page/page.js", "pageConfirm"), ("page/page.css", ".mini"), ("design/canvas.css", ".deleted")):
+            self.assertNotIn(gone, (src / file).read_text(encoding="utf-8"), file)
+
 
 if __name__ == "__main__":
     unittest.main()
