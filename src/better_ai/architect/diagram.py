@@ -560,7 +560,8 @@ def route_edges(edges, chains, incoming, outgoing, labels, x, y, heights, total,
 
     # Every vertical segment in a gap is a lane: (key, top, bottom, side). Forward runs and the lane a return edge
     # leaves its source by take tracks from the gap's left side; the lane a return edge enters its target by takes
-    # them from the right side, left of the labels there with `clear`. Two lanes share a track only when their spans keep apart, so no two edges read as one.
+    # them from the right side, left of the labels there with `clear`. Two lanes share a track only when their spans keep
+    # apart, so no two edges read as one.
     # A lane runs in from the gap's left at `enter` and out to its right at `leave` (None where it does not). Where one
     # lane enters at the height another leaves, the first takes a track left of the second, or their two horizontal
     # pieces lie on one line between the tracks (#191). Every left-side track is left of every right-side one.
