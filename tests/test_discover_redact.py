@@ -708,7 +708,7 @@ class Copies(Fixture):
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertEqual(json.loads((self.unit / "evidence" / "E-a1-2.json").read_text()), other)
         self.assertIn('- "No" (', (self.unit / "brief" / "v1.md").read_text())
-        self.assertIn("- evidence/E-a1-2.json: words.text, summary, span", done.stdout)
+        self.assertIn("- evidence/E-a1-2.json: words.text, span, summary", done.stdout)
         self.assertNotIn("also occur in", self.verb("check").stderr)
 
     def test_D14_a_brief_loses_the_quotations_of_the_word_and_its_other_lines_are_named(self):
@@ -723,6 +723,16 @@ class Copies(Fixture):
         named = next(x for x in done.stdout.split("\n") if x.startswith("- brief/v1.md: line"))
         self.assertIn(str(line), re.findall(r"\d+", named.split(":", 1)[1]))
         self.assertEqual(self.verb("check").returncode, 0)
+
+    def test_D14_a_draft_that_redact_deletes_is_not_named(self):
+        self.one_word("No", text="There is no budget.")
+        self.brief_final()
+        (self.unit / "brief" / "v2.md").write_text((self.unit / "brief" / "v1.md").read_text())
+        done = self.redact()
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertFalse((self.unit / "brief" / "v2.md").exists())
+        self.assertIn("- brief/v1.md: line", done.stdout)
+        self.assertNotIn("- brief/v2.md", done.stdout)
 
     def test_A2_other_evidence_that_holds_the_words_stays_valid(self):
         page = f"On the call: {P.GIVEN} We should fix it."
