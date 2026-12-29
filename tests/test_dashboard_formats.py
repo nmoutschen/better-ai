@@ -33,7 +33,8 @@ from code_records import (  # noqa: E402
     write,
 )
 
-from better_ai import paths, records, schema  # noqa: E402
+from better_ai import paths, schema  # noqa: E402
+from better_ai import records as record_commands  # noqa: E402
 from better_ai.code import SKILL, dashboard  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -942,7 +943,7 @@ class SkillText(unittest.TestCase):
     def test_a_format_says_to_leave_out_a_missing_field_where_its_schema_takes_no_null(self):
         nullable, known = set(), set()
         for doc in schema.docs_for("code").values():
-            types = set(records._types_of(doc))
+            types = set(record_commands._types_of(doc))
             known |= types
             if '"null"' in json.dumps(doc):
                 nullable |= types

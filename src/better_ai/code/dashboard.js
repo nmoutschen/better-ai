@@ -100,12 +100,12 @@ function phasesOf(t, d) {
     // A fix lasts until the next phase or the merge, at least one bucket when it comes after both, as a fix after the merge does.
     if (p.kind === "f") { const stop = next ?? mergedAt(t); p.end = stop !== null && stop > p.start ? stop : Math.min(now, p.start + BUCKET); }
   });
-  // Nothing of a merged task runs past its merge, save a fix made after it. A done task with no merge time ends an open
-  // phase at its last logged line.
+  // What started before the merge ends there at the latest. What starts after it, such as a verify of the whole change,
+  // keeps its end, and one still open ends at its last logged line, as in a done task with no merge time.
   const merged = mergedAt(t);
   if (isDone(t)) for (const p of out) {
-    if (merged === null) p.end ??= Math.max(p.start, ...p.lines.map(l => sec(l.at) ?? p.start));
-    else if (p.kind !== "f" || p.start < merged) p.end = Math.max(p.start, Math.min(p.end ?? merged, merged));
+    if (merged !== null && p.start < merged) p.end = Math.min(p.end ?? merged, merged);
+    else p.end ??= Math.max(p.start, ...p.lines.map(l => sec(l.at) ?? p.start));
   }
   return out;
 }
@@ -139,17 +139,21 @@ function statusOf(t, d) {
     if (r === "user") return {cls: "you", icon: '<span class="q" aria-hidden="true">?</span>', word};
     return {cls: r === "repair limit" ? "warn" : "", icon: ICONS.blocked, word};
   }
-  // What the current agent's log says of it, as the server read it: blocked, waiting on an answer, or handed back while
-  // the task still says an agent is at work.
-  const p = currentPhase(t, d), a = p && agentsOf(t, d).find(x => x.name === p.agent), state = a && a.state;
-  if (state === "blocked") return {cls: "warn", icon: ICONS.blocked, word: `${word}, blocked`};
-  if (state === "waiting") return {cls: "", icon: ICONS[key], word: `${word}, waiting`};
-  if (state === "finished" && (key === "building" || key === "verifying")) return {cls: "", icon: ICONS[key], word: `${word}, handed back`};
-  const heard = heardOf(t, d);
   // Quiet from the page's threshold on: `quiet_after`, the server's, the same for every page.
-  if (heard !== null && d.quiet_after > 0 && d.now - heard >= d.quiet_after)
-    return {cls: "warn", icon: ICONS.quiet, word: `${word}, quiet ${mins(d.now - heard)} min`};
-  return {cls: "", icon: ICONS[key] || ICONS.other, word};
+  const heard = heardOf(t, d);
+  const quiet = heard !== null && d.quiet_after > 0 && d.now - heard >= d.quiet_after ? `quiet ${mins(d.now - heard)} min` : "";
+  // What the current agent's log says of it, as the server read it: blocked, waiting on an answer, or handed back while
+  // the task still says an agent is at work. Only an agent whose role fits the status speaks for the task, and one whose
+  // branch changed after it asked is at work again.
+  const p = currentPhase(t, d), a = p && agentsOf(t, d).find(x => x.name === p.agent);
+  const unfit = (key === "building" && p?.kind !== "b") || (key === "verifying" && p?.kind !== "v");
+  const state = unfit ? "" : a?.state;
+  const answered = state === "waiting" && Number(gitOf(p.branch, d)?.last) > sec(p.lines.at(-1)?.at);
+  const said = state === "blocked" || (state === "waiting" && !answered) ? state
+    : state === "finished" && (key === "building" || key === "verifying") ? "handed back" : "";
+  return {cls: said === "blocked" || quiet ? "warn" : "",
+    icon: said === "blocked" ? ICONS.blocked : quiet ? ICONS.quiet : ICONS[key] || ICONS.other,
+    word: [word, said, quiet].filter(Boolean).join(", ")};
 }
 const groupOf = (t, d) => isDone(t) ? "merged" : agentsOf(t, d).length ? "working" : "pending";
 const roundOf = (t, d) => { const p = phasesOf(t, d).at(-1); return p ? p.round : 1; };
