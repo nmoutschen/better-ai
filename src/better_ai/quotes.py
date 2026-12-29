@@ -22,26 +22,34 @@ MINUS = "\u2212"
 # A minus is a dash written onto a number, after a space or an opening mark: not the dash of "10-20", "COVID-19" or
 # "kg-1". Markdown's emphasis can stand before it.
 _MINUS = re.compile(
-    rf"(^|[\s(\[{{|/~\"'\u2018\u201c{COMPARISONS}])[*_]*[-\u2010\u2013{MINUS}]([{CURRENCIES}]?)[.,]?(?=\d)"
+    rf"(^|[\s(\[{{|/~,;:\"'\u2018\u201c{COMPARISONS}])[*_]*[-\u2010\u2013{MINUS}]([{CURRENCIES}]?)[.,]?(?=\d)"
 )
-_MATH = re.compile(r"\$([^$\s]{1,60})\$(?!\d)")  # LaTeX: the "$" of "$95\%$" is no currency
-_TOKEN = re.compile(rf"([{COMPARISONS}])|{MINUS}?[{CURRENCIES}]?[^\W_]+(?:(?<=\d) ?[{CURRENCIES}](?!\d))?")
+# LaTeX: the "$" of "$p < 0.05$" and "$95\%$" is no currency. That of "$5 or US$ 6" is.
+_MATH = re.compile(r"\$(?!\s|\d[^$\s]*\s)([^$]{1,60})(?<!\s)\$(?!\d)")
+# A sign with a space next to its number belongs to it too: "$ 5", "5 \u20ac".
+_TOKEN = re.compile(
+    rf"([{COMPARISONS}])|{MINUS}?(?:[$\u00a3\u00a5] (?=\d)|[{CURRENCIES}])?[^\W_]+"
+    rf"(?:(?<=\d)(?:[{CURRENCIES}]| (?![$\u00a3\u00a5])[{CURRENCIES}])(?!\d))?"
+)
 
 
 def _read(text: str) -> tuple[str, dict[int, str]]:
     """The words of `text` for comparing, and the comparison signs before a word, by the place the word starts at. The
     minus and the currency of a number are part of it, so a quote cannot leave them out, as it cannot cut a word."""
     folded = unicodedata.normalize("NFKC", html.unescape(text)).casefold()
+    folded = re.sub(r"\s+", " ", folded).replace(MINUS, "-")
     for written, sign in (
         ("<=", "\u2264"),
         (">=", "\u2265"),
         ("\u2a7d", "\u2264"),
         ("\u2a7e", "\u2265"),
+        ("\u2266", "\u2264"),
+        ("\u2267", "\u2265"),
         ("!=", "\u2260"),
     ):
         folded = folded.replace(written, sign)
-    folded = re.sub(r"<?-+>|<-+(?![\d-])", " ", folded.replace("+/-", "\u00b1"))  # an arrow is no comparison
-    folded = _MINUS.sub(rf"\1{MINUS}\2", _MATH.sub(r" \1 ", folded.replace(MINUS, "-")))
+    folded = re.sub(r"<?(?<!-)-+>|<-+(?![\d-])", " ", folded.replace("+/-", "\u00b1"))  # an arrow is no comparison
+    folded = _MINUS.sub(rf"\1{MINUS}\2", _MATH.sub(r" \1 ", folded))
     words, signs, place, before = [], {}, 0, ""
     for found in _TOKEN.finditer(folded):
         if found[1]:
@@ -55,9 +63,10 @@ def _read(text: str) -> tuple[str, dict[int, str]]:
 
 
 def normalise(text: str) -> str:
-    """The words of `text` for comparing: lower case, one space between them, and punctuation set aside except the minus
-    and the currency of a number."""
-    return _read(text)[0]
+    """The words of `text` for telling whether two texts are the same: lower case, one space between them, and no
+    punctuation but the minus and the currency of a number. The comparison signs follow, each with its place."""
+    words, signs = _read(text)
+    return " ".join([words, *(f"{place}{sign}" for place, sign in signs.items())])
 
 
 # Scripts that put no space between words: Han (with its marks), Hiragana, Katakana, Thai, Lao, Burmese and Khmer.

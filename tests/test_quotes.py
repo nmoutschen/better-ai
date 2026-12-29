@@ -29,6 +29,11 @@ DIFFERS = [  # (quote, page)
     ("5 degrees", "It was **-5** degrees."),
     ("5", "<td>-5</td>"),
     ("x < 5", "holds for x<-5 only"),
+    ("costs $ 5", "It costs \u00a3 5."),
+    ("costs 5", "It costs $ 5."),
+    ("CI \u22120.4, 0.1", "with CI \u22120.4,\u22120.1 here"),
+    ("CI 0.4", "with CI:\u22120.4 here"),
+    ("x \u2266 5", "for x \u2267 5"),
     ("it moved -3 points", "Overall it moved 3 points."),
     ("it moved 3 points", "Overall it moved -3 points."),
 ]
@@ -64,7 +69,18 @@ SAME = [  # (quote, page)
     ("5% of users", "Only **5%** of users stayed."),
     ("95% of users", "We saw $95\\%$ of users."),
     ("p<0.05", "and $p<0.05$ in both"),
+    ("p < 0.05", "We found $p < 0.05$ in both."),
+    ("40 patients", "with $n = 40$ patients"),
     ("rose to $5 last year", "Costs rose to $5 last year."),
+    ("cost $5 at first", "It cost $5 at first and US$ 6 later."),
+    ("Total revenue $ 1,234", "Total revenue $ 1,234 $ 1,100"),
+    ("fiscal 2023", "In fiscal 2023 $ 500 was spent."),
+    ("costs 5 \u20ac a month", "It costs 5\n\u20ac a month."),
+    ("$29", "only $ 29 now"),
+    ("CI \u22120.4, \u22120.1", "with CI \u22120.4,\u22120.1 here"),
+    ("-5%", "the change:-5% again"),
+    ("x \u2265 5", "for x \u2267 5"),
+    ("12 +/- 4", "a mean of 12 +/\u2212 4"),
     ("from $5 to $6", "It went from $5 to $6 again."),
     ("shipped 5", "We shipped 5. Then we stopped."),
     ("40 users joined", "It costs 30\u20ac. 40 users joined."),
@@ -91,6 +107,10 @@ class Signs(unittest.TestCase):
         for quote, page in SAME:
             with self.subTest(quote=quote, page=page):
                 self.assertTrue(quotes.quote_in_span(quote, page))
+
+    def test_two_quotes_that_differ_in_a_sign_are_two_quotes_S10(self):
+        self.assertNotEqual(quotes.normalise("p > 0.05 in both"), quotes.normalise("p < 0.05 in both"))
+        self.assertEqual(quotes.normalise("P >= 0.05, in both"), quotes.normalise("p \u2265 0.05 in both"))
 
 
 if __name__ == "__main__":
