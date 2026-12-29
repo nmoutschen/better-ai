@@ -931,6 +931,37 @@ class LessonsWrongTypes(unittest.TestCase):
         wrong_types.render("render-payloads.js", payloads, self)
 
 
+class SkillText(unittest.TestCase):
+    """What code-better's own files tell an agent agrees with what the command does and with each other."""
+
+    SKILL = Path(__file__).resolve().parents[1] / "skills" / "code-better"
+
+    def read(self, relative):
+        return (self.SKILL / relative).read_text(encoding="utf-8")
+
+    def test_a_format_says_to_leave_out_a_missing_field_where_its_schema_takes_no_null(self):
+        schemas = Path(__file__).resolve().parents[1] / "src" / "better_ai" / "code" / "schemas"
+        for name in ("log", "tasks", "instructions", "next-steps"):
+            with self.subTest(name):
+                self.assertNotIn('"null"', (schemas / f"{name}.schema.json").read_text(encoding="utf-8"))
+                text = self.read(f"formats/{name}.md")
+                self.assertNotIn("as `null`", text)
+                self.assertIn("LEAVE OUT a missing value", text)
+
+    def test_the_review_of_a_change_runs_one_way(self):
+        how_to_use = self.read("agents/verifier.md").split("<HOW TO USE", 1)[1].split("Delete this block", 1)[0]
+        self.assertNotIn("/review-better", how_to_use)
+        self.assertIn("a new sub-agent", how_to_use)
+        docs = Path(__file__).resolve().parents[1] / "docs"
+        page = (docs / "code-better.md").read_text(encoding="utf-8")
+        self.assertNotIn("to run the review and the audit", page)
+        self.assertNotIn("when the work under review is code", page)
+        self.assertNotIn("runs the reviews in `/code-better`", (docs / "getting-started.md").read_text(encoding="utf-8"))
+
+    def test_coordinate_says_how_to_remove_a_blocked_tasks_reason(self):
+        self.assertIn("--unset reason", self.read("modes/coordinate.md"))
+
+
 class Check(unittest.TestCase):
     def run_check(self, folder, run=call):
         return run("code-better", "check", folder, cwd=folder.parent.parent.parent)

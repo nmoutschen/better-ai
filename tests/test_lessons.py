@@ -8,8 +8,10 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(ROOT / "src"))
 import better_ai.code  # noqa: E402,F401  (registers its hooks)
+from better import call  # noqa: E402
 from better_ai import resources, schema  # noqa: E402
 
 DOCS = schema.load_schemas(*resources.schema_sources("code"))
@@ -60,6 +62,32 @@ class Lessons(unittest.TestCase):
         bad = copy.deepcopy(fixture())
         del bad[0]["found_in"][0]["finding"]
         self.assertEqual(len(errors(bad)), 1)
+
+
+class WhoWritesALesson(unittest.TestCase):
+    def test_add_and_set_refuse_a_lesson_from_anyone_but_the_coordinator(self):
+        fields = {"class": "c", "rule": "r", "found_in": [{"task": "T3", "finding": "f"}]}
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / ".git").mkdir()
+            folder = Path(d) / ".code" / "c"
+            folder.mkdir(parents=True)
+            (folder / "tasks.jsonl").write_text("".join(json.dumps(t) + "\n" for t in tasks(TASK_IDS)))
+
+            def run(*args, stdin):
+                return call("code-better", *args, stdin=json.dumps(stdin), cwd=d)
+
+            refused = run("add", ".code/c", "lesson", "--by", "builder-t3", stdin=fields)
+            self.assertNotEqual(refused.returncode, 0)
+            self.assertIn("coordinator", refused.stdout + refused.stderr)
+            self.assertFalse((folder / "lessons.jsonl").exists())
+            added = run("add", ".code/c", "lesson", "--by", "coordinator", stdin=fields)
+            self.assertEqual(added.returncode, 0, added.stdout + added.stderr)
+            before = (folder / "lessons.jsonl").read_bytes()
+            refused = run("set", ".code/c", "L1", "--by", "builder-t3", stdin={"rule": "other"})
+            self.assertNotEqual(refused.returncode, 0)
+            self.assertEqual((folder / "lessons.jsonl").read_bytes(), before)
+            changed = run("set", ".code/c", "L1", "--by", "coordinator", stdin={"rule": "other"})
+            self.assertEqual(changed.returncode, 0, changed.stdout + changed.stderr)
 
 
 if __name__ == "__main__":

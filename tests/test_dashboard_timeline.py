@@ -221,6 +221,26 @@ class FoundByTheVerifier(unittest.TestCase):
         found = activity.branch_activity(self.repo, "main", self.now - 1800)
         self.assertEqual((found["commits"], found["added"]), (0, 0))
 
+    def test_uncommitted_lines_count_for_any_file_name_and_for_renames(self):
+        from better_ai.code import activity
+
+        (self.repo / "old.py").write_text("".join(f"line{i}\n" for i in range(20)))
+        git(self.repo, "add", "old.py")
+        old = f"{self.now - 7200} +0000"
+        git(self.repo, "commit", "-q", "-m", "more", env={"GIT_AUTHOR_DATE": old, "GIT_COMMITTER_DATE": old})
+        (self.repo / "é.py").write_text("x = 1\n")
+        git(self.repo, "add", "é.py")
+        git(self.repo, "commit", "-q", "-m", "accented")
+        with open(self.repo / "é.py", "a", encoding="utf-8") as handle:
+            handle.write("y = 2\n")  # one line, not committed
+        git(self.repo, "mv", "old.py", "new name.py")
+        with open(self.repo / "new name.py", "a", encoding="utf-8") as handle:
+            handle.write("more\n")  # one line in a renamed file
+        (self.repo / "nö.py").write_text("a\nb\n")  # two lines, untracked
+        found = activity.branch_activity(self.repo, "main", self.now - 3600)
+        # 1 committed and 1 + 1 + 2 not committed, in three files: the committed one is counted once
+        self.assertEqual((found["added"], found["removed"], found["files"]), (5, 0, 3))
+
     def test_add_refuses_a_typed_status_at(self):
         change(self.repo)
         fields = {k: v for k, v in task("T2", status_at=AT).items() if k not in ("type", "at", "by", "id")}
