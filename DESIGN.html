@@ -2088,27 +2088,37 @@ function pageAgents(rows, o) {
 // For the message box, o.conversation sends the message, o.id(prefix) gives its id, and o.about() says which record the
 // message is about, as the comment's `on`.
 // The page calls click(target) first in its click handler and key(event) in its keydown handler: each returns true when
-// it took the event. Its submit handler gives every submit to submit(event). `anchor` is the element the pop-up opened
-// from, which the page may set again after a redraw.
+// it took the event. Its submit handler gives every submit to submit(event). at() is the element the pop-up opened from,
+// or the one drawn in its place when a redraw replaced it: the same tag, first class and data attributes.
 function pagePopup(o) {
-  var pop = { anchor: null };
+  var anchor = null, pop = {};
   pop.el = function () { return document.getElementById('pop'); };
-  pop.open = function (anchor) {
+  pop.at = function () {
+    if (anchor && anchor.tagName && !document.contains(anchor)) {
+      var first = (anchor.getAttribute('class') || '').split(' ')[0], data = anchor.dataset;
+      var like = anchor.tagName.toLowerCase() + (first ? '.' + first : '') + Object.keys(data).map(function (k) {
+        return '[data-' + k + '="' + CSS.escape(data[k]) + '"]';  // the pages' data names are one word
+      }).join('');
+      anchor = document.querySelector(like) || anchor;
+    }
+    return anchor;
+  };
+  pop.open = function (from) {
     pop.close();
-    pop.anchor = anchor;
+    anchor = from;
     var el = document.createElement('div');
     el.className = 'qpop'; el.setAttribute('role', 'dialog'); el.id = 'pop';
     if (o.modal) el.setAttribute('aria-modal', 'true');
     document.body.append(el);
-    o.fill(); o.place(anchor);
+    o.fill(); o.place(from);
     var h3 = el.querySelector('h3');
-    if (h3) { h3.id = 'pop-title'; el.setAttribute('aria-labelledby', 'pop-title'); h3.setAttribute('tabindex', '-1'); h3.focus({ preventScroll: true }); }
+    if (h3) { el.setAttribute('aria-labelledby', 'pop-title'); h3.focus({ preventScroll: true }); }
     if (o.opened) o.opened(el);
   };
   pop.close = function () {
-    var el = pop.el(), back = pop.anchor;
+    var el = pop.el(), back = pop.at();
     if (el) el.remove();
-    pop.anchor = null;
+    anchor = null;
     if (back && document.contains(back)) back.focus({ preventScroll: true });
     if (o.closed) o.closed();
   };
@@ -2118,13 +2128,16 @@ function pagePopup(o) {
       '"></textarea><button type="submit" class="btn">Send</button></form>';
   };
   // Writes into EL, the pop-up: HTML under the ×, and ROWS, the conversation's, into its <ul class="thread">. Nothing is
-  // written when neither changed, and it returns false. A rewrite keeps what was typed in the box, its focus and the scroll.
+  // written when neither changed, and it returns false. A rewrite keeps what was typed in the box, its focus and the
+  // scroll, and the <h3> stays the dialog's name.
   pop.draw = function (el, html, rows) {
     html = '<button type="button" class="x" aria-label="Close">×</button>' + html;
     var key = html + rows.map(function (n) { return n.outerHTML; }).join('');
     if (el._html === key) return false;
     var ta = el.querySelector('textarea'), typed = ta ? ta.value : '', focused = ta && document.activeElement === ta, scroll = el.scrollTop;
     el.innerHTML = html; el._html = key;
+    var h3 = el.querySelector('h3');
+    if (h3) { h3.id = 'pop-title'; h3.setAttribute('tabindex', '-1'); }
     var thread = el.querySelector('ul.thread');
     thread.append.apply(thread, rows);
     var box = el.querySelector('textarea');

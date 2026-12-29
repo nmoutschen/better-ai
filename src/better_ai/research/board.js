@@ -248,11 +248,11 @@ const pop = pagePopup({
   place: anchor => placePop(anchor),
   opened: el => {
     document.querySelectorAll(".map .q").forEach(g => g.classList.toggle("sel", OPEN.kind === "question" && g.dataset.q === OPEN.id));
-    el.addEventListener("toggle", () => placePop(OPEN && OPEN.anchor), true);
+    el.addEventListener("toggle", () => placePop(pop.at()), true);
   },
   closed: () => { OPEN = null; document.querySelectorAll(".map .sel").forEach(g => g.classList.remove("sel")); },
 });
-const openPop = (kind, id, anchor, about) => { PENDING = {kind, id, anchor, about}; pop.open(anchor); };  // about: the question a row names
+const openPop = (kind, id, anchor, about) => { PENDING = {kind, id, about}; pop.open(anchor); };  // about: the question a row names
 const closePop = () => pop.close();
 function placePop(anchor) {
   const el = $("pop"); if (!el || !anchor) return;
@@ -310,8 +310,7 @@ function fillPop() {
   }
   const label = kind === "question" ? "Ask or comment on this question" : `Message about ${id}'s work`;
   if (!pop.draw(el, html + (SNAPSHOT ? "" : pop.box(label)) + "</div></div>", conv.nodes(match))) return;
-  const h3 = el.querySelector("h3"); if (h3) { h3.id = "pop-title"; h3.setAttribute("tabindex", "-1"); }
-  placePop(OPEN && OPEN.anchor);
+  placePop(pop.at());
 }
 
 // ---------- Sending to the coordinator: the message box and replies are page.js's; the pop-ups and decisions are the board's ----------

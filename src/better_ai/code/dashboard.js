@@ -385,7 +385,6 @@ function drawTables(d) {
   setHTML($("tables"), tablesHTML(d, RANGE));
   // A refresh every two seconds redraws the rows: focus stays on the row it was on.
   if (focused && !document.contains(focused)) { const again = $("tables").querySelector(`[data-t="${CSS.escape(focused.dataset.t)}"]`); if (again) again.focus({preventScroll: true}); }
-  if ($("pop")) { const again = $("tables").querySelector(`[data-t="${CSS.escape(OPENID)}"]`); if (again) popup.anchor = again; }
 }
 function render(d) {
   D = d;
@@ -403,7 +402,7 @@ function render(d) {
   const replies = (d.conversation || []).filter(e => e.type === "reply");
   if (REPLIES >= 0 && replies.length > REPLIES) conv.flash("Coordinator: " + pageMarkdownText(replies[replies.length - 1].text).slice(0, 120), "ok");
   REPLIES = replies.length;
-  if ($("pop")) { fillPop(); placePop(popup.anchor); }
+  if ($("pop")) { fillPop(); placePop(popup.at()); }
 }
 
 // load:begin
