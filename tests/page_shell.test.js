@@ -282,7 +282,7 @@ test('the research board and the code-better dashboard draw a decision question 
 // ---- the question footer, the accessible names and the focus (every page), and the suggested default (a page's option)
 
 test('the question footer is an outlined check and a filled Answer on one row, and each control names the question', () => {
-  // The user's rule c13 (.design/conversation-panel/brief.md): Answer is the one filled button, the check is outlined.
+  // Answer is the one filled button, the check is outlined.
   const t = decision(load({ capabilities: ['decisions'] }));
   const [, foot] = t.render();
   const [use, answer] = buttons(foot);
@@ -655,7 +655,7 @@ test('the accessible names of a question carry its words without Markdown marks'
   assert.equal(answer.attrs['aria-label'], 'Answer: Which size of box, see the guide?');
 });
 
-// ---- the Conversation panel: one row per thread (.design/conversation-panel/design.md, S11-S23)
+// ---- the Conversation panel: one row per thread
 // pageConversation runs on a small stand-in DOM: elements keep their children, attributes, listeners and focus, and
 // answer the simple selectors page.js uses (tag, .class, #id, [attr], [attr="v"], and one space between parts).
 
