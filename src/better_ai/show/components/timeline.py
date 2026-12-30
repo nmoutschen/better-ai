@@ -21,7 +21,17 @@ KIND = "timeline"
 NAME = "Timeline"
 TASK = "events in time"
 SIZE = (600, 320)
-LIMITS = {"items": 30, "label": 40, "events": 30}
+ORDER = 230  # the kind's place in the library
+LIMITS = {"label": 40, "events": 30}
+# What each field of the data means, by its path.
+MEANINGS = {
+    "events": "the events",
+    "events.date": "when it happened, as YYYY-MM-DD",
+    "events.label": "the event",
+    "interval": "a span marked above the axis with its length",
+    "interval.from": "where it starts, as YYYY-MM-DD",
+    "interval.to": "where it ends, as YYYY-MM-DD",
+}
 
 M = 12
 EVENT_MAX = 340  # the widest event label (15) that fits
@@ -451,5 +461,5 @@ def _draw(rng):
 def highlights(data: dict) -> list[str]:
     """The names `highlight` accepts for this data: an event, by its label, or the interval, as `interval` or by its
     length."""
-    interval = ["interval", _length(data)] if data.get("interval") else []
+    interval = [("interval", _length(data))] if data.get("interval") else []
     return name_list([*(e["label"] for e in data["events"]), *interval])

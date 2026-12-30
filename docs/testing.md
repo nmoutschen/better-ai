@@ -21,7 +21,8 @@ Every check runs from the repository root. CI runs the same commands, in `.githu
 ## Tests
 
 `python3 tests/run.py` runs each `tests/test_*.py` module as its own process, in parallel, with the standard library
-only. To run some modules only, name them: `python3 tests/run.py test_core`. `tests/README.md` covers the helpers.
+only. To run some modules only, name them: `python3 tests/run.py test_core`. The tests of the pages' code need Node.
+`tests/README.md` covers the runner and the helpers.
 
 The commands run from source in a subprocess (`tests/better.py`), so a test sees what a user of the shipped
 `better.pyz` sees: exit codes, stdout and the files written.
@@ -38,8 +39,8 @@ and checks one property that must hold for all of them. The cases are the same o
 
 | Module | Inputs | Property | Cases |
 | --- | --- | --- | --- |
-| `test_architect_fuzz.py` | random designs: a Containers view and a logic flow (`tests/architect_fuzz.py`) | the logic flow draws clear: no line crosses another or runs through a node, a connector or a label, and no label overlaps another or a node | 1,000 |
-| | the same designs | in every grouping of the Containers view, no two boxes overlap, no line runs through a box it does not join, no two lines run along one another, and a group's outline holds its own boxes and no other | 1,000 |
+| `test_architect_fuzz.py` | random designs: a Containers view and a logic flow (`tests/architect_fuzz.py`) | the logic flow draws clear: no line crosses another or runs through a node, a connector or a label, and no label overlaps another or a node; the same with long words in the labels, such as identifiers | 1,000 each |
+| | the same designs | in every grouping of the Containers view, no two boxes overlap, no line runs through a box it does not join or another edge's label, no two lines run along one another, and a group's outline holds its own boxes and no other | 1,000 |
 | | the same designs, and the same with one to three random changes | a random design passes `validate` and the checks of a change folder; a changed design passes and draws, or gives errors | 1,000 each |
 | | architect-better's, code-better's and research-better's example records, with random changes | the validators give errors that name a field, never a traceback or "could not be checked" | 40 per example |
 | `test_page_fuzz.py` | random conversation logs: up to 40 events of the user, the agent and a worker, on several threads, among lines the reader leaves out | Python `page.threads` and page.js `pageThreads` give the same threads, each in a defined state; a thread the user closed stays closed until the user acts in it; a status whose `read` misses the user's latest event changes nothing | 3,000 |
@@ -148,6 +149,10 @@ names the file. A label with no code, such as a lock the code lacks, maps to `nu
    fails with `Mismatch`. The code and the model then differ, and the model or the mapping must be fixed. Once all
    processes have exited, `<flow>/replay.py` reads the real files and output and says which invariants they break.
    The test fails unless they break exactly the invariants the model breaks for that ordering.
+
+A replay follows the model's order, so by itself it does not notice a lock that stops locking. A second test holds one
+process inside the lock at each lock step and lets another through its own: the other must not reach its next call
+until the first has ended. A third test gives each check in `replay.py` files that break it.
 
 Without TLC, a mapping test also checks that each label of a model is mapped once, and that each function a label maps
 to exists in the code. A renamed or removed function fails it, as `create` did when it stopped writing the git exclude

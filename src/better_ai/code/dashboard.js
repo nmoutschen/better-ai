@@ -32,7 +32,7 @@ function taskStatus(t, tasks) {
 // status:end
 
 // timeline:begin
-// The task timeline (design: .design/code-better-board/design.md). Every value comes from the records the server sends:
+// The task timeline. Every value comes from the records the server sends:
 // tasks, agents (card and log, each line with its `at`), rounds and fixes (rounds.jsonl), and each branch's git activity.
 // A record can hold anything, so every reader checks its type and every text is escaped. Times are epoch seconds.
 const BUCKET = 300;
@@ -100,6 +100,13 @@ function phasesOf(t, d) {
     // A fix lasts until the next phase or the merge, at least one bucket when it comes after both, as a fix after the merge does.
     if (p.kind === "f") { const stop = next ?? mergedAt(t); p.end = stop !== null && stop > p.start ? stop : Math.min(now, p.start + BUCKET); }
   });
+  // What started before the merge ends there at the latest. What starts after it, such as a verify of the whole change,
+  // keeps its end, and one still open ends at its last logged line, as in a done task with no merge time.
+  const merged = mergedAt(t);
+  if (isDone(t)) for (const p of out) {
+    if (merged !== null && p.start < merged) p.end = Math.min(p.end ?? merged, merged);
+    else p.end ??= Math.max(p.start, ...p.lines.map(l => sec(l.at) ?? p.start));
+  }
   return out;
 }
 // The lines changed on the phase's branch in each 5 minutes of the phase, cut at its start and end: [from, to, lines].
@@ -112,12 +119,13 @@ function bucketsOf(p, d) {
     out.push([Math.max(b, p.start), Math.min(b + BUCKET, end), counts.get(b) || 0]);
   return out;
 }
-const openBuild = (t, d) => { const p = phasesOf(t, d).at(-1); return p && p.kind === "b" && p.end === null ? p : null; };
-// When an open build was last heard from: its start, its agent's last word (the server's, by the rule every page shares)
-// or its branch's last file change, whichever is latest. Null when no build is open.
+// The task's current phase, when it is an agent's: a build or a verify, open or handed back.
+const currentPhase = (t, d) => { const p = phasesOf(t, d).at(-1); return p && p.kind !== "f" ? p : null; };
+// When an open build or verify was last heard from: its start, its agent's last word (the server's, by the rule every page shares)
+// or its branch's last file change, whichever is latest. Null when none is open.
 function heardOf(t, d) {
-  const p = openBuild(t, d);
-  if (!p || isDone(t)) return null;
+  const p = currentPhase(t, d);
+  if (!p || p.end !== null || isDone(t)) return null;
   const a = agentsOf(t, d).find(x => x.name === p.agent), g = gitOf(p.branch, d);
   return Math.max(p.start, (a && sec(a.last_word)) ?? p.start, g && Number(g.last) > p.start ? Number(g.last) : p.start);
 }
@@ -131,11 +139,21 @@ function statusOf(t, d) {
     if (r === "user") return {cls: "you", icon: '<span class="q" aria-hidden="true">?</span>', word};
     return {cls: r === "repair limit" ? "warn" : "", icon: ICONS.blocked, word};
   }
-  const heard = heardOf(t, d);
   // Quiet from the page's threshold on: `quiet_after`, the server's, the same for every page.
-  if (heard !== null && d.quiet_after > 0 && d.now - heard >= d.quiet_after)
-    return {cls: "warn", icon: ICONS.quiet, word: `${word}, quiet ${mins(d.now - heard)} min`};
-  return {cls: "", icon: ICONS[key] || ICONS.other, word};
+  const heard = heardOf(t, d);
+  const quiet = heard !== null && d.quiet_after > 0 && d.now - heard >= d.quiet_after ? `quiet ${mins(d.now - heard)} min` : "";
+  // What the current agent's log says of it, as the server read it: blocked, waiting on an answer, or handed back while
+  // the task still says an agent is at work. Only an agent whose role fits the status speaks for the task, and one whose
+  // branch changed after it asked is at work again.
+  const p = currentPhase(t, d), a = p && agentsOf(t, d).find(x => x.name === p.agent);
+  const unfit = (key === "building" && p?.kind !== "b") || (key === "verifying" && p?.kind !== "v");
+  const state = unfit ? "" : a?.state;
+  const answered = state === "waiting" && Number(gitOf(p.branch, d)?.last) > sec(p.lines.at(-1)?.at);
+  const said = state === "blocked" || (state === "waiting" && !answered) ? state
+    : state === "finished" && (key === "building" || key === "verifying") ? "handed back" : "";
+  return {cls: said === "blocked" || quiet ? "warn" : "",
+    icon: said === "blocked" ? ICONS.blocked : quiet ? ICONS.quiet : ICONS[key] || ICONS.other,
+    word: [word, said, quiet].filter(Boolean).join(", ")};
 }
 const groupOf = (t, d) => isDone(t) ? "merged" : agentsOf(t, d).length ? "working" : "pending";
 const roundOf = (t, d) => { const p = phasesOf(t, d).at(-1); return p ? p.round : 1; };
@@ -235,8 +253,8 @@ const stepWords = l => l.type === "step" ? str(l.text) : l.type === "handed_back
   : l.type === "start" ? str(l.text) || "start" : `${l.type}: ${str(l.text)}`;
 const reqsOf = (t, d) => list(t.requirements).map(id => [String(id), (d.requirements || {})[id]]);
 // The task's detail, inside the shared pop-up: what it must make true, its branch, each phase newest first, and the
-// conversation about it.
-function popupHTML(t, d) {
+// conversation about it, with BOX, the message box, under it.
+function popupHTML(t, d, box = "") {
   const s = statusOf(t, d), round = roundOf(t, d), last = lastChange(t, d);
   const reqs = reqsOf(t, d).map(([id, text]) => `<li dir="auto"><b>${esc(id)}</b><span>${typeof text === "string" ? esc(text) : '<span class="missing">not in the spec</span>'}</span></li>`).join("");
   const branch = [...new Set(agentsOf(t, d).map(a => str(a.branch)).filter(Boolean))].map(b => {
@@ -262,8 +280,7 @@ function popupHTML(t, d) {
     + `<h3 dir="auto">${esc(t.task)}</h3></div><div class="bd">`
     + `<div class="sec"><h4 class="section-h">Must make true</h4>${reqs ? `<ul class="req-list">${reqs}</ul>` : '<p class="muted">No requirement named.</p>'}`
     + `${typeof t.check === "string" && t.check.trim() && t.check.trim() !== "none" ? `<p class="check">Check: <code>${esc(t.check)}</code></p>` : ""}${branch}</div>`
-    + phases + `<div class="sec"><h4 class="section-h">Conversation</h4><ul class="thread"></ul>`
-    + `<form class="ask popask"><textarea aria-label="Message about ${esc(t.id)}" placeholder="Message about ${esc(t.id)}"></textarea><button type="submit" class="btn">Send</button></form></div></div>`;
+    + phases + `<div class="sec"><h4 class="section-h">Conversation</h4><ul class="thread"></ul>${box}</div></div>`;
 }
 // The axis of a table: a label and a thin line at each step of the range, and the now line.
 function axisHTML(t0, t1) {
@@ -323,7 +340,10 @@ const dec = pageDecision({conversation: conv, now: () => D.now, md, esc, id: uid
 
 // ---------- The pop-up for a task: its detail and a box to ask about it ----------
 // The pop-up itself is page.js's (pagePopup); the task it shows is OPENID, and `$("pop")` says whether it is open.
-const popup = pagePopup({modal: true, fill: () => fillPop(), place: anchor => placePop(anchor)});
+const popup = pagePopup({
+  modal: true, fill: () => fillPop(), place: anchor => placePop(anchor), conversation: conv, id: uid,
+  about: () => ({kind: "task", id: OPENID, title: `${OPENID} ${str((tasksOf(D).find(x => x.id === OPENID) || {}).task)}`.trim()}),
+});
 let OPENID = null;
 function openPop(id, anchor) { OPENID = id; popup.open(anchor); }
 // The pop-up stays inside the view column, under its row if it fits, never over the conversation; its body scrolls.
@@ -332,32 +352,18 @@ function placePop(anchor) {
   const m = main.getBoundingClientRect(), r = anchor.getBoundingClientRect(), w = Math.min(el.offsetWidth, m.width - 20);
   el.style.width = w + "px";
   const left = Math.max(m.left + 10, Math.min(r.left + 40, m.right - w - 10));
-  let top = r.bottom + 6;
+  let top = Math.max(m.top + 10, r.bottom + 6);
   if (top + 240 > innerHeight) top = Math.max(m.top + 10, innerHeight - Math.min(el.scrollHeight, innerHeight - m.top - 20) - 10);
   el.style.left = left + "px"; el.style.top = top + "px"; el.style.maxHeight = (innerHeight - top - 10) + "px";
 }
 function fillPop() {
   const el = $("pop"); if (!el || !D) return;
   const t = tasksOf(D).find(x => x.id === OPENID); if (!t) return popup.close();
-  const ta = el.querySelector("textarea"), typed = ta ? ta.value : "", focused = ta && document.activeElement === ta;
-  const html = `<button type="button" class="x" aria-label="Close">×</button>` + popupHTML(t, D);
-  const mine = conv.nodes(e => e.on && e.on.kind === "task" && e.on.id === t.id), key = html + mine.map(n => n.outerHTML).join("");
-  if (el._html === key) return;
-  const scroll = el.scrollTop;
-  el.innerHTML = html; el._html = key;
-  el.querySelector("ul.thread").append(...mine);
-  const box = el.querySelector("textarea"); box.value = typed; if (focused) box.focus({preventScroll: true});
-  el.scrollTop = scroll;
+  popup.draw(el, popupHTML(t, D, popup.box(`Message about ${t.id}`)), conv.nodes(e => e.on && e.on.kind === "task" && e.on.id === t.id));
 }
 
 // ---------- Sending: the message box and replies are page.js's; the pop-up and the answers are the dashboard's ----------
-document.addEventListener("submit", ev => {
-  ev.preventDefault();
-  const f = ev.target; if (!f.classList.contains("popask")) return;
-  const ta = f.querySelector("textarea"), text = ta.value.trim(); if (!text) return ta.focus();
-  const t = tasksOf(D).find(x => x.id === OPENID) || {};
-  conv.send("comment", {id: uid("c"), on: {kind: "task", id: OPENID, title: `${OPENID} ${str(t.task)}`.trim()}, text}, "Comment", () => { ta.value = ""; fillPop(); });
-});
+document.addEventListener("submit", ev => popup.submit(ev));
 document.addEventListener("click", ev => {
   const t = ev.target;
   const r = t.closest("[data-range]");
@@ -368,10 +374,7 @@ document.addEventListener("click", ev => {
   const row = t.closest("[data-t]"); if (row) return openPop(row.dataset.t, (row.closest(".row") || row).querySelector(".lab") || row);
   if ($("pop") && !t.closest("form, .why")) popup.close();
 });
-document.addEventListener("keydown", ev => {
-  if (popup.key(ev)) return;
-  if (ev.key === "Enter" && !ev.shiftKey && ev.target.matches && ev.target.matches("form.popask textarea")) { ev.preventDefault(); ev.target.form.requestSubmit(); }
-});
+document.addEventListener("keydown", ev => popup.key(ev));
 
 // ---------- Render ----------
 function drawRange() {
@@ -382,7 +385,6 @@ function drawTables(d) {
   setHTML($("tables"), tablesHTML(d, RANGE));
   // A refresh every two seconds redraws the rows: focus stays on the row it was on.
   if (focused && !document.contains(focused)) { const again = $("tables").querySelector(`[data-t="${CSS.escape(focused.dataset.t)}"]`); if (again) again.focus({preventScroll: true}); }
-  if ($("pop")) { const again = $("tables").querySelector(`[data-t="${CSS.escape(OPENID)}"]`); if (again) popup.anchor = again; }
 }
 function render(d) {
   D = d;
@@ -400,15 +402,24 @@ function render(d) {
   const replies = (d.conversation || []).filter(e => e.type === "reply");
   if (REPLIES >= 0 && replies.length > REPLIES) conv.flash("Coordinator: " + pageMarkdownText(replies[replies.length - 1].text).slice(0, 120), "ok");
   REPLIES = replies.length;
-  if ($("pop")) { fillPop(); placePop(popup.anchor); }
+  if ($("pop")) { fillPop(); placePop(popup.at()); }
 }
 
 // load:begin
+// Draws the data; data that cannot be drawn leaves what the page last drew, so it says that this is old. The next draw
+// that works takes the notice back.
+function draw(d) {
+  try { render(d); } catch (e) {
+    console.error(e);
+    $("errors").hidden = false;
+    $("errors").innerHTML = '<h2 id="errors-h">The newest data could not be drawn</h2><p>What the page shows may be out of date.</p>';
+  }
+}
 function tick() {
   if (STATIC) return Promise.resolve();
-  return pageFetch("/data", {cache: "no-store"}).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(render, () => {});
+  return pageFetch("/data", {cache: "no-store"}).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(draw, () => {});
 }
 // load:end
-if (STATIC) render(JSON.parse($("page-data").textContent));
+if (STATIC) draw(JSON.parse($("page-data").textContent));
 else { tick(); setInterval(tick, 2000); }
 conv.start();

@@ -3,13 +3,23 @@
 It reads `better_ai/_build.json` (the skill, the source hash) without importing anything else from the package, so even
 an import error in the package is reported as `bug in better.pyz <skill> <hash>: ...` with exit code 5. Run from source
 (the tests), there is no `_build.json`: the skill is BETTER_AI_SKILL and the hash is "source".
+
+The Python version is checked before anything else is imported, in syntax that old versions parse.
 """
 
-import contextlib
-import json
-import os
 import sys
-import traceback
+
+if sys.version_info < (3, 10):  # noqa: UP036
+    sys.stderr.write(
+        "better.pyz needs Python 3.10 or later, and this is Python %d.%d.%d. Run it with a newer python3.\n"  # noqa: UP031
+        % sys.version_info[:3]
+    )
+    raise SystemExit(2)
+
+import contextlib  # noqa: E402
+import json  # noqa: E402
+import os  # noqa: E402
+import traceback  # noqa: E402
 
 
 def _build() -> tuple:

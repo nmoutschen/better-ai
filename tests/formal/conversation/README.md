@@ -28,7 +28,7 @@ so a pass means no violation within that bound.
 
 ## Where the code differs from `thread.tla`
 
-The model is one thread with the events above. The fold in the code (`threads` in `src/better_ai/page/__init__.py`,
+The model is one thread with the events above. The fold in the code (`threads` in `src/better_ai/page/conversation.py`,
 `pageThreads` in `page.js`) also handles, outside the model:
 
 - A status with no `read`, from a log written before `read`: it counts as fresh, and a `done` one closes the thread as

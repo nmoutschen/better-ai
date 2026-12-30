@@ -5,13 +5,10 @@ it from the state file; a server from before the token still answers a `wait` th
 import http.server
 import json
 import os
-import signal
 import stat
-import subprocess
 import sys
 import tempfile
 import threading
-import time
 import unittest
 import urllib.error
 import urllib.request
@@ -34,7 +31,7 @@ SHOW = {
 def get(url, token=None):
     request = urllib.request.Request(url, headers={HEADER: token} if token else {})
     try:
-        with urllib.request.urlopen(request, timeout=10) as response:
+        with urllib.request.urlopen(request, timeout=better.WAIT) as response:
             return response.status, response.read().decode()
     except urllib.error.HTTPError as error:
         return error.code, error.read().decode()
@@ -45,7 +42,7 @@ def rpc(url, token=None):
     headers = {"Content-Type": "application/json", "Origin": url.rstrip("/")}
     if token:
         headers[HEADER] = token
-    with urllib.request.urlopen(urllib.request.Request(url + "rpc", body, headers), timeout=10) as response:
+    with urllib.request.urlopen(urllib.request.Request(url + "rpc", body, headers), timeout=better.WAIT) as response:
         return json.loads(response.read())
 
 
@@ -60,24 +57,10 @@ class Served(unittest.TestCase):
         self.folder = self.root / ".show" / "deck"
 
     def serve(self):
-        process = subprocess.Popen(
-            better.command("serve", str(self.folder), "--no-browser", "--linger", "0.2"),
-            cwd=self.root,
-            env={**os.environ, "BETTER_AI_SKILL": "show-better"},
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            text=True,
-        )
-        self.addCleanup(process.stdout.close)
-        self.addCleanup(process.kill)
-        for _ in range(100):
-            if (self.folder / ".server").exists() and (self.folder / ".server").read_text().strip():
-                break
-            time.sleep(0.1)
-        self.process = process
-        self.url = (self.folder / ".server").read_text().strip()
-        self.token = (self.folder / ".server-token").read_text().strip()
-        return process
+        server = better.Server("show-better", self.folder, self.root, "--linger", "0.2")
+        self.addCleanup(server.stop)
+        self.process, self.url, self.token = server.process, server.url, server.token
+        return server
 
     def log(self):
         path = self.folder / "conversation.jsonl"
@@ -86,23 +69,21 @@ class Served(unittest.TestCase):
 
 class TokenTest(Served):
     def test_the_token_is_random_private_and_not_in_the_address_file(self):
-        self.serve()
+        server = self.serve()
         mode = stat.S_IMODE((self.folder / ".server-token").stat().st_mode)
         self.assertEqual(mode, 0o600)
         self.assertGreaterEqual(len(self.token), 32)
         self.assertNotIn("#", self.url)
         self.assertNotIn(self.token, self.url)
-        self.process.send_signal(signal.SIGTERM)
-        self.process.communicate(timeout=20)
+        server.stop()
         self.assertFalse((self.folder / ".server-token").exists())
         first = self.token
         self.serve()
         self.assertNotEqual(first, self.token)
 
     def test_the_address_serve_prints_carries_the_token_in_its_fragment(self):
-        self.serve()
-        self.process.send_signal(signal.SIGTERM)
-        out = self.process.communicate(timeout=20)[0]
+        server = self.serve()
+        out = server.stop()[0]
         self.assertIn(f"{self.url}#t={self.token}", out)
 
     def test_the_address_is_printed_before_the_address_file_is_written(self):
@@ -156,7 +137,7 @@ class TokenTest(Served):
     def test_wait_sends_the_token_and_returns_what_the_user_sent(self):
         self.serve()
         rpc(self.url, self.token)
-        done = better.call("show-better", "wait", str(self.folder), "--timeout", "10", cwd=self.root)
+        done = better.call("show-better", "wait", str(self.folder), "--timeout", "60", cwd=self.root)
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
         self.assertIn('"type": "note"', done.stdout)
 

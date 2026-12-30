@@ -156,6 +156,11 @@ def confirmation_problem(decisions: list, events: list, ident: str) -> str | Non
 # ---------------------------------------------------------------- hooks: what a record at rest must be
 
 
+def _is_internal(head: Any, ctx: schema.Context) -> bool:
+    changes = [c for c in ctx.read_jsonl("../changes.jsonl") or [] if isinstance(c, dict)]
+    return isinstance(head, dict) and derive.current(head, changes).get("setting") == "internal"
+
+
 @schema.hook("discover-source")
 def _source_at_rest(record: dict, ctx: schema.Context) -> list[tuple[str, str]]:
     """Who may name a file or tool, and the role a source from you needs where the setting is internal. The address of a
@@ -168,8 +173,7 @@ def _source_at_rest(record: dict, ctx: schema.Context) -> list[tuple[str, str]]:
         why = named_problem(head, origin)
         if why:
             return [("origin", why)]
-    internal = isinstance(head, dict) and head.get("setting") == "internal"
-    if origin.get("type") == "you" and internal and not record.get("said_by_role"):
+    if origin.get("type") == "you" and not record.get("said_by_role") and _is_internal(head, ctx):
         return [("said_by_role", "needed for a source from you in an internal discovery: say who said it, by role")]
     return []
 
@@ -203,7 +207,7 @@ def _evidence_at_rest(record: dict, ctx: schema.Context) -> list[tuple[str, str]
         coordinator = head.get("coordinator") if isinstance(head, dict) else None
         if coordinator and record.get("by") != coordinator:
             problems.append(("by", f"evidence from you is added by the coordinator, {coordinator}"))
-        if isinstance(head, dict) and head.get("setting") == "internal" and not record.get("summary"):
+        if status != "removed" and not record.get("summary") and _is_internal(head, ctx):
             problems.append(("summary", "needed for evidence from you in an internal discovery: the words by role"))
     elif kind in READ_KINDS:
         coordinator = head.get("coordinator") if isinstance(head, dict) else None
@@ -464,23 +468,10 @@ def _names_the_request(unit: paths.Unit, ident: str, reason: Any) -> bool:
     decision about it that they answered with exactly "remove <id>"."""
     if not isinstance(reason, str):
         return False
-    wanted = [
-        e.get("id")
-        for e in derive.read_lines(unit.path, "conversation.jsonl")
-        if e.get("by") == "user"
-        and (
-            (e.get("type") == "remove" and e.get("record") == ident)
-            or (e.get("type") == "redact" and e.get("evidence") == ident)
-        )
-    ]
-    for decision in derive.read_lines(unit.path, "decisions.jsonl"):
-        about = decision.get("about")
-        answer = decision.get("answer")
-        said = answer.get("text") if isinstance(answer, dict) else None
-        asked = isinstance(about, dict) and about.get("type") == "evidence" and about.get("evidence") == ident
-        if decision.get("status") == "answered" and asked and said == f"remove {ident}":
-            wanted.append(decision.get("id"))
-    return any(isinstance(w, str) and re.search(rf"(?<![\w-]){re.escape(w)}(?![\w-])", reason) for w in wanted)
+    wanted = derive.removal_requests(
+        derive.read_lines(unit.path, "conversation.jsonl"), derive.read_lines(unit.path, "decisions.jsonl"), ident
+    )
+    return any(re.search(rf"(?<![\w-]){re.escape(w)}(?![\w-])", reason) for w in wanted)
 
 
 def _count(ctx: records.SetContext, by: str) -> None:
@@ -778,7 +769,7 @@ def evidence_status_rules(ctx: records.SetContext) -> None:
                     raise _refuse(
                         unit,
                         f"{ident} was tried by {len(tries)} verifiers, two at most ({', '.join(tries)}): that is enough",
-                        'set it unverified with a reason, such as "not reachable twice"',
+                        "leave it not reachable, which counts no more than unverified, and look for another source",
                     )
                 raise _who(ctx, by, coordinator, old, new)
             if "verifier" not in patch:

@@ -11,7 +11,7 @@ from __future__ import annotations
 import functools
 import html
 import json
-import textwrap
+import re
 from collections import Counter
 from itertools import pairwise
 from string import Template
@@ -19,6 +19,7 @@ from urllib.parse import quote
 
 from .. import resources, schema
 from ..page import theme
+from ..page.widths import own_width
 from .checks import design_problems, is_logic
 
 KINDS = {kind["name"]: kind for kind in json.loads(resources.read_text("architect/kinds.json"))}
@@ -190,11 +191,46 @@ def removable(item):
 
 
 def width(text, size, bold=False):
-    return len(text) * size * (0.6 if bold else 0.56)
+    own = [w for w in map(own_width, text) if w is not None]
+    return (len(text) - len(own)) * size * (0.6 if bold else 0.56) + sum(own) * size
+
+
+# Where a word too long for a line breaks: after a separator of an identifier or an address, or before a capital.
+_BREAKS = re.compile(r"(?<=[_/.:;,?&=@#+|\\-])|(?<=[a-z0-9])(?=[A-Z])")
+
+
+def _pieces(word, size, limit):
+    """`word` in the pieces a line may end after: the whole word when it fits a line, else its parts, and the characters
+    of a part that is still too long. Text written without spaces may break beside each full-width character."""
+    runs = []
+    for char in word:
+        wide = own_width(char) != 0 and runs and 1 in (own_width(runs[-1][-1]), own_width(char))
+        if runs and not wide:
+            runs[-1] += char
+        else:
+            runs.append(char)
+    most = max(1, int(limit / width("x", size)))
+    pieces = []
+    for run in runs:
+        for part in _BREAKS.split(run) if width(run, size) > limit else [run]:
+            if width(part, size) > limit:
+                pieces += [part[at : at + most] for at in range(0, len(part), most)]
+            elif part:
+                pieces.append(part)
+    return pieces
 
 
 def wrap(text, size, limit):
-    return textwrap.wrap(text, width=max(1, int(limit / (size * 0.56))), break_on_hyphens=False) or [""]
+    """`text` in lines of at most `limit`, between its words, and inside a word that is longer than a line."""
+    lines = [""]
+    for word in text.split():
+        for at, piece in enumerate(_pieces(word, size, limit)):
+            longer = lines[-1] + (" " if lines[-1] and not at else "") + piece
+            if lines[-1] and width(longer, size) > limit:
+                lines.append(piece)
+            else:
+                lines[-1] = longer
+    return lines
 
 
 def esc(value):
@@ -296,15 +332,30 @@ def layout(design: dict) -> dict:
         ident: max(box_heights[ident], sum(15 * len(labels[edge["id"]]) + 14 for edge in incoming[ident]) + 16)
         for ident in nodes
     }
-    x = {item: column * (COLW + GAP) for column, slot in enumerate(slots) for item in slot}
-    width = len(slots) * (COLW + GAP) - GAP
-    # Each grouping keeps every box in its column and stacks the rows by its own groups.
+    column = {item: at for at, slot in enumerate(slots) for item in slot}
+    kinds = {key: kind for key, (kind, _) in OVERLAYS.items() if key == "systems" or key in dict(overlays(design))}
+
+    def place(lefts, clear):
+        """Each grouping with its columns at `lefts`: where its boxes, outlines, lines and labels are. With `clear`,
+        the lines run down left of the labels in each gap."""
+        x = {item: lefts[at] for item, at in column.items()}
+        for key, kind in kinds.items():
+            y, bands, total = place_bands(slots, heights, [g for g in groups if group_kind(g) == kind], chains, x)
+            routed = route_edges(edges, chains, incoming, outgoing, labels, x, y, heights, total, clear)
+            yield key, x, y, bands, total, routed, place_labels(edges, routed[0], labels, x)
+
+    # Each grouping keeps every box in its column and stacks the rows by its own groups. Where a line runs through a
+    # label, the lines move left of the labels, and a gap is as wide as the grouping with most lines in it needs.
+    lefts = [at * (COLW + GAP) for at in range(len(slots))]
+    placed = list(place(lefts, False))
+    if any(crossed for *_, (_, crossed) in placed):
+        needs = [routed[2] for *_, routed, _ in place(lefts, True)]
+        gaps = [0, *(max(GAP, *(need.get(left, 0) for need in needs)) for left in lefts[1:])]
+        lefts = [at * COLW + sum(gaps[: at + 1]) for at in range(len(slots))]
+        placed = list(place(lefts, True))
+    width = lefts[-1] + COLW
     drawn = {}
-    for key, (kind, _) in OVERLAYS.items():
-        if key != "systems" and key not in dict(overlays(design)):
-            continue
-        y, bands, total = place_bands(slots, heights, [g for g in groups if group_kind(g) == kind], chains, x)
-        routes, extra = route_edges(edges, chains, incoming, outgoing, labels, x, y, heights, total)
+    for key, x, y, bands, total, (routes, extra, _), (label_at, _) in placed:
         # Return lanes may sit outside the outer columns, and the outline of a group holding another further out than
         # the 16 the drawing's margin already holds; the drawing spans them all.
         xs = [point[0] for points in routes.values() for point in points]
@@ -315,11 +366,12 @@ def layout(design: dict) -> dict:
             "y": y,
             "groups": bands,
             "routes": routes,
+            "label_at": label_at,
             "left": left,
             "width": right - left,
             "height": total + extra,
         }
-    return {
+    positions = {
         **drawn["systems"],
         "overlays": drawn,
         "nodes": nodes,
@@ -329,7 +381,19 @@ def layout(design: dict) -> dict:
         "labels": labels,
         "findings": design.get("findings", {}),
         "step_counts": Counter(step["id"] for flow in design.get("flows", []) for step in flow_parts(flow)),
+        "before_alone": len(versions(design)) == 1,
     }
+    # Each logic flow by the name of its drawing: one layout for every version, and the check's proof that it has one.
+    positions["logic"] = {
+        f"flow{i}": logic_layout(flow, positions) for i, flow in enumerate(design.get("flows", []), 1) if is_logic(flow)
+    }
+    return positions
+
+
+def marks_findings(layout, state):
+    """Whether a version's drawings carry the marks of the findings: each version after the change, or Before when it is
+    the only one. The findings are on the design after the change, so beside it Before has none."""
+    return state != "before" or layout["before_alone"]
 
 
 def place_bands(slots, heights, groups, chains, x, above=None):
@@ -430,8 +494,33 @@ def place_bands(slots, heights, groups, chains, x, above=None):
     return positions, bands, total + 16
 
 
-def route_edges(edges, chains, incoming, outgoing, labels, x, y, heights, total):
-    """Use shared ports and gap tracks for both states."""
+def place_labels(edges, routes, labels, x):
+    """Where the last line of each edge's label ends, and whether a line of another edge runs through a label. A label
+    ends before its edge's target; for a return edge, which enters its target from the left, it is on the lower leg of
+    the line, so that it stays inside the view even in the first column: at the leg's right end, or below the source's
+    column, where no line runs down, when another line runs through that place."""
+    segments = {ident: list(pairwise(points)) for ident, points in routes.items()}
+    label_at = {}
+
+    def crossed(ident, right, baseline):
+        if not any(labels[ident]):
+            return False
+        box = _label_box(right - max(width(line, LABEL) for line in labels[ident]), baseline, labels[ident])
+        return any(_segment_through(s, box) for other, parts in segments.items() if other != ident for s in parts)
+
+    for edge in edges:
+        ident, points = edge["id"], routes[edge["id"]]
+        end, line = points[-1] if x[edge["from"]] < x[edge["to"]] else points[2]
+        if x[edge["from"]] >= x[edge["to"]] and crossed(ident, end - 12, line - 6):
+            end = x[edge["from"]] + COLW
+        label_at[ident] = (end - 12, line - 6)
+    return label_at, any(crossed(ident, *at) for ident, at in label_at.items())
+
+
+def route_edges(edges, chains, incoming, outgoing, labels, x, y, heights, total, clear=False):
+    """Use shared ports and gap tracks for both states. With `clear`, the lines that run down a gap keep left of the
+    labels beside the next column. Returns each edge's points, the room the return edges take below `total`, and, by
+    the left edge of each column, how wide the gap before it must be for that."""
     ports_in, ports_out = {}, {}
     for node, edges_in in incoming.items():
         port = y[node] + 8
@@ -444,6 +533,13 @@ def route_edges(edges, chains, incoming, outgoing, labels, x, y, heights, total)
         for i, edge in enumerate(edges_out, 1):
             ports_out[edge["id"]] = y[node] + heights[node] * i / (len(edges_out) + 1)
 
+    lefts = sorted(set(x.values()))
+    gap_before = {left: before + COLW for before, left in pairwise([lefts[0] - GAP - COLW, *lefts])} if lefts else {}
+    beside = {}  # by gap, how wide the labels its lines keep clear of are
+    for edge in edges if clear else ():
+        if x[edge["from"]] < x[edge["to"]]:
+            gap = gap_before[x[edge["to"]]]
+            beside[gap] = max(beside.get(gap, 0), *(width(line, LABEL) for line in labels[edge["id"]]))
     routes, gaps, returns, return_space = {}, {}, [], 0
     for edge in edges:
         ident = edge["id"]
@@ -464,7 +560,8 @@ def route_edges(edges, chains, incoming, outgoing, labels, x, y, heights, total)
 
     # Every vertical segment in a gap is a lane: (key, top, bottom, side). Forward runs and the lane a return edge
     # leaves its source by take tracks from the gap's left side; the lane a return edge enters its target by takes
-    # them from the right side. Two lanes share a track only when their spans keep apart, so no two edges read as one.
+    # them from the right side, left of the labels there with `clear`. Two lanes share a track only when their spans keep
+    # apart, so no two edges read as one.
     # A lane runs in from the gap's left at `enter` and out to its right at `leave` (None where it does not). Where one
     # lane enters at the height another leaves, the first takes a track left of the second, or their two horizontal
     # pieces lie on one line between the tracks (#191). Every left-side track is left of every right-side one.
@@ -476,8 +573,9 @@ def route_edges(edges, chains, incoming, outgoing, labels, x, y, heights, total)
             lanes.setdefault(gap, []).append((run, min(run[1], run[2]), max(run[1], run[2]), 1, run[1], run[2]))
     for ident, source, target, start, end, lower in returns:
         lanes.setdefault(x[source] + COLW, []).append(((ident, "out"), start, lower, 1, start, None))
-        lanes.setdefault(x[target] - GAP, []).append(((ident, "in"), end, lower, -1, None, None))
-    tracks = {}
+        lanes.setdefault(gap_before[x[target]], []).append(((ident, "in"), end, lower, -1, None, None))
+    tracks, needs = {}, {}
+    after = {gap: left for left, gap in gap_before.items()}
     for gap, entries in lanes.items():
         left_of = {
             entry[0]: [
@@ -503,9 +601,12 @@ def route_edges(edges, chains, incoming, outgoing, labels, x, y, heights, total)
                 index += 1
             taken.setdefault((side, index), []).append((top, bottom))
             chosen[key] = side, index
-        step = min(14, (GAP - 44) / len(taken))
+        end = after.get(gap, gap + GAP)  # the last column's lanes run beside no other column
+        step = min(14, (end - gap - 44) / len(taken))
+        labels_end = 22 + beside[gap] if beside.get(gap) else 18  # 12 between a label and its box, 10 before it
+        needs[end] = 18 + 14 * (len(taken) - 1) + labels_end if beside.get(gap) else 0
         for key, (side, index) in chosen.items():
-            tracks[key] = gap + 18 + step * index if side == 1 else gap + GAP - 18 - step * index
+            tracks[key] = gap + 18 + step * index if side == 1 else end - labels_end - step * index
 
     for ident, source, target, start, end, lower in returns:
         right, left = tracks[(ident, "out")], tracks[(ident, "in")]
@@ -526,7 +627,7 @@ def route_edges(edges, chains, incoming, outgoing, labels, x, y, heights, total)
             routes[ident].append((destination, end))
             if not last:
                 routes[ident].append((destination + COLW, end))
-    return routes, return_space
+    return routes, return_space, needs
 
 
 def start_svg(viewbox, title, width, height, x=0, y=0):
@@ -707,33 +808,31 @@ def svg_containers(layout: dict, state: str, overlay: str = "systems") -> str:
         )
         if trust and zone.get(edge["from"]) != zone.get(edge["to"]):
             out.append(crossing_mark(points))
-        # A return edge enters from the left. Put its label on the lower
-        # horizontal leg so it remains inside the view even in column zero.
-        x, y = points[2] if layout["x"][edge["from"]] >= layout["x"][edge["to"]] else points[-1]
+        x, y = layout["label_at"][ident]
         lines = layout["labels"][ident]
         if removable(edge) and status != "removed":
             lines = lines[:-1]  # the removal tag the layout reserved room for
         for i, line in enumerate(lines):
-            yy = y - 6 - 15 * (len(lines) - 1 - i)
+            yy = y - 15 * (len(lines) - 1 - i)
             out.append(
-                f'<text x="{x - 12:.1f}" y="{yy:.1f}" text-anchor="end" font-size="{LABEL}" fill="{color}"{italic} '
+                f'<text x="{x:.1f}" y="{yy:.1f}" text-anchor="end" font-size="{LABEL}" fill="{color}"{italic} '
                 f'paint-order="stroke" stroke="{C.CREAM}" stroke-width="4">{esc(line)}</text>'
             )
         out.append("</g>")
-        if state == "after":
+        if marks_findings(layout, state):
             edge_marks.extend(
                 badges(
                     layout["findings"],
                     f"edge:{ident}",
-                    x - 20 - max(width(line, LABEL) for line in lines),
-                    y - 10 - 15 * (len(lines) - 1),
+                    x - 8 - max(width(line, LABEL) for line in lines),
+                    y - 4 - 15 * (len(lines) - 1),
                 )
             )
     for ident, node in nodes.items():
         if visible(node, state):
             x, y = layout["x"][ident], layout["y"][ident]
             out.extend(draw_box(node, ident, x, y, layout["heights"][ident], prefix, appearance(node, state)))
-            if state == "after":
+            if marks_findings(layout, state):
                 box_marks.extend(badges(layout["findings"], ident, x + COLW - 6, y - 9))
     if trust:
         ky = geometry["height"] + pad + 4
@@ -746,12 +845,23 @@ def svg_containers(layout: dict, state: str, overlay: str = "systems") -> str:
     return finish_svg(out, box_marks + edge_marks)
 
 
-def step_numbers(flow, state="after"):
-    """The number of each step in one version: steps the change adds take a letter after the step before them, and a
-    step the version does not draw has none ("")."""
+def drawn_steps(flow, state, nodes):
+    """Whether one version draws each step of a sequence flow: it has the step, and the participant and the box at each
+    end."""
+    ends = {
+        p["id"]: visible(p, state) and visible(nodes[p["box"]], state)
+        for p in flow["participants"]
+        if p["box"] in nodes
+    }
+    return [visible(step, state) and ends.get(step["from"]) and ends.get(step["to"]) for step in flow["steps"]]
+
+
+def step_numbers(flow, state, nodes):
+    """The number of each step in one version: steps Before does not draw take a letter after the step before them, and
+    a step the version does not draw has none ("")."""
     steps = flow["steps"]
-    drawn = [visible(step, state) for step in steps]
-    new = [appearance(step, state) == "new" for step in steps]
+    drawn = drawn_steps(flow, state, nodes)
+    new = [now and not earlier for now, earlier in zip(drawn, drawn_steps(flow, "before", nodes), strict=True)]
     if appearance(flow, state) == "new" or all(n for n, d in zip(new, drawn, strict=True) if d):
         count = iter(range(1, len(steps) + 1))
         return [str(next(count)) if d else "" for d in drawn]
@@ -829,7 +939,6 @@ def svg_flow(flow: dict, state: str, layout: dict, view: str) -> str:
         return "\n".join(out + ["</svg>"])
     out.extend(markers(prefix, ARROWS))
     marks = []
-    shown = set()
     for participant in participants:
         box = participant["box"]
         node = nodes[box]
@@ -837,7 +946,6 @@ def svg_flow(flow: dict, state: str, layout: dict, view: str) -> str:
             continue
         ident = participant["id"]
         status = appearance(node, state)
-        shown.add(ident)
         center = centers[ident]
         hbox = heights[box]
         out.append(
@@ -850,16 +958,16 @@ def svg_flow(flow: dict, state: str, layout: dict, view: str) -> str:
                 f'<text x="{center + 8}" y="{top + 16}" font-size="9.5" font-weight="700" '
                 f'fill="{C.SEC}"{ITALIC}>REMOVED</text>'
             )
-        if state == "after":
+        if marks_findings(layout, state):
             marks.extend(badges(layout["findings"], box, center + COLW / 2 - 6, top - hbox - 9))
-    for i, (step, number) in enumerate(zip(steps, step_numbers(flow, state), strict=True)):
-        source, target = step["from"], step["to"]
-        if not visible(step, state) or source not in shown or target not in shown:
+    for i, (step, number) in enumerate(zip(steps, step_numbers(flow, state, nodes), strict=True)):
+        if not number:
             continue
+        source, target = step["from"], step["to"]
         status = flow_status(step, flow, state)
         y = top + 44 + 50 * i
         out.extend(draw_step(step, y, centers[source], centers[target], number, prefix, status))
-        if state == "after":
+        if marks_findings(layout, state):
             target = f"step:{step['id']}"
             scoped_target = f"{view}:{target}"
             findings = layout["findings"]
@@ -881,6 +989,23 @@ LOGIC_KINDS = {"step": "STEP", "decision": "DECISION", "state": "STATE"}
 EXIT_WORDS = {"positive": "POSITIVE END", "negative": "NEGATIVE END"}
 START = 18  # the diameter of a start node
 LANE = 26  # the distance between two arcs above a logic flow
+
+# What sits on the top of a logic node: connectors and loops on its own corner. Heights count up from the node's top
+# edge. `_connector_end`, `_self_loop` and `_label_box` turn these into geometry, for the room a node reserves
+# (`_plan_tops`) and for what is drawn (`_place_logic`) alike.
+LINE = 15  # from one line of a label to the next
+CLEAR = 2  # the least distance between a label and what it is lifted over
+CIRCLE = 9  # the radius of a connector's circle
+STEM = 13  # the line from the node's top to a connector's circle
+CONNECTOR_LABEL_X, CONNECTOR_LABEL_Y = 14, 18  # a connector's label: right of its circle's centre, and up
+CONNECTOR_STEP = 26  # from one connector to the next, when the first has no label
+LOOP = 12  # the distance between two nested loops, sideways
+LOOP_RISE, LOOP_STEP = 14, 16  # how high the innermost loop runs, and how much higher the next one at least
+LOOP_OUT = 14  # how far right of the node the innermost loop comes down
+LOOP_BACK, LOOP_BACK_STEP = 8, 8  # how far below the node's top the innermost loop comes back, and each next one
+LOOP_SPAN = 36  # the width a node's loops keep on its top, besides LOOP for each
+WHOLE_WORD = 84  # a word of a label up to this width, about 12 letters, is never broken
+LOOP_LABEL_X, LOOP_LABEL_Y = 6, 4  # a loop's label: right of the outermost loop, and up from its own loop's top
 
 
 def logic_label_lines(node):
@@ -904,21 +1029,25 @@ def back_edges(flow):
         outgoing[edge["from"]].append(edge)
     starts = [node["id"] for node in flow["nodes"] if node["type"] == "start"]
     back, visited, on_path = set(), set(), set()
-
-    def walk(node):
-        visited.add(node)
-        on_path.add(node)
-        for edge in outgoing[node]:
-            target = edge["to"]
-            if target in on_path:
+    for first in [*starts, *nodes]:
+        if first in visited:
+            continue
+        # The path of the walk, each node with its edges still to follow: a list, so that a long flow can be walked.
+        path = [(first, iter(outgoing[first]))]
+        visited.add(first)
+        on_path.add(first)
+        while path:
+            node, edges = path[-1]
+            edge = next(edges, None)
+            if edge is None:
+                path.pop()
+                on_path.discard(node)
+            elif edge["to"] in on_path:
                 back.add(edge["id"])
-            elif target not in visited:
-                walk(target)
-        on_path.discard(node)
-
-    for node in [*starts, *nodes]:
-        if node not in visited:
-            walk(node)
+            elif edge["to"] not in visited:
+                visited.add(edge["to"])
+                on_path.add(edge["to"])
+                path.append((edge["to"], iter(outgoing[edge["to"]])))
     return back
 
 
@@ -1012,6 +1141,44 @@ def _label_lines(edge, limit=GAP - 70):
     return wrap(edge.get("label", ""), LABEL, limit) + (["REMOVED"] if removable(edge) else [])
 
 
+def _labelled(edge):
+    return bool(edge.get("label") or removable(edge))
+
+
+def _label_box(x, y, lines):
+    """The box of a label's lines, the last on the baseline `y`, from its left edge `x`."""
+    return (x, y - LINE * len(lines) + 3, max(width(line, LABEL) for line in lines), LINE * (len(lines) - 1) + 13)
+
+
+def _connector_end(x, y, lift, lines):
+    """One end of a pair of connectors at `x` on a node's top `y`: its circle on a stem, its label's place, and how
+    high it reaches above the node with the label's `lines` ([] for none)."""
+    circle = (x, y - lift - STEM - CIRCLE)
+    label_at = (x + CONNECTOR_LABEL_X, y - lift - CONNECTOR_LABEL_Y)
+    tops = [circle[1] - CIRCLE] + ([_label_box(*label_at, lines)[1]] if lines else [])
+    return {"circle": circle, "stem": [(x, y), (x, y - lift - STEM)], "label_at": label_at, "height": y - min(tops)}
+
+
+def _self_loop(k, count, start, right, y, rise, lines):
+    """The loop `k` of `count` on the right corner of a node whose top is `y` and right edge `right`: the innermost is
+    0 and runs `rise` above the node. Its path, its label's place, how high it reaches with the label's `lines` ([] for
+    none), and the rise of the next loop."""
+    left, out, back = start + LOOP * (count - 1 - k), right + LOOP_OUT + LOOP * k, y + LOOP_BACK + LOOP_BACK_STEP * k
+    label_at = (right + _loop_label_x(count), y - rise - LOOP_LABEL_Y)
+    tops = [y - rise - CLEAR] + ([_label_box(*label_at, lines)[1]] if lines else [])
+    return {
+        "path": [(left, y), (left, y - rise), (out, y - rise), (out, back), (right, back)],
+        "label_at": label_at,
+        "height": y - min(tops),
+        "next": rise + max(LOOP_STEP, LINE * len(lines) + 3),
+    }
+
+
+def _loop_label_x(count):
+    """How far right of its node the labels of its `count` loops start."""
+    return LOOP_OUT + LOOP * (count - 1) + LOOP_LABEL_X
+
+
 def _plan_tops(flow, nodes, edges, slots, x, back, jumps, no_arc, routed):
     """What sits on top of each node of a logic flow, from the columns alone, before the nodes are placed: each edge
     back or forward edge drawn apart as an arc (both ends the top of their column, and no earlier arc ends at either
@@ -1063,7 +1230,8 @@ def _plan_tops(flow, nodes, edges, slots, x, back, jumps, no_arc, routed):
             selfs.setdefault(edge["from"], []).append(edge)
 
     def word(edge):
-        return max((width(w, LABEL) for w in edge.get("label", "").split()), default=0)
+        """The width a label's words need: a long one may break (see `wrap`) rather than run into another label."""
+        return min(WHOLE_WORD, max((width(w, LABEL) for w in edge.get("label", "").split()), default=0))
 
     def column(node):
         return round(x[node] / (COLW + GAP))
@@ -1071,7 +1239,7 @@ def _plan_tops(flow, nodes, edges, slots, x, back, jumps, no_arc, routed):
     share = GAP - 18  # the gap less the 12 before the next column and 6 between two labels
     entering = {}
     for edge in routed:
-        if edge.get("label") or removable(edge):
+        if _labelled(edge):
             widest = max(width(line, LABEL) for line in _label_lines(edge))
             entering[column(edge["to"])] = max(entering.get(column(edge["to"]), 0), widest)
     reach = {}  # how far the labels of a column reach into the gap after it
@@ -1083,20 +1251,20 @@ def _plan_tops(flow, nodes, edges, slots, x, back, jumps, no_arc, routed):
         return max(share / 2, share - entering[column(node) + 1]) - offset
 
     def fit(edge, limit):
-        return min(GAP - 70, max(word(edge) + 1, limit))  # + 1: the longest word stays whole
+        return min(GAP - 70, max(word(edge) + 1, limit))  # + 1: a word that needs no break stays whole
 
     spot, lift, wraps, need, loops, above = {}, {}, {}, {}, {}, {}
     for node in nodes:
         is_start = nodes[node]["type"] == "start"
         bx, bw = (x[node] + COLW - START, START) if is_start else (x[node], COLW)
+        right, column_end = bx + bw, x[node] + COLW
         spots, own = on_top.get(node, []), selfs.get(node, [])
-        here = [
-            edges[e]["from"] == node and plans[e][0] == "connector" and (edges[e].get("label") or removable(edges[e]))
-            for e in spots
-        ]
-        room = bw - 36 - 12 * len(own)
+        here = [edges[e]["from"] == node and plans[e][0] == "connector" and _labelled(edges[e]) for e in spots]
+        room = bw - LOOP_SPAN - LOOP * len(own)
         steps = [
-            14 + max(width(line, LABEL) for line in _label_lines(edges[e])) + 15 if h else 26
+            CONNECTOR_LABEL_X + max(width(line, LABEL) for line in _label_lines(edges[e])) + LINE
+            if h
+            else CONNECTOR_STEP
             for e, h in zip(spots, here, strict=True)
         ]
         if is_start:
@@ -1108,56 +1276,55 @@ def _plan_tops(flow, nodes, edges, slots, x, back, jumps, no_arc, routed):
         else:
             xs = [bx + 16 + (room - 16) * i / len(spots) for i in range(len(spots))]
         spot.update(((node, e), sx) for e, sx in zip(spots, xs, strict=True))
-        widths, lines = {}, {}
+        lines, ends = {}, {}  # of each connector with a label here: the label's lines, and where it ends
         for i, e in enumerate(spots):
             if here[i]:
-                limit = bx + bw - 12 * len(own) - 6 - xs[i] - 14 if own and not is_start else GAP - 70
-                wraps[e] = fit(edges[e], min(limit, gap_limit(node, xs[i] + 14 - x[node] - COLW)))
+                label_x = xs[i] + CONNECTOR_LABEL_X
+                limit = right - LOOP * len(own) - LOOP_LABEL_X - label_x if own and not is_start else GAP - 70
+                wraps[e] = fit(edges[e], min(limit, gap_limit(node, label_x - column_end)))
                 lines[i] = _label_lines(edges[e], wraps[e])
-                widths[i] = max(width(line, LABEL) for line in lines[i])
-                end = xs[i] + 14 + widths[i] - x[node] - COLW
-                reach[column(node)] = max(reach.get(column(node), 0), end)
-        first = None
+                ends[i] = label_x + max(width(line, LABEL) for line in lines[i])
+                reach[column(node)] = max(reach.get(column(node), 0), ends[i] - column_end)
+        first, heights = None, [0]
         if own:
-            ends = [xs[i] + 14 + widths[i] + 6 for i in widths]
-            first = min(max([bx + bw - 36 - 12 * (len(own) - 1), *ends]), bx + bw - 12 * len(own))
-            offset = bx + bw + 20 + 12 * (len(own) - 1) - x[node] - COLW
-            heights = []
-            for edge in own:
+            first = max([right - LOOP_SPAN - LOOP * (len(own) - 1), *(end + LOOP_LABEL_X for end in ends.values())])
+            first = loops[node] = min(first, right - LOOP * len(own))
+            offset = right + _loop_label_x(len(own)) - column_end
+            rise = LOOP_RISE
+            for k, edge in enumerate(own):
                 wraps[edge["id"]] = fit(edge, gap_limit(node, offset))
-                own_lines = _label_lines(edge, wraps[edge["id"]])
-                labelled = edge.get("label") or removable(edge)
-                heights.append(15 * len(own_lines) if labelled else 0)
-                if labelled:
+                own_lines = _label_lines(edge, wraps[edge["id"]]) if _labelled(edge) else []
+                loop = _self_loop(k, len(own), first, right, 0, rise, own_lines)
+                heights.append(loop["height"])
+                rise = loop["next"]
+                if own_lines:
                     end = offset + max(width(line, LABEL) for line in own_lines)
                     reach[column(node)] = max(reach.get(column(node), 0), end)
-            rise = 14
-            for height in heights:
-                need[node] = max(need.get(node, 0), rise + 2, rise + 1 + height)
-                rise += max(16, height + 3)
-            loops[node] = first
         # A label that a long word still keeps over the loops' start is lifted above the loops and their labels. On
         # the start, every spot is its centre: nothing is lifted.
+        over_loops = max(heights)
         tops = [0] * len(spots)
         for i in reversed(range(len(spots))):
             e = spots[i]
-            if plans[e][0] == "arc" or is_start:
+            if plans[e][0] == "arc":
                 continue
-            if i in widths:
-                end = xs[i] + 14 + widths[i]
+            if i in lines and not is_start:
                 over = [
-                    tops[j] for j in range(i + 1, len(spots)) if plans[spots[j]][0] != "arc" and xs[j] - 9 < end + 2
+                    tops[j]
+                    for j in range(i + 1, len(spots))
+                    if plans[spots[j]][0] != "arc" and xs[j] - CIRCLE < ends[i] + CLEAR
                 ]
-                over += [need[node]] if own and end + 2 > first else []  # the loops and their labels
-                lift[e] = max([0] + [t - 15 for t in over])
-            tops[i] = lift.get(e, 0) + max(31, 15 + 15 * len(lines.get(i, [])))
-        need[node] = max([need.get(node, 0), *tops])
-        if need[node] > 31:  # more than one connector with a one-line label needs
-            above[node] = need[node] + 2
+                over += [over_loops] if own and ends[i] + CLEAR > first else []
+                lift[e] = max([0] + [t + CLEAR + 1 - CONNECTOR_LABEL_Y for t in over])
+            up = lift.get(e, 0) if edges[e]["from"] == node else 0
+            tops[i] = _connector_end(xs[i], 0, up, lines.get(i, []))["height"]
+        need[node] = max([*heights, *tops])
+        if need[node] > STEM + 2 * CIRCLE:  # more than one connector with a one-line label needs
+            above[node] = need[node] + CLEAR
     route_wrap = {}
     for edge in routed:
         before = column(edge["to"]) - 1
-        if before in reach and (edge.get("label") or removable(edge)):
+        if before in reach and _labelled(edge):
             limit = share - reach[before]
             if max(width(line, LABEL) for line in _label_lines(edge)) > limit:
                 route_wrap[edge["id"]] = fit(edge, limit)
@@ -1247,7 +1414,7 @@ def _place_logic(flow, nodes, back, forward, level, jumps, no_arc, boxes_of, nar
                     break
                 port += 8
             y[ident] = port - START / 2
-    routes, _ = route_edges(routed, chains, incoming, outgoing, labels, x, y, heights, total)
+    routes, *_ = route_edges(routed, chains, incoming, outgoing, labels, x, y, heights, total)
     boxes = {
         ident: (x[ident] + COLW - START, y[ident], START, START)
         if nodes[ident]["type"] == "start"
@@ -1258,11 +1425,11 @@ def _place_logic(flow, nodes, back, forward, level, jumps, no_arc, boxes_of, nar
     label_boxes = {}
     for edge in routed:
         lines = labels[edge["id"]]
-        if not edge.get("label") and not removable(edge):
+        if not _labelled(edge):
             continue
         ex, ey = routes[edge["id"]][-1]
         w = max(width(line, LABEL) for line in lines)
-        label_boxes[edge["id"]] = (ex - 12 - w, ey - 6 - 15 * len(lines) + 3, w, 15 * (len(lines) - 1) + 13)
+        label_boxes[edge["id"]] = _label_box(ex - 12 - w, ey - 6, lines)
 
     # Edges back, and forward edges drawn apart: an arc above the drawing, or a pair of numbered connectors on top of
     # their ends (see `_plan_tops`). An edge to its own node loops on that node's corner.
@@ -1273,55 +1440,46 @@ def _place_logic(flow, nodes, back, forward, level, jumps, no_arc, boxes_of, nar
         """The lines of an edge drawn apart, wrapped to its room, and its label's box."""
         loop, edge = loops[ident], edges[ident]
         loop["lines"] = lines = _label_lines(edge, limit or top["wrap"].get(ident, GAP - 70))
-        if not edge.get("label") and not removable(edge):
+        if not _labelled(edge):
             return
         lx, ly = loop["label_at"]
-        w = max(width(line, LABEL) for line in lines)
-        anchor = lx if anchor_start else lx - w / 2
-        label_boxes[ident] = (anchor, ly - 15 * len(lines) + 3, w, 15 * (len(lines) - 1) + 13)
+        label_boxes[ident] = _label_box(
+            lx if anchor_start else lx - max(width(line, LABEL) for line in lines) / 2, ly, lines
+        )
 
     for edge in flow["edges"]:
         ident, source, target = edge["id"], edge["from"], edge["to"]
         if ident not in plans or plans[ident][0] == "arc":
             continue
         number += 1
-        sx, tx = spot[source, ident], spot[target, ident]
-        sy, ty = boxes[source][1], boxes[target][1]
-        up = lift.get(ident, 0)
+        near = _connector_end(spot[source, ident], boxes[source][1], lift.get(ident, 0), [])
+        far = _connector_end(spot[target, ident], boxes[target][1], 0, [])
         loops[ident] = {
             "kind": "connector",
             "number": number,
-            "circles": [(sx, sy - 22 - up), (tx, ty - 22)],
-            "paths": [[(sx, sy), (sx, sy - 13 - up)], [(tx, ty - 13), (tx, ty)]],
-            "label_at": (sx + 14, sy - 18 - up),
+            "circles": [near["circle"], far["circle"]],
+            "paths": [near["stem"], far["stem"][::-1]],
+            "label_at": near["label_at"],
         }
         place_label(ident, True)
     route_lines = [segment for points in routes.values() for segment in pairwise(points)]
     for node, own in selfs.items():
         bx, by_, bw, _ = boxes[node]
-        start, rise = top["loops"][node], 14
-        far = bx + bw + 14 + 12 * (len(own) - 1)
+        right, rise = bx + bw, LOOP_RISE
         for k, edge in enumerate(own):
-            out, low = 14 + 12 * k, 8 + 8 * k
-            path = [
-                (start + 12 * (len(own) - 1 - k), by_),
-                (start + 12 * (len(own) - 1 - k), by_ - rise),
-                (bx + bw + out, by_ - rise),
-                (bx + bw + out, by_ + low),
-                (bx + bw, by_ + low),
-            ]
-            loops[edge["id"]] = {"kind": "self", "paths": [path], "label_at": (far + 6, by_ - rise - 4)}
+            loop = _self_loop(k, len(own), top["loops"][node], right, by_, rise, [])
+            loops[edge["id"]] = {"kind": "self", "paths": [loop["path"]], "label_at": loop["label_at"]}
             # Its label is planned narrow enough to share the gap after the column with the labels entering the
             # next one; it takes its full width where that meets no other label and no line. It is never taller.
-            place_label(edge["id"], True, min(GAP - 70, GAP - 18 - (far + 6 - bx - bw)))
+            place_label(edge["id"], True, min(GAP - 70, GAP - 18 - _loop_label_x(len(own))))
             box = label_boxes.get(edge["id"])
             others = [other for ident, other in label_boxes.items() if ident != edge["id"]] + list(boxes.values())
             if box and (
                 any(_boxes_meet(box, other) for other in others) or any(_segment_through(t, box) for t in route_lines)
             ):
                 place_label(edge["id"], True)
-            labelled = edge.get("label") or removable(edge)
-            rise += max(16, 15 * len(loops[edge["id"]]["lines"]) + 3) if labelled else 16
+            lines = loops[edge["id"]]["lines"] if box else []
+            rise = _self_loop(k, len(own), top["loops"][node], right, by_, rise, lines)["next"]
 
     # Arcs run 40 above the highest node, and higher still when what sits on a node's top reaches higher.
     tops = [y for loop in loops.values() for points in loop["paths"] for _, y in points]
@@ -1376,6 +1534,7 @@ def _place_logic(flow, nodes, back, forward, level, jumps, no_arc, boxes_of, nar
         "loops": loops,
         "jumps": apart_forward,
         "label_boxes": label_boxes,
+        "tops": top["need"],
         "bounds": (min(xs, default=0), min(ys, default=0), max(xs, default=0), max(ys, default=0)),
     }
 
@@ -1424,8 +1583,10 @@ def draw_logic_node(node, box, prefix, status, actor):
     if actor is not None:
         ay = y + 42 + 19 * (len(logic_label_lines(node)) - 1) + 12
         out.append(f'<g transform="translate({x + 14} {ay})">{glyph(actor["kind"], stroke)}</g>')
+        room = w - 48  # from the name, right of its icon, to the box's right padding
+        fit = f' textLength="{room}" lengthAdjust="spacingAndGlyphs"' if width(actor["label"], 12.5) > room else ""
         out.append(
-            f'<text x="{x + 34}" y="{ay + 11}" font-size="12.5" fill="{C.SEC}"{italic}>{esc(actor["label"])}</text>'
+            f'<text x="{x + 34}" y="{ay + 11}" font-size="12.5" fill="{C.SEC}"{italic}{fit}>{esc(actor["label"])}</text>'
         )
     return out + ["</g>"]
 
@@ -1442,7 +1603,7 @@ def svg_logic(flow: dict, state: str, layout: dict, view: str) -> str:
     """Render a logic flow from its layout (see `logic_layout`), the same in every version: what a version does not
     have is left out, what it removes is drawn removed and what it adds is drawn new."""
     prefix = f"{quote(view, safe='')}-{state}"
-    shape = logic_layout(flow, layout)
+    shape = layout["logic"][view] if view in layout["logic"] else logic_layout(flow, layout)
     left, top, right, bottom = shape["bounds"]
     pad = 24
     w, h = right - left + 2 * pad, bottom - top + 2 * pad
@@ -1495,7 +1656,7 @@ def svg_logic(flow: dict, state: str, layout: dict, view: str) -> str:
             anchor = "middle" if loop["kind"] == "arc" else "start"
             out.extend(logic_label(lines, lx, ly, color, italic, anchor))
         out.append("</g>")
-        if state == "after" and ident in shape["label_boxes"]:
+        if marks_findings(layout, state) and ident in shape["label_boxes"]:
             bx, by_, _, _ = shape["label_boxes"][ident]
             marks.extend(badges(findings, target(ident), bx - 4, by_ + 6))
     boxes_of = layout["nodes"]
@@ -1505,7 +1666,7 @@ def svg_logic(flow: dict, state: str, layout: dict, view: str) -> str:
         actor = boxes_of.get(node.get("by"))
         box = shape["boxes"][ident]
         out.extend(draw_logic_node(node, box, prefix, flow_status(node, flow, state), actor))
-        if state == "after":
+        if marks_findings(layout, state):
             marks.extend(badges(findings, target(ident), box[0] + box[2] - 6, box[1] - 9))
     return finish_svg(out, marks)
 

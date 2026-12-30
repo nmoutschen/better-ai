@@ -58,4 +58,4 @@ The agents you start, type `agent`: one per agent, added `running` when it start
 
 The reviews, type `review`: the `review` command adds them, never `add`:
 
-{"type": "review", "perspectives": ["<perspective id>"], "changed": ["box:<box id>"], "hashes": {"box:<box id>": "<SHA-256 of the part's JSON>"}, "labels": {"box:<box id>": "<label>"}, "texts": {"requirement:<requirement id>": "<SHA-256 of the requirement>", "section:<heading>": "<SHA-256 of the section of design.md>"}}
+{"type": "review", "perspectives": ["<perspective id>"], "changed": ["box:<box id>"], "hashes": {"box:<box id>": "<SHA-256 of the part's JSON>"}, "labels": {"box:<box id>": "<label>"}, "texts": {"requirement:<requirement id>": "<SHA-256 of the requirement>", "section:<heading>": "<SHA-256 of the section of design.md>"}, "reads": {"group:<group id>": "<SHA-256 of the group>", "flow:<flow id>": "<SHA-256 of the flow without its steps>", "standard:<perspective id>": "<SHA-256 of the repo standard's file>"}}

@@ -98,11 +98,11 @@ When the work splits into several tasks that each need their own review, such as
 When it coordinates several agents, it opens a dashboard in your browser, if it can run a command in the background. The dashboard, shown at the top of this page, updates as the agents work:
 
 - **The figures** at the top: tasks done (merged into the coordinator's branch), open questions, and how long the change has run. Click the open questions to jump to the first one.
-- **The timeline**, one row per task, in three tables: Working (an agent has started on it), Pending (not started yet) and Merged. Each row shows the task's mode, its title and its status: building, verifying, waiting on another task, waiting on you, or quiet when its branch and its builder have shown no change for 30 minutes. Its lane shows each build as a sand bar that grows thicker when more lines of its branch change in five minutes (read from git, not from what the agent reports), a dotted line where nothing changed, each verify in terracotta, a fix by the coordinator in umber, a red line marked R1, R2… where a verifier failed a round, and a green line where the task was merged. Hover or focus a round's mark to read why it failed. Choose 1 h, 2 h, 6 h or All at the top right to change how much time the timeline shows.
+- **The timeline**, one row per task, in three tables: Working (an agent has started on it), Pending (not started yet) and Merged. Each row shows the task's mode, its title and its status, such as building, verifying, waiting on another task or waiting on you. After the status, it says when the task's current builder or verifier is blocked, waiting for an answer, or has handed back while the status still says building or verifying, and it says quiet when the branch and that agent have shown no change for 30 minutes. Its lane shows each build as a sand bar that grows thicker when more lines of its branch change in five minutes (read from git, not from what the agent reports), a dotted line where nothing changed, each verify in terracotta, a fix by the coordinator in umber, a red line marked R1, R2… where a verifier failed a round, and a green line where the task was merged. Hover or focus a round's mark to read why it failed. Choose 1 h, 2 h, 6 h or All at the top right to change how much time the timeline shows.
 - **A task's detail**: click a row, or press Enter on it, for its requirements and check, its branch's changes, and each round newest first, with its agent, its logged steps and times, and the verifier's findings, blocking or not. Ask about the task from its detail.
 - **The conversation** with the coordinating agent: write to it, reply to any message, and see each message move from seen to answered. Messages on both sides show Markdown, such as lists, tables and code. Each decision the coordinator takes on its own shows there, and you can reply to change it. Its questions to you come last, next to the message box, until you answer. It also asks them in the chat and waits for your answer from either place.
 
-The dashboard reads the change's folder, `.code/<change>/`, and keeps running until you tell the agent you are done with it.
+The dashboard reads the change's folder, `.code/<change>/`, and keeps running until you tell the agent you are done with it, or until an hour passes with no page open and no agent waiting on it.
 
 </details>
 
@@ -137,7 +137,7 @@ The dashboard reads the change's folder, `.code/<change>/`, and keeps running un
 It calls:
 
 - [`/ask-better`](ask-better.md) when it checks requirements with you.
-- [`/review-better`](review-better.md) to run the review and the audit, with `/code-better`'s list of what to look for in code.
+- [`/review-better`](review-better.md) to run an audit's review, with `/code-better`'s list of what to look for in code. A change you build is reviewed by a new sub-agent instead.
 - [`/decide-better`](decide-better.md) when it asks you about implementation decisions.
 - [`/write-better`](write-better.md) for the final report and for explanations.
 - [`/do-better`](do-better.md) when you reject the result.

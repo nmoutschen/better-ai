@@ -205,6 +205,83 @@ class Unit(unittest.TestCase):
         self.assertIn("missing.png", done.stderr)
         self.assertIn("example.com", done.stderr)
 
+    def embedded(self, document: str, files: dict[str, bytes] | None = None) -> tuple[str, str]:
+        """Version A as `render` embeds it, and what `render` warned about."""
+        for name, data in (files or {}).items():
+            (self.folder / name).write_bytes(data)
+        (self.folder / "a.html").write_text(document)
+        self.create()
+        done = run(self.root, "render", ".design/pay")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        text = (self.folder / "index.html").read_text()
+        data = json.loads(text.split('id="page-data">', 1)[1].split("</script>", 1)[0])
+        return data["versions"][0]["srcdoc"], done.stderr
+
+    def test_every_form_of_relative_link_is_embedded(self):
+        document = (
+            '<img src="a%20b.png"><img src=plain.png><img srcset="one.png 1x, two.png 2x">'
+            "<div style=\"background:url('bg.png')\"></div><video poster=post.png></video>"
+            '<svg><image href="vec.png"/><image xlink:href="old.png"/></svg>'
+            "<style>@import 'imp.css'; i{background:url(\"par).png\")}</style><link rel=stylesheet href=s.css>"
+            '<a href="next.html">n</a><a href="#top">t</a>'
+        )
+        names = ("a b.png", "plain.png", "one.png", "two.png", "bg.png", "post.png", "vec.png", "old.png", "par).png")
+        shown, warned = self.embedded(document, {**{n: b"x" for n in names}, "imp.css": b"b{}"})
+        for name in (*names, "a%20b.png", "imp.css", "s.css"):
+            self.assertNotIn(name, shown, name)
+        self.assertEqual(shown.count("data:image/png"), 9, shown)
+        self.assertEqual(shown.count("data:text/css"), 2, shown)
+        self.assertIn('href="next.html"', shown)
+        self.assertIn('href="#top"', shown)
+        self.assertNotIn("warning", warned)
+
+    def test_each_link_that_is_not_embedded_is_warned_about_with_its_reason(self):
+        os.symlink("p.png", self.folder / "ln.png")
+        document = (
+            '<img src="gone.png"><img src="big.png"><img src="ln.png"><img src="../out.png"><img src="/root.png">'
+            '<svg><use href="icons.svg#x"/></svg><svg><use href="#here"/></svg>'
+        )
+        _, warned = self.embedded(document, {"big.png": b"0" * 5_000_001, "icons.svg": b"<svg/>"})
+        for link, reason in (
+            ("gone.png", "not a file of the unit"),
+            ("big.png", "over 5 MB"),
+            ("ln.png", "a symlink"),
+            ("../out.png", "outside the unit"),
+            ("/root.png", "outside the unit"),
+            ("icons.svg#x", "put the symbol in the version"),
+        ):
+            line = next((x for x in warned.splitlines() if link in x), "")
+            self.assertIn(reason, line, link)
+        self.assertNotIn("#here", warned)
+
+    def test_the_files_an_image_set_names_as_strings_are_embedded(self):
+        document = """<style>i{background:image-set('p.svg' 1x, "q.png" type("image/png") 2x, url(r.png) 3x)}</style>"""
+        shown, warned = self.embedded(document, {"p.svg": b"<svg/>", "q.png": b"x", "r.png": b"x"})
+        for name in ("p.svg", "q.png", "r.png"):
+            self.assertNotIn(name, shown, name)
+        self.assertIn('type("image/png")', shown)
+        self.assertNotIn("warning", warned)
+
+    def test_a_module_a_script_imports_is_warned_about(self):
+        document = (
+            '<script type="module">import {x} from "./m.js"; import("./n.js")</script>'
+            '<script type="module" src="app.js"></script><p>from "./here" on</p>'
+        )
+        files = {"app.js": b'import "./deep.js"', "m.js": b"", "n.js": b"", "deep.js": b""}
+        _, warned = self.embedded(document, files)
+        for name in ("./m.js", "./n.js", "./deep.js"):
+            line = next((x for x in warned.splitlines() if name in x), "")
+            self.assertIn("cannot import", line, name)
+        self.assertNotIn("./here", warned)
+
+    def test_serve_reports_the_warnings_render_reports(self):
+        _, warned = self.embedded('<img src="gone.png">')
+        _, served = better.Server(SKILL, ".design/pay", self.root).stop()
+        self.assertIn("gone.png", warned)
+        for line in warned.splitlines():
+            if line.startswith("warning:"):
+                self.assertIn(line, served)
+
     def test_a_script_in_a_version_cannot_end_the_page_data(self):
         (self.folder / "a.html").write_text("<script>alert(1)</script><p>&amp;</p>")
         self.create()
@@ -236,27 +313,6 @@ class Script(unittest.TestCase):
         self.assertIn("pagePinCss", text)  # the frame's pin colours are page.css's table
 
 
-def serve(root: Path) -> tuple:
-    """A `serve` process on the unit .design/pay of `root`, its address and its page token."""
-    env = {**os.environ, "BETTER_AI_SKILL": SKILL, "PYTHONUNBUFFERED": "1"}
-    server = subprocess.Popen(
-        better.command("serve", ".design/pay", "--no-browser", "--linger", "0.2"),
-        cwd=root,
-        env=env,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.DEVNULL,
-        text=True,
-    )
-    line = server.stdout.readline()  # printed as it happens, on a pipe too
-    return server, re.search(r"http://\S+/", line).group(0), re.search(r"#t=([\w-]+)", line).group(1)
-
-
-def stop(server):
-    server.terminate()
-    server.stdout.close()
-    server.wait(timeout=20)
-
-
 class Served(unittest.TestCase):
     """`serve` on a real unit: the page, its data and revision, what the page may send, and the conversation verbs.
     One server serves the class; each test starts from the unit as `create` left it."""
@@ -269,11 +325,12 @@ class Served(unittest.TestCase):
         done = run(cls.root, "create", ".design/pay", "--by", "designer", stdin=json.dumps(HEAD))
         assert done.returncode == 0, done.stderr
         cls.files = {p.name: p.read_bytes() for p in cls.folder.iterdir()}
-        cls.server, cls.url, cls.token = serve(cls.root)
+        cls.server = better.Server(SKILL, ".design/pay", cls.root, "--linger", "0.2")
+        cls.url, cls.token = cls.server.url, cls.server.token
 
     @classmethod
     def tearDownClass(cls):
-        stop(cls.server)
+        cls.server.stop()
         cls.tmp.cleanup()
 
     def setUp(self):
@@ -287,7 +344,7 @@ class Served(unittest.TestCase):
 
     def get(self, path):
         with urllib.request.urlopen(
-            urllib.request.Request(self.url + path, headers={"X-Page-Token": self.token}), timeout=10
+            urllib.request.Request(self.url + path, headers={"X-Page-Token": self.token}), timeout=better.WAIT
         ) as r:
             return r.read().decode()
 
@@ -295,7 +352,7 @@ class Served(unittest.TestCase):
         body = {"jsonrpc": "2.0", "id": 1, "method": method, "params": params}
         headers = {"Content-Type": "application/json", "Origin": self.url.rstrip("/"), "X-Page-Token": self.token}
         request = urllib.request.Request(self.url + "rpc", data=json.dumps(body).encode(), headers=headers)
-        with urllib.request.urlopen(request, timeout=10) as r:
+        with urllib.request.urlopen(request, timeout=better.WAIT) as r:
             return json.loads(r.read())
 
     def test_the_page_its_data_and_its_assets(self):
@@ -323,6 +380,15 @@ class Served(unittest.TestCase):
         os.unlink(self.folder / "canvas.json")
         run(self.root, "create", ".design/pay", "--by", "designer", stdin=json.dumps(head))
         self.assertNotEqual(self.get("rev"), second)
+
+    def test_the_revision_follows_every_file_a_version_embeds(self):
+        for name in ("s.css", "p.png"):
+            before = self.get("rev")
+            (self.folder / name).write_text("changed " + name)
+            self.assertNotEqual(self.get("rev"), before, name)
+        before = self.get("rev")
+        self.send("note", {"id": "m-r", "text": "hi", "to": None})
+        self.assertEqual(self.get("rev"), before)  # a message is no new version
 
     ON = {"version": "A", "screen": "1280x800", "target": {"selector": "#a"}, "spot": {"fx": 0.5, "fy": 0.5}}
     EVENTS = {

@@ -7,7 +7,8 @@ The page, `check`, `summary` and `brief` all call `derive`, so they cannot disag
   first;
 - **Risk accepted** is derived and never written: an item with at least one risk, every one of them accepted by a
   change with the field `risk`, shows `risk accepted` in place of its recorded state;
-- the **chosen option** is the option of the last move.
+- the **chosen option** is the option of the last move;
+- the **appetite** and the **setting** of the discovery are the head's until a change about the discovery (`current`).
 
 "Last" is the order of the log, not the time on a line: `changes.jsonl` is append only. `derive` reads lists of records
 and changes none of them; `derive_folder` reads them from a unit's folder first, skipping a file that is not there and a
@@ -120,6 +121,42 @@ def derive(
             chosen = move["option"]
             by_option.setdefault(chosen, []).append(move.get("id"))
     return Derived(views, chosen, {k: tuple(v) for k, v in by_option.items()})
+
+
+def current(head: Mapping[str, Any], changes: Iterable[Mapping[str, Any]]) -> dict:
+    """The head with the appetite and the setting the discovery has now. The appetite is the `to` of its last change.
+    The setting is internal when the head or its last change says so: people gave their words in an internal discovery
+    on the promise that they stay out of a brief, so external takes both."""
+    now = dict(head)
+    for change in changes:
+        about, name, to = change.get("about"), change.get("field"), change.get("to")
+        named = name in ("appetite", "setting") and isinstance(about, Mapping) and about.get("type") == "discovery"
+        if named and isinstance(to, str):
+            now[name] = to
+    if head.get("setting") == "internal":
+        now["setting"] = "internal"
+    return now
+
+
+def removal_requests(events: Iterable[Mapping], decisions: Iterable[Mapping], evidence: str) -> list[str]:
+    """The ids of the user's requests to remove a piece of evidence, in order: their `remove` and `redact` events, then
+    each decision about it that they answered with exactly "remove <id>"."""
+    found = [
+        e.get("id")
+        for e in events
+        if e.get("by") == "user"
+        and (
+            (e.get("type"), e.get("record")) == ("remove", evidence)
+            or (e.get("type"), e.get("evidence")) == ("redact", evidence)
+        )
+    ]
+    for decision in decisions:
+        about, answer = decision.get("about"), decision.get("answer")
+        said = answer.get("text") if isinstance(answer, Mapping) else None
+        asked = isinstance(about, Mapping) and about.get("type") == "evidence" and about.get("evidence") == evidence
+        if decision.get("status") == "answered" and asked and said == f"remove {evidence}":
+            found.append(decision.get("id"))
+    return [i for i in found if isinstance(i, str)]
 
 
 def evidence_event_texts(events: Iterable[dict]) -> dict[str, str]:

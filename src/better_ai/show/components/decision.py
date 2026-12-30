@@ -18,7 +18,15 @@ KIND = "decision"
 NAME = "Decision tree"
 TASK = "which condition leads where"
 SIZE = (560, 480)
-LIMITS = {"items": 30, "label": 40, "questions": 30, "yes": 40, "otherwise": 40}
+ORDER = 30  # the kind's place in the library
+LIMITS = {"label": 40, "questions": 30, "yes": 40, "otherwise": 40}
+# What each field of the data means, by its path.
+MEANINGS = {
+    "questions": "the questions, in the order they are asked; a no leads to the next one",
+    "questions.label": "the question",
+    "questions.yes": "the outcome a yes leads to",
+    "otherwise": "the outcome when every answer is no",
+}
 
 M = 12
 QUESTION_MAX, OUTCOME_MAX = 480, 380  # the widest question and outcome (18 bold) that fit
@@ -167,4 +175,6 @@ def sample(rng: random.Random) -> dict:
 def highlights(data: dict) -> list[str]:
     """The names `highlight` accepts for this data: a question or an outcome, by its label, or the `otherwise` outcome by
     its text."""
-    return name_list([*(x for q in data["questions"] for x in (q["label"], q["yes"])), data["otherwise"]])
+    qs = data["questions"]
+    outcomes = dict.fromkeys(q["yes"] for q in qs)  # an outcome of several questions is one outcome
+    return name_list([*(q["label"] for q in qs), *outcomes, data["otherwise"]])

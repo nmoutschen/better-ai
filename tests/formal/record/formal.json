@@ -84,6 +84,12 @@
       "code": null
     },
     {
+      "role": "adder",
+      "label": "ABusy",
+      "flow_step": null,
+      "code": null
+    },
+    {
       "role": "setter",
       "label": "SLock",
       "flow_step": null,
@@ -119,6 +125,12 @@
     {
       "role": "setter",
       "label": "SUnlock",
+      "flow_step": null,
+      "code": null
+    },
+    {
+      "role": "setter",
+      "label": "SBusy",
       "flow_step": null,
       "code": null
     }
