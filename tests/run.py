@@ -37,6 +37,8 @@ EXPECTED_SKIPS = {
     "needs file permissions that bind",
     "not proven: TLA2TOOLS is not set, so TLC did not check this model",
     "not proven: slow model; set BETTER_AI_SLOW_TLA=1 to run it",
+    "not proven: runs on demand; set BETTER_AI_SLOW_TLA=thread to run it",
+    "not proven: runs on demand; set BETTER_AI_SLOW_TLA=conversation to run it",
 }
 
 
@@ -117,7 +119,7 @@ def main():
         return child(args.child, args.result)
     names = [Path(m).stem for m in args.modules] or sorted(p.stem for p in (ROOT / "tests").glob("test_*.py"))
     try:
-        times = dict(json.loads(TIMES.read_text()))
+        times = {k: v for k, v in json.loads(TIMES.read_text()).items() if isinstance(v, (int, float))}
     except (OSError, ValueError, TypeError):
         times = {}
     names.sort(key=lambda name: -times.get(name, float("inf")))  # a module with no time yet starts first
