@@ -36,6 +36,8 @@ DIFFERS = [  # (quote, page)
     ("x \u2266 5", "for x \u2267 5"),
     ("it moved -3 points", "Overall it moved 3 points."),
     ("it moved 3 points", "Overall it moved -3 points."),
+    ("5 million was spent", "A total of \u20ac 5 million was spent."),
+    ("\u20b9 5 million was spent", "A total of \u20ac 5 million was spent."),
 ]
 
 SAME = [  # (quote, page)
@@ -77,6 +79,11 @@ SAME = [  # (quote, page)
     ("fiscal 2023", "In fiscal 2023 $ 500 was spent."),
     ("costs 5 \u20ac a month", "It costs 5\n\u20ac a month."),
     ("$29", "only $ 29 now"),
+    ("\u20ac5 million was spent", "A total of \u20ac 5 million was spent."),
+    ("\u20ac 5 million was spent", "A total of \u20ac 5 million was spent."),
+    ("in 2020 \u20ac 5 million", "In 2020 \u20ac 5 million was spent."),
+    ("10 \u20ac", "10 \u20ac 20 \u20ac 30 \u20ac"),
+    ("costs 10 \u20ac or", "It costs 10 \u20ac or 12 \u20ac."),
     ("CI \u22120.4, \u22120.1", "with CI \u22120.4,\u22120.1 here"),
     ("-5%", "the change:-5% again"),
     ("x \u2265 5", "for x \u2267 5"),

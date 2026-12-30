@@ -168,7 +168,7 @@ function fit() {
   FITTED = true;
 }
 { const {W, H} = vp.size(); FIT_S = Math.min(W / 800, H / 560); vp.fitRect(70, 25, 800, 560, W, H); }  // before the first questions
-addEventListener("resize", () => { if (FITTED) fit(); else setView(); });
+addEventListener("resize", () => { if (FITTED) fit(); else setView(); placePop(pop.at()); });
 function userMoved() { FITTED = false; if (OPEN && OPEN.kind === "question") closePop(); }
 const wrapEl = document.querySelector(".zoomwrap");
 wrapEl.addEventListener("pointerdown", ev => { if (!ev.target.closest(".q")) userMoved(); });
@@ -352,7 +352,12 @@ function render(d) {
     + (live ? stat(workers, workers === 1 ? "worker" : "workers") + (answered >= 3 && left ? stat(leftText, "left") : "") : "")
     + phase);
   const key = JSON.stringify(qs.map(q => [q.id, q.parent, q.view, q.label, q.searches, q.owner, q._errors && q._errors[0], OPEN && OPEN.id === q.id]).concat([b.short]));
-  if (key !== LAYOUT) { drawMap(D); if (FITTED) fit(); LAYOUT = key; }  // a map that failed is drawn again
+  if (key !== LAYOUT) {  // a map that failed is drawn again
+    const on = document.activeElement, kept = on && on.closest && on.closest(".map .q");
+    drawMap(D); if (FITTED) fit(); LAYOUT = key;
+    const dot = kept && [...document.querySelectorAll(".map .q")].find(g => g.dataset.q === kept.dataset.q);
+    if (dot) dot.focus({preventScroll: true});  // the question the keyboard was on
+  }
   const replies = (d.conversation || []).filter(e => e.type === "reply");
   if (REPLIES >= 0 && replies.length > REPLIES) conv.flash("Coordinator: " + pageMarkdownText(replies[replies.length - 1].text).slice(0, 120), "ok");
   REPLIES = replies.length;

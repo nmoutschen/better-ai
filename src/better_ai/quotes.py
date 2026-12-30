@@ -26,9 +26,10 @@ _MINUS = re.compile(
 )
 # LaTeX: the "$" of "$p < 0.05$" and "$95\%$" is no currency. That of "$5 or US$ 6" is.
 _MATH = re.compile(r"\$(?!\s|\d[^$\s]*\s)([^$]{1,60})(?<!\s)\$(?!\d)")
-# A sign with a space next to its number belongs to it too: "$ 5", "5 \u20ac".
+# A sign with a space next to its number belongs to it too: "$ 5", "\u20ac 5", "5 \u20ac". Between two numbers, "$", "\u00a3"
+# and "\u00a5" belong to the second and any other sign to the first: "10 \u20ac 20 \u20ac".
 _TOKEN = re.compile(
-    rf"([{COMPARISONS}])|{MINUS}?(?:[$\u00a3\u00a5] (?=\d)|[{CURRENCIES}])?[^\W_]+"
+    rf"([{COMPARISONS}])|{MINUS}?(?:(?:[$\u00a3\u00a5]|(?<!\d )[{CURRENCIES}]) (?=\d)|[{CURRENCIES}])?[^\W_]+"
     rf"(?:(?<=\d)(?:[{CURRENCIES}]| (?![$\u00a3\u00a5])[{CURRENCIES}])(?!\d))?"
 )
 

@@ -86,6 +86,8 @@ function board(kind = 'question', snapshot = null) {
   doc.body.append(row);
   const map = doc.createElement('div'), content = doc.createElement('div');  // the map: its questions are drawn into it
   map.className = 'map'; content.id = 'content'; map.append(content); doc.body.append(map);
+  const resized = [];
+  env.addEventListener = (kind, act) => { if (kind === 'resize') resized.push(act); };
   const page = loadBoard('{render, conv, placePop}', env);
   const on = kind === 'question' ? { kind: 'question', id: 'Q-1', title: 'Page speed' } : { kind: 'agent', id: 'w2', title: 'w2' };
   page.render(snapshot || boardData('First.', null, on));
@@ -97,6 +99,7 @@ function board(kind = 'question', snapshot = null) {
   p.on = on;
   p.modal = null;
   p.place = page.placePop;
+  p.resize = () => resized.forEach(act => act());
   return p;
 }
 
@@ -268,3 +271,21 @@ for (const [name, load] of PAGES) {
     assert.ok(parseFloat(p.pop().style.top) >= 0, String(p.pop().style.top));
   });
 }
+
+test('the board: a question that has the focus keeps it when the map is drawn again', () => {
+  const p = board(), dot = p.doc.querySelector(p.opener);
+  dot.focus();
+  p.redraw();
+  const now = p.doc.querySelector(p.opener);
+  assert.ok(now && now !== dot, 'the map was drawn again');
+  same(p.doc.activeElement, now);
+});
+
+test('the board: an open pop-up is placed again when the window changes size', () => {
+  const p = board();
+  p.resize();  // with none open
+  p.open();
+  p.pop().style.top = '900px';
+  p.resize();
+  assert.notEqual(p.pop().style.top, '900px');
+});
