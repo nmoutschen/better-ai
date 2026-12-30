@@ -1,12 +1,14 @@
 ------------------------------- MODULE thread -------------------------------
 (***************************************************************************)
 (* The one state machine every thread of a live page follows               *)
-(* (.design/conversation-panel/states.md), with the user and the agent     *)
-(* acting at the same time, each on what it last read.                     *)
+(* (docs/threads.md), with the user and the agent acting at the same time, *)
+(* each on what it last read.                                              *)
 (*                                                                         *)
 (* A thread is in one state: "you" (Your turn), "agent" (Agent's turn,     *)
 (* with step new, seen or working) or "done". It is read back from the log *)
-(* by one fold, the same in the page and in `pending`.                     *)
+(* by one fold, the same in the page and in `pending`. `view` keeps that   *)
+(* fold one event at a time, so TLC does not fold the whole log again each *)
+(* time it is read; ViewIsFold checks the two are equal in every state.    *)
 (*                                                                         *)
 (* Root = "user": you started the thread. "question": the agent posted a   *)
 (* question on its own. "report": the agent posted a report on its own,   *)
@@ -23,16 +25,10 @@ EXTENDS Naturals, Sequences, TLC
 
 CONSTANTS Root, MaxLog, StaleGuard
 
-VARIABLES log, snap
-vars == <<log, snap>>
+VARIABLES log, snap, view
+vars == <<log, snap, view>>
 
 Ev(t, by, s, read) == [t |-> t, by |-> by, s |-> s, read |-> read]
-
-Init ==
-  /\ log = CASE Root = "user" -> <<Ev("new", "user", "", 0)>>
-             [] Root = "question" -> <<Ev("msg", "agent", "", 0), Ev("status", "agent", "asked", 1)>>
-             [] Root = "report" -> <<Ev("msg", "agent", "", 0), Ev("status", "agent", "done", 1)>>
-  /\ snap = Len(log)
 
 UserEvents == {"new", "note", "accept", "reopen"}
 
@@ -63,10 +59,17 @@ Step(f, e, n) ==
 RECURSIVE Fold(_)
 Fold(n) == IF n = 0 THEN Start ELSE Step(Fold(n - 1), log[n], n)
 
-Now == Fold(Len(log))
+Init ==
+  /\ log = CASE Root = "user" -> <<Ev("new", "user", "", 0)>>
+             [] Root = "question" -> <<Ev("msg", "agent", "", 0), Ev("status", "agent", "asked", 1)>>
+             [] Root = "report" -> <<Ev("msg", "agent", "", 0), Ev("status", "agent", "done", 1)>>
+  /\ snap = Len(log)
+  /\ view = Fold(Len(log))
+
+Now == view
 State == Now.state
 
-\* ---------- The user: the buttons states.md gives each state ----------
+\* ---------- The user: the buttons docs/threads.md gives each state ----------
 Answer == log' = Append(log, Ev("note", "user", "", 0))
 Close == ~Now.byUser /\ log' = Append(log, Ev("accept", "user", "", 0))  \* ✓: on every thread you have not closed
 Reopen == State = "done" /\ log' = Append(log, Ev("reopen", "user", "", 0))
@@ -80,10 +83,12 @@ Next ==
   /\ \/ (Answer \/ Close \/ Reopen) /\ UNCHANGED snap
      \/ Read
      \/ Status /\ UNCHANGED snap
+  /\ view' = IF Len(log') = Len(log) THEN view ELSE Step(view, log'[Len(log')], Len(log'))
 
 Spec == Init /\ [][Next]_vars
 
 \* ---------- Properties ----------
+ViewIsFold == view = Fold(Len(log))
 LastUser == IF Now.userAt = 0 THEN 0 ELSE Now.userAt
 \* S1: a message or reopen from the user that the agent has not read leaves the thread with the agent, not seen yet.
 NoLostWrite == (LastUser > snap /\ log[LastUser].t \in {"new", "note", "reopen"}) => (State = "agent" /\ Now.step = "new")

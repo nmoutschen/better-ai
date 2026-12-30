@@ -130,7 +130,7 @@ async def validate(directory: Path, verbose: bool) -> list[str]:
         elif name.startswith("bad") and not failed:
             problems.append(f"{name} passes every deterministic grader")
         elif name.startswith("bad") and verbose:
-            print(f"    {name} fails {failed}")
+            print(f"    {directory.name}: {name} fails {failed}")
     values, _, nested, _ = await replay(case, {"actions": [], "reply": ""})
     if all(values.values()) and not checks.get("do_nothing_fails_only_by_judge"):
         problems.append("a do-nothing run passes every deterministic grader")
@@ -139,6 +139,28 @@ async def validate(directory: Path, verbose: bool) -> list[str]:
         if (key.startswith("command_passes") or key in nested) and value and key not in allowed:
             problems.append(f"{key} passes on the untouched repo")
     return problems
+
+
+async def validate_all(directories: list[Path], verbose: bool) -> bool:
+    """Validate the cases, as many at once as there are CPUs, and print each in order; return whether all pass."""
+    slots = asyncio.Semaphore(os.cpu_count() or 1)
+
+    async def one(directory: Path) -> list[str]:
+        async with slots:
+            try:
+                return await validate(directory, verbose)
+            except Exception as error:  # an error that left here would cancel the other cases in the middle of a replay
+                return [f"cannot be replayed: {type(error).__name__}: {error}"]
+
+    tasks = [asyncio.create_task(one(directory)) for directory in directories]
+    ok = True
+    for directory, task in zip(directories, tasks, strict=True):
+        problems = await task
+        print(f"{directory.name:26} {'ok' if not problems else 'PROBLEMS'}")
+        for problem in problems:
+            print("    ", problem)
+        ok &= not problems
+    return ok
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -157,15 +179,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"No case {', '.join(unknown)} in {args.skill!r}")
         return 1
     put_python_on_path()
-    ok = True
-    for directory in directories:
-        if args.cases and directory.name not in args.cases:
-            continue
-        problems = asyncio.run(validate(directory, args.verbose))
-        print(f"{directory.name:26} {'ok' if not problems else 'PROBLEMS'}")
-        for problem in problems:
-            print("    ", problem)
-        ok &= not problems
+    selected = [directory for directory in directories if not args.cases or directory.name in args.cases]
+    ok = asyncio.run(validate_all(selected, args.verbose))
     print("ALL OK" if ok else "PROBLEMS")
     return 0 if ok else 1
 

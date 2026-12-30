@@ -1,6 +1,7 @@
 """Tests for tools/validate_cases.py: unknown names fail, and the untouched-repo rule covers any_of."""
 
 import asyncio
+import os
 from pathlib import Path
 
 import pytest
@@ -65,3 +66,43 @@ def test_nested_any_of_key_equals_the_scorer_key() -> None:
     assert [key for key, _ in validate_cases.nested_commands(specs)] == ["any_of.2.2"]
     flat = [{"type": "any_of", "graders": [{"type": "command_passes", "cmd": "true"}, inner]}]
     assert [key for key, _ in validate_cases.nested_commands(flat)] == ["any_of.1", "any_of.2.2"]
+
+
+def test_cases_replay_at_once_and_report_in_order(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Each good replay waits for the other case's marker, so both pass only if the two replay at once."""
+    directories = []
+    for name, other in (("first", "second"), ("second", "first")):
+        text = (
+            f"id: {name}\nrule: some-behaviour\nsource: []\nsituation: A case.\nrequest: Do it.\n"
+            "graders:\n  - type: file_contains\n    path: main.py\n    pattern: MET\n"
+        )
+        case = write_case(tmp_path, text, name)
+        wait = f"for i in $(seq 100); do [ -f {tmp_path}/{other}.on ] && break; sleep 0.1; done"
+        met = f"test -f {tmp_path}/{other}.on && echo MET >> main.py"
+        (case / "replays").mkdir()
+        (case / "replays" / "good-1.yaml").write_text(
+            f"actions:\n  - bash: 'touch {tmp_path}/{name}.on; {wait}; {met}'\n"
+        )
+        directories.append(case)
+    monkeypatch.setattr(validate_cases, "case_dirs", lambda skill: directories)
+    monkeypatch.setattr(validate_cases.os, "cpu_count", lambda: 2)
+    monkeypatch.setenv("PATH", os.environ["PATH"])  # main puts its own python on PATH
+    assert validate_cases.main(["code-better", "-v"]) == 0
+    lines = capsys.readouterr().out.splitlines()
+    assert [line.split()[0] for line in lines] == ["first", "second", "ALL"]
+
+
+def test_a_case_that_cannot_be_read_is_named_and_the_others_still_run(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A replay file that is not valid YAML is a problem of its case; it does not end the run or cancel the others."""
+    graders = "  - type: file_contains\n    path: main.py\n    pattern: NEVER\n"
+    broken, good = graders_case(tmp_path / "a", graders), graders_case(tmp_path / "b", graders)
+    (broken / "replays").mkdir()
+    (broken / "replays" / "good-1.yaml").write_text("{bad: [\n")
+    assert asyncio.run(validate_cases.validate_all([broken, good], False)) is False
+    lines = capsys.readouterr().out.splitlines()
+    assert [line.split()[1] for line in lines if line.startswith("nested-check")] == ["PROBLEMS", "ok"]
+    assert "cannot be replayed" in lines[1]

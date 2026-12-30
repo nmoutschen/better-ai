@@ -49,6 +49,8 @@ COMPARISONS = (
 RESAMPLES = 10_000
 RANDOM_SEED = 0
 CHART_NOTE = "A 95% interval crossing zero means no clear change"
+NO_INTERVAL_NOTE = "– means no interval could be computed"
+CLEAR_P = 0.05
 
 
 @dataclass
@@ -118,8 +120,12 @@ def read_result(sample: EvalSample) -> SampleResult:
 
 
 def read_results(paths: list[Path]) -> list[SampleResult]:
-    """Read every sample of every log, noting when its log started and what it ran on."""
-    results = []
+    """Read every sample of every log, noting when its log started and what it ran on.
+
+    `inspect eval-retry` keeps the task id and copies the finished samples into its log, so a sample of one task
+    and epoch counts once: a finished run before an errored one, then the run of the later log.
+    """
+    found: dict[tuple[str, str, int], SampleResult] = {}
     for path in paths:
         log = read_eval_log(str(path))
         metadata = log.eval.metadata or {}
@@ -134,8 +140,13 @@ def read_results(paths: list[Path]) -> list[SampleResult]:
             result.skill_commit = str(metadata.get("skill_commit", ""))
             dirty = metadata.get("skill_dirty")
             result.skill_dirty = None if dirty is None else bool(dirty)
-            results.append(result)
-    return results
+            # A log without a task id shares nothing with another log.
+            task = getattr(log.eval, "task_id", None) or str(path)
+            key = (task, result.sample_id, result.epoch)
+            kept = found.get(key)
+            if kept is None or (result.error is None, result.started) >= (kept.error is None, kept.started):
+                found[key] = result
+    return list(found.values())
 
 
 def latest(results: list[SampleResult]) -> list[SampleResult]:
@@ -258,6 +269,29 @@ def holm_adjusted(p_values: list[float]) -> list[float]:
     return adjusted
 
 
+def malformed_judges(sample: SampleResult) -> list[str]:
+    """Name the sample's graders whose judge reply was malformed: scored as a fail, or a file as unread."""
+    names = [key for key, info in sample.judges.items() if info.get("malformed")]
+    if (sample.skill_reads.get("judge") or {}).get("malformed"):
+        names.append("skill_reads")
+    return names
+
+
+def malformed_lines(results: list[SampleResult]) -> list[str]:
+    """Count, per condition, the malformed judge replies, then list the samples and graders that had one."""
+    lines = [f"{'condition':18} {'replies':>8}"]
+    for name in CONDITIONS:
+        runs = [sample for sample in results if sample.condition == name]
+        if runs:
+            lines.append(f"{name:18} {sum(len(malformed_judges(sample)) for sample in runs):8}")
+    lines += [
+        f"{sample.sample_id} (epoch {sample.epoch}): {', '.join(malformed_judges(sample))}"
+        for sample in results
+        if malformed_judges(sample)
+    ]
+    return lines
+
+
 def comparison_lines(results: list[SampleResult]) -> list[str]:
     """Format paired comparisons of conditions over the cases both conditions ran."""
     means, generator, rows = case_means(results), random.Random(RANDOM_SEED), []
@@ -305,6 +339,8 @@ def case_lines(results: list[SampleResult]) -> list[str]:
             f"{sample.sample_id + (f' #{sample.epoch}' if sample.epoch > 1 else ''):42} {outcome:>3}  {tokens_text(sample.tokens):36} "
             f"{sample.cost:6.3f} {sample.judge_cost:6.3f} {sample.seconds:5.0f}s"
         )
+        if not sample.error and not math.isnan(sample.rule_passed) and sample.rule_passed != sample.passed:
+            lines[-1] += f"  rule-only {sample.rule_passed:.0f}"
         for key, value in sample.tokens.items():
             total[key] += value
     cost = sum(sample.cost for sample in results)
@@ -537,11 +573,23 @@ class CategoryRow:
     high: float | None
 
     def mark(self) -> str:
-        """▲ or ▼ with the change in points when its interval excludes zero, otherwise =."""
-        if self.change is None or self.low is None or self.high is None or self.low <= 0 <= self.high:
-            return "="
+        """▲ or ▼ with the change in points when clear, = when compared with no clear change, – without an interval.
+
+        When every case changes by the same amount the interval has zero width, which says nothing by itself: the
+        change is clear only when the sign-flip test on those differences says so.
+        """
+        if self.change is None or self.low is None or self.high is None:
+            return "–"
         points = round(self.change * 100)
-        return "=" if points == 0 else f"▲ +{points}" if points > 0 else f"▼ −{-points}"
+        if points == 0 or self.low < 0 < self.high:
+            return "="
+        if math.isclose(self.low, self.high, abs_tol=1e-9):  # equal changes can differ in the last digit
+            p_value = sign_flip_p_value([self.change] * self.cases, random.Random(RANDOM_SEED))
+            if p_value >= CLEAR_P:
+                return "–"
+        elif self.low <= 0 <= self.high:
+            return "="
+        return f"▲ +{points}" if points > 0 else f"▼ −{-points}"
 
 
 def load_priorities(skill: str, cases_dir: Path = CASES_DIR, file: Path | None = None) -> list[dict[str, Any]]:
@@ -631,12 +679,14 @@ def pr_lines(columns: list[str], rows: list[CategoryRow], results: list[SampleRe
         "| --- | ---: | " + " | ".join("---:" for _ in columns) + " | :---: |",
     ]
     for number, row in enumerate(rows, 1):
-        clear = row.mark() != "="
+        clear = row.mark()[0] in "▲▼"
         cells = []
         for column in columns:
             text = f"{row.rates[column]:.0%}" if column in row.rates else "–"
             cells.append(f"**{text}**" if clear and column in compared and column in row.rates else text)
         lines.append(f"| {number} {row.name} | {row.cases} | " + " | ".join(cells) + f" | {row.mark()} |")
+    if any(row.mark() == "–" for row in rows):
+        lines += ["", NO_INTERVAL_NOTE]
     return lines
 
 
@@ -646,6 +696,44 @@ def docs_lines(columns: list[str], rows: list[CategoryRow], results: list[Sample
     column = AFTER if AFTER in columns else WITH_SKILL
     lines = [f"Tested on {count} situations with {model} ({date}).", "", "| What it does | Passed |", "| --- | ---: |"]
     lines += [f"| {row.does} | {row.rates[column]:.0%} |" for row in rows if column in row.rates]
+    return lines
+
+
+def run_count_lines(
+    columns: list[str],
+    categories: list[dict[str, Any]],
+    results: list[SampleResult],
+    before: list[SampleResult] | None = None,
+) -> list[str]:
+    """Name each case without a scored run in a column, and each case whose columns have other run counts.
+
+    The cases are those of the priority categories and of the logs; a column is one that ran, scored or not.
+    """
+    runs = {
+        column: [r for r in (before if column == BEFORE else results) or [] if r.condition == source]
+        for column, source in ((c, WITH_SKILL if c in (BEFORE, AFTER) else c) for c in columns)
+    }
+    runs = {column: samples for column, samples in runs.items() if samples}
+    cases = {case for category in categories for case in category["cases"]} | {r.case for r in results}
+    counts = {
+        case: {
+            column: sum(r.case == case and r.error is None and not math.isnan(r.passed) for r in samples)
+            for column, samples in runs.items()
+        }
+        for case in sorted(cases)
+    }
+    every = [n for per_column in counts.values() for n in per_column.values() if n]
+    usual = min(statistics.multimode(every), default=0)
+    left_out, unequal = [], []
+    for case, per_column in counts.items():
+        none = [COLUMN_NAMES[column] for column, n in per_column.items() if n == 0]
+        if none or not per_column:
+            left_out.append(f"{case} ({', '.join(none) or 'every column'})")
+        elif set(per_column.values()) != {usual}:
+            unequal.append(f"{case} ({', '.join(f'{COLUMN_NAMES[c]} {n}' for c, n in per_column.items())})")
+    lines = [f"No scored run, left out of the rates: {', '.join(left_out)}."] if left_out else []
+    if unequal:
+        lines.append(f"Unequal numbers of scored runs (usually {usual}): {', '.join(unequal)}.")
     return lines
 
 
@@ -659,21 +747,25 @@ def chart_svg(rows: list[CategoryRow]) -> str:
     def x(points: float) -> float:
         return label + (points + reach) / (2 * reach) * plot
 
-    height = top + step * len(rows) + 44
+    unknown = any(row.mark() == "–" for row in rows)
+    foot = 18 if unknown else 0
+    height = top + step * len(rows) + 44 + foot
     parts = [
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}" '
         'font-family="-apple-system, Segoe UI, sans-serif" font-size="13">',
         f'<rect width="{width}" height="{height}" fill="#FFFCF7"/>',
-        f'<line x1="{x(0):.1f}" y1="{top - 8}" x2="{x(0):.1f}" y2="{height - 42}" stroke="#33302B"/>',
+        f'<line x1="{x(0):.1f}" y1="{top - 8}" x2="{x(0):.1f}" y2="{height - 42 - foot}" stroke="#33302B"/>',
     ]
     for tick in (-reach, 0, reach):
         parts.append(
-            f'<text x="{x(tick):.1f}" y="{height - 26}" text-anchor="middle" fill="#78736B">'
+            f'<text x="{x(tick):.1f}" y="{height - 26 - foot}" text-anchor="middle" fill="#78736B">'
             f"{'+' if tick > 0 else '−' if tick < 0 else ''}{abs(tick)}</text>"
         )
     for index, row in enumerate(rows):
         y = top + step * index + step / 2
         parts.append(f'<text x="12" y="{y + 4:.1f}" fill="#33302B">{index + 1} {html.escape(row.name)}</text>')
+        colour = "#66795A" if row.mark().startswith("▲") else "#33302B"
+        parts.append(f'<text x="{width - value + 10}" y="{y + 4:.1f}" fill="{colour}">{row.mark()}</text>')
         if row.change is None:
             continue
         if row.low is not None and row.high is not None:
@@ -685,9 +777,9 @@ def chart_svg(rows: list[CategoryRow]) -> str:
             f'<circle cx="{x(row.change * 100):.1f}" cy="{y:.1f}" r="6" fill="#FFFCF7" stroke="#1C1A17" '
             'stroke-width="2"/>'
         )
-        colour = "#66795A" if row.mark().startswith("▲") else "#33302B"
-        parts.append(f'<text x="{width - value + 10}" y="{y + 4:.1f}" fill="{colour}">{row.mark()}</text>')
-    parts.append(f'<text x="12" y="{height - 6}" fill="#78736B">{CHART_NOTE}</text>')
+    parts.append(f'<text x="12" y="{height - 6 - foot}" fill="#78736B">{CHART_NOTE}</text>')
+    if unknown:
+        parts.append(f'<text x="12" y="{height - 6}" fill="#78736B">{NO_INTERVAL_NOTE}</text>')
     parts.append("</svg>")
     return "\n".join(parts)
 
@@ -707,7 +799,18 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser.add_argument(
         "--priorities", type=Path, help="a priorities file other than the skill's, such as a benchmark's"
     )
-    return parser.parse_args(argv)
+    args = parser.parse_args(argv)
+    if args.pr and args.docs:
+        parser.error("--pr and --docs print different tables: give one")
+    for option, given, applies, needs in (
+        ("--chart", args.chart, args.pr, "--pr"),
+        ("--before", args.before, args.pr, "--pr"),
+        ("--priorities", args.priorities, args.pr or args.docs, "--pr or --docs"),
+        ("--labels", args.labels, not (args.pr or args.docs), "the full report, without --pr or --docs"),
+    ):
+        if given and not applies:
+            parser.error(f"{option} has no effect here: it needs {needs}")
+    return args
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -734,6 +837,7 @@ def print_report(results: list[SampleResult], labels_path: Path | None) -> int:
         sections = [
             ("Pass rate (all) per rule and condition", pass_table(group)),
             ("Errors per condition (left out of pass rates, cost and time)", error_lines(group)),
+            ("Malformed judge replies per condition (a fail, or an unread file)", malformed_lines(group)),
             ("Comparisons between conditions (paired by case)", comparison_lines(group)),
             ("Cost and time per condition", condition_cost_lines(group)),
             ("Skill files read (skill condition; a missed file fails the run)", skill_read_lines(group)),
@@ -767,8 +871,14 @@ def print_formatted(results: list[SampleResult], args: argparse.Namespace) -> in
         old = [r for r in before if r.skill == skill and r.agent_model == model] if before is not None else None
         if old == []:
             raise SystemExit(f"--before has no runs of {skill} on {model}")
-        columns, rows = category_rows(group, load_priorities(skill, file=args.priorities), old)
+        categories = load_priorities(skill, file=args.priorities)
+        columns, rows = category_rows(group, categories, old)
         print("\n".join(pr_lines(columns, rows, group) if args.pr else docs_lines(columns, rows, group)))
+        compared = (BEFORE, AFTER) if old is not None else (WITH_SKILL,)
+        shown = [NO_SKILL, SHORT_SKILL, *compared] if args.pr else [WITH_SKILL]
+        notes = run_count_lines(shown, categories, group, old)
+        if notes:
+            print("\n" + "\n".join(notes))
         if args.pr and args.chart:
             args.chart.write_text(chart_svg(rows))
     return 0
