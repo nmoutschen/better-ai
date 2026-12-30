@@ -143,6 +143,36 @@ class TestBuild(BuildTestCase):
         self.assertIn("better_ai/nope.py: no such file", result.stderr)
         self.assertFalse((self.repo.root / "skills").exists())
 
+    def test_an_import_of_an_untracked_module_stops_the_build_and_names_git_add(self):
+        # A101: the build reads tracked files only, so the .pyz would lack the module and could not start
+        for line in ("from better_ai import extra\n", "from . import extra\n", "import better_ai.extra\n"):
+            with self.subTest(line):
+                self.repo.write("src/better_ai/cli.py", line)
+                self.repo.write("src/better_ai/extra.py", "x = 1\n", tracked=False)
+                result = self.repo.run()
+                self.assertEqual(result.returncode, 1, result.stdout)
+                self.assertIn("src/better_ai/extra.py", result.stderr)
+                self.assertIn("git add", result.stderr)
+                self.assertFalse((self.repo.root / "skills").exists())
+
+    def test_an_import_of_a_module_skills_json_does_not_list_stops_the_build(self):
+        # A101
+        self.repo.write("src/better_ai/cli.py", "from . import extra\n")
+        self.repo.write("src/better_ai/extra.py", "x = 1\n")
+        result = self.repo.run()
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("src/better_ai/extra.py", result.stderr)
+        self.assertIn("skills.json", result.stderr)
+        self.assertFalse((self.repo.root / "skills").exists())
+
+    def test_a_class_named_as_a_module_but_for_case_is_not_taken_for_the_module(self):
+        # on a case-insensitive disk, theme.py also answers to the class name Theme
+        self.repo.write("src/better_ai/page/__init__.py", "from .theme import Theme\n")
+        self.repo.write("src/better_ai/page/theme.py", "class Theme:\n    pass\n")
+        self.repo.write("src/better_ai/cli.py", "from .page import Theme\n")
+        result = self.repo.run()
+        self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_a_symlink_in_the_source_is_refused(self):
         os.symlink("/etc/hosts", self.repo.root / "src" / "better_ai" / "page" / "link.js")
         git(self.repo.root, "add", "-f", "src/better_ai/page/link.js")
@@ -295,10 +325,10 @@ class TestCheck(BuildTestCase):
         self.assertNotIn("beta-better", err)
 
     def test_an_import_of_a_module_another_skill_owns_is_missing_from_the_pyz(self):
+        self.built_repo()  # first: the build refuses the imports written below
         extra = "from better_ai.beta import thing\nfrom ..cli import x\n"
         self.repo.write("src/better_ai/alpha/__init__.py", extra + ALPHA_INIT)
         self.repo.write("src/better_ai/beta/thing.py", "thing = 1\n")
-        self.built_repo()
         code, err = self.check()
         self.assertEqual(code, 1)
         self.assertIn(
@@ -309,13 +339,13 @@ class TestCheck(BuildTestCase):
 
     def test_an_imported_name_that_is_another_skills_module_is_missing_from_the_pyz(self):
         # `from better_ai import beta` and `from .. import beta` import a module through the names
+        self.built_repo()  # first: the build refuses the imports written below
         self.repo.write(
             "src/better_ai/alpha/__init__.py", "from better_ai import beta\nfrom .. import beta as b2\n" + ALPHA_INIT
         )
         self.repo.write("src/better_ai/alpha/helper.py", "from . import missing_attribute\nfrom . import helper2\n")
         self.repo.write("src/better_ai/beta/helper2.py", "x = 1\n")
         self.repo.write("src/better_ai/alpha/helper2.py", "x = 2\n")
-        self.built_repo()
         code, err = self.check()
         self.assertEqual(code, 1)
         self.assertIn("import: alpha-better: better_ai.beta: imported by better_ai/alpha/__init__.py: is in src/", err)
@@ -323,9 +353,9 @@ class TestCheck(BuildTestCase):
         self.assertNotIn("helper2", err)  # a sibling module that is in the .pyz
 
     def test_a_module_that_from_dot_import_names_but_skills_json_does_not_list_is_reported(self):
+        self.built_repo()  # first: the build refuses the imports written below
         self.repo.write("src/better_ai/cli.py", "from . import extra\nfrom . import page\n")
         self.repo.write("src/better_ai/extra.py", "x = 1\n")
-        self.built_repo()
         code, err = self.check()
         self.assertEqual(code, 1)
         self.assertIn("import: alpha-better: better_ai.extra: imported by better_ai/cli.py: is in src/ but not in", err)
