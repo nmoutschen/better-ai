@@ -34,6 +34,7 @@ from code_records import (  # noqa: E402
 )
 
 from better_ai import paths, schema  # noqa: E402
+from better_ai import records as record_commands  # noqa: E402
 from better_ai.code import SKILL, dashboard  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -929,6 +930,51 @@ class LessonsWrongTypes(unittest.TestCase):
         payloads, total = wrong_types.fuzz(self, {"lessons.jsonl": [GOOD_LESSON]}, put, survives)
         self.assertGreater(total, 100)
         wrong_types.render("render-payloads.js", payloads, self)
+
+
+class SkillText(unittest.TestCase):
+    """What code-better's own files tell an agent agrees with what the command does and with each other."""
+
+    SKILL = Path(__file__).resolve().parents[1] / "skills" / "code-better"
+
+    def read(self, relative):
+        return (self.SKILL / relative).read_text(encoding="utf-8")
+
+    def test_a_format_says_to_leave_out_a_missing_field_where_its_schema_takes_no_null(self):
+        nullable, known = set(), set()
+        for doc in schema.docs_for("code").values():
+            types = set(record_commands._types_of(doc))
+            known |= types
+            if '"null"' in json.dumps(doc):
+                nullable |= types
+        checked = []
+        for path in sorted((self.SKILL / "formats").glob("*.md")):
+            text = path.read_text(encoding="utf-8")
+            types = {line.split('"')[3] for line in text.splitlines() if line.startswith('{"type": "')}
+            with self.subTest(path.name):
+                self.assertTrue(types and types <= known, types - known)
+                if not types & nullable:
+                    checked.append(path.name)
+                    self.assertNotIn("`null`", text)
+        self.assertGreaterEqual(set(checked), {"log.md", "tasks.md", "instructions.md", "next-steps.md", "spec.md"})
+
+    def test_every_command_that_changes_a_lesson_names_the_coordinator(self):
+        self.assertIn("set <unit> <id> --by coordinator`", self.read("formats/lessons.md"))
+        self.assertIn("set .code/<change> <lesson id> --by coordinator`", self.read("modes/coordinate.md"))
+
+    def test_the_review_of_a_change_runs_one_way(self):
+        how_to_use = self.read("agents/verifier.md").split("<HOW TO USE", 1)[1].split("Delete this block", 1)[0]
+        self.assertNotIn("/review-better", how_to_use)
+        self.assertIn("a new sub-agent", how_to_use)
+        docs = Path(__file__).resolve().parents[1] / "docs"
+        page = (docs / "code-better.md").read_text(encoding="utf-8")
+        self.assertNotIn("to run the review and the audit", page)
+        self.assertNotIn(
+            "runs the reviews in `/code-better`", (docs / "getting-started.md").read_text(encoding="utf-8")
+        )
+
+    def test_coordinate_says_how_to_remove_a_blocked_tasks_reason(self):
+        self.assertIn("--unset reason", self.read("modes/coordinate.md"))
 
 
 class Check(unittest.TestCase):

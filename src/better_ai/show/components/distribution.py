@@ -5,14 +5,30 @@ from __future__ import annotations
 import random
 
 from .. import scene as sc
-from ._common import Problem, axis_fitting, fmt, is_num, name_list, percentile, text_wrap, too_wide
+from ._common import (
+    axis_fitting,
+    duplicate_names,
+    markdown_table,
+    name_list,
+    text_wrap,
+    too_wide,
+)
+from ._numbers import fmt, in_range, percentile
 from ._sample import settle, wide
 
 KIND = "distribution"
 NAME = "Strip and box"
 TASK = "the spread of values"
 SIZE = (560, 400)
+ORDER = 120  # the kind's place in the library
 LIMITS = {"groups": 6, "values": 60, "label": 30}
+# What each field of the data means, by its path.
+MEANINGS = {
+    "unit": "the unit of the values",
+    "groups": "one strip and box per group, on one scale",
+    "groups.label": "the group",
+    "groups.values": "every value observed in the group",
+}
 
 SCHEMA = {
     "type": "object",
@@ -46,16 +62,10 @@ R, LANE = 4, 10
 
 
 def check(data, where):
-    out, seen = [], set()
+    out = duplicate_names("groups", data.get("groups", []))
     for i, g in enumerate(data.get("groups", [])):
         at = f"groups[{i}]"
-        if g["label"] in seen:
-            out.append(Problem(f"{at}.label", f"{g['label']!r} names two groups", "give each group its own label"))
-        seen.add(g["label"])
-        for j, v in enumerate(g["values"]):
-            if not is_num(v):
-                out.append(Problem(f"{at}.values[{j}]", f"{v!r} is not a finite number", "a number"))
-        if all(is_num(v) for v in g["values"]):
+        if all([in_range(out, f"{at}.values[{j}]", v) for j, v in enumerate(g["values"])]):
             for path, text, size, weight, what in (
                 (f"{at}.label", g["label"], 16, 700, "the group label"),
                 (
@@ -73,7 +83,7 @@ def check(data, where):
 
 
 def _stat_line(g, med, unit):
-    return f"n = {len(g['values'])}, median {fmt(round(med, 4))} {unit}"
+    return f"n = {len(g['values'])}, median {fmt(med)} {unit}"
 
 
 def _values(g):
@@ -115,6 +125,7 @@ def scene(data, frame, point):
     bh = max(14, min(56, row_h - head - 2))
     lanes = max(1, int((bh - 2 * R) // LANE) + 1)
     order = sorted(range(lanes), key=lambda i: abs(i - (lanes - 1) / 2))  # lanes fill from the box centre outwards
+    overlap = False
     for k, g in enumerate(groups):
         row = top + k * row_h
         box_top = row + head
@@ -130,9 +141,9 @@ def scene(data, frame, point):
         edge = ("highlight", 2.5, "point") if hot else ("border", 1, None)
         s.add(
             sc.Rect(
-                X(q1),
+                X(float(q1)),
                 box_top,
-                max(X(q3) - X(q1), 1),
+                max(X(float(q3)) - X(float(q1)), 1),
                 bh,
                 "surface",
                 edge[0],
@@ -140,7 +151,7 @@ def scene(data, frame, point):
                 role=edge[2],
                 attrs={
                     "data-box": g["label"],
-                    "data-value": f"{g['label']}: middle half {fmt(round(q1, 4))} to {fmt(round(q3, 4))} {unit}",
+                    "data-value": f"{g['label']}: middle half {fmt(q1)} to {fmt(q3)} {unit}",
                 },
             )
         )
@@ -148,19 +159,20 @@ def scene(data, frame, point):
         for v in sorted(g["values"]):
             x = X(v)
             free = [i for i in order if x - last[i] >= 2 * R + 1]
+            overlap = overlap or not free
             lane = free[0] if free else max(order, key=lambda i: x - last[i])
             last[lane] = x
             y = cy + (lane - (lanes - 1) / 2) * LANE
             s.add(sc.Circle(x, y, R, "series-1", attrs={"data-value": f"{g['label']}: {fmt(v)} {unit}"}))
         s.add(
             sc.Rect(
-                X(med) - 1.5,
+                X(float(med)) - 1.5,
                 box_top,
                 3,
                 bh,
                 "ink",
                 None,
-                attrs={"data-median": g["label"], "data-value": f"{g['label']}: median {fmt(round(med, 4))} {unit}"},
+                attrs={"data-median": g["label"], "data-value": f"{g['label']}: median {fmt(med)} {unit}"},
             )
         )
     s.add(sc.Line(left, axis, right, axis, "ink", 1, role="axis"))
@@ -168,7 +180,8 @@ def scene(data, frame, point):
         s.add(sc.Line(X(t), axis, X(t), axis + 6, "ink", 1, role="axis"))
         s.add(sc.Text(X(t), axis + 22, fmt(t), size, 500, fill="muted", anchor="middle"))
     s.add(sc.Text(right, axis + 42, unit, size, 500, fill="muted", anchor="end", role="axis-unit"))
-    s.add(sc.Text(f.x + 12, axis + 64, "dot: one value; box: middle half; line: median", 13, 400, fill="muted"))
+    dot = "dot: one value, some dots overlap" if overlap else "dot: one value"
+    s.add(sc.Text(f.x + 12, axis + 64, f"{dot}; box: middle half; line: median", 13, 400, fill="muted"))
     return s
 
 
@@ -177,15 +190,11 @@ def text(data, width, markdown):
     rows = []
     for g in data["groups"]:
         q1, med, q3 = _stats(g["values"])
-        rows.append((g["label"], len(g["values"]), fmt(round(med, 4)), fmt(round(q1, 4)), fmt(round(q3, 4))))
+        rows.append((g["label"], len(g["values"]), fmt(med), fmt(q1), fmt(q3)))
     if markdown:
-        lines = [
-            f"Values in {unit}, per group.",
-            "",
-            "| Group | n | Median | Middle half |",
-            "| --- | ---: | ---: | --- |",
-        ]
-        lines += [f"| {a} | {n} | {m} | {lo} to {hi} |" for a, n, m, lo, hi in rows]
+        lines = [f"Values in {unit}, per group.", ""]
+        cells = [(a, n, m, f"{lo} to {hi}") for a, n, m, lo, hi in rows]
+        lines += markdown_table(("Group", "n", "Median", "Middle half"), cells, (1, 2))
         lines += ["", "Values, lowest first:"]
         return lines + [f"- {g['label']}: {_values(g)}" for g in data["groups"]]
     lines = [f"Values in {unit}, per group."]

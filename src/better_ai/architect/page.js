@@ -77,6 +77,9 @@ function controls(perspectives, review, versions = [], overlays = []) {
     (review ? segment('Findings', 'findings', [['', 'No findings'], ...perspectives.map(p => [p.id, p.name])]) : '') + '</div>';
 }
 
+// The findings are on the design after the change, so the drawings of Before beside it carry no marks to show.
+const hidesFindings = (version, versions) => version === 'before' && versions.length > 1;
+
 // One drawing per version; a version that does not draw a flow says so, by the version's name. A Containers drawing
 // also names its grouping. A drawing sits in a pane the shared viewport pans and zooms, with its zoom buttons.
 const zoomBar = '<div class="zoombar"><button type="button" class="btn btn--quiet btn--sm" data-z="out" aria-label="Zoom out">−</button>' +
@@ -182,7 +185,10 @@ function changeCounts(keys) {
     of('edge').length && plural(of('edge').length, 'arrow', 'arrows'),
     steps.length && plural(steps.length, 'step', 'steps') + ' in ' + plural(flows, 'flow', 'flows'),
     of('requirement').length && plural(of('requirement').length, 'requirement', 'requirements'),
-    of('section').length && plural(of('section').length, 'design section', 'design sections')
+    of('section').length && plural(of('section').length, 'design section', 'design sections'),
+    of('group').length && plural(of('group').length, 'group', 'groups'),
+    of('flow').length && plural(of('flow').length, 'flow', 'flows'),
+    of('standard').length && plural(of('standard').length, 'standard', 'standards')
   ].filter(Boolean).join(', ');
 }
 
@@ -343,6 +349,7 @@ function start(data) {
     const known = versions.map(v => v.id);
     version = known.includes(state) ? state : known[1] || 'before';
     all('[data-version]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.version === version)));
+    all('[data-findings=""]').forEach(b => { b.closest('.seg').hidden = hidesFindings(version, versions); });
     showFigures();
   }
 

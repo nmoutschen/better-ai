@@ -137,7 +137,8 @@
       b.style.width = r.width / s + 'px'; b.style.height = r.height / s + 'px';
     });
   }
-  function tagsOf(row) { return String(row.getAttribute('data-tags') || '').split(/[\s,]+/).filter(Boolean); }
+  // The use ids of a row, percent-encoded in the drawing so that any id stays one id.
+  function tagsOf(row) { return String(row.getAttribute('data-tags') || '').split(' ').filter(Boolean).map(decodeURIComponent); }
   function setUse(f, use) {
     var all = chipsOf(f)[0], first = all ? all.getAttribute('data-use') : 'all', shown = {};
     f.querySelectorAll('[data-role="filter-row"]').forEach(function (row) {
@@ -577,7 +578,9 @@
   }
   function exportFile() {
     pageFetch('/export').then(function (r) {
-      if (!r.ok) throw new Error('export');
+      if (!r.ok) return r.text().then(function (said) {
+        var refused = new Error('export'); refused.reason = said.trim() || 'the server answered ' + r.status; throw refused;
+      });
       return r.text().then(function (html) { return { html: html, name: fileName(r) }; });
     }).then(function (got) {
       var a = document.createElement('a');
@@ -586,7 +589,7 @@
       document.body.append(a); a.click(); a.remove();
       setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
       if (conv) conv.flash('Canvas downloaded as ' + got.name, 'ok');
-    }, function (e) { if (conv && !(e && e.stale)) conv.flash('The canvas could not be exported: the page is closed.', 'error'); });
+    }, function (e) { if (conv && !(e && e.stale)) conv.flash('The canvas could not be exported: ' + ((e && e.reason) || 'the page is closed.'), 'error'); });
   }
 
   // ---------- Comments and the conversation (served only): page.js ----------

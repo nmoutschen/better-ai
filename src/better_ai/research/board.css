@@ -26,7 +26,7 @@ svg.map { display:block; width:100%; height:100%; }
 
 /* The pop-up for a question or an agent: the shared header and sections are page.css's; the board adds the claims and
    the searches, and the thread in the small label style. */
-.qpop .thread .head, .qpop .progress { font:var(--font-label); letter-spacing:.08em; text-transform:uppercase; }
+.qpop .thread .head { font:var(--font-label); letter-spacing:.08em; text-transform:uppercase; }
 .qpop .btn { font-size:var(--text-label); }
 .qpop .sec > ul.claims { list-style:none; padding-left:0; }
 .qpop .claims li { padding-left:1.3em; text-indent:-1.3em; }

@@ -3,6 +3,7 @@
   "$id": "lessons.schema.json",
   "title": "one line of lessons.jsonl: a bug class a verifier found, and the rule that prevents it",
   "$comment": "Only the coordinator writes it. Every builder and verifier gets the file in its input.",
+  "x-written-by": "coordinator",
   "x-files": [
     "lessons.jsonl"
   ],

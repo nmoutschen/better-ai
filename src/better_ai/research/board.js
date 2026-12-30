@@ -14,8 +14,7 @@ const STATE = { "answered": ["answered", "ok"], "in progress": ["working", "work
   "contested": ["contested", "error"], "not found": ["not found", "error"], "unclear": ["unclear", "error"] };
 const FILL = { ok: "var(--done-fill)", working: "var(--highlight)", plain: "var(--border)", error: "var(--error)" };
 const SIZE = { high: 10, medium: 7, low: 4.5 };  // dot radius by priority; a question without one is drawn as medium
-const CLOSED = new Set(["answered", "contested", "not found"]);
-let D = null, LAYOUT = "", OPEN = null, REPLIES = -1, SCROLLED = false, CLOSED_PAGE = false;  // OPEN: what the open pop-up shows, as {kind, id}
+let D = null, LAYOUT = "", OPEN = null, REPLIES = -1, CLOSED_PAGE = false;  // OPEN: what the open pop-up shows, as {kind, id}
 
 // ---------- Shape the board ----------
 function prepare(d) {
@@ -169,7 +168,7 @@ function fit() {
   FITTED = true;
 }
 { const {W, H} = vp.size(); FIT_S = Math.min(W / 800, H / 560); vp.fitRect(70, 25, 800, 560, W, H); }  // before the first questions
-addEventListener("resize", () => { if (FITTED) fit(); else setView(); });
+addEventListener("resize", () => { if (FITTED) fit(); else setView(); placePop(pop.at()); });
 function userMoved() { FITTED = false; if (OPEN && OPEN.kind === "question") closePop(); }
 const wrapEl = document.querySelector(".zoomwrap");
 wrapEl.addEventListener("pointerdown", ev => { if (!ev.target.closest(".q")) userMoved(); });
@@ -236,18 +235,24 @@ function drawAgents(d) {
 function setHTML(el, html) { if (el._html !== html) el.innerHTML = el._html = html; }
 
 // ---------- Pop-ups ----------
-// pagePopup holds the pop-up's element, focus, Tab and Escape; the board says what it shows and where it goes.
+// pagePopup holds the pop-up, its message box, focus, Tab and Escape; the board says what it shows, where it goes and
+// which record a message is about.
 let PENDING = null;  // what openPop asks for, taken by fill once the pop-up is open
 const pop = pagePopup({
+  conversation: conv, id: uid,
+  about: () => {
+    const q = OPEN.kind === "question" ? D.byId[OPEN.id] : null;
+    return {kind: OPEN.kind, id: OPEN.id, title: q ? q.label : OPEN.id};
+  },
   fill: () => { if (PENDING) { OPEN = PENDING; PENDING = null; } fillPop(); },
   place: anchor => placePop(anchor),
   opened: el => {
     document.querySelectorAll(".map .q").forEach(g => g.classList.toggle("sel", OPEN.kind === "question" && g.dataset.q === OPEN.id));
-    el.addEventListener("toggle", () => placePop(OPEN && OPEN.anchor), true);
+    el.addEventListener("toggle", () => placePop(pop.at()), true);
   },
   closed: () => { OPEN = null; document.querySelectorAll(".map .sel").forEach(g => g.classList.remove("sel")); },
 });
-const openPop = (kind, id, anchor) => { PENDING = {kind, id, anchor}; pop.open(anchor); };
+const openPop = (kind, id, anchor, about) => { PENDING = {kind, id, about}; pop.open(anchor); };  // about: the question a row names
 const closePop = () => pop.close();
 function placePop(anchor) {
   const el = $("pop"); if (!el || !anchor) return;
@@ -255,12 +260,12 @@ function placePop(anchor) {
   let left = anchor.closest("aside") ? r.left - w - 12 : r.left + r.width / 2 - w / 2, top = anchor.closest("aside") ? r.top : r.bottom + 8;
   el.style.maxHeight = (innerHeight - 20) + "px";
   left = Math.max(10, Math.min(left, innerWidth - w - 10)); if (top + h > innerHeight - 10) top = Math.max(10, (anchor.closest("aside") ? innerHeight : r.top - 8) - h - (anchor.closest("aside") ? 10 : 0));
-  el.style.left = left + "px"; el.style.top = top + "px";
+  el.style.left = left + "px"; el.style.top = Math.max(10, top) + "px";
 }
 function fillPop() {
   const el = $("pop"); if (!el || !D) return;
-  const ta = el.querySelector("textarea"), typed = ta ? ta.value : "", focused = ta && document.activeElement === ta;
-  const {kind, id} = OPEN;
+  const {kind, id, about} = OPEN, stopped = D.brief.status === "stopped";
+  const chip = (busy, word) => stopped ? '<span class="chip">stopped</span>' : busy ? `<span class="chip working">${word}</span>` : `<span class="chip">not ${word}</span>`;
   let html, match;
   if (kind === "question") {
     const q = D.byId[id]; if (!q) return closePop();
@@ -284,56 +289,43 @@ function fillPop() {
   } else if (D.claims.some(c => c.checker === id)) {
     const mine = D.claims.filter(c => c.checker === id), v = x => x.status;
     const holding = mine.filter(c => v(c) === "checking"), failed = mine.filter(c => v(c) === "unverified");
-    html = `<div class="hd"><p class="kind">Verifier, <span class="chip working">checking</span></p><h3>${esc(id)}</h3></div>
+    html = `<div class="hd"><p class="kind">Verifier, ${chip(holding.length, "checking")}</p><h3>${esc(id)}</h3></div>
       <div class="bd"><p>Checked ${plural(mine.length - holding.length, "claim")}: ${mine.filter(c => v(c) === "verified").length} verified, ${failed.length} failed.</p>
-      ${holding.length ? `<div class="sec"><h4 class="section-h">Checking now</h4><ul>${holding.map(c => `<li dir="auto">${esc(c.claim)}</li>`).join("")}</ul></div>` : ""}
+      ${holding.length ? `<div class="sec"><h4 class="section-h">${stopped ? "Left unchecked" : "Checking now"}</h4><ul>${holding.map(c => `<li dir="auto">${esc(c.claim)}</li>`).join("")}</ul></div>` : ""}
       ${failed.length ? `<div class="sec"><h4 class="section-h">Failed</h4><ul>${failed.map(c => `<li dir="auto">${esc(c.claim)} <span class="muted">${esc(c.reason)}</span></li>`).join("")}</ul></div>` : ""}
       <div class="sec"><h4 class="section-h">Conversation</h4><ul class="thread"></ul>`;
     match = e => e.on && e.on.kind === "agent" && e.on.id === id;
   } else {
-    const log = (D.logs || {})[id] || {}, q = D.byId[(D.qs.find(x => x.view === "in progress" && x.owner === id) || {}).id];
+    const log = (D.logs || {})[id] || {}, mine = D.qs.filter(x => x.view === "in progress" && (has(x.owner) ? x.owner : "unassigned") === id);
+    const q = mine.find(x => x.id === about) || mine[0];
     // Repeated searches collapse into one line with a count, so an agent going in circles shows at a glance.
     const counts = new Map();
     (log.searches || []).slice().reverse().forEach(r => counts.set(r.query, (counts.get(r.query) || 0) + 1));
     const s = [...counts].slice(0, 5).map(([q, n]) => n > 1 ? `${q} (${n} times)` : q);
-    html = `<div class="hd"><p class="kind">Agent, <span class="chip working">working</span></p><h3>${esc(id)}${q ? " on " + esc(q.label) : ""}</h3></div>
+    html = `<div class="hd"><p class="kind">Agent, ${chip(q, "working")}</p><h3>${esc(id)}${q ? " on " + esc(q.label) : ""}</h3></div>
       <div class="bd"><div class="sec"><h4 class="section-h">Latest searches</h4>
       <ul>${s.map(x => `<li dir="auto">${esc(x)}</li>`).join("") || "<li>None logged yet.</li>"}</ul></div>
       <div class="sec"><h4 class="section-h">Conversation</h4><ul class="thread"></ul>`;
     match = e => e.on && e.on.kind === "agent" && e.on.id === id;
   }
   const label = kind === "question" ? "Ask or comment on this question" : `Message about ${id}'s work`;
-  html = `<button type="button" class="x" aria-label="Close">×</button>` + html + (SNAPSHOT ? "" :
-    `<form class="ask popask"><textarea aria-label="${esc(label)}" placeholder="${esc(label)}"></textarea><button type="submit" class="btn">Send</button></form>`) + "</div></div>";
-  const mine = conv.nodes(match), key = html + mine.map(n => n.outerHTML).join("");
-  if (el._html === key) return;
-  el.innerHTML = html; el._html = key;
-  el.querySelector("ul.thread").append(...mine);
-  const h3 = el.querySelector("h3"); if (h3) { h3.id = "pop-title"; h3.setAttribute("tabindex", "-1"); }
-  const t = el.querySelector("textarea"); if (t) { t.value = typed; if (focused) t.focus({preventScroll: true}); }
-  placePop(OPEN && OPEN.anchor);
+  if (!pop.draw(el, html + (SNAPSHOT ? "" : pop.box(label)) + "</div></div>", conv.nodes(match))) return;
+  placePop(pop.at());
 }
 
 // ---------- Sending to the coordinator: the message box and replies are page.js's; the pop-ups and decisions are the board's ----------
-document.addEventListener("submit", ev => {
-  ev.preventDefault();
-  const f = ev.target; if (!f.classList.contains("popask")) return;
-  const ta = f.querySelector("textarea"), text = ta.value.trim(); if (!text) return ta.focus();
-  const q = OPEN.kind === "question" ? D.byId[OPEN.id] : null;  // a failed send keeps the box and its text
-  conv.send("comment", {id: uid("c"), on: {kind: OPEN.kind, id: OPEN.id, title: q ? q.label : OPEN.id}, text}, "Comment", () => { ta.value = ""; fillPop(); });
-});
+document.addEventListener("submit", ev => pop.submit(ev));
 document.addEventListener("click", ev => {
   const t = ev.target;
   if (pop.click(t)) return;
   const g = t.closest(".map .q"); if (g) return openPop("question", g.dataset.q, g);
-  const a = t.closest("[data-a]"); if (a) return openPop("agent", a.dataset.a, a);
+  const a = t.closest("[data-a]"); if (a) return openPop("agent", a.dataset.a, a, a.dataset.for);
   const o = t.closest("[data-open]"); if (o) { const [kind, id] = o.dataset.open.split(/:(.*)/s); return openPop(kind, id, o); }
   if ($("pop") && !t.closest("form, .why")) closePop();
 });
 document.addEventListener("keydown", ev => {
   if (pop.key(ev)) return;
   if ((ev.key === "Enter" || ev.key === " ") && ev.target.matches && ev.target.matches(".map .q")) { ev.preventDefault(); openPop("question", ev.target.dataset.q, ev.target); }
-  if (ev.key === "Enter" && !ev.shiftKey && ev.target.matches && ev.target.matches("form.popask textarea")) { ev.preventDefault(); ev.target.form.requestSubmit(); }
 });
 
 // ---------- Render ----------
@@ -343,7 +335,8 @@ function render(d) {
   pageHeading(d.heading);
   $("briefbad").textContent = notValid(b); $("briefbad").hidden = !notValid(b);
   const start = Math.min(now, ...[...d.questions, ...d.claims, ...d.sources].map(e => e._born));
-  const answered = qs.filter(q => CLOSED.has(q.view)).length, workers = qs.filter(q => q.view === "in progress").length;
+  const closed = new Set(d.closed);  // the server's list
+  const answered = qs.filter(q => closed.has(q.view)).length, workers = qs.filter(q => q.view === "in progress").length;
   const left = qs.filter(q => ["open", "in progress", "proposed"].includes(q.view)).length;
   const rate = answered / Math.max(1, now - start), eta = answered >= 3 && left ? ` ${left / rate < 90 ? "Under 2 min" : "About " + Math.round(left / rate / 60) + " min"} left at this pace.` : "";
   const stat = (n, label, cls) => `<span class="stat${cls ? " " + cls : ""}"><b>${n}</b>${label}</span>`;
@@ -359,7 +352,12 @@ function render(d) {
     + (live ? stat(workers, workers === 1 ? "worker" : "workers") + (answered >= 3 && left ? stat(leftText, "left") : "") : "")
     + phase);
   const key = JSON.stringify(qs.map(q => [q.id, q.parent, q.view, q.label, q.searches, q.owner, q._errors && q._errors[0], OPEN && OPEN.id === q.id]).concat([b.short]));
-  if (key !== LAYOUT) { LAYOUT = key; drawMap(D); if (FITTED) fit(); }
+  if (key !== LAYOUT) {  // a map that failed is drawn again
+    const on = document.activeElement, kept = on && on.closest && on.closest(".map .q");
+    drawMap(D); if (FITTED) fit(); LAYOUT = key;
+    const dot = kept && [...document.querySelectorAll(".map .q")].find(g => g.dataset.q === kept.dataset.q);
+    if (dot) dot.focus({preventScroll: true});  // the question the keyboard was on
+  }
   const replies = (d.conversation || []).filter(e => e.type === "reply");
   if (REPLIES >= 0 && replies.length > REPLIES) conv.flash("Coordinator: " + pageMarkdownText(replies[replies.length - 1].text).slice(0, 120), "ok");
   REPLIES = replies.length;
@@ -378,12 +376,23 @@ const notValid = r => r && r._errors && r._errors.length ? `not valid: ${r._erro
 const invalidHTML = r => notValid(r) ? `<span class="invalid">${esc(notValid(r))}</span>` : "";
 // invalid:end
 // ---------- Polling ----------
+// load:begin
+// Draws the data under the errors band; data that cannot be drawn leaves what the page last drew, so the band says that
+// this is old. The next draw that works takes the notice back.
+function draw(d) {
+  try { pageShowErrors($("errors"), d.errors, ERRORS_NOTE); render(d); } catch (e) {
+    console.error(e);
+    $("errors").hidden = false;
+    $("errors").innerHTML = '<h2 id="errors-h">The newest data could not be drawn</h2><p>What the page shows may be out of date.</p>';
+  }
+}
+// load:end
 let fails = 0;
 function tick() {
   return pageFetch("/data", {cache: "no-store"}).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
-    .then(d => { fails = 0; CLOSED_PAGE = false; pageShowErrors($("errors"), d.errors, ERRORS_NOTE); render(d); },
+    .then(d => { fails = 0; CLOSED_PAGE = false; draw(d); },
       e => { if (e && e.stale) return; if (++fails >= 2 && !CLOSED_PAGE) { CLOSED_PAGE = true; $("errors").hidden = true; if (D) render(D); } });
 }
-if (SNAPSHOT) { pageShowErrors($("errors"), SNAPSHOT.errors, ERRORS_NOTE); render(SNAPSHOT); document.querySelectorAll("#noteform").forEach(f => f.remove()); }
+if (SNAPSHOT) { draw(SNAPSHOT); document.querySelectorAll("#noteform").forEach(f => f.remove()); }
 else { conv.start(); tick(); setInterval(tick, 2000); }
 setView();

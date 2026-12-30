@@ -230,7 +230,8 @@ def load(unit: Unit) -> dict:
         }
     last_word = page.last_words(written, sorted(a for a in agents if isinstance(a, str) and a))
     shown = {k: v for k, v in data.items() if k != "old"}  # the page asks for the count on its own
-    return {**shown, "logs": logs, "last_word": last_word, "now": time.time()}
+    # The page counts as closed the statuses the server does.
+    return {**shown, "logs": logs, "last_word": last_word, "closed": list(CLOSED), "now": time.time()}
 
 
 def board_stopped(unit: Unit) -> bool:
@@ -243,52 +244,71 @@ def old_count(unit: Unit) -> int:
     return scan_cached(unit)["old"]
 
 
+def problems(unit: Unit) -> list[schema.Error]:
+    return [
+        schema.Error(str(unit.path / e["file"]), e["line"], e["field"], e["message"])
+        for e in scan_cached(unit)["errors"]
+    ]
+
+
 # ---------- Closed questions: a message from the worker, once its one-line answer (gist) is written ----------
 
-ANNOUNCED: set = set()  # (board, question, worker, status) closes already in the log or present when the viewer started
+# (board, question) -> (worker, status) of the close already posted, or present when the viewer started; None once the
+# question was seen reopened, so that its next close is posted again.
+ANNOUNCED: dict[tuple, tuple | None] = {}
 STARTED: set = set()  # the boards whose first announcement has been made
+TICKED: dict[Path, dict] = {}  # board path -> the scan's data the last tick announced from
 
 
 def announce_closes(conv: page.Conversation, initial: bool, data: dict | None = None) -> None:
     """Post a message from the worker each time it closes a question, once its one-line answer (gist) is written. On a
     board's first viewer, questions already closed get no message, so an old board does not flood the conversation; a
-    resumed viewer posts the closes it missed while it was away."""
+    resumed viewer posts the closes it missed while it was away. It knows a second close by a state it saw in between, so
+    a question reopened and closed again by the same worker while no viewer runs gets no second message."""
     unit = conv.unit
     events = conv.events()
-    ANNOUNCED.update(
-        (unit.path, e.get("question"), e.get("by"), e.get("status")) for e in events if e.get("type") == "closed"
-    )
-    first = initial and not any(e.get("type") == "closed" for e in events)
+    posted = {e.get("question"): (e.get("by"), e.get("status")) for e in events if e.get("type") == "closed"}
+    for question, close in posted.items():  # what an earlier server posted
+        if isinstance(question, str):
+            ANNOUNCED.setdefault((unit.path, question), close)
+    first = initial and not posted
     for q in (scan_cached(unit) if data is None else data)["questions"]:
         if "_errors" in q:  # an invalid question is listed in the band; it is not announced
             continue
         status, gist = q["status"], q.get("gist", "")
-        key = (unit.path, q["id"], q.get("owner"), status)
-        if status not in CLOSED or not gist or key in ANNOUNCED:
+        key, close = (unit.path, q["id"]), (q.get("owner"), status)
+        if status not in CLOSED:
+            ANNOUNCED[key] = None
             continue
-        ANNOUNCED.add(key)
+        if not gist or ANNOUNCED.get(key) == close:
+            continue
+        ANNOUNCED[key] = close
         if not first:
             try:
                 conv.append(
                     {
                         "type": "closed",
-                        "by": key[2],
+                        "by": close[0],
                         "id": "c-" + str(time.time_ns()),
-                        "question": key[1],
+                        "question": q["id"],
                         "status": status,
                     },
                 )
             except page.EventError as error:  # the line is not written; the viewer goes on
-                print(f"error: closing message for {key[1]} not written: {error}", file=sys.stderr, flush=True)
+                print(f"error: closing message for {q['id']} not written: {error}", file=sys.stderr, flush=True)
 
 
 def tick(unit: Unit, conv: page.Conversation) -> None:
-    """Once a second while serving: one scan, and the closes since the last."""
+    """Once a second while serving: one scan, and the closes since the last. A board whose files did not change since
+    the last tick has none, so its conversation is not read again."""
     initial = unit.path not in STARTED
     STARTED.add(unit.path)
     data = scan_cached(unit)
+    if TICKED.get(unit.path) is data:
+        return
     with conv.lock:  # the page's actions append to the same log
         announce_closes(conv, initial=initial, data=data)
+    TICKED[unit.path] = data
 
 
 def conversation(unit: Unit) -> page.Conversation:
@@ -326,7 +346,9 @@ SPEC = page.register(
         empty="Nothing yet. Click a question or an agent to ask about it, or write to the coordinator below.",
         stopped=board_stopped,
         old_count=old_count,
+        problems=problems,
         tick=tick,
         rendered=RENDERED,
+        keep_data=True,  # the data is the board's files; `now` is each request's own
     ),
 )

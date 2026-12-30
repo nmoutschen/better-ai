@@ -1,64 +1,19 @@
-"""The drawing helpers every kind shares: numbers, ticks and axes, labels beside marks, text wrapped to a width, text
+"""The drawing helpers every kind shares: axes, names, Markdown tables, labels beside marks, text wrapped to a width, text
 put by its top, the terracotta outline of what the point names, and the one rule that refuses text too wide for its
-place. The random text of samples is in `_sample.py`."""
+place. Numbers and ticks are in `_numbers.py`, the
+random text of samples in `_sample.py`."""
 
 from __future__ import annotations
 
 import math
 import textwrap
-from decimal import Decimal
 
+from ...page.widths import own_width
 from .. import scene as sc
 from ..problem import Problem
+from ._numbers import apart, fit_ticks, fmt
 
 __all__ = ["Problem"]
-
-
-def is_num(v):
-    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
-
-
-def fmt(v):
-    """A number as the reader writes it: no exponent, no trailing zeros."""
-    if isinstance(v, int) or float(v).is_integer():
-        return f"{int(v):,}"
-    near = round(float(v), 10)  # the shortest decimal that is this float: no 2.4000000002 from the binary value
-    whole, _, frac = format(Decimal(repr(near)), "f").partition(".")
-    frac = frac.rstrip("0")
-    sign, digits = ("-", whole[1:]) if whole.startswith("-") else ("", whole)
-    if not frac:
-        return f"{int(near):,}"
-    return f"{sign}{int(digits):,}.{frac}"
-
-
-def nice_ticks(lo, hi, n=4):
-    """Round tick values that cover lo..hi, about n steps apart."""
-    if hi <= lo:
-        hi = lo + 1
-    raw = (hi - lo) / n
-    mag = 10 ** math.floor(math.log10(raw))
-    step = next(s * mag for s in (1, 2, 2.5, 5, 10) if s * mag >= raw)
-    ticks, t = [], math.floor(lo / step) * step
-    while t <= hi + step * 0.001:
-        ticks.append(round(t, 10))
-        t += step
-    if ticks[-1] < hi:
-        ticks.append(round(ticks[-1] + step, 10))
-    return ticks
-
-
-def _apart(ticks, length, size):
-    widest = max(sc.text_width(fmt(t), size, 500) for t in ticks)
-    return len(ticks) == 1 or (length / (len(ticks) - 1)) >= widest + 12
-
-
-def ticks_fitting(lo, hi, length, size=14):
-    """Ticks over lo..hi whose labels do not crowd each other along `length` units."""
-    for n in (5, 4, 3, 2, 1):
-        ticks = nice_ticks(lo, hi, n)
-        if _apart(ticks, length, size):
-            return ticks
-    return ticks
 
 
 def axis_fitting(lo, hi, left, right, frame, pad, size=14):
@@ -67,24 +22,16 @@ def axis_fitting(lo, hi, left, right, frame, pad, size=14):
     width, over the shorter axis that leaves."""
     length = right - left - 2 * pad
     for _ in range(6):
-        ticks = ticks_fitting(lo, hi, length, size)
+        ticks = fit_ticks(lo, hi, length, size, 5, 500)
         a = max(left, frame.x + sc.FRAME_MARGIN + 2 + sc.text_width(fmt(ticks[0]), size, 500) / 2 - pad)
         b = min(right, frame.x + frame.w - sc.FRAME_MARGIN - 2 - sc.text_width(fmt(ticks[-1]), size, 500) / 2 + pad)
-        if _apart(ticks, b - a - 2 * pad, size) or b - a - 2 * pad >= length:
+        if apart(ticks, b - a - 2 * pad, size, 500) or b - a - 2 * pad >= length:
             return ticks, a, b
         length = b - a - 2 * pad
     return ticks, a, b
 
 
-def percentile(sorted_values, p):
-    """Linear interpolation between closest ranks."""
-    k = (len(sorted_values) - 1) * p
-    i = math.floor(k)
-    j = min(i + 1, len(sorted_values) - 1)
-    return sorted_values[i] + (sorted_values[j] - sorted_values[i]) * (k - i)
-
-
-def _around(cx, cy, r, tw, size):
+def _around(cx, cy, r, size):
     """Places for a label beside a round mark, nearest first: (x, baseline y, anchor). The farthest is one line away."""
     out = []
     gap = 6
@@ -115,8 +62,7 @@ def place_label(scene, cx, cy, r, text, size=15, weight=400, fill="ink", own=Non
     own. Returns the text, or None when no place is clean: a label is never cut, forced or left ambiguous, the caller
     leaves it out and its check refuses the data."""
     others = [(s, b) for s, b in scene.boxes() if isinstance(s, (sc.Circle, sc.Mark)) and s is not own]
-    tw = sc.text_width(text, size, weight)
-    for x, y, anchor in _around(cx, cy, r, tw, size):
+    for x, y, anchor in _around(cx, cy, r, size):
         shape = sc.Text(x, y, text, size, weight, fill=fill, anchor=anchor, role=role, attrs=dict(attrs or {}))
         b = sc.shape_box(shape)
         if bounds and (
@@ -154,23 +100,32 @@ def too_wide(path, text, size, weight, room, what=None):
     )
 
 
+class Fixed(str):
+    """A line of a text equivalent that is laid out in columns: it is never wrapped to the width."""
+
+
 # ---------- text in lines, put by its top ----------
 
 PITCH = 5  # the gap added to a text size for the next line
 
 
 def wrap(text: str, size: float, width: float, weight: int = 400) -> list[str]:
-    """`text` in lines no wider than `width`, broken at spaces; a word wider than a line is broken inside, with a hyphen."""
+    """`text` in lines no wider than `width`, broken at spaces; a word wider than a line is broken inside, with a hyphen
+    except after a full-width character, whose scripts have none."""
+
+    def part(word: str, end: int) -> str:
+        return word[:end] if own_width(word[end - 1]) == 1 else word[:end] + "-"
+
     lines, line = [], ""
     for word in str(text).split():
         while sc.text_width(word, size, weight) > width and len(word) > 1:
             fit = len(word) - 1
-            while fit > 1 and sc.text_width(word[:fit] + "-", size, weight) > width:
+            while fit > 1 and sc.text_width(part(word, fit), size, weight) > width:
                 fit -= 1
             if line:
                 lines.append(line)
                 line = ""
-            lines.append(word[:fit] + "-")
+            lines.append(part(word, fit))
             word = word[fit:]
         trial = f"{line} {word}".strip()
         if line and sc.text_width(trial, size, weight) > width:
@@ -209,6 +164,56 @@ def outline(scene, box, width=2):
     scene.add(sc.Rect(box.x, box.y, box.w, box.h, fill=None, stroke="highlight", width=width))
 
 
-def name_list(values) -> list[str]:
-    """Names for a kind's `highlights`: in order, each once, without the empty ones."""
-    return list(dict.fromkeys(str(v) for v in values if v is not None and str(v) != ""))
+class Names(list):
+    """The names a highlight accepts, each once; `twice` holds those that name more than one item."""
+
+    twice: frozenset = frozenset()
+
+
+def _shared(items) -> dict:
+    """`{name: (first item, later item, position)}` for each name that two items use. An item is its names."""
+    seen, out = {}, {}
+    for i, names in enumerate(items):
+        for k, name in enumerate(names):
+            if name is not None and seen.setdefault(name, i) != i:
+                out.setdefault(name, (seen[name], i, k))
+    return out
+
+
+def name_list(items) -> Names:
+    """Names for a kind's `highlights`, in order, without the empty ones. Each element is one item: its name, or a tuple
+    of the names it goes by, such as an id and a label."""
+    groups = [[str(v) for v in (x if isinstance(x, tuple) else (x,)) if v is not None and str(v) != ""] for x in items]
+    names = Names(dict.fromkeys(name for group in groups for name in group))
+    names.twice = frozenset(_shared(groups))
+    return names
+
+
+def duplicate_names(key, items) -> list[Problem]:
+    """The one rule for names: a label or id names one item only, so a highlight, change or note finds that item."""
+    fields = ("label", "id")
+    return [
+        Problem(
+            f"{key}[{i}].{fields[k]}",
+            f"{name!r} also names {key}[{first}]",
+            "a label and an id that name no other item",
+        )
+        for name, (first, i, k) in _shared([[it.get(f) for f in fields] for it in items]).items()
+    ]
+
+
+def missing_labels(scene, labels) -> list[str]:
+    """The labels the drawing found no clean place for."""
+    placed = {t.text for t in scene.shapes if isinstance(t, sc.Text) and t.role == "label"}
+    return [label for label in labels if label not in placed]
+
+
+def markdown_table(headers, rows, numeric=()) -> list[str]:
+    """A Markdown table; the columns whose index is in `numeric` are aligned right."""
+
+    def line(cells):
+        escaped = (" ".join(str(c).splitlines()).replace("\\", "\\\\").replace("|", "\\|") for c in cells)
+        return "| " + " | ".join(escaped) + " |"
+
+    rule = "|" + "|".join(" ---: " if j in numeric else " --- " for j in range(len(headers))) + "|"
+    return [Fixed(x) for x in (line(headers), rule, *map(line, rows))]

@@ -16,40 +16,17 @@ import functools
 import json
 import math
 import re
+from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any
 
 from . import registry
 
 FORMAT = 1
-# The kinds the library holds when every task has landed (decision D9), in the order of the requirement.
-EXPECTED_KINDS = (
-    "matrix",
-    "quadrant",
-    "decision",
-    "figure",
-    "table",
-    "dotplot",
-    "bars",
-    "slope",
-    "line",
-    "scatter",
-    "units",
-    "distribution",
-    "quantile",
-    "multiples",
-    "concept",
-    "route",
-    "adjacency",
-    "tree",
-    "sets",
-    "structure",
-    "flow",
-    "lanes",
-    "timeline",
-)
+# The kinds of the library, in its order.
+EXPECTED_KINDS = tuple(registry.ordered())
 GEOMETRY = ("x", "y", "w", "h", "width", "height", "top", "left")  # a component holds none, unless its data defines it
-MARKUP = ("<svg", "<path")
+MARKUP = ("svg", "path")  # the elements that only the code writes
 SCHEMA_FILE = Path(__file__).resolve().parent / "schemas" / "spec.schema.json"
 ID = "^[A-Za-z0-9][A-Za-z0-9_-]*$"
 # A field that left the spec for a file of its own, with where it went.
@@ -113,17 +90,6 @@ def build_schema(kinds: dict | None = None) -> dict:
                 },
             ],
         },
-        "detail": {
-            "description": "what opens under a component when it is clicked",
-            "type": ["object", "null"],
-            "required": ["text"],
-            "additionalProperties": False,
-            "properties": {
-                "text": {"$ref": "#/$defs/text"},
-                "source": {"type": ["string", "null"]},
-                "evidence": {"enum": ["strong", "moderate", "weak", "stated", None]},
-            },
-        },
         "document": {
             "description": "the document the canvas is about, for the sections a source names",
             "type": ["object", "null"],
@@ -132,19 +98,6 @@ def build_schema(kinds: dict | None = None) -> dict:
             "properties": {
                 "title": {"$ref": "#/$defs/text"},
                 "address": {"type": ["string", "null"], "pattern": "^https?://\\S+$"},
-                "sections": {
-                    "type": ["array", "null"],
-                    "items": {
-                        "type": "object",
-                        "required": ["id", "label"],
-                        "additionalProperties": False,
-                        "properties": {
-                            "id": {"type": ["string", "number"], "minLength": 1},
-                            "label": {"$ref": "#/$defs/text"},
-                            "gist": {"type": ["string", "null"]},
-                        },
-                    },
-                },
             },
         },
         "group": {
@@ -173,11 +126,10 @@ def build_schema(kinds: dict | None = None) -> dict:
             "id": {"$ref": "#/$defs/id"},
             "group": {"$ref": "#/$defs/id"},
             "kind": {"type": "string", "minLength": 1, "description": "one of the kinds of the library"},
-            "point": {"$ref": "#/$defs/text"},
+            "point": {"type": "string", "minLength": 1, "maxLength": registry.LIMITS["point"]},
             "source": {"$ref": "#/$defs/source"},
             "highlight": {"type": ["array", "null"], "items": {"$ref": "#/$defs/text"}},
             "fills": {"type": ["string", "null"], "description": "the id of a box the user drew, which it fills"},
-            "detail": {"$ref": "#/$defs/detail"},
             "data": {"description": "an object of the fields the kind gives; the kind's own schema checks it"},
             **{k: v for k, v in retired.items() if k not in registry.TOP_FIELDS},
         },
@@ -219,7 +171,7 @@ def build_schema(kinds: dict | None = None) -> dict:
             "document": {"$ref": "#/$defs/document"},
             "groups": {"type": "array", "items": {"$ref": "#/$defs/group"}},
             "components": {"type": "array", "items": {"$ref": "#/$defs/component"}},
-            "links": {"type": "array", "items": {"$ref": "#/$defs/link"}},
+            "links": {"type": ["array", "null"], "items": {"$ref": "#/$defs/link"}},
             **{k: retired[k] for k in registry.TOP_FIELDS},
             **{k: {"description": f"retired: {v}"} for k, v in MOVED.items()},
         },
@@ -351,8 +303,8 @@ def _no(label: str, value: Any, names: list[str], plural: str) -> tuple[str, str
 
 
 def limit_problems(path: str, data: Any, limits: dict[str, int]) -> list[tuple[str, str, str]]:
-    """`(path, reason, allowed)` for each list with more items, and each text with more characters (words for a
-    `note`), than its limit. A field named in `limits` has that limit; any other list has `items`."""
+    """`(path, reason, allowed)` for each text with more words than its limit (a `note`). The schema holds every other
+    limit, so only the words are counted here."""
     found: list[tuple[str, str, str]] = []
 
     def walk(value: Any, where: str, key: str | None) -> None:
@@ -360,17 +312,12 @@ def limit_problems(path: str, data: Any, limits: dict[str, int]) -> list[tuple[s
             for name, child in value.items():
                 walk(child, f"{where}.{name}", name)
         elif isinstance(value, list):
-            cap = limits[key] if key in limits and key != "items" else limits["items"]
-            if len(value) > cap:
-                found.append((where, f"{len(value)} items", f"at most {cap}"))
             for i, child in enumerate(value):
                 walk(child, f"{where}[{i}]", None)
-        elif isinstance(value, str) and key in limits and key != "items":
-            n = len(value.split()) if key in registry.WORDS else len(value)
+        elif isinstance(value, str) and key in registry.WORDS and key in limits:
+            n = len(value.split())
             if n > limits[key]:
-                found.append(
-                    (where, f"{n} {'words' if key in registry.WORDS else 'characters'}", f"at most {limits[key]}")
-                )
+                found.append((where, f"{n} words", f"at most {limits[key]}"))
 
     walk(data, path, None)
     return found
@@ -387,6 +334,28 @@ def _defined(schema: Any) -> set[str]:
         for value in schema:
             names |= _defined(value)
     return names
+
+
+class _Markup(HTMLParser):
+    """Finds real svg or path markup in a text: a closing tag, a self-closed one, or one with an attribute that has a
+    value. A tag name on its own, or a placeholder such as `<path to file>`, is text."""
+
+    found = False
+
+    def handle_starttag(self, tag: str, attrs: list) -> None:
+        self.found = self.found or tag in MARKUP and any(value is not None for _, value in attrs)
+
+    def handle_startendtag(self, tag: str, attrs: list) -> None:
+        self.found = self.found or tag in MARKUP
+
+    def handle_endtag(self, tag: str) -> None:
+        self.found = self.found or tag in MARKUP
+
+
+def _markup(text: str) -> bool:
+    parser = _Markup()
+    parser.feed(text)
+    return parser.found
 
 
 def _drawing(path: str, value: Any, defined: set[str] | None) -> list[tuple[str, str, str | None]]:
@@ -409,7 +378,7 @@ def _drawing(path: str, value: Any, defined: set[str] | None) -> list[tuple[str,
         elif isinstance(item, list):
             for i, child in enumerate(item):
                 walk(child, f"{where}[{i}]")
-        elif isinstance(item, str) and any(m in item for m in MARKUP):
+        elif isinstance(item, str) and _markup(item):
             found.append((where, says, allowed))
 
     walk(value, path)
@@ -449,11 +418,29 @@ def _highlight_problems(module, component: dict, at: str) -> list[tuple[str, str
     if not isinstance(names, list) or not names:
         return []
     allowed = module.highlights(component.get("data"))
-    return [
-        (f"{at}.highlight[{j}]", *_no("highlight", name, allowed, "highlights"))
-        for j, name in enumerate(names)
-        if isinstance(name, str) and name not in allowed
-    ]
+    twice = getattr(allowed, "twice", ())
+    found = []
+    for j, name in enumerate(point_of(module, component)):
+        if isinstance(name, str) and name not in allowed:
+            found.append((f"{at}.highlight[{j}]", *_no("highlight", names[j], allowed, "highlights")))
+        elif name in twice:
+            reason = f"{names[j]!r} names two items"
+            found.append((f"{at}.highlight[{j}]", reason, "a label or id that only one item has"))
+    return found
+
+
+def point_of(module, component: dict) -> list:
+    """A component's `highlight` as its kind spells each name: a number matches with either minus sign."""
+    names = list(component.get("highlight") or [])
+    if not names:
+        return names
+
+    def plain(name):
+        return name.replace("\u2212", "-") if isinstance(name, str) else name
+
+    allowed = module.highlights(component.get("data"))
+    spelled = {plain(a): a for a in reversed(allowed)}
+    return [name if name in allowed else spelled.get(plain(name), name) for name in names]
 
 
 def _collisions(module, component: dict, where: str, boxes: dict) -> list[tuple[str, str, str | None]]:
@@ -470,10 +457,18 @@ def _collisions(module, component: dict, where: str, boxes: dict) -> list[tuple[
     if wide is not None:
         return [(where, f"needs at least {wide} units wide; box {fills!r} is narrower", "a larger box, or less data")]
     frame = canvas.frame_for(component, module, boxes)
-    drawn = module.scene(component.get("data"), frame, list(component.get("highlight") or []))
+    point = point_of(module, component)
+    drawn = module.scene(component.get("data"), frame, point)
     if in_box and (drawn.frame.w > frame.w + 0.5 or drawn.frame.h > frame.h + 0.5):
         size = f"{math.ceil(drawn.frame.w)}×{math.ceil(drawn.frame.h)}"
         return [(where, f"needs {size} units to draw, more than box {fills!r} holds", "a larger box, or less data")]
+    unnamed = getattr(module, "unnamed", None)
+    left = unnamed(component.get("data"), drawn, point) if unnamed else []
+    if left:
+        names = ", ".join(map(repr, left))
+        return [
+            (where, f"no clean place for the name of {names}", "fewer points, shorter labels, or points further apart")
+        ]
     found = sc.problems(drawn)
     if not found:
         return []
@@ -543,10 +538,6 @@ def problems(record: dict, events: list | None = None) -> list[tuple[str, str]]:
         rest = {k: v for k, v in c.items() if k != "data"}
         for path, reason, allowed in _drawing(at, rest, None):
             add(path, reason, allowed)
-        point = c.get("point")
-        cap = registry.LIMITS["point"]
-        if isinstance(point, str) and len(point) > cap:
-            add(f"{at}.point", f"{len(point)} characters", f"at most {cap}")
         fills = c.get("fills")
         if fills is not None:
             live = f"live boxes: {_listed(list(boxes))}"
@@ -566,9 +557,6 @@ def problems(record: dict, events: list | None = None) -> list[tuple[str, str]]:
         if g.get("id") not in used:
             add(f"groups[{i}]", f"no component uses group {g.get('id')!r}", f"groups: {_listed(declared)}")
     for i, link in enumerate(record.get("links") if isinstance(record.get("links"), list) else []):
-        label, cap = link.get("label") if isinstance(link, dict) else None, registry.LIMITS["link_label"]
-        if isinstance(label, str) and len(label) > cap:
-            add(f"links[{i}].label", f"{len(label)} characters", f"at most {cap}")
         for end in ("from", "to"):
             if isinstance(link, dict) and link.get(end) not in ids:
                 add(f"links[{i}].{end}", *_no("component", link.get(end), list(dict.fromkeys(ids)), "components"))
@@ -583,20 +571,28 @@ def _slug(text: Any) -> str:
     return re.sub(r"[^\w\- ]", "", str(text).strip().lower()).replace(" ", "-")
 
 
+def source_parts(source: Any, document: dict | None = None) -> dict:
+    """A source's text, section, quote and url, the last three None when the spec has none. A section with no url links
+    to that section of the document's address. Every output reads a source from here."""
+    if not isinstance(source, dict):
+        return {"text": str(source or ""), "section": None, "quote": None, "url": None}
+    section, url = source.get("section"), source.get("url")
+    section = None if section in (None, "") else str(section)
+    address = (document or {}).get("address")
+    if not url and address and section is not None:
+        url = f"{str(address).split('#')[0]}#{_slug(section)}"
+    return {"text": str(source.get("text") or ""), "section": section, "quote": source.get("quote"), "url": url}
+
+
 def source_text(source: Any, document: dict | None = None) -> str:
     """A source as one line: its text, the section, the passage in quotes, and where to read it."""
-    if not isinstance(source, dict):
-        return str(source or "")
-    out = str(source.get("text") or "")
-    section, quote, url = source.get("section"), source.get("quote"), source.get("url")
-    if section not in (None, ""):
-        out += f", section {section}"
-    if quote:
-        out += f': "{quote}"'
-    address = (document or {}).get("address")
-    if not url and address and section not in (None, ""):
-        url = f"{str(address).split('#')[0]}#{_slug(section)}"
-    return f"{out} <{url}>" if url else out
+    parts = source_parts(source, document)
+    out = parts["text"]
+    if parts["section"] is not None:
+        out += f", section {parts['section']}"
+    if parts["quote"]:
+        out += f': "{parts["quote"]}"'
+    return f"{out} <{parts['url']}>" if parts["url"] else out
 
 
 def text_of(component: dict, width: int = 72, markdown: bool = False) -> list[str]:
@@ -624,6 +620,8 @@ def digest(record: dict, events: list | None = None) -> list[str]:
         head.append(f"DOCUMENT: {document['title']}{(' <' + address + '>') if address else ''}")
     blocks.append(head)
     listed = [c for c in record.get("components") or [] if isinstance(c, dict)]
+    if not listed:
+        blocks.append(["EMPTY: the canvas has no components"])
     for g in record.get("groups") or []:
         block = [f"GROUP {g['id']}: {g['title']}"]
         for c in listed:

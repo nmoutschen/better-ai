@@ -9,17 +9,65 @@ call or reads another file.
 from __future__ import annotations
 
 import hashlib
+import html
 import re
 import unicodedata
 from pathlib import Path
 
 from . import paths, records
 
+CURRENCIES = "$\u00a2-\u00a5\u20a0-\u20cf\u0e3f\u17db"  # inside [...], with two ranges
+COMPARISONS = "<>=\u2264\u2265\u2260\u2248\u00b1\u2213\u226a\u226b"
+MINUS = "\u2212"
+# A minus is a dash written onto a number, after a space or an opening mark: not the dash of "10-20", "COVID-19" or
+# "kg-1". Markdown's emphasis can stand before it.
+_MINUS = re.compile(
+    rf"(^|[\s(\[{{|/~,;:\"'\u2018\u201c{COMPARISONS}])[*_]*[-\u2010\u2013{MINUS}]([{CURRENCIES}]?)[.,]?(?=\d)"
+)
+# LaTeX: the "$" of "$p < 0.05$" and "$95\%$" is no currency. That of "$5 or US$ 6" is.
+_MATH = re.compile(r"\$(?!\s|\d[^$\s]*\s)([^$]{1,60})(?<!\s)\$(?!\d)")
+# A sign with a space next to its number belongs to it too: "$ 5", "\u20ac 5", "5 \u20ac". Between two numbers, "$", "\u00a3"
+# and "\u00a5" belong to the second and any other sign to the first: "10 \u20ac 20 \u20ac".
+_TOKEN = re.compile(
+    rf"([{COMPARISONS}])|{MINUS}?(?:(?:[$\u00a3\u00a5]|(?<!\d )[{CURRENCIES}]) (?=\d)|[{CURRENCIES}])?[^\W_]+"
+    rf"(?:(?<=\d)(?:[{CURRENCIES}]| (?![$\u00a3\u00a5])[{CURRENCIES}])(?!\d))?"
+)
+
+
+def _read(text: str) -> tuple[str, dict[int, str]]:
+    """The words of `text` for comparing, and the comparison signs before a word, by the place the word starts at. The
+    minus and the currency of a number are part of it, so a quote cannot leave them out, as it cannot cut a word."""
+    folded = unicodedata.normalize("NFKC", html.unescape(text)).casefold()
+    folded = re.sub(r"\s+", " ", folded).replace(MINUS, "-")
+    for written, sign in (
+        ("<=", "\u2264"),
+        (">=", "\u2265"),
+        ("\u2a7d", "\u2264"),
+        ("\u2a7e", "\u2265"),
+        ("\u2266", "\u2264"),
+        ("\u2267", "\u2265"),
+        ("!=", "\u2260"),
+    ):
+        folded = folded.replace(written, sign)
+    folded = re.sub(r"<?(?<!-)-+>|<-+(?![\d-])", " ", folded.replace("+/-", "\u00b1"))  # an arrow is no comparison
+    folded = _MINUS.sub(rf"\1{MINUS}\2", _MATH.sub(r" \1 ", folded))
+    words, signs, place, before = [], {}, 0, ""
+    for found in _TOKEN.finditer(folded):
+        if found[1]:
+            before += found[1]
+            continue
+        if before:
+            signs[place], before = before, ""
+        words.append(found[0].replace(" ", ""))
+        place += len(words[-1]) + 1
+    return " ".join(words), signs
+
 
 def normalise(text: str) -> str:
-    """The words of `text` for comparing: lower case, punctuation and runs of whitespace as one space."""
-    folded = unicodedata.normalize("NFKC", text).casefold()
-    return re.sub(r"[\W_]+", " ", folded).strip()
+    """The words of `text` for telling whether two texts are the same: lower case, one space between them, and no
+    punctuation but the minus and the currency of a number. The comparison signs follow, each with its place."""
+    words, signs = _read(text)
+    return " ".join([words, *(f"{place}{sign}" for place, sign in signs.items())])
 
 
 # Scripts that put no space between words: Han (with its marks), Hiragana, Katakana, Thai, Lao, Burmese and Khmer.
@@ -31,16 +79,19 @@ UNSPACED = re.compile(
 
 
 def quote_in_span(quote: str, span: str) -> bool:
-    """The quote's words occur in the span as whole words, after whitespace and punctuation are normalised. Where a
-    character on either side of an end of the quote is of a script that puts no space between words, no boundary can be
-    seen there, and none is asked for."""
-    words, text = normalise(quote), normalise(span)
+    """The quote's words occur in the span as whole words, after whitespace and punctuation are normalised, and each
+    comparison sign of the quote is the span's too. A sign that only the span has does not count: it can be markup, such
+    as the ">" of a tag or of a quoted block, and leaving it out is like leaving out "more than". Where a character on
+    either side of an end of the quote is of a script that puts no space between words, no boundary can be seen there,
+    and none is asked for."""
+    (words, signs), (text, spans) = _read(quote), _read(span)
     if not words:
         return False
     start = text.find(words)
     while start >= 0:
         end = start + len(words)
-        if _parted(text[start - 1 : start], words[0]) and _parted(words[-1], text[end : end + 1]):
+        whole = _parted(text[start - 1 : start], words[0]) and _parted(words[-1], text[end : end + 1])
+        if whole and all(sign in spans.get(start + place, "") for place, sign in signs.items()):
             return True
         start = text.find(words, start + 1)
     return False

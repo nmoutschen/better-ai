@@ -6,14 +6,17 @@
   finished by running it again.
 - `redact <unit> E-<agent>-<n> --request <id>` removes a person's words from the unit: from each final brief (in
   place, by the marked block of the evidence), from a leftover draft file or temporary file of the brief folder that
-  holds the block (removed), from the page event that holds them, from the source, from the result text of each test
-  that cites the evidence, and from the evidence itself. It works from a state file, `.redact`, so a run that stops is finished by running it again, and
-  the page does not start while that file exists.
+  holds the block (removed), from every other record, log line and brief text that holds a copy of them (`copies`),
+  from the page event that holds them, from the source, from the result text of each test that cites the evidence, and
+  from the evidence itself. It names each place it changed, each it could not change, and the fields that may still
+  name the person. It works from a state file, `.redact`, so a run that stops is finished by running it again, and
+  neither the page nor `brief` runs while that file exists. The copies go first: what they are found by is the words
+  the last places hold.
 
-A person's words are stored in one field of one record and everything else points to the evidence by id; the brief is
-the one other place the words are copied to, and each copy sits in a block marked with the evidence id (the text of a
-test result that cites only that evidence sits in the block too). Evidence from the user's files and tools is shown by
-role in any discovery, never by its words.
+A person's words are meant to be stored in one field of one record, and everything else to point to the evidence by id;
+the brief is the one other place the words are copied to, and each copy sits in a block marked with the evidence id (the
+text of a test result that cites only that evidence sits in the block too). Evidence from the user's files and tools is
+shown by role in any discovery, never by its words.
 """
 
 from __future__ import annotations
@@ -24,7 +27,6 @@ import json
 import os
 import re
 import secrets
-import subprocess
 import urllib.parse
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -32,15 +34,16 @@ from typing import Any
 
 from .. import cli, page, paths, records, resources, schema
 from ..paths import Refused, Unit, refusal
-from . import SKILL, derive, rules_changes
+from . import SKILL, copies, derive, rules_changes
+from .copies import REMOVED
 
 BRIEF_FOLDER = "brief"
 STATE = ".redact"  # the state file of a redact that has not finished
 SERVER = ".server"  # where the page says it is served
-REMOVED = "[removed]"
 VERSION = re.compile(r"^v\d+$")
 EVIDENCE_ID = re.compile(r"^E-[\w.-]+-\d+$")
 POINTS = ("rendered", "linked", "recorded")  # where a `brief` run may stop; a test stops it at each
+LAST_PLACES = ("event", "source", "test", "evidence")  # the steps that erase the words `redact` searches with
 CONTINUE = "partly done: run redact again"
 
 
@@ -108,16 +111,6 @@ def _load(unit: Unit, *, conversation: list[dict] | None = None) -> Data:
     )
 
 
-def _internal(data: Data) -> bool:
-    """Whether the discovery is for the user's own organisation. The head says so, or the last change of the setting
-    does: either one keeps people's words out of a brief, so a change to external never reveals words by mistake."""
-    last = None
-    for change in data.changes:
-        if change.get("field") == "setting" and (change.get("about") or {}).get("type") == "discovery":
-            last = change.get("to")
-    return data.head.get("setting") == "internal" or last == "internal"
-
-
 # ---------------------------------------------------------------- what still holds
 
 
@@ -130,14 +123,19 @@ def _add_a_change(items: list[str], unit: Unit) -> str:
 
 _ESCAPED = {"&": "&amp;", "<": "&lt;", ">": "&gt;"}
 _MARKDOWN = re.compile(r"[\\`*_\[\]{}<>&~|#!]")
+_ADDRESS = re.compile(r"((?<![a-z0-9+.-])(?:[a-z0-9+.-]+://|www\.)[^\s<>`]*)", re.IGNORECASE)
 
 
 def inline(text: Any) -> str:
     """Text from outside as one inert line: whitespace and control characters are one space, and every character that
-    markdown or HTML would act on is escaped, so it cannot end a block, open a link or forge a marker."""
+    markdown or HTML would act on is escaped, so it cannot end a block, open a link or forge a marker. An address is a
+    code span: a reader shows it as it is written and makes no link of it."""
     one = "".join(c if c.isprintable() else " " for c in " ".join(str(text).split()))
-    one = one.replace("://", ":\\/\\/")
-    return _MARKDOWN.sub(lambda m: _ESCAPED.get(m.group(), "\\" + m.group()), one)
+    pieces = _ADDRESS.split(one)  # the text between the addresses, and at each odd place an address
+    return "".join(
+        f"`{piece}`" if n % 2 else _MARKDOWN.sub(lambda m: _ESCAPED.get(m.group(), "\\" + m.group()), piece)
+        for n, piece in enumerate(pieces)
+    )
 
 
 def _url(url: str) -> str:
@@ -218,10 +216,10 @@ def _item_lines(item: dict, view: derive.ItemView) -> list[str]:
 
 
 def _said(result: dict, cited: list) -> str:
-    cited = list(dict.fromkeys(cited))  # one marker pair per evidence, even if cited twice
     """The text of a result in the tests section. A result that cites one evidence has its text in that evidence's block;
     one that cites several has it here, inside the markers of each, so redacting any one of them removes it; one that
     cites none has it plain."""
+    cited = list(dict.fromkeys(cited))  # one marker pair per evidence, even if cited twice
     text = f'"{inline(result.get("text"))}"'
     if not cited:
         return f" {text}"
@@ -263,7 +261,7 @@ def render(unit: Unit, data: Data, version: str) -> str:
             "fix the brief's move",
         )
     option = next((o for o in data.options if o.get("id") == move.get("option")), {})
-    internal = _internal(data)
+    internal = derive.current(data.head, data.changes).get("setting") == "internal"
     derived = derive.derive(data.items, data.changes, data.moves)
     shown = [
         f"- Version: {inline(version)}",
@@ -373,6 +371,7 @@ def brief(args: argparse.Namespace, run: cli.Run) -> int:
     version = args.version
     if not VERSION.fullmatch(version):
         raise refusal(unit.label, f"{version!r} is not a brief version", "name it v1, v2 and so on")
+    _refuse_while_redacting(unit, "the brief would hold", "then run brief again")
     conversation = schema.read_records(
         unit, "conversation.jsonl", schema.docs_for(SKILL.package), {}, run.now(), run.info.cutoff
     ).records
@@ -436,57 +435,12 @@ def _again(run: cli.Run, unit: Unit, record: dict) -> int:
 # ---------------------------------------------------------------- redact
 
 
-def _is_request(data: Data, evidence: str, request: str) -> bool:
-    for event in data.conversation:
-        if (
-            event.get("id") == request
-            and event.get("type") == "redact"
-            and event.get("by") == "user"
-            and event.get("evidence") == evidence
-        ):
-            return True
-    for decision in data.decisions:
-        if (
-            decision.get("id") == request
-            and decision.get("status") == "answered"
-            and (decision.get("about") or {}) == {"type": "evidence", "evidence": evidence}
-            and (decision.get("answer") or {}) == {"type": "chat", "text": f"remove {evidence}"}
-        ):
-            return True
-    return False
-
-
-def _server_pid(port: str) -> int | None:
-    """The process that listens on the port, as `lsof` says; None where it cannot be found out."""
-    try:
-        done = subprocess.run(
-            ["lsof", "-nP", f"-iTCP:{port}", "-sTCP:LISTEN", "-t"],
-            capture_output=True,
-            text=True,
-            timeout=5,
-            check=False,
-        )
-    except (OSError, subprocess.SubprocessError):
-        return None
-    first = done.stdout.split()
-    return int(first[0]) if first and first[0].isdigit() else None
-
-
 def _server_answering(unit: Unit) -> str | None:
-    """What to tell the user when the unit's page server answers, or None. The address file stays when a server is
-    killed, so the server is asked."""
-    try:
-        text = paths.read_bytes(unit, SERVER).decode("utf-8", errors="replace")
-    except FileNotFoundError:
+    """What to tell the user when the unit's page server answers, or None."""
+    address = page.served(unit)
+    if address is None:
         return None
-    address = text.strip()
-    found = re.fullmatch(r"http://127\.0\.0\.1:(\d+)/", address)
-    if not found:
-        return None
-    asker = page.Conversation(unit, page.PageSpec(title="", agent="coordinator", main="", load=lambda _: {}), {})
-    if not asker.answering():
-        return None
-    pid = _server_pid(found.group(1))
+    pid = page.server_pid(address)
     return f"the page server answers at {address} ({'pid ' + str(pid) if pid else 'pid not known'})"
 
 
@@ -512,15 +466,19 @@ def _write_state(unit: Unit, state: dict) -> None:
     paths.write_atomic(unit, STATE, (json.dumps(state, indent=2) + "\n").encode("utf-8"))
 
 
-@page.serve_guard(SKILL.name)
-def _no_page_while_redacting(unit: Unit) -> None:
+def _refuse_while_redacting(unit: Unit, why: str, then: str) -> None:
     state = _read_state(unit)
     if state is not None:
         raise refusal(
             unit.label,
-            f"a redact of {state['evidence']} is partly done, and the page would show what it is removing",
-            f"run redact {unit.label} {state['evidence']} --request {state.get('request', '<id>')} again, then serve",
+            f"a redact of {state['evidence']} is partly done, and {why} what it is removing",
+            f"run redact {unit.label} {state['evidence']} --request {state.get('request', '<id>')} again, {then}",
         )
+
+
+@page.serve_guard(SKILL.name)
+def _no_page_while_redacting(unit: Unit) -> None:
+    _refuse_while_redacting(unit, "the page would show", "then serve")
 
 
 def _block(evidence: str) -> re.Pattern:
@@ -546,35 +504,216 @@ def _linked(data: Data, evidence_id: str) -> list[str]:
     return found
 
 
-def _plan(unit: Unit, data: Data, evidence_id: str) -> list[dict]:
-    """The places that hold the evidence's words, in the order redact works through them."""
-    steps: list[dict] = []
-    for ident in _linked(data, evidence_id):
-        steps += [{**s, "evidence": ident} for s in _places(unit, data, ident)]
-    return [{**s, "done": False} for s in steps]
-
-
-def _places(unit: Unit, data: Data, evidence_id: str) -> list[dict]:
-    """The places of one evidence's words."""
+def _events_of(data: Data, evidence_id: str) -> list[str]:
+    """The page events that hold the evidence's words: the one its `words` name and the one its source was given in."""
     evidence = data.evidence[evidence_id]
-    source = data.sources.get(evidence.get("source"), {})
+    given = (data.sources.get(evidence.get("source"), {}).get("origin") or {}).get("given") or {}
+    named = ((evidence.get("words") or {}).get("event"), given.get("event"))
+    return list(dict.fromkeys(e for e in named if isinstance(e, str)))
+
+
+def _words(data: Data, linked: list[str], rendered=None) -> copies.Words:
+    return copies.Words(_texts(data, linked), linked, rendered)
+
+
+def _texts(data: Data, linked: list[str]) -> list[str]:
+    """Each text the last places hold and lose: the words, the summary, the page's words and what the user typed."""
+    found = []
+    for ident in linked:
+        evidence, events = data.evidence[ident], _events_of(data, ident)
+        given = (data.sources.get(evidence.get("source"), {}).get("origin") or {}).get("given") or {}
+        found += [(evidence.get("words") or {}).get("text"), evidence.get("summary"), evidence.get("page_words")]
+        found += [given.get("text")]
+        found += [
+            e.get("text") for e in data.conversation if e.get("id") in events and e.get("type") in derive.WORDS_EVENTS
+        ]
+    return [t for t in found if isinstance(t, str)]
+
+
+def _record_files(unit: Unit) -> list[str]:
+    """The files of the unit that hold records, with a folder's files by name."""
+    found = [name for name in copies.FREE_TEXT if "." in name]
+    for folder in ("evidence", "sources"):
+        base = unit.target(folder)
+        found += sorted(f"{folder}/{p.name}" for p in base.glob("*.json")) if base.is_dir() else []
+    return [name for name in found if unit.target(name).is_file()]
+
+
+def _keeps_words(data: Data, linked: list[str]) -> Callable[[str, dict], bool]:
+    """Whether a record is one of the last places, which hold the words until every copy is gone."""
+    files = {f"evidence/{ident}.json" for ident in linked}
+    events = {event for ident in linked for event in _events_of(data, ident)}
+    return lambda relative, record: (
+        relative in files
+        or (
+            relative == "conversation.jsonl"
+            and record.get("id") in events
+            and record.get("type") in derive.WORDS_EVENTS
+        )
+    )
+
+
+def _records_of(unit: Unit, relative: str) -> list[tuple[str, dict | None]]:
+    """Each record of a file, as (its place, the record or None when it does not parse)."""
+    text = paths.read_bytes(unit, relative).decode("utf-8", errors="replace")
+    pieces = enumerate(text.split("\n"), 1) if relative.endswith(".jsonl") else [(0, text)]
+    found = []
+    for number, piece in pieces:
+        try:
+            value = json.loads(piece) if piece.strip() else {}
+        except (ValueError, RecursionError):
+            value = None
+        place = f"{relative}:{number}" if number else relative
+        found.append((place, value if isinstance(value, dict) else None))
+    return found
+
+
+def _plan(unit: Unit, data: Data, evidence_id: str) -> list[dict]:
+    """The places that hold the evidence's words, in the order redact works through them: the briefs, the copies in
+    other records, then the places the words are kept in."""
+    linked = _linked(data, evidence_id)
+    steps = _brief_places(unit, data, linked)
+    words, keeps = _words(data, linked), _keeps_words(data, linked)
+    for relative in _record_files(unit):
+        found = [record for _, record in _records_of(unit, relative) if record and not keeps(relative, record)]
+        if any(copies.without(relative, record, words)[1] for record in found):
+            steps.append({"do": "copies", "ref": relative})
+    for ident in linked:
+        steps += [{**s, "evidence": ident} for s in _places(data, ident)]
+    return [{"evidence": evidence_id, **s, "done": False} for s in steps]
+
+
+def _without_words(text: str, words: copies.Words) -> str:
+    """A brief's text without the copies. A block of other evidence is what another person said."""
+    pieces = re.split(r"(<!-- E-[\w.-]+-\d+ -->.*?<!-- /E-[\w.-]+-\d+ -->)", text, flags=re.DOTALL)
+    return "".join(words.removed_from(piece, own=n % 2 == 1) for n, piece in enumerate(pieces))
+
+
+def _brief_places(unit: Unit, data: Data, linked: list[str]) -> list[dict]:
+    """The files of the brief folder that hold a block of the evidence or a copy of its words. A file that is not a
+    final brief's and holds a block is a draft a run left, or the temporary file of a run that stopped before it linked:
+    it is removed. A copy outside a block is replaced in place."""
+    words = _words(data, linked, inline)
+    final = {b["file"]: b["id"] for b in data.briefs if b.get("status") == "final" and isinstance(b.get("file"), str)}
+    folder = unit.target(BRIEF_FOLDER)
+    others = sorted(f"{BRIEF_FOLDER}/{p.name}" for p in folder.glob("*")) if folder.is_dir() else []
     steps: list[dict] = []
-    for record in data.briefs:
-        if record.get("status") != "final" or not isinstance(record.get("file"), str):
+    for relative in [*final, *(o for o in others if o not in final)]:
+        path = unit.target(relative)
+        if path.is_symlink() or not path.is_file():
+            continue
+        text = paths.read_bytes(unit, relative).decode("utf-8", errors="replace")
+        holds = [ident for ident in linked if _block(ident).search(text)]
+        if holds and relative not in final:
+            steps.append({"do": "leftover", "ref": relative, "evidence": holds[0]})
+            continue
+        for ident in holds:
+            text = _block(ident).sub(REMOVED, text)
+            steps.append({"do": "brief", "ref": final[relative], "evidence": ident})
+        copied = _without_words(text, words) != text
+        if copied:
+            steps.append({"do": "words", "ref": relative})
+        if relative in final and (holds or copied):
+            steps.append({"do": "hash", "ref": final[relative]})
+    return steps
+
+
+def _to_read(unit: Unit, data: Data, evidence_id: str) -> dict[str, dict[str, list[str]]]:
+    """What redact does not change and the agent must read, as the fields or lines of each place: `kept`, which hold the
+    words where redact cannot take them out; `inside`, which hold evidence of a few words inside other text; and
+    `names`, which may name the person in other words. None quotes a word."""
+    linked = _linked(data, evidence_id)
+    words, keeps = _words(data, linked), _keeps_words(data, linked)
+    events = {event for ident in linked for event in _events_of(data, ident)}
+    given = [e.get("source") for e in data.conversation if e.get("id") in events and e.get("type") == "add_evidence"]
+    shown = _words(data, linked, inline)
+    anywhere = copies.Words(copies.composed(text) for text in _texts(data, linked))
+    people = copies.Words(s for s in given if isinstance(s, str))  # where the user says it comes from: often a name
+    kept: dict[str, list[str]] = {}
+    inside: dict[str, list[str]] = {}
+    names: dict[str, list[str]] = {}
+    own = {data.evidence[ident].get("source") for ident in linked}
+    for ident in sorted(i for i in own if i in data.sources):
+        source, origin = data.sources[ident], data.sources[ident].get("origin") or {}
+        fields = [f for f in ("title", "said_by_role") if source.get(f)]
+        fields += [f"origin.{f} (it cannot be changed)" for f in ("url", "path", "ref") if origin.get(f)]
+        names[f"sources/{ident}.json"] = fields
+    for relative in _record_files(unit):
+        for place, record in _records_of(unit, relative):
+            if record is None:
+                kept[place] = ["it does not parse"]
+            elif not keeps(relative, record):
+                kept[place] = copies.elsewhere(relative, record, words)
+                inside[place] = copies.holding(relative, copies.without(relative, record, words)[0], words)
+                if record.get("id") in own:
+                    inside[place] = [f for f in inside[place] if f != "origin.given.text"]  # a step empties it
+                if relative == "tests.jsonl" and set(linked) & set(_cited_by(record)):
+                    inside[place] = [f for f in inside[place] if f != "result.text"]  # and this
+                names.setdefault(place, [] if record.get("id") in own else copies.holding(relative, record, people))
+    known = {*_record_files(unit), STATE, SERVER, BRIEF_FOLDER, "evidence", "sources"}
+    final = [b.get("file") for b in data.briefs if b.get("status") == "final"]
+    for path in sorted(unit.path.rglob("*")):
+        relative = path.relative_to(unit.path).as_posix()
+        if relative in known:
+            continue
+        if anywhere.occurs_in_file(path.name.replace("_", " ")):
+            kept[relative] = ["its name holds the words"]
+        if path.is_symlink() or not path.is_file():
             continue
         try:
-            text = paths.read_bytes(unit, record["file"]).decode("utf-8")
-        except FileNotFoundError:
+            text = paths.read_bytes(unit, relative).decode("utf-8", errors="replace")
+        except (OSError, Refused):
+            kept.setdefault(relative, []).append("it could not be read, so look in it")
             continue
-        if _block(evidence_id).search(text):
-            steps += [{"do": "brief", "ref": record["id"]}, {"do": "hash", "ref": record["id"]}]
-    steps += _leftovers(unit, data, evidence_id)
-    given = (source.get("origin") or {}).get("given") or {}
-    for event in dict.fromkeys(
-        e for e in ((evidence.get("words") or {}).get("event"), given.get("event")) if isinstance(e, str)
-    ):
-        steps.append({"do": "event", "ref": event})
-    if given.get("type") == "chat" and source.get("id"):
+        if relative.startswith(f"{BRIEF_FOLDER}/"):
+            blocks = [_block(ident) for ident in linked]
+            if relative not in final and any(block.search(text) for block in blocks):
+                continue  # a leftover, which redact deletes
+            for block in blocks:
+                text = block.sub(REMOVED, text)
+            lines = enumerate(_without_words(text, shown).split("\n"), 1)
+            inside[relative] = [f"line {n}" for n, line in lines if shown.occurs(line)]
+            if not inside[relative] and anywhere.occurs_in_file(_without_words(text, shown)):
+                kept.setdefault(relative, []).append("the words are split over its lines")
+        elif anywhere.occurs_in_file(text):
+            kept.setdefault(relative, []).append("it is not a file of the discovery's records")
+    found = {"kept": kept, "inside": inside, "names": names}
+    return {name: {place: what for place, what in places.items() if what} for name, places in found.items()}
+
+
+def _search_again(unit: Unit, data: Data, state: dict) -> None:
+    """Adds to the plan of a stopped redact what was written since. A step that is done stays, with the lines it prints;
+    a place that holds the words again gets a new step. The search uses the words that are left: once redact has begun
+    to erase the last places, a file changed since is named too."""
+
+    def key(step: dict) -> tuple:
+        return step["do"], step["ref"], step["evidence"]
+
+    done, left = ([s for s in state["steps"] if s["done"] is wanted] for wanted in (True, False))
+    begun = {key(s): s for s in state["steps"] if s["do"] in LAST_PLACES}
+    fresh = [begun.get(key(s), s) for s in _plan(unit, data, state["evidence"])]
+    fresh = [s for s in fresh if not s["done"]]
+    planned = {key(s) for s in fresh}
+    state["steps"] = done + [s for s in left if key(s) not in planned] + fresh
+    found = _to_read(unit, data, state["evidence"])
+    if any(s["done"] or "lines" in s for s in begun.values()):
+        saved = unit.target(STATE).stat().st_mtime_ns  # written after each place, so what is newer is not redact's
+        files = (p for p in unit.path.rglob("*") if p.is_file() and not p.is_symlink())
+        for relative in sorted(p.relative_to(unit.path).as_posix() for p in files):
+            if not relative.startswith(".") and unit.target(relative).stat().st_mtime_ns > saved:
+                found["kept"].setdefault(relative, []).append("it changed after the words were erased, so look in it")
+    for name, places in found.items():
+        before = state.setdefault(name, {})
+        for place, what in places.items():
+            before[place] = list(dict.fromkeys([*before.get(place, []), *what]))
+    _write_state(unit, state)
+
+
+def _places(data: Data, evidence_id: str) -> list[dict]:
+    """The places one evidence's words are kept in, the evidence last."""
+    source = data.sources.get(data.evidence[evidence_id].get("source"), {})
+    steps = [{"do": "event", "ref": event} for event in _events_of(data, evidence_id)]
+    if ((source.get("origin") or {}).get("given") or {}).get("type") == "chat" and source.get("id"):
         steps.append({"do": "source", "ref": source["id"]})
     steps += [{"do": "test", "ref": t["id"]} for t in data.tests if evidence_id in _cited_by(t)]
     steps.append({"do": "evidence", "ref": evidence_id})
@@ -584,25 +723,6 @@ def _places(unit: Unit, data: Data, evidence_id: str) -> list[dict]:
 def _cited_by(test: dict) -> list:
     result = test.get("result")
     return result.get("evidence") or [] if isinstance(result, dict) else []
-
-
-def _leftovers(unit: Unit, data: Data, evidence_id: str) -> list[dict]:
-    """The files of the brief folder that hold the evidence's block and are not a final brief's file: a draft's file
-    that a run left, and the temporary file of a run that stopped before it linked. Each is removed."""
-    final = {b.get("file") for b in data.briefs if b.get("status") == "final"}
-    found = []
-    folder = unit.target(BRIEF_FOLDER)
-    for path in sorted(folder.glob("*")) if folder.is_dir() else []:
-        relative = f"{BRIEF_FOLDER}/{path.name}"
-        if relative in final or path.is_symlink() or not path.is_file():
-            continue
-        try:
-            text = paths.read_bytes(unit, relative).decode("utf-8", errors="replace")
-        except OSError:
-            continue
-        if _block(evidence_id).search(text):
-            found.append({"do": "leftover", "ref": relative})
-    return found
 
 
 def _prepare(unit: Unit, data: Data, step: dict, request: str) -> tuple[list[str], Callable[[], None] | None]:
@@ -629,6 +749,18 @@ def _prepare(unit: Unit, data: Data, step: dict, request: str) -> tuple[list[str
         return [f"{ref}: removed, a leftover file that held the block for {evidence_id}"], lambda: os.unlink(
             unit.target(ref)
         )
+    if kind == "words":
+        text = paths.read_bytes(unit, ref).decode("utf-8", errors="surrogateescape")
+        new = _without_words(text, _words(data, _linked(data, evidence_id), inline))
+        lines = zip(text.split("\n"), new.split("\n"), strict=True)
+        if new == text:
+            return [], None
+        return (
+            [f"{ref}:{n}: replaced the words with {REMOVED}" for n, (old, line) in enumerate(lines, 1) if line != old],
+            lambda: paths.write_atomic(unit, ref, new.encode("utf-8", errors="surrogateescape")),
+        )
+    if kind == "copies":
+        return _without_copies(unit, data, ref, evidence_id)
     if kind == "test":
 
         def emptied_result(found: dict) -> dict | None:
@@ -691,6 +823,35 @@ def _prepare(unit: Unit, data: Data, step: dict, request: str) -> tuple[list[str
     )
 
 
+def _without_copies(
+    unit: Unit, data: Data, relative: str, evidence_id: str
+) -> tuple[list[str], Callable[[], None] | None]:
+    """The copies of the words in one record file, and the write that takes them out."""
+    linked = _linked(data, evidence_id)
+    words, keeps = _words(data, linked), _keeps_words(data, linked)
+    changed: list[list[str]] = []
+
+    def cleaned(record: dict) -> dict | None:
+        new, fields = (record, []) if keeps(relative, record) else copies.without(relative, record, words)
+        if fields:
+            changed.append(fields)
+        return new if fields else None
+
+    def shown(line: int, fields: list[str]) -> str:
+        return f"{relative}:{line}: replaced the words with {REMOVED} in {', '.join(fields)}"
+
+    if relative.endswith(".jsonl"):
+        lines, write = _rewritten(unit, relative, cleaned, ascii_only=relative == "conversation.jsonl")
+        return [shown(line, fields) for line, fields in zip(lines, changed, strict=True)], write
+    new = cleaned(derive.read_object(unit.path, relative) or {})
+    if new is None:
+        return [], None
+    text = records._json_file(new)
+    return [shown(_line_of(text, changed[0][0].split(".")[0]), changed[0])], lambda: paths.write_atomic(
+        unit, relative, records._encode(text)
+    )
+
+
 def _copies(data: Data) -> list[str]:
     handed = data.head.get("handed")
     first = (
@@ -710,13 +871,15 @@ def _redact_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("unit", help="the discovery, such as .discover/my-idea")
     parser.add_argument("evidence", help="the evidence whose words are removed, such as E-coord-1")
     parser.add_argument(
-        "--request", required=True, help="the id of the user's redact event, or of the answered decision 'remove E-...'"
+        "--request",
+        required=True,
+        help="the id of the user's redact or remove event, or of the answered decision 'remove E-...'",
     )
 
 
 @cli.verb(
     "redact",
-    help="remove a person's words from the unit, from each final brief, the page event, the source and the evidence",
+    help="remove a person's words from every record, log line and brief of the unit, and name each place",
     arguments=_redact_arguments,
     skills=(SKILL.name,),
 )
@@ -736,11 +899,11 @@ def redact(args: argparse.Namespace, run: cli.Run) -> int:
             f"{unit.label}: a redact of {state['evidence']} is partly done. {CONTINUE}: "
             f"redact {unit.label} {state['evidence']} --request {state.get('request', '<id>')}"
         )
-    if not _is_request(data, evidence_id, request):
+    if request not in derive.removal_requests(data.conversation, data.decisions, evidence_id):
         raise refusal(
             unit.label,
             f"{request!r} is not a request to remove {evidence_id}",
-            f"pass --request <the id of the user's redact event for {evidence_id}, or of the answered decision "
+            f"pass --request <the id of the user's redact or remove event for {evidence_id}, or of the answered decision "
             f"whose answer is 'remove {evidence_id}'>",
         )
     answering = _server_answering(unit)
@@ -753,8 +916,11 @@ def redact(args: argparse.Namespace, run: cli.Run) -> int:
             "request": request,
             "stale_before": before,
             "steps": _plan(unit, data, evidence_id),
+            **_to_read(unit, data, evidence_id),
         }
         _write_state(unit, state)
+    else:
+        _search_again(unit, data, state)
     try:
         _after_place("plan")
         _work(unit, run, state, request)
@@ -764,6 +930,11 @@ def redact(args: argparse.Namespace, run: cli.Run) -> int:
             f"{unit.label}: {CONTINUE}: redact {unit.label} {evidence_id} --request {request} ({reason})"
         ) from None
     return cli.EXIT_DONE
+
+
+def _listed(run: cli.Run, places: dict[str, list[str]]) -> None:
+    for place, what in places.items():
+        run.out(f"- {place}: {', '.join(what)}")
 
 
 def _work(unit: Unit, run: cli.Run, state: dict, request: str) -> None:
@@ -796,5 +967,14 @@ def _work(unit: Unit, run: cli.Run, state: dict, request: str) -> None:
             run.out(f"- {item}: {why}. {_add_a_change([item], unit)}")
     else:
         run.out("No state is stale because of this.")
+    if state.get("kept"):
+        run.out("These still hold the words, or may, and redact cannot change them. Tell the user:")
+        _listed(run, state["kept"])
+    if state.get("inside"):
+        run.out("These hold the evidence's few words inside other text, which redact leaves. Read each:")
+        _listed(run, state["inside"])
+    if state.get("names"):
+        run.out("These may still name the person. Read each, and set what names them to a role:")
+        _listed(run, state["names"])
     for line in _copies(data):
         run.out(line)

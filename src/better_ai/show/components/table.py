@@ -10,7 +10,8 @@ import random
 
 from ..problem import Problem
 from ..scene import Box, Line, Scene, text_width
-from ._common import block_height, name_list, outline, put_lines, wrap
+from ._common import Fixed, block_height, markdown_table, name_list, outline, put_lines, wrap
+from ._numbers import fmt
 from ._sample import longest, unique
 from .matrix import M
 
@@ -18,7 +19,15 @@ KIND = "table"
 NAME = "Table"
 TASK = "exact values"
 SIZE = (560, 360)
+ORDER = 50  # the kind's place in the library
 LIMITS = {"items": 30, "rows": 30, "columns": 8, "label": 40, "cell": 40}
+# What each field of the data means, by its path.
+MEANINGS = {
+    "columns": "the columns, in order",
+    "columns.label": "the column heading",
+    "columns.numeric": "`true` when the column holds numbers: it is aligned right",
+    "rows": "one list of cells per row, one cell per column; the first cell names the row",
+}
 
 
 def _schema():
@@ -60,7 +69,7 @@ SCHEMA = _schema()
 
 
 def _cell(v) -> str:
-    return f"{v:g}" if isinstance(v, (int, float)) and not isinstance(v, bool) else str(v)
+    return fmt(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else str(v)
 
 
 def check(data: dict, where: str = "data") -> list[tuple[str, str, str | None]]:
@@ -162,19 +171,14 @@ def text(data: dict, width: int, markdown: bool) -> list[str]:
     cols = [c["label"] for c in data["columns"]]
     rows = [[_cell(v) for v in r] for r in data["rows"]]
     if markdown:
-
-        def esc(v):
-            return v.replace("|", "\\|")
-
-        lines = ["| " + " | ".join(esc(c) for c in cols) + " |", "|" + "|".join(" --- " for _ in cols) + "|"]
-        return lines + ["| " + " | ".join(esc(v) for v in r) + " |" for r in rows]
+        return markdown_table(cols, rows)
     ws = [max(len(c), *(len(r[j]) for r in rows)) for j, c in enumerate(cols)]
     right = [bool(c.get("numeric")) for c in data["columns"]]
 
-    def fmt(r):
+    def line(r):
         return "  ".join(v.rjust(ws[j]) if right[j] else v.ljust(ws[j]) for j, v in enumerate(r)).rstrip()
 
-    return [fmt(cols)] + [fmt(r) for r in rows]
+    return [Fixed(line(r)) for r in [cols, *rows]]
 
 
 def sample(rng: random.Random) -> dict:
@@ -207,4 +211,5 @@ def highlights(data: dict) -> list[str]:
     """The names `highlight` accepts for this data: a row, by its first cell, or one cell, as `<first cell> / <column
     label>`."""
     cols = [c["label"] for c in data["columns"]]
-    return name_list([x for row in data["rows"] for x in (row[0], *(f"{row[0]} / {c}" for c in cols[1:]))])
+    names = [_cell(row[0]) for row in data["rows"]]
+    return name_list([x for name in names for x in (name, *(f"{name} / {c}" for c in cols[1:]))])

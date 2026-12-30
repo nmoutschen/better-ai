@@ -220,30 +220,50 @@ function pageConversation(o) {
     toast.textContent = text; toast.className = 'toast ' + (kind || ''); toast.hidden = false;
     if (kind !== 'error' && kind !== 'busy') toastTimer = setTimeout(function () { toast.hidden = true; }, 2500);
   }
+  // Runs code that draws the page. What it throws is a bug in the page, not a lost connection: it is said once, and
+  // what called it carries on, so no event is read or sent twice.
+  var broken = false;
+  function draw(work) {
+    try { work(); } catch (e) {
+      if (typeof console !== 'undefined') console.error(e);
+      if (broken) return;
+      broken = true;
+      var why = 'This page hit an error: ' + ((e && e.message) || e) + '. Tell the ' + pageRole() + '.';
+      flash(why, 'error'); say(why, true);
+    }
+  }
+  function refusal(message) { var e = new Error(message); e.refused = true; return e; }
+  // The server's answer to a send. An answer that is no JSON, such as the one to a request too long to read, is a
+  // refusal too: the server is there.
+  function saved(r) {
+    var why = r.status === 413 ? 'It is too long to send.' : 'The server refused it (status ' + r.status + ').';
+    return r.json().then(function (answer) {
+      if (answer.error) { if (answer.error.code === -32001) pageStale(); throw refusal(answer.error.message); }
+      if (r.ok === false) throw refusal(why);
+    }, function (error) { throw r.ok === false ? refusal(why) : error; });
+  }
   // DONE runs once the server saved the action; FAIL when it did not, such as to enable a button again. The user's text
   // stays where it was typed: DONE is what clears it. A refusal by the server, such as an event its schema rejects, shows
-  // the server's reason; only an unreachable server is shown as closed.
-  function send(method, params, what, done, fail) {
+  // the server's reason; only an unreachable server is shown as closed. LEAVING: the page is going away, so the request
+  // has to outlive it.
+  function send(method, params, what, done, fail, leaving) {
     if (o.readOnly) return;
     var event = Object.assign({ type: method, at: new Date().toISOString().slice(0, 19) + 'Z', by: 'user' }, params);
-    if (o.apply) o.apply(event, true);
+    if (o.apply) draw(function () { o.apply(event, true); });
     if (!o.served) { log.push(event); renderThread(); flash(what + ' saved on this page. ' + (o.unsent || ''), 'ok'); if (done) done(); return; }
     flash('Sending ' + what.toLowerCase() + '…', 'busy');
-    pageFetch('/rpc', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    pageFetch('/rpc', { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: !!leaving,
       body: JSON.stringify({ jsonrpc: '2.0', id: ++rpcId, method: method, params: params }) })
-      .then(function (r) { return r.json(); })
-      .then(function (r) {
-        if (r.error) { if (r.error.code === -32001) pageStale(); var refused = new Error(r.error.message); refused.refused = true; throw refused; }
-        return r;
-      })
+      .then(saved)
       .then(function () {
-        flash('✓ ' + what + ' sent to the ' + agent.toLowerCase(), 'ok'); say(''); if (done) done(); if (o.afterSend) o.afterSend();
+        flash('✓ ' + what + ' sent to the ' + agent.toLowerCase(), 'ok'); say('');
+        draw(function () { if (done) done(); if (o.afterSend) o.afterSend(); });
       }, function (error) {
-        undo();
+        draw(undo);
         var refused = error && error.refused;
         flash('Not sent: ' + what.toLowerCase() + '. ' + (refused ? error.message : 'The page is closed.'), 'error');
         say(refused ? 'Not sent: ' + error.message : 'Not sent: the page is closed. Ask the ' + pageRole() + ' to restart it.', true);
-        if (fail) fail();
+        if (fail) draw(fail);
       });
   }
   // An event that was applied at once but not saved goes: the page's model is rebuilt from the log, which it never reached.
@@ -406,12 +426,19 @@ function pageConversation(o) {
   // so closing several threads in a row keeps an Undo for each, next to what it undoes.
   function close(t, first) {
     var k = keyOf(t);
-    closing[k] = { first: first, timer: setTimeout(function () {
-      delete closing[k]; closed[k] = true;
-      send('accept', { to: t.id }, 'Close', null, function () { delete closed[k]; renderThread(); });
-      renderThread();
-    }, CLOSE_MS) };
+    closing[k] = { first: first, id: t.id, timer: setTimeout(function () { commitClose(k); }, CLOSE_MS) };
     focusAfter = 'undo:' + k; renderThread();
+  }
+  function commitClose(k, leaving) {
+    var c = closing[k];
+    clearTimeout(c.timer); delete closing[k]; closed[k] = true;
+    send('accept', { to: c.id }, 'Close', null, function () { delete closed[k]; renderThread(); }, leaving);
+    renderThread();
+  }
+  // A page that is left never runs its timers again, so the closes still in their window are sent at once. Switching
+  // tabs leaves nothing: the timers run there, and Undo stays.
+  if (typeof addEventListener === 'function') {
+    addEventListener('pagehide', function () { Object.keys(closing).forEach(function (k) { commitClose(k, true); }); });
   }
   function closedRow(t, k) {
     var li = el('li', 'trow closing'), c = closing[k], p = el('div', 'tclosed'), g = el('span', 'tgist');
@@ -475,7 +502,7 @@ function pageConversation(o) {
         link('Delete', 'Delete comment ' + e0.n, function () { o.remove(it); }));
     }
     function act(b, name) { acts.append(keyed(b, 'act:' + name + ':' + k)); }
-    // The controls of the thread's state, the same for every kind (states.md, Controls): ✓ first on every thread you
+    // The controls of the thread's state, the same for every kind (docs/threads.md, Controls): ✓ first on every thread you
     // have not closed (Close, or Confirm done), then Answer or Reply, then Reopen on a done one; a thread you closed
     // offers Reopen only. A page's own kind brings its own Answer or Reply, such as a decision's Use the default and
     // Answer, which take that place. A thread without an id, such as a verdict from before verdicts had one, offers
@@ -496,14 +523,18 @@ function pageConversation(o) {
     return li;
   }
   // The threads as the page shows them: a close sent but not yet in the log already counts as closed.
+  // The threads depend on the log alone, so they are worked out again only once it changes. What is kept is not
+  // changed: a thread being closed is a copy.
+  var folded = { log: null, length: 0, threads: [] };
   function current() {
-    threads = pageThreads(log, itemKinds);
-    var shown = threads.filter(function (t) {
+    if (folded.log !== log || folded.length !== log.length) folded = { log: log, length: log.length, threads: pageThreads(log, itemKinds) };
+    threads = folded.threads.slice();
+    threads.forEach(function (t, i) {
       var k = keyOf(t);
       if (closed[k] && t.closedByUser) delete closed[k];
-      else if (closed[k]) { t.state = 'done'; t.closedByUser = true; }
-      return !t.deleted && (PLAIN.indexOf(t.root.type) >= 0 || kinds[t.root.type]);
+      else if (closed[k]) threads[i] = Object.assign({}, t, { state: 'done', closedByUser: true });
     });
+    var shown = threads.filter(function (t) { return !t.deleted && (PLAIN.indexOf(t.root.type) >= 0 || kinds[t.root.type]); });
     state = pinStates();
     return shown;
   }
@@ -647,7 +678,7 @@ function pageConversation(o) {
     if (note.textContent !== text) note.textContent = text;
   }
   function start() {
-    renderThread();
+    draw(renderThread);
     if (!o.served) return;
     (function count() {
       pageFetch('/old').then(function (r) { return r.json(); }).then(function (n) {
@@ -662,10 +693,18 @@ function pageConversation(o) {
     if (streaming) (function stream(after) {
       pageFetch('/events?after=' + after).then(function (r) { return r.json(); }).then(function (r) {
         connected(true);
-        r.events.forEach(function (e) { log.push(e); if (o.apply) o.apply(e, false); });
-        // A new reply from the agent is announced once, in the toast, which screen readers read as a status.
-        if (after > 0) r.events.forEach(function (e) { if (e.type === 'reply') flash(agent + ': ' + pageMarkdownText(e.text).slice(0, 120), 'ok'); });
-        if (r.events.length) renderThread();
+        // A log shorter than the place asked from was cut or replaced: what the page holds goes, and it reads again.
+        if (r.total < after) {
+          log = []; closed = {};
+          draw(function () { if (o.reset) o.reset(); renderThread(); });
+          return stream(0);
+        }
+        r.events.forEach(function (e) { log.push(e); if (o.apply) draw(function () { o.apply(e, false); }); });
+        draw(function () {
+          // A new reply from the agent is announced once, in the toast, which screen readers read as a status.
+          if (after > 0) r.events.forEach(function (e) { if (e.type === 'reply') flash(agent + ': ' + pageMarkdownText(e.text).slice(0, 120), 'ok'); });
+          if (r.events.length) renderThread();
+        });
         stream(r.total);
       }).catch(function (e) { if (e && e.stale) return; connected(false); pagePollAgain(function () { stream(after); }, 2000); });
     })(0);
@@ -703,8 +742,8 @@ function pageTime(at) {
   return isNaN(d) ? '' : ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
 }
 
-// The threads of a LOG, each in one state of the one machine every thread follows (.design/conversation-panel/states.md).
-// Kept apart from the drawing so it can be tested without a browser; `threads` in src/better_ai/page/__init__.py gives
+// The threads of a LOG, each in one state of the one machine every thread follows (docs/threads.md).
+// Kept apart from the drawing so it can be tested without a browser; `threads` in src/better_ai/page/conversation.py gives
 // the same threads for the same log, and tests/fixtures/threads.json holds the logs both are run on.
 // ITEMKINDS: the user's kinds the agent tracks (comment, note, ...). Each thread, in the order it started:
 //   { id, root, messages, state: 'you' | 'agent' | 'done', step: 'new' | 'seen' | 'working', closedByUser, deleted,
@@ -959,7 +998,7 @@ function pageMarkdown(text) {
 }
 
 // ---------- The shared capabilities ----------
-// The server fills the shell with the page's config (see page/__init__.py, PageSpec): `{agent, title, capabilities}`.
+// The server fills the shell with the page's config (see page/pages.py, PageSpec): `{agent, title, capabilities}`.
 // A page uses a capability only when it declares it; the server refuses the events of one it does not declare.
 function pageConfig() {
   var node = typeof document !== 'undefined' && document.getElementById && document.getElementById('page-config');
@@ -1215,14 +1254,6 @@ function pageApprovalItem(entry, log) {
   return li;
 }
 
-// The user's confirmation of a requirement, in the wording shown. Only where the page declares `confirm`.
-function pageConfirm(conversation, requirement, wording, text, done, fail) {
-  if (!pageCan('confirm')) return false;
-  conversation.send('confirm', { id: 'confirm-' + Date.now().toString(36), requirement: requirement, wording: wording, text: text },
-    'Confirmation', done, fail);
-  return true;
-}
-
 // Text as HTML: every character that could open markup is written as an entity.
 function pageEscape(text) {
   return String(text == null ? '' : text).replace(/[&<>"']/g, function (c) {
@@ -1282,48 +1313,94 @@ function pageAgents(rows, o) {
   }).join('');
 }
 
+// ---------- The pop-up ----------
 // The details pop-up (.qpop) of a page, one at a time, over the page: it opens with its title in focus, keeps Tab inside
-// and closes on Escape or on its ×; focus goes back to the element it opened from.
-//   o.fill()          writes the pop-up's content into it, and again whenever the page's data changes
+// and closes on Escape or on its ×; focus goes back to the element it opened from. It may hold a message box.
+//   o.fill()          builds what the pop-up shows and gives it to pop.draw, and does so again whenever the page's data changes
 //   o.place(anchor)   puts it where it belongs, next to ANCHOR
 //   o.modal           it is a modal dialog      o.opened(el), o.closed()   called after it opened and after it closed
+// For the message box, o.conversation sends the message, o.id(prefix) gives its id, and o.about() says which record the
+// message is about, as the comment's `on`.
 // The page calls click(target) first in its click handler and key(event) in its keydown handler: each returns true when
-// it took the event. `anchor` is the element the pop-up opened from, which the page may set again after a redraw.
+// it took the event. Its submit handler gives every submit to submit(event). at() is the element the pop-up opened from,
+// or the one drawn in its place when a redraw replaced it: the same tag, first class and data attributes.
 function pagePopup(o) {
-  var pop = { anchor: null };
+  var anchor = null, pop = {};
   pop.el = function () { return document.getElementById('pop'); };
-  pop.open = function (anchor) {
+  pop.at = function () {
+    if (anchor && anchor.tagName && !document.contains(anchor)) {
+      var first = (anchor.getAttribute('class') || '').split(' ')[0], data = anchor.dataset;
+      var like = anchor.tagName.toLowerCase() + (first ? '.' + first : '') + Object.keys(data).map(function (k) {
+        return '[data-' + k + '="' + CSS.escape(data[k]) + '"]';  // the pages' data names are one word
+      }).join('');
+      anchor = document.querySelector(like) || anchor;
+    }
+    return anchor;
+  };
+  pop.open = function (from) {
     pop.close();
-    pop.anchor = anchor;
+    anchor = from;
     var el = document.createElement('div');
     el.className = 'qpop'; el.setAttribute('role', 'dialog'); el.id = 'pop';
     if (o.modal) el.setAttribute('aria-modal', 'true');
     document.body.append(el);
-    o.fill(); o.place(anchor);
+    o.fill(); o.place(from);
     var h3 = el.querySelector('h3');
-    if (h3) { h3.id = 'pop-title'; el.setAttribute('aria-labelledby', 'pop-title'); h3.setAttribute('tabindex', '-1'); h3.focus({ preventScroll: true }); }
+    if (h3) { el.setAttribute('aria-labelledby', 'pop-title'); h3.focus({ preventScroll: true }); }
     if (o.opened) o.opened(el);
   };
   pop.close = function () {
-    var el = pop.el(), back = pop.anchor;
+    var el = pop.el(), back = pop.at();
     if (el) el.remove();
-    pop.anchor = null;
+    anchor = null;
     if (back && document.contains(back)) back.focus({ preventScroll: true });
     if (o.closed) o.closed();
+  };
+  // The message box, which the page puts in its HTML; LABEL names it and says what to write.
+  pop.box = function (label) {
+    return '<form class="ask popask"><textarea aria-label="' + pageEscape(label) + '" placeholder="' + pageEscape(label) +
+      '"></textarea><button type="submit" class="btn">Send</button></form>';
+  };
+  // Writes into EL, the pop-up: HTML under the ×, and ROWS, the conversation's, into its <ul class="thread">. Nothing is
+  // written when neither changed, and it returns false. A rewrite keeps what was typed in the box, its focus and the
+  // scroll, and the <h3> stays the dialog's name.
+  pop.draw = function (el, html, rows) {
+    html = '<button type="button" class="x" aria-label="Close">×</button>' + html;
+    var key = html + rows.map(function (n) { return n.outerHTML; }).join('');
+    if (el._html === key) return false;
+    var ta = el.querySelector('textarea'), typed = ta ? ta.value : '', focused = ta && document.activeElement === ta, scroll = el.scrollTop;
+    el.innerHTML = html; el._html = key;
+    var h3 = el.querySelector('h3');
+    if (h3) { h3.id = 'pop-title'; h3.setAttribute('tabindex', '-1'); }
+    var thread = el.querySelector('ul.thread');
+    thread.append.apply(thread, rows);
+    var box = el.querySelector('textarea');
+    if (box) { box.value = typed; if (focused) box.focus({ preventScroll: true }); }
+    el.scrollTop = scroll;
+    return true;
   };
   pop.click = function (target) {
     if (target.closest('.qpop .x')) { pop.close(); return true; }
     return !!target.closest('.qpop');
   };
+  // No form of the page is sent by the browser. An empty box keeps the focus; a message that was not sent stays in it.
+  pop.submit = function (ev) {
+    ev.preventDefault();
+    var f = ev.target;
+    if (!f.classList.contains('popask')) return;
+    var ta = f.querySelector('textarea'), text = ta.value.trim();
+    if (!text) return ta.focus();
+    o.conversation.send('comment', { id: o.id('c'), on: o.about(), text: text }, 'Comment', function () { ta.value = ''; o.fill(); });
+  };
   pop.key = function (ev) {
     var el = pop.el();
-    if (!el) return false;
-    if (ev.key === 'Tab' && el.contains(ev.target)) {
+    if (el && ev.key === 'Tab' && el.contains(ev.target)) {
       var f = Array.prototype.slice.call(el.querySelectorAll('button, textarea, [tabindex]')), i = f.indexOf(ev.target);
       if (ev.shiftKey && i <= 0) { ev.preventDefault(); f[f.length - 1].focus(); return true; }
       if (!ev.shiftKey && i === f.length - 1) { ev.preventDefault(); f[0].focus(); return true; }
     }
-    if (ev.key === 'Escape' && !(ev.target.closest && ev.target.closest('.why'))) { ev.preventDefault(); pop.close(); return true; }
+    if (el && ev.key === 'Escape' && !(ev.target.closest && ev.target.closest('.why'))) { ev.preventDefault(); pop.close(); return true; }
+    if (ev.key === 'Enter' && !ev.shiftKey && ev.target.matches && ev.target.matches('form.popask textarea')) { ev.preventDefault(); ev.target.form.requestSubmit(); return true; }
     return false;
   };
   return pop;

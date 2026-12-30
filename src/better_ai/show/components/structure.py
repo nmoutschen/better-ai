@@ -14,13 +14,26 @@ import random
 from ..problem import Problem
 from ..scene import ASCENT, Box, Path, Rect, Scene, Text, text_width
 from ._common import name_list, too_wide
+from ._numbers import fmt
+from ._numbers import total as exact_total
 from ._sample import fit_text
 
 KIND = "structure"
 NAME = "Structure map"
 TASK = "a long document"
 SIZE = (560, 640)
-LIMITS = {"items": 30, "label": 40, "sections": 30, "relations": 30, "relation": 30}
+ORDER = 200  # the kind's place in the library
+LIMITS = {"label": 40, "sections": 30, "relations": 30, "relation": 30}
+# What each field of the data means, by its path.
+MEANINGS = {
+    "sections": "the sections of the document, in reading order",
+    "sections.label": "the section heading",
+    "sections.share": "its share of the text, in percent",
+    "relations": "how sections relate, drawn to the side",
+    "relations.from": "the `label` of a section",
+    "relations.to": "the `label` of a section",
+    "relations.label": "the relation, such as gives the evidence for",
+}
 
 SECTION_MAX, RELATION_MAX = 480, 280  # the widest section name (18 bold) and relation label (15) that fit
 
@@ -67,8 +80,7 @@ SCHEMA = _schema()
 
 
 def _pct(v) -> str:
-    v = round(float(v), 1)
-    return f"{int(v)}%" if v == int(v) else f"{v}%"
+    return f"{fmt(v)}%"
 
 
 def check(data: dict, where: str = "data") -> list[Problem]:
@@ -79,7 +91,7 @@ def check(data: dict, where: str = "data") -> list[Problem]:
         if labels.index(s["label"]) != i:
             found.append(Problem(f"sections[{i}].label", f"duplicate section {s['label']!r}", "each section once"))
         found.append(too_wide(f"sections[{i}].label", s["label"], 18, 700, SECTION_MAX))
-    total = sum(s["share"] for s in secs)
+    total = exact_total(s["share"] for s in secs)
     if total > 100.5:
         found.append(Problem("sections", f"the shares add up to {_pct(total)}", "at most 100%"))
     seen = set()

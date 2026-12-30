@@ -57,19 +57,23 @@ function safeLink(url, label) {
   return esc(label);
 }
 // Every ID shown outside its own row is a link to that row; a risk's row is its sub-row under its item.
-const isRisk = id => /^R\d+$/.test(s(id));
-function idLink(id, known) {
-  return known.has(id) ? '<a href="#' + (isRisk(id) ? 'risk-' : 'row-') + esc(id) + '" data-goto="' + esc(id) + '">' + esc(id) + '</a>' : esc(id);
+// A risk's id is its item's own: where several items have an R1, the page and the change it sends say P1-R1.
+const isRisk = id => /^([POB]\d+-)?R\d+$/.test(s(id));
+const hasRisk = (item, risk) => (item.risks || []).some(r => r && r.id === risk);
+const riskKey = (item, risk, data) => (data.items || []).filter(i => hasRisk(i, risk)).length > 1 ? item + '-' + risk : risk;
+function idLink(id, known, label) {
+  return known.has(id) ? '<a href="#' + (isRisk(id) ? 'risk-' : 'row-') + esc(id) + '" data-goto="' + esc(id) + '">' + esc(label || id) + '</a>' : esc(label || id);
 }
 function knownIds(data) {
   const ids = new Set();
   [data.items, data.evidence, data.tests, data.options, data.decisions, data.moves, data.briefs].forEach(list => (list || []).forEach(r => { if (r && s(r.id)) ids.add(r.id); }));
-  (data.items || []).forEach(i => (i.risks || []).forEach(r => { if (r && s(r.id)) ids.add(r.id); }));
+  (data.items || []).forEach(i => (i.risks || []).forEach(r => { if (r && s(r.id)) ids.add(riskKey(i.id, r.id, data)); }));
   return ids;
 }
 // The item a risk belongs to; null when no item lists it.
 function riskItem(id, data) {
-  const item = (data.items || []).find(i => (i.risks || []).some(r => r && r.id === id));
+  const [risk, owner] = s(id).split('-').reverse();
+  const item = (data.items || []).find(i => (!owner || i.id === owner) && hasRisk(i, risk));
   return item ? item.id : null;
 }
 function tabOf(id, data) {
@@ -190,11 +194,11 @@ const uid = prefix => prefix + '-' + Date.now().toString(36) + Math.random().toS
 function chooseParams(option, revision, confirmed) {
   return { id: uid('c'), option: option.id, revision: s(revision), confirmed: !!confirmed };
 }
-// Remove… on evidence from the user, or in an internal discovery, asks for the words to be redacted everywhere; any other
-// removal is a plain remove with its reason.
+// Remove… on evidence from the user, their files or their connectors, or in an internal discovery, asks for the words to
+// be redacted everywhere; any other removal is a plain remove with its reason.
 function removeFor(record, head, reason) {
   const origin = (record.origin || {}).type;
-  if (/^E-/.test(s(record.id)) && (origin === 'you' || (head || {}).setting === 'internal')) return { method: 'redact', params: { evidence: record.id } };
+  if (/^E-/.test(s(record.id)) && (['you', 'file', 'tool'].includes(origin) || (head || {}).setting === 'internal')) return { method: 'redact', params: { evidence: record.id } };
   return { method: 'remove', params: { record: record.id, reason } };
 }
 // The choose event the agent has not dealt with: not done, and no move records it. Choose waits for it (S105); once the
@@ -296,12 +300,12 @@ function risksOf(item, data, ctx, known) {
     (none.length ? '<span class="muted none">None listed: ' + esc(none.join(', ')) + '</span>' : '') + '</button></td></tr>';
   const name = k => (RISK_KINDS.find(([key]) => key === k) || [k, cap(s(k))])[1];
   const rows = risks.map(r => {
-    const done = accepted.has(r.id), waiting = asks(r.id);
-    return '<tr class="risk" id="risk-' + esc(r.id) + '"' + (open ? '' : ' hidden') + '><td class="muted">' + esc(r.id) + '</td>' +
+    const done = accepted.has(r.id), waiting = asks(r.id), key = riskKey(item.id, r.id, data);
+    return '<tr class="risk" id="risk-' + esc(key) + '"' + (open ? '' : ' hidden') + '><td class="muted">' + esc(r.id) + '</td>' +
       '<td><b>' + esc(name(r.kind)) + ':</b> ' + esc(s(r.text)) + '</td><td></td>' +
       '<td>' + (done ? 'Accepted' : 'Open') + waiting.map(d => riskQuestion(d, known)).join('') + '</td><td></td>' +
       '<td>' + (done ? riskSettled(item, r, data, known) : '<span class="muted">Nothing yet</span>') + '</td><td></td>' +
-      '<td><div class="row-actions">' + button('Change', 'data-open-form="change" data-record="' + esc(r.id) + '" aria-label="Change ' + esc(r.id) + '"') + '</div></td></tr>';
+      '<td><div class="row-actions">' + button('Change', 'data-open-form="change" data-record="' + esc(key) + '" aria-label="Change ' + esc(key) + '"') + '</div></td></tr>';
   }).join('');
   return bar + '</tbody><tbody class="risks" id="risks-' + esc(item.id) + '">' + rows + '</tbody><tbody>';
 }
@@ -447,7 +451,7 @@ function briefPanel(data, ctx) {
 function aboutHTML(d, data, known) {
   const about = d.about || {}, item = (data.items || []).find(i => i.id === about.item);
   if (about.type === 'item') return 'About ' + idLink(s(about.item), known) + (item ? ' ' + esc(firstSentence(item.text).first) : '');
-  if (about.type === 'risk') { const r = item && (item.risks || []).find(x => x.id === about.risk); return 'About ' + idLink(s(about.risk), known) + ' of ' + idLink(s(about.item), known) + (r ? ': ' + esc(s(r.text)) : ''); }
+  if (about.type === 'risk') { const r = item && (item.risks || []).find(x => x.id === about.risk); return 'About ' + idLink(riskKey(s(about.item), s(about.risk), data), known, s(about.risk)) + ' of ' + idLink(s(about.item), known) + (r ? ': ' + esc(s(r.text)) : ''); }
   if (about.type === 'option') return 'About ' + idLink(s(about.option), known);
   if (about.type === 'evidence') return 'About ' + idLink(s(about.evidence), known);
   return 'About the whole idea';

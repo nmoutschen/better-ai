@@ -203,6 +203,17 @@ test('S104: Remove on evidence from you, or in an internal discovery, posts reda
   assert.deepEqual(a.removeFor(d.tests[0], d.head, 'not needed'), { method: 'remove', params: { record: 'X1', reason: 'not needed' } });
 });
 
+test('A3: Remove on evidence from the user\'s files and connectors posts redact in every setting', () => {
+  const a = api(), d = fixture();
+  for (const type of ['file', 'tool']) {
+    for (const setting of ['external', 'internal']) {
+      const e = { ...d.evidence[0], origin: { type, read: 'raw' } }, head = { ...d.head, setting };
+      assert.deepEqual(a.removeFor(e, head, 'x'), { method: 'redact', params: { evidence: 'E-a1-1' } }, type + ' ' + setting);
+      assert.doesNotMatch(a.removeForm(e, head), /rm-reason/);
+    }
+  }
+});
+
 test('S105, S57: after a choose event the option shows Waiting for the agent and Choose is off; once it is done with no move, Choose is on again', () => {
   const a = api(), d = fixture();
   const sent = { type: 'choose', at: ago(1), by: 'user', id: 'c1', option: 'K2', revision: 'r2', confirmed: false };
@@ -374,6 +385,24 @@ test('A3: a risk ID shown outside its sub-row is a link that goes to it', () => 
   assert.equal(a.tabOf('R1', d), 'behaviours');
   assert.equal(a.riskItem('R1', d), 'B1');
   assert.equal(a.riskItem('R9', d), null);
+});
+
+test('A40: a risk id that two items have is told apart by its item, in the rows, the links, the tabs and the Change event', () => {
+  const a = api(), d = riskFixture();
+  d.items.find(i => i.id === 'P1').risks = [{ id: 'R1', kind: 'value', text: 'Nobody would pay.' }];
+  const shown = ctx(d, { openRisks: new Set(['P1', 'B1']) });
+  const all = a.itemsTable('problem', d, shown) + a.itemsTable('behaviour', d, shown);
+  assert.match(rowOf(all, 'risk-P1-R1'), /Nobody would pay/);
+  assert.match(rowOf(all, 'risk-B1-R1'), /Nobody reads it/);
+  assert.match(rowOf(all, 'risk-B1-R1'), /data-open-form="change" data-record="B1-R1" aria-label="Change B1-R1"/);
+  assert.match(rowOf(all, 'risk-R2'), /data-record="R2"/);  // an id only one item has stays as it is
+  const ids = [...all.matchAll(/ id="([^"]+)"/g)].map(m => m[1]);
+  assert.equal(new Set(ids).size, ids.length);
+  assert.match(a.movesPanel(d, ctx(d)), /About <a href="#risk-B1-R1" data-goto="B1-R1">R1<\/a> of <a href="#row-B1"/);
+  assert.equal(a.tabOf('B1-R1', d), 'behaviours');
+  assert.equal(a.tabOf('P1-R1', d), 'problems');
+  assert.equal(a.riskItem('B1-R1', d), 'B1');
+  assert.equal(a.riskItem('B1-R9', d), null);
 });
 
 test('the Evidence tab: users, not yet known, elsewhere; Checking quote; not reachable and unverified stay on the row and do not count', () => {

@@ -6,6 +6,7 @@ Every test that needs a kind uses the throwaway kind in `tests/show_demo_kind.py
 the library's kinds are other tests'."""
 
 import contextlib
+import inspect
 import json
 import random
 import subprocess
@@ -26,11 +27,12 @@ import show_demo_kind  # noqa: E402
 from better import call  # noqa: E402
 
 from better_ai import resources, schema  # noqa: E402
-from better_ai.show import commands, reading, registry, spec  # noqa: E402
+from better_ai.show import canvas, commands, docs, reading, registry, scene, spec  # noqa: E402
+from better_ai.show.components import _common, _series  # noqa: E402
 
 SKILL = "show-better"
 UNIT = ".show/deck"
-NOW = datetime.now(timezone.utc)
+MATRIX = {"options": ["a"], "groups": [{"title": "g", "rows": [{"label": "r", "cells": [{"mark": "yes"}]}]}]}
 
 
 def fields(**over):
@@ -104,6 +106,14 @@ def shape(record):
         return [
             f"{p.field}: {p.message}" for p in schema.validate_instance(record, docs["spec.schema.json"], docs, context)
         ]
+
+
+def over_a_limit(module, data):
+    """What breaks a limit of a kind's data: the schema holds the lists and the characters, `limit_problems` the words."""
+    return [
+        *schema.validate_instance(data, module.SCHEMA, {}),
+        *spec.limit_problems("data", data, registry.limits_of(module)),
+    ]
 
 
 def repository(root):
@@ -289,7 +299,7 @@ class NoDrawingInTheSpec(unittest.TestCase):
 
     def test_markup_in_the_point_is_refused_too_S2(self):
         record = stamped()
-        record["components"][1]["point"] = "A <svg> point."
+        record["components"][1]["point"] = "A <svg></svg> point."
         self.assertTrue(refused(record)[0].startswith("components[1].point: markup"))
 
     def test_a_width_on_a_component_and_on_its_data_is_refused_naming_the_field_S2(self):
@@ -472,6 +482,72 @@ class Components(unittest.TestCase):
             )
 
 
+class Terms(unittest.TestCase):
+    """A62: a canvas about commands or SVG shows its own terms; only real markup is refused."""
+
+    def problems_of(self, text):
+        record = stamped()
+        record["components"][0]["data"]["items"][0]["label"] = text
+        with mock.patch.dict(show_demo_kind.SCHEMA["$defs"]["item"]["properties"]["label"], {"maxLength": 80}):
+            return [line for line in refused(record) if "markup" in line]
+
+    def test_a_tag_name_or_a_placeholder_is_text_A62(self):
+        for text in ("<svg>", "<path>", "render <path>", "<path to file>", "a < b and c > d", "the <svg> element"):
+            with self.subTest(text):
+                self.assertEqual(self.problems_of(text), [])
+
+    def test_an_element_is_still_refused_A62(self):
+        for text in (
+            '<svg viewBox="0 0 1 1"><rect/></svg>',
+            '<path d="M0 0"/>',
+            "<svg/>",
+            "<path d=1>",
+            "x </svg>",
+            "<SVG></SVG>",
+        ):
+            with self.subTest(text):
+                self.assertEqual(len(self.problems_of(text)), 1)
+
+    def test_a_bare_tag_name_is_escaped_in_every_output_A62(self):
+        record = stamped()
+        record["components"][0]["point"] = record["links"][0]["label"] = "About <svg>"
+        record["components"][0]["data"]["items"][0]["label"] = "<svg>"
+        record["groups"][0]["title"] = "<svg>"
+        with demo_kind():
+            data = canvas.page_data(record, [])
+            exported = canvas.standalone(record, [])
+            markdown = reading.render_text(record, 72, False, True)
+            spoken = reading.render_screen_reader(record, 72)
+        drawn = data["components"][0]["svg"]
+        self.assertIn("&lt;svg&gt;", drawn)
+        self.assertNotIn("<svg>", drawn)
+        self.assertNotIn("<svg>", exported)
+        self.assertNotIn("<svg>", markdown)
+        self.assertIn("About &lt;svg>", markdown)
+        self.assertIn("- &lt;svg>: 4", markdown)
+        self.assertIn("About <svg>", spoken)  # plain text: nothing reads it as markup
+
+
+class Fields(unittest.TestCase):
+    def test_detail_and_document_sections_are_refused_by_name_A50(self):
+        record = stamped(document={"title": "d", "sections": [{"id": 1, "label": "l"}]})
+        record["components"][0]["detail"] = {"text": "lost"}
+        found = "\n".join(shape(record))
+        self.assertIn("document.sections", found)
+        record.pop("document")
+        self.assertIn("components[0].detail: not allowed", "\n".join(shape(record)))
+
+    def test_an_optional_field_outside_data_may_be_null_as_the_format_says_A51(self):
+        record = stamped(links=None, document=None, source=None, lang=None)
+        self.assertEqual(shape(record), [])
+        text = (ROOT / "skills/show-better/formats/spec.md").read_text(encoding="utf-8")
+        self.assertIn(
+            "A field outside `data` that is optional may be `null`, which means the same as leaving it out. "
+            "INSIDE `data`, LEAVE an optional field out: `null` is refused there, except as the `value` of a `bars` item",
+            text,
+        )
+
+
 class Limits(unittest.TestCase):
     """S26: the limits of the table, enforced for every kind."""
 
@@ -490,30 +566,91 @@ class Limits(unittest.TestCase):
         for module in [show_demo_kind, *registry.KINDS.values()]:
             for seed in range(30):
                 data = module.sample(random.Random(seed))
-                self.assertEqual(spec.limit_problems("data", data, registry.limits_of(module)), [], (module.KIND, seed))
+                self.assertEqual(over_a_limit(module, data), [], (module.KIND, seed))
 
-    def test_too_many_items_a_long_label_a_long_note_and_a_long_point_are_refused_S26(self):
+    def test_a_sample_over_a_list_or_a_character_limit_is_caught_S26(self):
+        for name, key in (("concept", "concepts"), ("sets", "items")):
+            module = registry.KINDS[name]
+            data = module.sample(random.Random(0))
+            self.assertEqual(over_a_limit(module, data), [])
+            more = {**data, key: data[key] * (module.LIMITS[key] + 1)}
+            self.assertEqual([p.field for p in over_a_limit(module, more)], [key])
+            long = {**data, key: [{**data[key][0], "label": "x" * (module.LIMITS["label"] + 1)}, *data[key][1:]]}
+            self.assertEqual([p.field for p in over_a_limit(module, long)], [f"{key}[0].label"])
+
+    def test_too_many_items_a_long_label_and_a_long_point_are_refused_by_the_schema_S26(self):
         record = stamped()
         record["components"][0]["data"]["items"] = [{"label": f"i{n}", "value": n} for n in range(6)]
         record["components"][1]["data"]["items"][0]["label"] = "x" * 13
-        record["components"][1]["data"]["items"][0]["note"] = "one two three four five"
         record["components"][1]["point"] = "p" * 121
+        fields = [line.split(":")[0] for line in shape(record)]
         self.assertEqual(
-            refused(record),
-            [
-                "components[0].data.items: 6 items; at most 5",
-                "components[1].data.items[0].label: 13 characters; at most 12",
-                "components[1].data.items[0].note: 5 words; at most 4",
-                "components[1].point: 121 characters; at most 120",
-            ],
+            sorted(fields),
+            ["components[0].data.items", "components[1].data.items[0].label", "components[1].point"],
+            shape(record),
         )
+
+    def test_a_long_note_is_refused_once_with_its_words_S26(self):
+        record = stamped()
+        record["components"][1]["data"]["items"][0]["note"] = "one two three four five"
+        self.assertEqual(shape(record), ["components[1].data.items[0].note: 5 words; at most 4"])
 
     def test_the_limit_itself_is_allowed_S26(self):
         record = stamped()
-        record["components"][0]["data"]["items"] = [{"label": "x" * 12, "value": n} for n in range(5)]
+        record["components"][0]["data"]["items"] = [{"label": f"{n}".rjust(12, "x"), "value": n} for n in range(5)]
         record["components"][0]["data"]["items"][0]["note"] = "one two three four"
         record["components"][1]["point"] = "p" * 120
-        self.assertEqual([m for m in refused(record) if "items: " in m or "characters" in m], [])
+        self.assertEqual(shape(record), [])
+
+    def test_limits_come_from_the_schema_and_only_words_are_counted_elsewhere_A107(self):
+        data = {"items": [{"label": "x" * 13, "note": "one two three four five"}] * 6}
+        self.assertEqual(
+            spec.limit_problems("data", data, registry.limits_of(show_demo_kind))[0],
+            ("data.items[0].note", "5 words", "at most 4"),
+        )
+        self.assertEqual(len(spec.limit_problems("data", data, registry.limits_of(show_demo_kind))), 6)
+        for name, module in registry.KINDS.items():
+            stack = [module.SCHEMA]
+            while stack:
+                node = stack.pop()
+                if isinstance(node, dict):
+                    if node.get("type") == "array":
+                        self.assertIn("maxItems", node, name)
+                    stack += node.values()
+                elif isinstance(node, list):
+                    stack += node
+        matrix = registry.KINDS["matrix"]
+        note = {"mark": "yes", "note": "one two three four five six seven eight nine"}
+        long = {**MATRIX, "groups": [{"title": "g", "rows": [{"label": "r", "cells": [note]}]}]}
+        self.assertEqual(matrix.check(long), [], "the words are counted in limit_problems alone")
+        self.assertIn(
+            "note`: why, in a few words, shown under the mark; text, at most 8 words and 80 characters",
+            "\n".join(docs.field_lines(matrix.SCHEMA, registry.limits_of(matrix), matrix.MEANINGS)),
+        )
+
+    def test_one_function_gives_the_source_to_every_output_A108(self):
+        source = {"text": "report", "section": 0, "quote": "so it goes"}
+        document = {"title": "d", "address": "https://example.org/doc#top"}
+        parts = spec.source_parts(source, document)
+        self.assertEqual(
+            parts,
+            {"text": "report", "section": "0", "quote": "so it goes", "url": "https://example.org/doc#0"},
+        )
+        self.assertEqual(
+            spec.source_text(source, document), 'report, section 0: "so it goes" <https://example.org/doc#0>'
+        )
+        record = stamped(document=document)
+        record["components"][0]["source"] = source
+        with demo_kind():
+            self.assertEqual(canvas.page_data(record, [])["components"][0]["source"], parts)
+
+    def test_the_unused_names_and_limits_are_gone_A111(self):
+        self.assertFalse(hasattr(canvas, "SIDES"))
+        self.assertFalse(hasattr(_series, "SANS_SIZE"))
+        self.assertEqual(list(inspect.signature(_series._move).parameters), ["s", "dx", "dy"])
+        self.assertEqual(list(inspect.signature(_common._around).parameters), ["cx", "cy", "r", "size"])
+        for name in ("adjacency", "decision", "figure", "matrix", "structure", "timeline", "tree"):
+            self.assertNotIn("items", registry.KINDS[name].LIMITS, name)
 
     def test_a_number_that_is_not_finite_is_refused_naming_the_field_S26(self):
         record = stamped()
@@ -532,12 +669,6 @@ class Limits(unittest.TestCase):
         record["components"][0]["data"]["items"][0]["value"] = -3
         self.assertEqual(shape(record), ['components[0].data.items[0].value: must be at least 0 (when kind is "demo")'])
 
-    def test_a_list_named_in_the_table_has_its_own_limit_S26(self):
-        wide = SimpleNamespace(KIND="demo", LIMITS={"rows": 60, "options": 12}, check=lambda d, w: [], SCHEMA={})
-        data = {"rows": list(range(60)), "options": list(range(13)), "other": list(range(31))}
-        found = spec.limit_problems("data", data, registry.limits_of(wide))
-        self.assertEqual(found, [("data.options", "13 items", "at most 12"), ("data.other", "31 items", "at most 30")])
-
 
 class Registry(unittest.TestCase):
     def test_the_registry_holds_the_modules_of_components_S6(self):
@@ -548,11 +679,41 @@ class Registry(unittest.TestCase):
                     self.assertTrue(callable(getattr(module, function)), function)
                 for attribute in ("TASK", "NAME", "SIZE", "LIMITS", "SCHEMA"):
                     self.assertTrue(hasattr(module, attribute), attribute)
-        self.assertLessEqual(set(registry.KINDS), set(spec.EXPECTED_KINDS))
 
     def test_the_library_lists_the_23_kinds_S6(self):
+        self.assertEqual(len(registry.KINDS), 23)
         self.assertEqual(len(spec.EXPECTED_KINDS), 23)
-        self.assertEqual(set(registry.KINDS), set(spec.EXPECTED_KINDS))
+
+    def test_text_without_spaces_is_measured_and_wrapped_S46(self):
+        name = "支払い方法が有効化されていません確認"
+        self.assertEqual(scene.text_width(name, 10), 10 * len(name))
+        self.assertEqual(scene.text_width("e\u0301", 10), scene.text_width("e", 10))
+        lines = _common.wrap(name, 10, 65)
+        self.assertEqual("".join(lines), name)  # no hyphen: this script has none
+        self.assertTrue(all(scene.text_width(line, 10) <= 65 for line in lines), lines)
+        self.assertEqual(_common.wrap("internationalisation", 10, 65)[0][-1], "-")
+        part = (10, 400, "sans", 12, 0, 0)
+        self.assertEqual(canvas._lines(name, 65, part), 3)
+        self.assertEqual(canvas._lines("a " + name, 65, part), 4)
+        self.assertEqual(canvas._lines("one two", 1000, part), 1)
+
+    def test_a_section_that_names_a_tag_keeps_its_link_in_markdown_S108(self):
+        source = {"section": "The <svg> element"}
+        component = {"id": "c1", "group": "g1", "kind": "none", "point": "A point", "source": source}
+        canvas = {"title": "T", "document": {"address": "https://e.org/d"}, "groups": [{"id": "g1", "title": "G"}]}
+        with mock.patch.object(reading, "text_of", return_value=[]):
+            shown = reading.render_text({**canvas, "components": [component]}, markdown=True)
+        self.assertIn("The &lt;svg> element", shown)
+        self.assertIn("<https://e.org/d#the-svg-element>", shown)
+
+    def test_a_kinds_module_holds_its_order_and_field_meanings_A88(self):
+        orders = [module.ORDER for module in registry.KINDS.values()]
+        self.assertEqual(len(set(orders)), len(orders))
+        for name, module in registry.KINDS.items():
+            with self.subTest(name):
+                self.assertEqual(sorted(module.MEANINGS), sorted(docs.field_paths(module)))
+        for required in ("ORDER", "MEANINGS", "highlights(data)", "spoken(data)", "unnamed(", "test_show_spec"):
+            self.assertIn(required, registry.__doc__)
 
     def test_no_retired_name_is_a_live_kind_S4(self):
         self.assertFalse(set(registry.RETIRED) & set(spec.EXPECTED_KINDS))
@@ -812,7 +973,7 @@ class CreateAndSet(Cli):
             unit = commands.paths.resolve_unit(
                 str(folder), commands.cli.load(resources.build_info({"BETTER_AI_SKILL": SKILL}))
             )
-            seen = commands.examine(unit, NOW, better.TEST_CUTOFF)
+            seen = commands.examine(unit, datetime.now(timezone.utc), better.TEST_CUTOFF)
         self.assertEqual(seen.errors, [])
         self.assertIn("move for 'c7' matches no component; ignored", seen.digest)
 
