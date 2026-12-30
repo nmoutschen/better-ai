@@ -9,11 +9,8 @@ so no reply is left without one.
 import json
 import os
 import re
-import signal
-import subprocess
 import sys
 import tempfile
-import time
 import unittest
 import urllib.request
 from pathlib import Path
@@ -275,22 +272,16 @@ class ServedPage(unittest.TestCase):
     """`serve` shows the page, takes what the user sends in the schema's terms, and `pending` lists it."""
 
     def start(self, folder: Path):
-        env = {**os.environ, "BETTER_AI_SKILL": "code-better"}
-        cmd = better_module.command("serve", str(folder), "--no-browser")
-        server = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env)
-        self.addCleanup(lambda: (server.send_signal(signal.SIGTERM), server.communicate(timeout=10)))
-        for _ in range(100):
-            if (folder / ".server").exists():
-                break
-            time.sleep(0.1)
-        self.token = (folder / ".server-token").read_text().strip()  # what `serve` leaves for the page's requests
-        return (folder / ".server").read_text().strip()
+        server = better_module.Server("code-better", folder, folder)
+        self.addCleanup(server.stop)
+        self.token = server.token  # what `serve` leaves for the page's requests
+        return server.url
 
     def send(self, url, method, params):
         body = {"jsonrpc": "2.0", "id": 1, "method": method, "params": params}
         headers = {"Content-Type": "application/json", "Origin": url.rstrip("/"), "X-Page-Token": self.token}
         request = urllib.request.Request(url + "rpc", data=json.dumps(body).encode(), headers=headers)
-        with urllib.request.urlopen(request, timeout=5) as r:
+        with urllib.request.urlopen(request, timeout=better_module.WAIT) as r:
             return json.loads(r.read())
 
     def test_the_page_its_data_and_the_events_it_accepts(self):
@@ -301,7 +292,7 @@ class ServedPage(unittest.TestCase):
             decision |= {"default": "No", "deadline": None}
             write(folder, "decisions.jsonl", [decision])
             url = self.start(folder)
-            with urllib.request.urlopen(url, timeout=5) as r:
+            with urllib.request.urlopen(url, timeout=better_module.WAIT) as r:
                 page = r.read().decode()
             for part in ("/dashboard.js", "/page.js", 'id="tables"'):
                 self.assertIn(part, page)
@@ -312,7 +303,7 @@ class ServedPage(unittest.TestCase):
                 data = json.loads(r.read())
             self.assertEqual(data["decisions"][0]["status"], "waiting")
             for asset in ("dashboard.js", "dashboard.css", "page.js", "page.css"):
-                with urllib.request.urlopen(url + asset, timeout=5) as r:
+                with urllib.request.urlopen(url + asset, timeout=better_module.WAIT) as r:
                     self.assertEqual(r.status, 200)
             events = {
                 "comment": {"id": "c-x", "text": "why?", "on": {"kind": "agent", "id": "b1", "title": "b1"}},
@@ -350,15 +341,7 @@ class ServedPage(unittest.TestCase):
             checked = run(folder, "check", str(folder))
             self.assertEqual(checked.returncode, 0)
             self.assertIn("written in the format before this change", checked.stdout)
-            env = {**os.environ, "BETTER_AI_SKILL": "code-better"}
-            cmd = better_module.command("serve", str(folder), "--no-browser")
-            server = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env)
-            for _ in range(100):
-                if (folder / ".server").exists():
-                    break
-                time.sleep(0.1)
-            server.send_signal(signal.SIGTERM)
-            _, err = server.communicate(timeout=10)
+            _, err = better_module.Server("code-better", folder, folder).stop()
         self.assertIn("notice:", err)
         self.assertNotIn("warning:", err)
 

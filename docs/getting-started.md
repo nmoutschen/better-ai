@@ -37,8 +37,10 @@ You rarely need to call these yourself:
 
 - [`/ask-better`](ask-better.md) decides when to ask you a question, and how to ask it.
 - [`/write-better`](write-better.md) writes the reports the other skills hand back.
-- [`/review-better`](review-better.md) runs the reviews in `/code-better` and `/design-better`.
+- [`/review-better`](review-better.md) runs the reviews in `/design-better` and in `/code-better`'s audits.
 - [`/decide-better`](decide-better.md) runs the choices other skills bring you.
+
+A page a skill opens in your browser keeps what you wrote in the project's files. It closes by itself after an hour with no page open and no agent waiting on it: ask the agent to open it again, and the conversation is still there.
 
 ## 3. When the result is wrong, use `/do-better`
 

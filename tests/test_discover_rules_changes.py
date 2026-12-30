@@ -342,6 +342,26 @@ class Risks(Unit):
         self.refused(self.check(), "answered in words")
 
 
+class RiskIds(Unit):
+    """A decision and a change name a risk by its item and id, so an item has each id once (S40)."""
+
+    def test_add_and_set_refuse_an_id_twice_in_one_item(self):
+        self.refused(self.add("item", item("P2", risks=[risk("R1"), risk("R1", "Other.")])), "R1 names two risks")
+        self.ok(self.add("item", item("P2", risks=[risk("R1")])))  # another item's R1 is another risk
+        self.refused(self.set("P2", {"risks": [risk("R1"), risk("R3"), risk("R3", "Other.")]}), "R3 names two risks")
+
+    def test_an_item_that_has_one_from_before_is_reported_and_can_be_corrected(self):
+        self.ok(self.ask_risk("R1"))
+        log = self.unit / "items.jsonl"
+        first, *rest = log.read_text().splitlines()
+        old = json.loads(first)
+        old["risks"] = [risk("R1"), risk("R1", "Other."), risk("R2")]
+        log.write_text("\n".join([json.dumps(old), *rest]) + "\n")
+        self.refused(self.check(), "R1 names two risks")
+        self.ok(self.set("P1", {"risks": [risk("R1"), risk("R3", "Other."), risk("R2")]}))
+        self.ok(self.check())
+
+
 class Changes(Unit):
     def test_S24_supported_needs_counting_evidence_for_the_item(self):
         cause = {"reasoning": "It looks right."}

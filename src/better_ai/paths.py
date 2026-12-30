@@ -16,6 +16,7 @@ import errno
 import os
 import re
 import secrets
+import stat
 import subprocess
 import time
 from collections.abc import Iterator
@@ -33,6 +34,8 @@ try:
 except ImportError:  # Windows has no flock: there, record writes are not locked
     fcntl = None
 
+# What `flock` answers where it cannot lock: EBADF is NFS, which wants a file opened for writing.
+NO_LOCKS = {errno.ENOTSUP, errno.EOPNOTSUPP, errno.ENOLCK, errno.ENOSYS, errno.EBADF, errno.EINVAL}
 LOCK_WAIT = 10.0  # seconds a record write waits for another one to finish before it is busy
 
 
@@ -141,6 +144,12 @@ def _nearest_existing(path: Path) -> Path:
     return Path(path.anchor or "/")
 
 
+def git_env() -> dict[str, str]:
+    """The environment to run git in: without what a caller such as a git hook set, which would make git answer for the
+    caller's repository or index and not for the folder it is asked about."""
+    return {k: v for k, v in os.environ.items() if k not in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE")}
+
+
 def git_toplevel(folder: Path) -> Path | None:
     """The top level of the repository that holds `folder` (`git rev-parse --show-toplevel`), or None outside one or
     when git cannot be run. `folder` is the unit's nearest existing parent, never the caller's working directory."""
@@ -151,11 +160,20 @@ def git_toplevel(folder: Path) -> Path | None:
             text=True,
             timeout=20,
             check=False,
+            env=git_env(),
         )
     except (OSError, subprocess.SubprocessError):
         return None
     top = done.stdout.strip()
     return Path(os.path.realpath(top)) if done.returncode == 0 and top else None
+
+
+def _same_folder(one: Path, other: Path) -> bool:
+    """Whether two paths name one folder, however they are spelled, such as in another letter case on macOS."""
+    try:
+        return os.path.samefile(one, other)
+    except FileNotFoundError:
+        return False
 
 
 def resolve_unit(argument: str, skill: Skill, *, creating: bool = False) -> Unit:
@@ -189,7 +207,7 @@ def resolve_unit(argument: str, skill: Skill, *, creating: bool = False) -> Unit
         raise refusal(text, f"{slug!r} is reserved under {kind.folder}", "choose another name")
     root_path = Path(*parts[: -1 - len(folder_parts)])
     top = git_toplevel(_nearest_existing(absolute.parent))
-    if top is not None and Path(os.path.realpath(root_path)) != top:
+    if top is not None and not _same_folder(root_path, top):
         raise refusal(
             text,
             f"the unit must be at the top of its repository ({top}), not under {root_path}",
@@ -206,6 +224,8 @@ def resolve_unit(argument: str, skill: Skill, *, creating: bool = False) -> Unit
     unit = Unit(unit_path, root, kind, skill)
     if creating:
         return unit
+    with contextlib.suppress(FileNotFoundError, NotADirectoryError):
+        os.lstat(unit_path / kind.head)  # a unit that may not be entered raises here, rather than looking empty
     if not unit_path.is_dir():
         raise refusal(shown, "no such unit", f"run create {shown} --by <your name>")
     head = unit_path / kind.head
@@ -280,8 +300,12 @@ def _write_all(fd: int, data: bytes) -> None:
 def read_bytes(unit: Unit, relative: str) -> bytes:
     """A file of the unit, opened with O_NOFOLLOW. FileNotFoundError if it is not there."""
     fd = _open(unit, relative, os.O_RDONLY)
-    with os.fdopen(fd, "rb") as handle:
-        return handle.read()
+    try:
+        with os.fdopen(fd, "rb") as handle:
+            return handle.read()
+    except OSError as error:
+        error.filename = str(unit.target(relative))  # Python names the open file's number
+        raise
 
 
 def read_folder(unit: Unit, folder: str, suffix: str) -> Iterator[tuple[str, bytes | None]]:
@@ -326,17 +350,23 @@ def create_exclusive(unit: Unit, relative: str, data: bytes) -> None:
 
 
 def write_atomic(unit: Unit, relative: str, data: bytes) -> None:
-    """Replace or create a file of the unit: write a temporary file with a random name in the same folder, created with
+    """Replace or create a file of the unit, keeping the mode of the file it replaces: write a temporary file with a random name in the same folder, created with
     O_CREAT|O_EXCL|O_NOFOLLOW, then `os.replace` it over the target. The temporary file is removed if anything fails."""
     path = unit.target(relative)
     temporary = f".{path.name}.{secrets.token_hex(8)}.tmp"
     relative_temporary = str(PurePosixPath(relative).with_name(temporary))
-    fd = _open(unit, relative_temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL)
+    try:
+        mode = stat.S_IMODE(os.stat(path).st_mode)
+    except FileNotFoundError:
+        mode = None
+    fd = _open(unit, relative_temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644 if mode is None else mode)
     try:
         try:
             _write_all(fd, data)
         finally:
             os.close(fd)
+        if mode is not None:
+            os.chmod(path.with_name(temporary), mode)  # the umask may have taken bits away
         os.replace(path.with_name(temporary), path)
     except BaseException:
         with contextlib.suppress(OSError):
@@ -381,7 +411,8 @@ def make_folder(unit: Unit, relative: str) -> None:
 def lock_unit(unit: Unit):
     """Hold an exclusive lock on the unit's folder (`flock` on the folder itself, no lock file) while a record write
     checks that its file is unchanged and writes it, so no other `add` or `set` lands between the check and the write.
-    Waits up to LOCK_WAIT seconds for another writer, then raises BlockingIOError. Closing the folder releases it."""
+    Waits up to LOCK_WAIT seconds for another writer, then raises BlockingIOError. A disk that cannot lock, such as
+    some network drives, is refused. Closing the folder releases it."""
     if fcntl is None:
         yield
         return
@@ -396,6 +427,15 @@ def lock_unit(unit: Unit):
                 if time.monotonic() > deadline:
                     raise
                 time.sleep(0.01)
+            except OSError as error:
+                if error.errno not in NO_LOCKS:
+                    raise
+                raise refusal(
+                    unit.label,
+                    f"the disk that holds it does not support file locks ({error.strerror}), so records cannot be "
+                    "written safely",
+                    "Move the repository to a local disk",
+                ) from None
         yield
     finally:
         os.close(fd)

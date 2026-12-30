@@ -20,7 +20,24 @@ KIND = "flow"
 NAME = "Flow with a loop"
 TASK = "a repeated process"
 SIZE = (560, 560)
+ORDER = 210  # the kind's place in the library
 LIMITS = {"steps": 12, "label": 40, "note": 6}
+# What each field of the data means, by its path.
+MEANINGS = {
+    "steps": "the steps, in order",
+    "steps.id": "the name the loop and the stop give it",
+    "steps.label": "the step",
+    "steps.note": "a few words under it",
+    "loop": "a return to an earlier step",
+    "loop.from": "the `id` of the step it leaves",
+    "loop.to": "the `id` of the earlier step it returns to",
+    "loop.label": "why the process repeats",
+    "stop": "where the process ends",
+    "stop.from": "the `id` of the step it is reached from",
+    "stop.exit": "the condition that ends the process, written on the arrow to the stop",
+    "stop.label": "what the stop is",
+    "stop.note": "a few words under it",
+}
 
 STOP = "~stop"  # the id of the stop box inside the layout; a step cannot take it
 
@@ -165,5 +182,5 @@ def sample(rng: random.Random) -> dict:
 def highlights(data: dict) -> list[str]:
     """The names `highlight` accepts for this data: a step, by its id or label, or the stop, as `stop` or by its label."""
     stop = data.get("stop")
-    steps = [x for s in data["steps"] for x in (s.get("id"), s["label"])]
-    return name_list([*steps, *(["stop", stop["label"]] if stop else [])])
+    steps = [(s.get("id"), s["label"]) for s in data["steps"]]
+    return name_list([*steps, *([("stop", stop["label"])] if stop else [])])

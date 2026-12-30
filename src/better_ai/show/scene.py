@@ -15,6 +15,7 @@ from dataclasses import dataclass, field
 from xml.sax.saxutils import escape, quoteattr
 
 from ..page import theme
+from ..page.widths import own_width
 from .text_widths import FIRST, WIDTHS
 
 PALETTE = theme.N14N  # the role names a shape may use, with their n14n values
@@ -178,13 +179,15 @@ def _table(weight, font):
 
 
 def text_width(text, size, weight=400, font="sans"):
-    """The estimated advance width of `text` in canvas units; a character the table lacks takes the average width."""
+    """The estimated advance width of `text` in canvas units; a character the table lacks takes its own width where that
+    does not depend on the font, or the average width."""
     table = _table(weight, font)
     average = sum(table) / len(table)
     total = 0.0
     for ch in text:
         i = ord(ch) - FIRST
-        total += table[i] if 0 <= i < len(table) else average
+        own = own_width(ch)
+        total += own if own is not None else table[i] if 0 <= i < len(table) else average
     return total * size
 
 

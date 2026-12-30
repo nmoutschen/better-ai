@@ -11,10 +11,12 @@ SCHEMA, check, scene, text, sample). What is checked here:
   each option, 60 rows and 12 options; the other kinds' own structure; the refusals of `check`; the text equivalents.
 """
 
+import copy
 import random
 import re
 import sys
 import unittest
+import urllib.parse
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -355,6 +357,17 @@ class Matrix(unittest.TestCase):
         self.assertTrue(any("wrapper" in w for w in words))
         self.assertTrue(any("rubric" in w for w in words))
 
+    def test_the_tags_of_a_row_keep_each_use_id_whole_A16(self):
+        data = copy.deepcopy(MATRIX)
+        data["uses"] = [{"id": "mobile app", "label": "Mobile"}, {"id": "a,b é", "label": "Both"}]
+        data["groups"][0]["rows"][0]["tags"] = ["mobile app", "a,b é"]
+        for group in data["groups"]:
+            for row in group["rows"][1:] if group is data["groups"][0] else group["rows"]:
+                row["tags"] = []
+        scene = load("matrix").scene(data, sc.Box(0, 0, 760, 600), [])
+        row = next(s for s in scene.shapes if isinstance(s, sc.Rect) and s.role == "filter-row")
+        self.assertEqual([urllib.parse.unquote(t) for t in row.attrs["data-tags"].split(" ")], ["mobile app", "a,b é"])
+
     def test_rows_sit_under_group_headings_in_order(self):
         t = texts(self.scene())
         heads = [x for x in t if x.role == "group"]
@@ -390,22 +403,22 @@ class Matrix(unittest.TestCase):
         mod = load("matrix")
 
         def bad(change):
-            data = __import__("copy").deepcopy(MATRIX)
+            data = copy.deepcopy(MATRIX)
             change(data)
             return mod.check(data, "data")
 
         short = bad(lambda d: d["groups"][0]["rows"][0]["cells"].pop())
         self.assertEqual([p[0] for p in short], ["groups[0].rows[0].cells"])
-        long_note = bad(
-            lambda d: d["groups"][0]["rows"][0]["cells"][1].update(note="one two three four five six seven eight nine")
-        )
-        self.assertEqual([p[0] for p in long_note], ["groups[0].rows[0].cells[1].note"])
+        data = copy.deepcopy(MATRIX)
+        data["groups"][0]["rows"][0]["cells"][1]["note"] = "one two three four five six seven eight nine"
+        found = spec.limit_problems("data", data, registry.limits_of(mod))
+        self.assertEqual([p[0] for p in found], ["data.groups[0].rows[0].cells[1].note"])
         tag = bad(lambda d: d["groups"][0]["rows"][0].update(tags=["x"]))
         self.assertEqual([p[0] for p in tag], ["groups[0].rows[0].tags[0]"])
         self.assertIn("v", tag[0][2])
         dup = bad(lambda d: d["options"].append("Harbor"))
         self.assertTrue(dup)
-        for p in short + long_note + tag + dup:
+        for p in short + tag + dup:
             self.assertEqual(len(p), 3)
 
     def test_text_lists_groups_rows_and_marks(self):

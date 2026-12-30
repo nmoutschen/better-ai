@@ -2,9 +2,12 @@
 
 \*Based on what I personally consider better.
 
-These skills change how an AI agent works with you: when it asks, how it codes, designs, researches, teaches and writes, and how it corrects and improves its own work.
+These skills change how an AI agent works with you: when it asks, how it codes, designs, researches and writes, and how it corrects and improves its own work.
 
 ## Installation
+
+The skills that run scripts (architect-better, code-better, design-better, discover-better, research-better and
+show-better) work on macOS and Linux, and need `python3` 3.10 or later. They use only the standard library.
 
 Claude Code:
 

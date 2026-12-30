@@ -1,6 +1,6 @@
-"""Helpers the numeric kinds (bars, dotplot, slope, line, multiples) share: problems, number text, axis ticks, text
-blocks, the text equivalent's table, and fitting a drawing to its frame. Wrapping and the width rule are the shared
-ones of `_common.py`; the random text of samples is in `_sample.py`.
+"""Helpers the numeric kinds (bars, dotplot, slope, line, multiples) share: text
+blocks, the text equivalent's table, and fitting a drawing to its frame. Wrapping, names and the width rule are the shared
+ones of `_common.py`, numbers and ticks those of `_numbers.py`; the random text of samples is in `_sample.py`.
 
 A kind lays its drawing out in local units from (0, 0) at the frame's width and the height the data needs, then
 `place` puts it at the frame's origin in a frame as large as the content needs, never smaller than the one given.
@@ -8,67 +8,14 @@ A kind lays its drawing out in local units from (0, 0) at the frame's width and 
 
 from __future__ import annotations
 
-import math
-
 from .. import scene as sc
 from ..problem import Problem
-from ._common import wrap
+from ._common import Fixed, markdown_table, wrap
+
+__all__ = ["Problem"]  # the kinds' problems, as `c.Problem`
 
 PAD = 16  # the space kept inside the frame: twice the 6-unit margin
-SANS_SIZE = {"label": 15, "note": 13, "tick": 13, "value": 14, "total": 16, "head": 15}
 LINE_H = 1.6  # a text line's pitch in text sizes: boxes stay over 4 units apart (7.8 at size 13)
-NUMBER_LIMIT = 1e12
-
-
-def is_num(v):
-    return isinstance(v, (int, float)) and not isinstance(v, bool)
-
-
-def is_finite(v):
-    return is_num(v) and math.isfinite(v) and abs(v) < NUMBER_LIMIT
-
-
-def fmt(v):
-    """A number as the drawing writes it: whole numbers plain, others to two decimals, a true minus sign."""
-    if isinstance(v, str):
-        return v
-    s = f"{round(float(v), 2):.2f}".rstrip("0").rstrip(".")
-    if s in ("-0", ""):
-        s = "0"
-    return s.replace("-", "−")
-
-
-def signed(v):
-    s = fmt(v)
-    return s if s.startswith("−") or s == "0" else "+" + s
-
-
-def nice_ticks(lo, hi, n=4):
-    """About n+1 round tick values covering lo to hi."""
-    if hi <= lo:
-        hi = lo + 1
-    raw = (hi - lo) / n
-    mag = 10 ** math.floor(math.log10(raw))
-    step = next(s * mag for s in (1, 2, 2.5, 5, 10) if s * mag >= raw - 1e-12)
-    start = math.floor(lo / step + 1e-9) * step
-    out, t = [], start
-    while t < hi - step * 1e-6:
-        out.append(round(t, 10))
-        t += step
-    out.append(round(t, 10))
-    return out
-
-
-def fit_ticks(lo, hi, length, size, n=4):
-    """Round tick values from lo to hi that are far enough apart along `length` for their labels at `size`."""
-    for k in range(n, 0, -1):
-        ticks = nice_ticks(lo, hi, k)
-        if len(ticks) < 2:
-            continue
-        wmax = max(width(fmt(t), size) for t in ticks)
-        if length / (len(ticks) - 1) >= wmax + 12:
-            return ticks
-    return [ticks[0], ticks[-1]] if len(ticks) > 1 else nice_ticks(lo, hi, 1)
 
 
 def width(text, size, weight=400):
@@ -131,15 +78,14 @@ def place(scene_local, frame, nat_w, nat_h):
     and as tall as the content."""
     out = sc.Scene(sc.Box(frame.x, frame.y, max(frame.w, nat_w), nat_h), direction=scene_local.direction)
     for s in scene_local.shapes:
-        out.add(_move(s, 1.0, frame.x, frame.y))
+        out.add(_move(s, frame.x, frame.y))
     return out
 
 
-def _move(s, k, dx, dy):
-    P = lambda x, y: (x * k + dx, y * k + dy)  # noqa: E731
+def _move(s, dx, dy):
+    P = lambda x, y: (x + dx, y + dy)  # noqa: E731
     if isinstance(s, sc.Text):
         s.x, s.y = P(s.x, s.y)
-        s.size *= k
     elif isinstance(s, sc.Line):
         s.x1, s.y1 = P(s.x1, s.y1)
         s.x2, s.y2 = P(s.x2, s.y2)
@@ -147,52 +93,22 @@ def _move(s, k, dx, dy):
         s.points = [P(x, y) for x, y in s.points]
     elif isinstance(s, sc.Rect):
         s.x, s.y = P(s.x, s.y)
-        s.w *= k
-        s.h *= k
     else:
         s.cx, s.cy = P(s.cx, s.cy)
-        s.r *= k
     return s
 
 
 def table_lines(headers, rows, markdown):
     """A table as text lines: a markdown table, or columns aligned with spaces."""
+    if markdown:
+        return markdown_table(headers, rows)
     rows = [[str(c) for c in r] for r in rows]
     headers = [str(h) for h in headers]
-    if markdown:
-        out = ["| " + " | ".join(headers) + " |", "|" + "|".join(" --- " for _ in headers) + "|"]
-        return out + ["| " + " | ".join(c.replace("|", "/") for c in r) + " |" for r in rows]
     widths = (
         [max(len(h), *(len(r[i]) for r in rows)) for i, h in enumerate(headers)] if rows else [len(h) for h in headers]
     )
     fmt_row = lambda r: "  ".join(c.ljust(widths[i]) for i, c in enumerate(r)).rstrip()  # noqa: E731
-    return [fmt_row(headers)] + [fmt_row(r) for r in rows]
-
-
-def need_finite(problems, path, value):
-    if not is_finite(value):
-        problems.append(
-            Problem(
-                path, f"{value!r} is not a finite number", f"a number between -{NUMBER_LIMIT:g} and {NUMBER_LIMIT:g}"
-            )
-        )
-        return False
-    return True
-
-
-def unique_names(problems, where, key, items):
-    seen = {}
-    for i, it in enumerate(items):
-        name = it.get("id", it.get("label"))
-        if name in seen:
-            problems.append(
-                Problem(
-                    f"{key}[{i}]",
-                    f"{name!r} is also item {seen[name]}",
-                    "a different id or label for each item",
-                )
-            )
-        seen.setdefault(name, i)
+    return [Fixed(fmt_row(r)) for r in [headers, *rows]]
 
 
 POOL = [

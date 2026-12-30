@@ -17,7 +17,20 @@ KIND = "lanes"
 NAME = "Swimlanes"
 TASK = "who does each step"
 SIZE = (920, 440)
+ORDER = 220  # the kind's place in the library
 LIMITS = {"actors": 6, "steps": 16, "label": 40, "note": 6}
+# What each field of the data means, by its path.
+MEANINGS = {
+    "actors": "who acts, one lane each",
+    "actors.id": "the name the steps give it",
+    "actors.label": "the actor",
+    "steps": "the steps, in order; each leads to the next",
+    "steps.id": "a short name a highlight can use",
+    "steps.label": "the step",
+    "steps.note": "a few words under it",
+    "steps.actor": "the `id` of the actor who does it",
+    "direction": "the way the steps run, `right` (the default, lanes as rows) or `down` (lanes as columns)",
+}
 
 
 def _schema():
@@ -117,4 +130,4 @@ def highlights(data: dict) -> list[str]:
     all of its steps."""
     acting = {s["actor"] for s in data["steps"]}  # an actor with no step has nothing to outline
     actors = [a for a in data["actors"] if a["id"] in acting]
-    return name_list(x for it in [*data["steps"], *actors] for x in (it.get("id"), it["label"]))
+    return name_list((it.get("id"), it["label"]) for it in [*data["steps"], *actors])

@@ -52,7 +52,6 @@ main.on-dark .screen { border-color:var(--frame-dark); }
 main.on-dark .pick, main.on-dark .pick button + button { border-color:var(--on-primary); }
 main.on-dark .pick button { color:var(--on-primary); }
 main.on-dark .pick button[aria-pressed="true"] { background:var(--on-primary); color:var(--heading); }
-.msg.deleted { opacity:.55; }
 .msg .n { display:inline-flex; width:24px; height:24px; border-radius:50%; background:var(--highlight); color:var(--heading);
   font:var(--font-small-strong); align-items:center; justify-content:center; }
 .verdict { display:inline-block; font:var(--font-label); letter-spacing:.08em; text-transform:uppercase; padding:1px var(--space-control);

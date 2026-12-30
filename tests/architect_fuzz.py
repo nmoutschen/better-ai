@@ -14,6 +14,19 @@ WORDS = (
     "draft review answer wait retry remind check approve reject timeout send read write ask the user agent again "
     "every 24 h queue job model page server records change open closed"
 ).split()
+# Words longer than a label's line: identifiers, addresses, long plain words and text without spaces.
+LONG_WORDS = (
+    "PAYMENT_METHOD_UNACTIVATED",
+    "PaymentMethodAuthorizationFailed",
+    "orders.payments.settlement-completed",
+    "https://api.example.com/v2/orders/{id}/refunds?expand=lines",
+    "/var/log/service/2026-11-29/errors.jsonl",
+    "unauthenticated",
+    "internationalisation",
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "支払い方法が有効化されていません",
+    "주문확인🚀",
+)
 KINDS = ("person", "page", "service", "job", "store", "files", "queue", "agent", "model", "cache", "gateway")
 TYPES = ("step", "state", "decision")
 
@@ -109,8 +122,26 @@ def containers(rng: random.Random) -> dict:
     return {"nodes": nodes, "edges": edges, "groups": groups}
 
 
-def design(seed: int) -> dict:
-    """A design of a random Containers view and one random logic flow, both from `seed`."""
+def with_long_words(rng: random.Random, value):
+    """`value` with about one word in four of its labels and details replaced by one of LONG_WORDS."""
+    if isinstance(value, dict):
+        return {
+            key: " ".join(rng.choice(LONG_WORDS) if rng.random() < 0.25 else word for word in inner.split())
+            if key in ("label", "detail")
+            else with_long_words(rng, inner)
+            for key, inner in value.items()
+        }
+    return [with_long_words(rng, inner) for inner in value] if isinstance(value, list) else value
+
+
+def design(seed: int, long_words: bool = False) -> dict:
+    """A design of a random Containers view and one random logic flow, both from `seed`; with `long_words`, the same
+    design with some words of its labels replaced by long ones."""
+    made = _design(seed)
+    return with_long_words(random.Random(seed), made) if long_words else made
+
+
+def _design(seed: int) -> dict:
     rng = random.Random(SEED * 100_000 + seed)
     return {
         "type": "design",

@@ -134,6 +134,14 @@ def _risk_change(record: dict, context: schema.Context) -> list[tuple[str, str]]
     )
 
 
+@schema.hook("item-risks")
+def _item_risks(record: dict, context: schema.Context) -> list[tuple[str, str]]:
+    """A decision or a change names a risk by its item and id, so an item has each id once."""
+    ids = [_dict(r).get("id") for r in _list(record.get("risks"))]
+    twice = next((i for i in ids if isinstance(i, str) and ids.count(i) > 1), None)
+    return [("risks", f"{twice} names two risks; give each risk of an item its own id")] if twice else []
+
+
 # ---------------------------------------------------------------- the state rules of a change
 
 
@@ -348,8 +356,9 @@ def _keep_cited_risks(ctx: records.SetContext, after: Mapping) -> None:
     item = _text(ctx.record.get("id"))
     cited = _cited_risks(ctx.unit, item)
     now = [_dict(r) for r in _list(after.get("risks"))]
-    for risk in _list(ctx.record.get("risks")):
-        ident, words = _dict(risk).get("id"), _dict(risk).get("text")
+    was = [_dict(r) for r in _list(ctx.record.get("risks"))]
+    first = {r.get("id"): r.get("text") for r in reversed(was)}  # an old item can have an id twice: the first is cited
+    for ident, words in first.items():
         if ident in cited and [r.get("text") for r in now if r.get("id") == ident] != [words]:
             raise refusal(
                 ctx.unit.label,

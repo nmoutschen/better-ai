@@ -466,6 +466,33 @@ test('Export fetches /export with the page token and saves the answer as one .ht
   }
 });
 
+test("A55 a refused export shows the server's reason, and only an unreachable server is called closed", async () => {
+  const reason = 'show/demo: the canvas has errors, so it cannot be exported: spec.json:1: title: required';
+  const refused = Promise.resolve({ status: 409, ok: false, text: () => Promise.resolve(reason + '\n'), headers: { get: () => null } });
+  for (const [answer, says] of [[() => refused, 'The canvas could not be exported: ' + reason],
+    [() => Promise.reject(new TypeError('fetch failed')), 'The canvas could not be exported: the page is closed.']]) {
+    const p = open({ routes: url => (url === '/export' ? answer() : undefined) });
+    await settle();
+    p.$$('#status button').find(b => p.name(b) === 'Export').click();
+    await settle();
+    assert.equal(text(p.$('.toast')), says);
+    assert.deepEqual(p.blobs, []);
+  }
+});
+
+test('A62 a point or a link label that names <svg> is shown as text, and draws no element', async () => {
+  const data = copy(DATA);
+  data.components[0].point = 'About <svg>';
+  data.links = [{ from: data.components[0].id, to: data.components[1].id, label: 'the <svg> element', path: [[0, 0], [9, 9]], label_at: [5, 5] }];
+  for (const served of [true, false]) {
+    const p = open({ data, served });
+    await settle();
+    assert.equal(text(p.$('#r-' + data.components[0].id + ' figcaption')), 'About <svg>');
+    assert.equal(text(p.$('.links text')), 'the <svg> element');
+    assert.equal(p.$$('.links svg').length, 0);
+  }
+});
+
 // ---------- S41, S34, S33: the exported file ----------
 
 test('S41 the exported file opens with no server: whole, open, Esc, wheel, pinch, drag and a passage, and no request', async () => {
@@ -642,6 +669,18 @@ for (const served of [true, false]) {
     if (!served) assert.deepEqual(p.calls, [], 'no request in the export');
   });
 }
+
+test('A16 a use id with spaces or commas filters its rows like any other', async () => {
+  const data = withMatrix(), m = data.components[data.components.length - 1];
+  m.svg = m.svg.replace(/data-use="versions"/g, 'data-use="mobile app, web"')
+    .replace(/data-tags="ci versions"/g, 'data-tags="ci mobile%20app%2C%20web"')
+    .replace(/data-tags="versions"/g, 'data-tags="mobile%20app%2C%20web"');
+  const p = open({ data });
+  await settle();
+  p.$$('#r-m1 .usebtn')[1].click();
+  assert.deepEqual(dimmed(p), [2]);
+  assert.deepEqual(counts(p), ['2 yes, 0 partly of 2', '0 yes, 1 partly of 2']);
+});
 
 test('S9 a press on a chip starts no pan or move, and a release over a chip still ends a pan', async () => {
   const p = open({ data: withMatrix() });

@@ -5,8 +5,11 @@ files, a status against the change's mode, a log against its card, a claim), not
 come in later tasks and have their own tests.
 """
 
+import contextlib
 import copy
+import io
 import json
+import os
 import sys
 import tempfile
 import unittest
@@ -989,11 +992,19 @@ class HookSafety(Case):
 
     def test_a_hook_that_raises_is_reported_as_a_failed_check(self):
         self.write("boom.jsonl", jsonl({"a": 1}))
-        self.assertEqual(self.messages("boom.jsonl"), ["1: (record): check failed: test-raise"])
-        self.assertEqual(
-            schema.check_record({}, ["boom.schema.json"], self.schemas, cross=True),
-            [("(record)", "check failed: test-raise")],
-        )
+        said = "bug in the check test-raise (TypeError: unhashable type), not in this record"
+        with contextlib.redirect_stderr(io.StringIO()) as err:
+            self.assertEqual(self.messages("boom.jsonl"), [f"1: (record): {said}"])
+        self.assertEqual(err.getvalue(), "")
+        with (
+            mock.patch.dict(os.environ, {"BETTER_AI_TRACEBACK": "1"}),
+            contextlib.redirect_stderr(io.StringIO()) as err,
+        ):
+            self.assertEqual(
+                schema.check_record({}, ["boom.schema.json"], self.schemas, cross=True), [("(record)", said)]
+            )
+        self.assertIn("Traceback", err.getvalue())
+        self.assertIn("unhashable type", err.getvalue())
 
 
 class Schemas(Case):

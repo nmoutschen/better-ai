@@ -18,7 +18,20 @@ KIND = "concept"
 NAME = "Concept map"
 TASK = "how ideas relate"
 SIZE = (470, 530)
+ORDER = 150  # the kind's place in the library
 LIMITS = {"concepts": 16, "links": 24, "label": 40, "note": 6}
+# What each field of the data means, by its path.
+MEANINGS = {
+    "concepts": "the ideas",
+    "concepts.id": "the name links give it",
+    "concepts.label": "the idea",
+    "concepts.note": "a few words under it",
+    "links": "the relations; each reads as `<from> <label> <to>`",
+    "links.from": "the `id` of a concept",
+    "links.to": "the `id` of a concept",
+    "links.label": "the relation, such as causes",
+    "direction": "the way the map runs, `down` (the default) or `right`",
+}
 
 
 def _schema():
@@ -105,4 +118,4 @@ def sample(rng: random.Random) -> dict:
 
 def highlights(data: dict) -> list[str]:
     """The names `highlight` accepts for this data: a node, by its id or label."""
-    return name_list(x for it in data["concepts"] for x in (it.get("id"), it["label"]))
+    return name_list((it.get("id"), it["label"]) for it in data["concepts"])

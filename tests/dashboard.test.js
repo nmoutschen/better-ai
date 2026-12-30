@@ -153,7 +153,7 @@ test('a server that cannot be reached draws nothing and does not throw; a page w
   assert.equal(fixed.drawn.length, 0);
 });
 
-// ---------- The task timeline (design: .design/code-better-board/design.md) ----------
+// ---------- The task timeline ----------
 // Read out of dashboard.js between `// timeline:begin` and `// timeline:end`, with the status code it builds on.
 const timelineCode = marked(html, 'timeline');
 const TL = new Function('esc', statusCode + timelineCode +
@@ -440,6 +440,127 @@ test("a verify that passed never shows the findings of another verifier's failed
   assert.doesNotMatch(passed, /Empty export/);
 });
 
+// ---- What a task row says of its current agent (audit A12) and how far a merged task's phases reach (A33)
+const rowWord = (d, id) => TL.statusOf(d.tasks.find(t => t.id === id), d);
+// The fixture's T4 with its verifier as the last agent: verifying, from 10:45, with the given log lines and state.
+const verifying = (state, lines, lastWord) => {
+  const d = fixture();
+  d.tasks[0].status = 'verifying';
+  d.agents.push({ name: 'verifier-t4-2', role: 'verifier', task: 'T4', branch: 'task/t4', at: '2026-11-23T10:43:00Z', state,
+    last_word: lastWord || lines.at(-1).at, lines });
+  return d;
+};
+
+test('a silent verifier is quiet, as a silent builder is', () => {
+  const d = verifying('working', [line('start', '2026-11-23T10:43:00Z')]);
+  d.git['task/t4'].last = E('2026-11-23T10:42:00Z');
+  assert.deepEqual([rowWord(d, 'T4').cls, rowWord(d, 'T4').word], ['warn', 'verifying, quiet 15 min']);
+});
+
+test('a task row says when its current agent is blocked or waiting', () => {
+  const d = verifying('blocked', [line('start', '2026-11-23T10:43:00Z'), line('blocked', '2026-11-23T10:50:00Z')]);
+  assert.deepEqual([rowWord(d, 'T4').cls, rowWord(d, 'T4').word], ['warn', 'verifying, blocked']);
+  const b = fixture();
+  b.agents[2].lines.push(line('asked', '2026-11-23T10:50:00Z'));
+  Object.assign(b.agents[2], { state: 'blocked', last_word: '2026-11-23T10:50:00Z' });
+  assert.deepEqual([rowWord(b, 'T4').cls, rowWord(b, 'T4').word], ['warn', 'building, blocked']);
+  b.agents[2].state = 'waiting';
+  assert.deepEqual([rowWord(b, 'T4').cls, rowWord(b, 'T4').word], ['', 'building, waiting']);
+  assert.match(TL.rowName(b.tasks[0], b), /building, waiting/);
+});
+
+// T4's builder asked at 10:50 and has been silent since; the page is read 180 minutes later.
+const askedThenSilent = state => {
+  const d = fixture();
+  d.agents[2].lines.push(line('asked', '2026-11-23T10:50:00Z'));
+  Object.assign(d.agents[2], { state, last_word: '2026-11-23T10:50:00Z' });
+  d.now = E('2026-11-23T13:50:00Z');
+  return d;
+};
+
+test('a waiting or blocked agent that has gone silent says both, in the warning colour', () => {
+  for (const state of ['waiting', 'blocked']) {
+    const d = askedThenSilent(state);
+    assert.deepEqual([rowWord(d, 'T4').cls, rowWord(d, 'T4').word], ['warn', `building, ${state}, quiet 180 min`]);
+  }
+});
+
+test('an agent whose branch changed after it asked is working, not waiting', () => {
+  const d = askedThenSilent('waiting');
+  d.now = E('2026-11-23T11:00:00Z');
+  d.git['task/t4'].last = E('2026-11-23T10:55:00Z');
+  assert.equal(rowWord(d, 'T4').word, 'building');
+});
+
+test("the state is only an agent's whose role fits the status", () => {
+  const d = fixture();  // the current agent is a builder that handed back; the task already says verifying
+  d.agents[2].lines.push(line('handed_back', '2026-11-23T10:50:00Z', { result: 'done' }));
+  d.agents[2].state = 'finished';
+  d.tasks[0].status = 'verifying';
+  assert.equal(rowWord(d, 'T4').word, 'verifying');
+  const v = verifying('finished', [line('start', '2026-11-23T10:43:00Z'), line('handed_back', '2026-11-23T10:50:00Z', { result: 'fails' })]);
+  v.tasks[0].status = 'building';
+  assert.equal(rowWord(v, 'T4').word, 'building');
+});
+
+test('a task that still says building or verifying says when its agent handed back', () => {
+  const d = fixture();
+  d.agents[2].state = 'finished';
+  d.agents[2].lines.push(line('handed_back', '2026-11-23T10:45:00Z', { result: 'done' }));
+  assert.equal(rowWord(d, 'T4').word, 'building, handed back');
+  d.tasks[0].status = 'built';  // the status says it already
+  assert.equal(rowWord(d, 'T4').word, 'built');
+  const v = verifying('finished', [line('start', '2026-11-23T10:43:00Z'), line('handed_back', '2026-11-23T10:50:00Z', { result: 'passes' })]);
+  assert.equal(rowWord(v, 'T4').word, 'verifying, handed back');
+});
+
+test("an earlier agent's state is not said of a task whose current agent is another", () => {
+  const d = fixture();
+  d.agents[0].state = 'blocked';  // builder-t4, before the verifier and the second builder
+  assert.equal(rowWord(d, 'T4').word, 'building, quiet 16 min');
+});
+
+test('no phase of a merged task extends past its merge', () => {
+  const d = fixture();
+  const t = d.tasks[0];
+  Object.assign(t, { status: 'merged', status_at: '2026-11-23T10:44:00Z' });
+  d.agents.push({ name: 'verifier-t4-2', role: 'verifier', task: 'T4', branch: 'task/t4', at: '2026-11-23T10:41:00Z',
+    lines: [line('start', '2026-11-23T10:41:00Z')] });
+  const merged = E('2026-11-23T10:44:00Z');
+  const ends = () => TL.phasesOf(t, d).map(p => p.end);
+  assert.equal(ends().at(-1), merged);  // a verify never handed back
+  assert.ok(ends().every(e => e !== null && e <= merged), String(ends()));
+  // a hand-back the coordinator added for it after the merge
+  d.agents.at(-1).lines.push(line('handed_back', '2026-11-23T10:55:00Z', { result: 'fails' }));
+  assert.equal(ends().at(-1), merged);
+  // a fix that started before the merge, with an agent's phase after the merge
+  d.fixes.push({ task: 'T4', at: '2026-11-23T10:40:30Z', text: 'x' });
+  d.agents.at(-1).lines = [line('start', '2026-11-23T10:50:00Z')];
+  d.agents.at(-1).at = '2026-11-23T10:50:00Z';
+  assert.ok(TL.phasesOf(t, d).filter(p => p.start < merged).every(p => p.end <= merged));
+});
+
+test('a verify that starts after the merge keeps its real end and the time it failed', () => {
+  const d = fixture();
+  const t = d.tasks[0];
+  Object.assign(t, { status: 'merged', status_at: '2026-11-23T10:44:00Z' });
+  d.agents.push({ name: 'verifier-whole', role: 'verifier', task: 'T4', branch: 'task/t4', at: '2026-11-23T10:46:00Z',
+    lines: [line('start', '2026-11-23T10:46:00Z'), line('handed_back', '2026-11-23T10:55:00Z', { result: 'fails' })] });
+  const last = () => TL.phasesOf(t, d).at(-1);
+  assert.deepEqual([last().start, last().end], [E('2026-11-23T10:46:00Z'), E('2026-11-23T10:55:00Z')]);
+  const [t0, t1] = TL.rangeOf(d, '2h');
+  assert.match(TL.marksHTML(t, d, t0, t1), /verify failed at 10:55/);
+  // still open: it ends at its last line
+  d.agents.at(-1).lines = [line('start', '2026-11-23T10:46:00Z'), line('step', '2026-11-23T10:52:00Z')];
+  assert.equal(last().end, E('2026-11-23T10:52:00Z'));
+});
+
+test('a done task with no merge time ends an open phase at its last logged line, not now', () => {
+  const d = fixture();
+  d.tasks[0].status = 'done';
+  assert.equal(TL.phasesOf(d.tasks[0], d).at(-1).end, E('2026-11-23T10:40:00Z'));
+});
+
 // ---- The dashboard's own kinds inside the rows of the shared panel (S24, S25): dashboard.js runs whole on the stand-in
 // shell (tests/dom.js), with the shared page.js's real panel.
 const { shellDocument, mixedDocument, panelOn, text, actions } = require('./dom');
@@ -454,7 +575,7 @@ function liveDashboard(data) {
     pageFetch: () => new Promise(() => {}), setInterval: () => {}, addEventListener: () => {}, innerWidth: 1000, innerHeight: 800,
     getComputedStyle: stand(), CSS: { escape: s => s },
   };
-  const page = new Function(...Object.keys(env), read('code', 'dashboard.js') + '; return {render, conv};')(...Object.values(env));
+  const page = new Function(...Object.keys(env), read('code', 'dashboard.js') + '; return {render, conv, tick};')(...Object.values(env));
   page.render(Object.assign({ now: Date.parse('2026-11-28T12:00:00Z') / 1000, name: 'Panel', tasks: [], agents: [], git: {} }, data));
   return Object.assign(shared, page);
 }
@@ -496,4 +617,23 @@ test('the dashboard gives the panel none of the options of the old per-item draw
   loadDashboard('0', { ...loadPage(), document: stand(), pageConversation: opts => { o = opts; return stand(); } });
   for (const gone of ['steps', 'labels', 'shown', 'accept', 'filter', 'waiting', 'latestLast', 'agentKinds']) assert.ok(!(gone in o), gone);
   assert.deepEqual(Object.keys(o.kinds), ['decision']);
+});
+
+// ---- A page that cannot draw its data says so (audit A120)
+test('a page that cannot draw its newest data says so, and takes the notice back once it can', async () => {
+  // A value that cannot be turned into text makes render throw: the stand-in for any bug in the drawing.
+  let data = { now: 1, name: 'x', tasks: [{ id: 'T1', task: 'ok', status: { toString: 5 } }], agents: [], git: {} };
+  const drawn = [], notice = { hidden: true, innerHTML: '' };
+  const { pageShowErrors } = loadPage();
+  const tickWith = new Function('pageFetch', 'render', 'STATIC', '$', loadCode + '; return tick;')(
+    () => Promise.resolve({ ok: true, json: () => Promise.resolve(data) }),
+    // as render does: the errors band, then the tables
+    d => { drawn.push(d); pageShowErrors(notice, d.errors); String(d.tasks[0].status); }, false, () => notice);
+  await tickWith();
+  assert.equal(notice.hidden, false);
+  assert.match(notice.innerHTML, /could not be drawn/);
+  data = { ...data, tasks: [{ id: 'T1', status: 'todo' }] };
+  await tickWith();
+  assert.equal(drawn.length, 2);
+  assert.deepEqual([notice.hidden, notice.innerHTML], [true, '']);
 });

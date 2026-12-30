@@ -1,6 +1,6 @@
 /* The shared look of the skills' live pages (boards): research-better's board, code-better's dashboard,
-   design-better's canvas, show-better's canvas and architect-better's design page. Every skill carries an identical
-   copy of this file (the Scripts workflow checks it); each page adds its own file for what only it shows.
+   design-better's canvas, show-better's canvas, architect-better's design page and discover-better's board. This is
+   the one copy: tools/build.py puts it into each skill's better.pyz; each page adds its own file for what only it shows.
    DESIGN.md at the repository root names every token and component here; DESIGN.html shows them. */
 /* The colour roles, at n14n's "Journal" values. Pages use these names only: tests/test_design.py fails on a colour not
    named here. A brand theme (.better/theme.json, page/theme.py) sets every role again in /theme.css, after this file. */
@@ -76,9 +76,9 @@ h1 { font:var(--font-title); color:var(--on-primary); margin:0; }
 ul.legend { list-style:none; margin:0; padding:0; display:flex; flex-wrap:wrap; gap:var(--space-tight) var(--space-section); font-size:var(--text-small); color:var(--ink); }
 ul.legend li { display:inline-flex; align-items:center; gap:var(--space-control); }
 
-/* The banner's buttons: an icon and a word, outlined in on-primary, one look on every page. A two-option setting
-   (.seg.cycle) is one button that shows the current option: both options share one cell, so it keeps the longer one's
-   width. Below 900px a banner button shows its icon only; its aria-label names it. */
+/* The banner's buttons: an icon and a word, outlined in on-primary, one look on every page. A setting
+   (.seg.cycle) is one button that shows the current option and takes the next on a click: its options share one cell,
+   so it keeps the longest one's width. Below 900px a banner button shows its icon only; its aria-label names it. */
 .controls { display:flex; flex-wrap:wrap; gap:var(--space-control) var(--space-item); align-items:center; color:var(--on-primary); }
 .controls > .seg.cycle { display:inline-grid; }
 .controls > .seg.cycle button { grid-area:1 / 1; justify-content:center; border:0; background:transparent; color:var(--on-primary); }
@@ -227,9 +227,6 @@ table.tbl th { font:var(--font-label); letter-spacing:.08em; text-transform:uppe
 .thread .crumb .path { font-size:var(--text-label); }
 .thread .crumb .el { font:var(--font-message); color:var(--muted); margin-top:0; }
 
-.mini { width:22px; height:20px; padding:0; border:1px solid var(--rule); background:var(--field); color:var(--ink); cursor:pointer;
-  font:var(--font-small-strong); line-height:18px; }
-.mini:hover { border-color:var(--ink); }
 /* Progress: three short bars fill as the agent sees a thread, works on it and finishes it. */
 .progress { white-space:nowrap; display:inline-flex; align-items:center; gap:var(--space-control); font:var(--font-label); letter-spacing:.08em;
   text-transform:uppercase; color:var(--muted); }

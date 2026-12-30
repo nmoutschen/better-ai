@@ -10,15 +10,29 @@ from __future__ import annotations
 import random
 
 from .. import scene as sc
+from . import _numbers as num
 from . import _series as c
-from ._common import name_list, wrap
+from ._common import duplicate_names, name_list, wrap
 from ._sample import settle_draws
 
 KIND = "slope"
 NAME = "Slope chart"
 TASK = "change between two states"
 SIZE = (600, 560)
+ORDER = 80  # the kind's place in the library
 LIMITS = {"items": 30, "label": 40}
+# What each field of the data means, by its path.
+MEANINGS = {
+    "metric": "what is measured",
+    "unit": "its unit",
+    "from": "the first state, such as a year",
+    "to": "the second state",
+    "items": "one line per item",
+    "items.id": "a short name a highlight can use",
+    "items.label": "the item",
+    "items.before": "its value in the first state",
+    "items.after": "its value in the second state",
+}
 
 _NAME = {"type": "string", "minLength": 1, "maxLength": LIMITS["label"]}
 SCHEMA = {
@@ -55,10 +69,10 @@ GAP = 8
 def check(data, where):
     out = []
     items = data.get("items") or []
-    c.unique_names(out, where, "items", items)
+    out += duplicate_names("items", items)
     for i, it in enumerate(items):
         for key in ("before", "after"):
-            c.need_finite(out, f"items[{i}].{key}", it.get(key))
+            num.in_range(out, f"items[{i}].{key}", it.get(key))
     if data.get("from") == data.get("to"):
         out.append(c.Problem("to", "names the same state as from", "two different states"))
     if not out:
@@ -103,9 +117,9 @@ def _columns(data, W):
     items = data["items"]
     S = SIZE_LABEL
     cap = 0.34 * W
-    deltas = [it["after"] - it["before"] for it in items]
-    left = [f"{it['label']}  {c.fmt(it['before'])}" for it in items]
-    right = [f"{c.fmt(it['after'])}  {it['label']}  {c.signed(d)}" for it, d in zip(items, deltas, strict=True)]
+    deltas = [num.difference(it["before"], it["after"]) for it in items]
+    left = [f"{it['label']}  {num.fmt(it['before'])}" for it in items]
+    right = [f"{num.fmt(it['after'])}  {it['label']}  {num.signed(d)}" for it, d in zip(items, deltas, strict=True)]
     lw_lines = [wrap(t, S, cap, 700) for t in left]
     rw_lines = [wrap(t, S, cap, 700) for t in right]
     lw = max(c.width(line, S, 700) for ls in lw_lines for line in ls)
@@ -153,7 +167,7 @@ def _build(data, W, point, ph_min):
                 width=3 if hl else 2,
                 role="point" if hl else "value",
                 attrs={
-                    "data-value": f"{it['label']}: {c.fmt(it['before'])} to {c.fmt(it['after'])}",
+                    "data-value": f"{it['label']}: {num.fmt(it['before'])} to {num.fmt(it['after'])}",
                     "data-label": it["label"],
                 },
             )
@@ -187,8 +201,9 @@ def scene(data, frame, point):
 
 def text(data, width, markdown):
     rows = []
-    for it in sorted(data["items"], key=lambda it: -(it["after"] - it["before"])):
-        rows.append([it["label"], c.fmt(it["before"]), c.fmt(it["after"]), c.signed(it["after"] - it["before"])])
+    for it in sorted(data["items"], key=lambda it: -abs(num.difference(it["before"], it["after"]))):
+        change = num.signed(num.difference(it["before"], it["after"]))
+        rows.append([it["label"], num.fmt(it["before"]), num.fmt(it["after"]), change])
     head = ["Item", data["from"], data["to"], "Change"]
     return [
         f"{data['metric']} ({data['unit']}), {data['from']} to {data['to']}; largest change first."
@@ -233,4 +248,4 @@ def _make(rng, easy):
 
 def highlights(data: dict) -> list[str]:
     """The names `highlight` accepts for this data: an item, by its id or label."""
-    return name_list(x for it in data["items"] for x in (it.get("id"), it["label"]))
+    return name_list((it.get("id"), it["label"]) for it in data["items"])

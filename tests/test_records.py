@@ -629,7 +629,9 @@ class Add(Repo):
         self.assertEqual(done[0], 4, done)
         self.assertIn("busy: the file changed while I worked; run the command again", done[2])
         self.assertEqual(target.read_bytes()[: len(before)], before)
-        self.assertEqual(len(target.read_bytes().splitlines()), 2)  # only the other writer's line
+        self.assertEqual(
+            len(target.read_bytes().splitlines()), 1 + records.BATCH_TRIES
+        )  # only the other writer's lines
 
     def test_s11_a_single_file_that_appears_between_the_read_and_the_write_is_busy(self):
         unit = self.architect()
@@ -640,7 +642,8 @@ class Add(Repo):
 
         with mock.patch.object(records, "_before_write", appears):
             done = call("architect-better", "add", unit, "design", "--by", "architect", stdin=design_)
-        self.assertEqual(done[0], 4, done)
+        self.assertEqual(done[0], 1, done)  # tried again, it finds the file there
+        self.assertIn("design.json already exists", done[2])
         self.assertEqual((unit / "design.json").read_text(), "{}")
 
     def test_a_file_without_a_final_newline_is_not_joined_to_the_new_line(self):
@@ -772,8 +775,8 @@ class Follow(Repo):
 
         with mock.patch.object(records, "_still", appears):
             done = call("code-better", "add", unit, "card", "--for", "b-1", "--by", "c", stdin=CARD)
-        self.assertEqual(done[0], 4, done)
-        self.assertIn("busy: the file changed while I worked", done[2])
+        self.assertEqual(done[0], 1, done)  # tried again, it finds the card there
+        self.assertIn("exists already", done[2])
         self.assertEqual((unit / "logs" / "b-1.card.json").read_text(), '{"other": "writer"}')
 
     def test_empty_stdin_is_accepted_only_by_set_with_unset(self):
@@ -951,8 +954,11 @@ class Set(Repo):
         self.decided(unit)
         path = unit / "decisions.jsonl"
 
+        changes = []
+
         def other_writer(_unit, relative):
-            os.utime(path, ns=(1, 1))
+            changes.append(1)
+            os.utime(path, ns=(len(changes), len(changes)))  # changed before every try
 
         before = path.read_bytes()
         with mock.patch.object(records, "_before_write", other_writer):

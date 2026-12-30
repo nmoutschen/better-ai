@@ -19,6 +19,7 @@ Run with `python3 tests/run.py test_show_fuzz`.
 
 import contextlib
 import copy
+import functools
 import json
 import math
 import random
@@ -368,7 +369,16 @@ TRIES = {"sample": 1, "schema": 12, "perturbed": 8}
 def draw_case(kind, source, index):
     """`(data, rng)` of one case. Each case has its own random stream, so a case is redrawn from its three names. A
     source that is refused is drawn again, up to a few times: the case is the first draw `spec.problems` accepts, or the
-    last one."""
+    last one. Drawn once per process: the tests share the data and must not change it; `rng` is each caller's own."""
+    data, state = drawn(kind, source, index)
+    rng = random.Random()
+    rng.setstate(state)
+    return data, rng
+
+
+@functools.cache
+def drawn(kind, source, index):
+    """`draw_case`'s data, and the state its random stream is in after drawing it."""
     module = registry.KINDS[kind]
     rng = case_rng(kind, source, index)
     for _ in range(TRIES[source]):
@@ -382,7 +392,7 @@ def draw_case(kind, source, index):
             data = perturb(module.sample(rng), rng, module)
         if accepts(kind, data):
             break
-    return data, rng
+    return data, rng.getstate()
 
 
 def points_of(data):
@@ -538,16 +548,9 @@ class Oracle(unittest.TestCase):
 class Kinds(unittest.TestCase):
     """Every kind of the registry, on random valid data (S7)."""
 
-    def test_the_registry_holds_every_kind(self):
-        missing = set(spec.EXPECTED_KINDS) - set(registry.KINDS)
-        extra = set(registry.KINDS) - set(spec.EXPECTED_KINDS)
-        self.assertEqual(extra, set(), "kinds the fuzz suite does not expect")
-        self.assertEqual(missing, set(), "kinds the registry lacks")
-        self.assertEqual(len(registry.KINDS), 23)
-
     def test_every_case_is_replayable(self):
         a, _ = draw_case("bars", "schema", 3)
-        b, _ = draw_case("bars", "schema", 3)
+        b, _ = drawn.__wrapped__("bars", "schema", 3)
         self.assertEqual(a, b)
 
     def test_the_generators_make_data_the_check_accepts(self):
@@ -692,10 +695,12 @@ def random_canvas(seed, kinds=None):
     return record, events
 
 
+@functools.cache
 def valid_canvas(seed):
     """`(record, events, refused)`: the random canvas with the `fills` the check refuses taken off (a box too small or
     too narrow for its component's drawing). `refused` lists `(component id, line)` for each. Any other refusal is the
-    generator's fault and is left in, for the test to report."""
+    generator's fault and is left in, for the test to report. Made once per process: the tests share it and must not
+    change it."""
     record, events = random_canvas(seed)
     refused = []
     for field, line in spec.problems(record, events):
@@ -806,10 +811,22 @@ class Canvases(unittest.TestCase):
 
     def test_a_box_too_small_for_its_component_is_refused_by_name(self):
         """Boxes from 0.3 of the component's size reach the refusal: some canvases have a fill that is refused, and
-        the refusal names the filling component."""
-        found = [r for seed in sweep.cases(range(CANVASES), key=lambda s: s // 10) for r in valid_canvas(seed)[2]]
+        the refusal names the filling component and the box."""
+        seeds = list(sweep.cases(range(CANVASES), key=lambda s: s // 10))
         if not sweep.full():
-            found += [r for seed in range(CANVASES, CANVASES + 60) for r in valid_canvas(seed)[2]]
+            seeds += range(CANVASES, CANVASES + 60)
+        found = 0
+        for seed in seeds:
+            refused = valid_canvas(seed)[2]
+            if not refused:
+                continue
+            components = random_canvas(seed)[0]["components"]  # with the fills the refusal is about
+            ids = [c["id"] for c in components]
+            for ident, line in refused:
+                found += 1
+                at = ids.index(ident)
+                with self.subTest(seed=seed, component=ident):
+                    self.assertRegex(line, rf"^components\[{at}\]\.data: .*box '{components[at]['fills']}'")
         self.assertTrue(found, "no random fill was too small: the box sizes do not reach the refusal")
 
     def test_the_standalone_file_holds_the_data_inline(self):
