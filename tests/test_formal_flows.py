@@ -188,7 +188,8 @@ class Locks(unittest.TestCase):
             if got_in:
                 waiting.arrive()
             self.assertFalse(got_in, f"process {other} got to {waiting.at!r} while {holder} held the lock")
-            while inside.at is not None:
+            while inside.at is not None:  # at every gate, so a lock released before the write is noticed
+                self.assertFalse(waiting.moved(0.5), f"process {other} got in while {holder} was at {inside.at!r}")
                 inside.step()
             waiting.arrive()
             self.assertNotIn(waiting.at, {None, *locks}, "the other never got in")

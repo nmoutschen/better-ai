@@ -33,8 +33,9 @@ class Runner(unittest.TestCase):
     def module(self, name, body="pass"):
         (self.root / "tests" / f"{name}.py").write_text(MODULE.format(body=body))
 
-    def run_py(self, *args):
-        env = {k: v for k, v in os.environ.items() if k not in ("BETTER_AI_TEST_CONFIG", "BETTER_AI_SLOW_TLA")}
+    def run_py(self, *args, ci=None):
+        env = {k: v for k, v in os.environ.items() if k not in ("BETTER_AI_TEST_CONFIG", "BETTER_AI_SLOW_TLA", "CI")}
+        env |= {"CI": ci} if ci else {}
         env["TMPDIR"] = str(self.root / "tmp")
         argv = [sys.executable, "-I", str(self.root / "tests" / "run.py"), *args]
         return subprocess.run(argv, capture_output=True, text=True, env=env, check=False, timeout=better.WAIT)
@@ -57,6 +58,13 @@ class Runner(unittest.TestCase):
         self.assertEqual(done.returncode, 1, done.stdout)
         self.assertIn("unexpected skip: node is not installed\n", done.stdout)
         self.assertNotIn("unexpected skip: needs file", done.stdout)
+
+    def test_on_ci_it_is_strict_about_skips_without_a_flag(self):
+        self.module("test_a", "self.skipTest('node is not installed')")
+        self.assertEqual(self.run_py().returncode, 0)
+        done = self.run_py(ci="true")
+        self.assertEqual(done.returncode, 1, done.stdout)
+        self.assertIn("unexpected skip: node is not installed\n", done.stdout)
 
     def test_the_folders_it_makes_are_gone_when_it_ends_also_after_a_failure(self):
         self.module("test_a", "open(os.path.join(os.environ['HOME'], 'left'), 'w').close(); self.fail()")

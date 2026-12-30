@@ -618,7 +618,8 @@ class Speed(unittest.TestCase):
             s = random_scene(rng, rng.randint(1, 80))
             self.assertEqual(sorted(sc.problems(s)), sorted(slow_problems(s)), f"scene {i}")
 
-    def test_a_scene_of_6000_shapes_is_checked_in_under_a_second(self):
+    def test_a_scene_of_6000_shapes_is_checked_in_under_a_second_of_cpu(self):
+        """CPU time, so a loaded machine does not fail it: about 0.05 s with the grid, over 2 s without."""
         import time
 
         s = sc.Scene(sc.Box(0, 0, 3000, 4000))
@@ -632,6 +633,6 @@ class Speed(unittest.TestCase):
             s.add(sc.Line(10, 20 + r * 38 + 2, 30, 20 + r * 38 + 2))
         for c in range(20):
             s.add(sc.Line(20 + c * 140 + 130, 10, 20 + c * 140 + 130, 3900, stroke="rule"))
-        start = time.perf_counter()
+        start = time.process_time()
         sc.problems(s)
-        self.assertLess(time.perf_counter() - start, 1.0)
+        self.assertLess(time.process_time() - start, 1.0)

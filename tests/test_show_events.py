@@ -7,11 +7,8 @@ Run with `python3 tests/run.py tests/test_show_events.py`.
 
 import json
 import os
-import signal
-import subprocess
 import sys
 import tempfile
-import time
 import unittest
 import urllib.request
 from pathlib import Path
@@ -152,26 +149,9 @@ class Served(unittest.TestCase):
         )
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
         self.unit = self.root / ".show" / "deck"
-        self.server = subprocess.Popen(
-            better.command("serve", str(self.unit), "--no-browser"),
-            cwd=self.root,
-            env={**os.environ, "BETTER_AI_SKILL": "show-better"},
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            text=True,
-        )
-        self.addCleanup(self.stop)
-        for _ in range(100):
-            if (self.unit / ".server").exists() and (self.unit / ".server").read_text().strip():
-                break
-            time.sleep(0.1)
-        self.base = (self.unit / ".server").read_text().strip().rstrip("/")
-        self.token = (self.unit / ".server-token").read_text().strip()
-
-    def stop(self):
-        if self.server.poll() is None:
-            self.server.send_signal(signal.SIGTERM)
-        self.server.communicate(timeout=20)
+        server = better.Server("show-better", self.unit, self.root)
+        self.addCleanup(server.stop)
+        self.base, self.token = server.url.rstrip("/"), server.token
 
     def test_the_shell_holds_the_canvas_view(self):
         request = urllib.request.Request(self.base + "/", headers={"X-Page-Token": self.token})
