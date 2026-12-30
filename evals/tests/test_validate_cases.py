@@ -92,3 +92,17 @@ def test_cases_replay_at_once_and_report_in_order(
     assert validate_cases.main(["code-better", "-v"]) == 0
     lines = capsys.readouterr().out.splitlines()
     assert [line.split()[0] for line in lines] == ["first", "second", "ALL"]
+
+
+def test_a_case_that_cannot_be_read_is_named_and_the_others_still_run(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A replay file that is not valid YAML is a problem of its case; it does not end the run or cancel the others."""
+    graders = "  - type: file_contains\n    path: main.py\n    pattern: NEVER\n"
+    broken, good = graders_case(tmp_path / "a", graders), graders_case(tmp_path / "b", graders)
+    (broken / "replays").mkdir()
+    (broken / "replays" / "good-1.yaml").write_text("{bad: [\n")
+    assert asyncio.run(validate_cases.validate_all([broken, good], False)) is False
+    lines = capsys.readouterr().out.splitlines()
+    assert [line.split()[1] for line in lines if line.startswith("nested-check")] == ["PROBLEMS", "ok"]
+    assert "cannot be replayed" in lines[1]

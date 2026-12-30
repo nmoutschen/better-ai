@@ -147,7 +147,10 @@ async def validate_all(directories: list[Path], verbose: bool) -> bool:
 
     async def one(directory: Path) -> list[str]:
         async with slots:
-            return await validate(directory, verbose)
+            try:
+                return await validate(directory, verbose)
+            except Exception as error:  # an error that left here would cancel the other cases in the middle of a replay
+                return [f"cannot be replayed: {type(error).__name__}: {error}"]
 
     tasks = [asyncio.create_task(one(directory)) for directory in directories]
     ok = True
